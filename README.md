@@ -4,7 +4,8 @@ Primitive Recursive Arithmetic (PRA) is a first-order theory of arithmetic that 
 for *finitism* reasoning. **PRA-Prover** is a proof assistant of PRA, based on a type-theoretic
 formalization of PRA, written as a DSL embedded in Lean.
 
-Although PRA-Prover is embedded in Lean, *you don't need to assume the consistency of Lean's axioms* or ZFC + $<\omega$ inaccessible cardinals. Lean is merely for metaprogramming and IDE support,
+Although PRA-Prover is embedded in Lean, *you don't need to assume the consistency of Lean's axioms*
+or ZFC + $<\omega$ inaccessible cardinals. Lean is merely for metaprogramming and IDE support,
 and all proofs that are checked in PRA-Prover are exported and re-checked by a smaller core checker
 written in Rust.
 
@@ -16,7 +17,7 @@ written in Rust.
 
 ### Proof theory
 
-Gödel's second incompleteness theorem for PRA:
+Gödel's second incompleteness theorem for PRA ([doc](https://staroperator.github.io/pra-prover/PRAProver.Library.FOL.PRA.Incompleteness.html#d-FOL.PRA.con_unprovable)):
 
 ```lean
 theorem PRA.con_unprovable : Consistent PRA.language PRA.isAxiom →
