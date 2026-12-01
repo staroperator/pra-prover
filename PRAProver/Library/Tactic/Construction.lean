@@ -195,8 +195,10 @@ def tupleCode : List Term → Term
   | [a] => a
   | a :: rest => applyDefinition `pair [a, tupleCode rest]
 
-/-- Check and publish a fully explicit PRA declaration, with its source location. -/
-def publishChecked (decl : Core.Declaration) (source : Syntax) : CommandElabM Unit :=
+/-- Check and publish a fully explicit PRA declaration, with its source location and optional
+docstring. -/
+def publishChecked (decl : Core.Declaration) (source : Syntax) (doc? : Option String := none) :
+    CommandElabM Unit :=
     withRef source do
   let env := Surface.CoreEnvironment.getState (← getEnv)
   let depth ← Surface.getMaxDepth
@@ -206,7 +208,10 @@ def publishChecked (decl : Core.Declaration) (source : Syntax) : CommandElabM Un
   | .error e => throwError "PRA declaration `{decl.name}`: {e.message}"
   | .ok checked =>
     modifyEnv (Surface.publishDeclaration · checked decl.name)
-    let metadata : Surface.DeclarationMetadata := { location? := ← Surface.sourceLocation source }
+    let metadata : Surface.DeclarationMetadata := {
+      location? := ← Surface.sourceLocation source
+      doc?
+    }
     modifyEnv (Surface.declarationMetadata.addEntry · (decl.name, metadata))
 
 end PRAProver.Library.Tactic.Construction

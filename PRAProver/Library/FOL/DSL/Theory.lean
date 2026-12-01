@@ -225,8 +225,8 @@ private def publishLanguageTheorems (L : LanguageInfo) (fields : List Term) (sou
     `FOL.Language.relationSymbolArity_familyMember `FOL.Language.relationFamilies
     `FOL.Language.relationFamilies_make "isRelation_"
 
-def declareLanguage (name : Name) (entries : Array Syntax) (source : Syntax) :
-    CommandElabM Unit := do
+def declareLanguage (name : Name) (entries : Array Syntax) (source : Syntax)
+    (doc? : Option String := none) : CommandElabM Unit := do
   let mut L : LanguageInfo := { name := (← getCurrNamespace) ++ name }
   let mut used : List Name := []
   for s in entries do
@@ -263,7 +263,7 @@ def declareLanguage (name : Name) (entries : Array Syntax) (source : Syntax) :
     sequenceCode (L.functionFamilies.toList.map (fun f => numeral (f.arity - 1))),
     sequenceCode (L.relationFamilies.toList.map (fun f => numeral (f.arity - 1)))]
   publishChecked (.function ⟨L.name ++ `language, [], 0,
-    applyDefinition `FOL.Language.make fields⟩) source
+    applyDefinition `FOL.Language.make fields⟩) source doc?
   publishLanguageTheorems L fields source
   modifyEnv (languages.addEntry · L)
 
@@ -307,17 +307,19 @@ private def publishAxiomTheorem (T : TheoryInfo) (index : Nat) (source : Syntax)
   modifyEnv (theoremParameters.addEntry · (axiomName, info.parameters))
 
 def declareTheory (name lang : Name) (parent : Option Name) (entries : Array Syntax)
-    (source : Syntax) : CommandElabM Unit := do
+    (source : Syntax) (doc? : Option String := none) : CommandElabM Unit := do
   let L ← findLanguage lang
   let mut T : TheoryInfo := { name := (← getCurrNamespace) ++ name, language := L }
   if let some parent := parent then
     let P ← findTheory parent
     unless P.language.name == L.name do throwError "the parent theory uses a different language"
     T := { T with axioms := P.axioms, parent := some P.name, inherited := P.axioms.size }
+  let mut axiomDocs : Array (Option String) := Array.replicate T.inherited none
   for s in entries do
     match s with
-    | `(folAxiom| axiom $n:ident $ps:praParam* $[assuming $guard:praExpr]?
+    | `(folAxiom| $[$doc:docComment]? axiom $n:ident $ps:praParam* $[assuming $guard:praExpr]?
         := $a:folFormula) =>
+      let axiomDoc? ← doc.mapM getDocStringText
       let axiomName := n.getId.eraseMacroScopes
       if T.axioms.any (fun entry => entry.name == axiomName) then throwErrorAt n "duplicate axiom"
       let mut parameters : Array SyntaxParameter := #[]
@@ -338,13 +340,15 @@ def declareTheory (name lang : Name) (parent : Option Name) (entries : Array Syn
         (numericalBinders := numericalBinders)
       let guard? ← elaborateAxiomGuard ps guard
       T := { T with axioms := T.axioms.push { name := axiomName, parameters, template, guard? } }
+      axiomDocs := axiomDocs.push axiomDoc?
     | _ => throwUnsupportedSyntax
-  for info in T.axioms do compileAxiom T.name L info source
+  for (info, axiomDoc?) in T.axioms.zip axiomDocs do
+    compileAxiom T.name L info source axiomDoc?
   let body := (T.axioms.toList.drop T.inherited).foldr (fun info rest => applyDefinition `bor
     [applyDefinition (T.name ++ info.name ++ `isAxiom) [.bvar 0], rest]) (numeral 0)
   let body := if let some parent := T.parent then
     applyDefinition `bor [applyDefinition (parent ++ `isAxiom) [.bvar 0], body] else body
-  publishChecked (.function ⟨T.name ++ `isAxiom, [], 1, .lam `A body⟩) source
+  publishChecked (.function ⟨T.name ++ `isAxiom, [], 1, .lam `A body⟩) source doc?
   if let some parent := T.parent then
     let parentTest := applyDefinition (parent ++ `isAxiom) [.bvar 0]
     let premise := Predicate.equal parentTest (numeral 1)
@@ -359,14 +363,17 @@ def declareTheory (name lang : Name) (parent : Option Name) (entries : Array Syn
 
 @[command_elab PRAProver.Surface.praEntry]
 def elaborateFOLDeclarations : CommandElab := fun stx => do
-  let entry := stx[0]
+  let (doc?, entry) ← match stx[0] with
+    | `(praDecl| $doc:docComment $decl:praDecl) =>
+      pure (some (← getDocStringText doc), decl.raw)
+    | entry => pure (none, entry)
   match entry with
   | `(praDecl| fol_language $n:ident where $ss:folSymbolSeq) =>
-    declareLanguage n.getId.eraseMacroScopes ss.raw[0].getSepArgs entry
+    declareLanguage n.getId.eraseMacroScopes ss.raw[0].getSepArgs entry doc?
   | `(praDecl| fol_theory $n:ident over $L:ident $[extends $P:ident]?
       where $ss:folAxiomSeq) =>
     declareTheory n.getId.eraseMacroScopes L.getId.eraseMacroScopes
-      (P.map (·.getId.eraseMacroScopes)) ss.raw[0].getSepArgs entry
+      (P.map (·.getId.eraseMacroScopes)) ss.raw[0].getSepArgs entry doc?
   | _ => throwUnsupportedSyntax
 
 end PRAProver.Library.FOL.DSL

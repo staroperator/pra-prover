@@ -114,8 +114,8 @@ declare_syntax_cat folAxiom
 
 syntax:max (name := termParameterType) (priority := high) &"term" (" of " num)? : praExpr
 syntax:max (name := formulaParameterType) (priority := high) &"formula" (" of " num)? : praExpr
-syntax "axiom " ident (ppSpace praParam)* (" assuming " praExpr)? " := "
-  folFormula : folAxiom
+syntax (Lean.Parser.Command.docComment)? "axiom " ident (ppSpace praParam)*
+  (" assuming " praExpr)? " := " folFormula : folAxiom
 syntax folAxiomSeq := sepBy1IndentSemicolon(folAxiom)
 syntax (name := theoryDecl) "fol_theory " ident " over " ident
   (" extends " ident)? " where" ppIndent(colGt folAxiomSeq) : praDecl

@@ -482,8 +482,8 @@ private def reconstruct (build : List Term → Term) (actuals recovered : Array 
   return equality
 
 /-- Compile one named axiom or schema into checked PRA definitions and introduction lemmas. -/
-def compileAxiom (theory : Name) (language : LanguageInfo) (info : AxiomInfo) (source : Syntax) :
-    CommandElabM Unit := do
+def compileAxiom (theory : Name) (language : LanguageInfo) (info : AxiomInfo) (source : Syntax)
+    (doc? : Option String := none) : CommandElabM Unit := do
   let L := languageTerm language
   let name := theory ++ info.name
   let formulaName := info.formulaName theory
@@ -512,7 +512,7 @@ def compileAxiom (theory : Name) (language : LanguageInfo) (info : AxiomInfo) (s
     publishChecked (.function ⟨formulaName, [], n, body⟩) source
   if n == 0 && info.guard?.isNone then
     publishChecked (.function ⟨testName, [], 1,
-      .lam `A (applyDefinition `eqb [.bvar 0, applyDefinition formulaName])⟩) source
+      .lam `A (applyDefinition `eqb [.bvar 0, applyDefinition formulaName])⟩) source doc?
     let formula := applyDefinition formulaName
     publishChecked (.theoremE ⟨name ++ `isAxiom_of_instance, [],
       .equal (applyDefinition testName [formula]) (numeral 1),
@@ -559,7 +559,7 @@ def compileAxiom (theory : Name) (language : LanguageInfo) (info : AxiomInfo) (s
   publishChecked (.theoremE ⟨name ++ `isInstance_of_instance, [],
     instanceType, checkedInstance⟩) source
   if n == 0 then
-    publishChecked (.function ⟨testName, [], 1, applyDefinition (name ++ `isInstance)⟩) source
+    publishChecked (.function ⟨testName, [], 1, applyDefinition (name ++ `isInstance)⟩) source doc?
     let axiomType := Predicate.equal (applyDefinition testName [instanceCode]) (numeral 1)
     let (axiomType, proof) := withGuard axiomType
       (applyTheorem (name ++ `isInstance_of_instance) [] [] [.hyp 0])
@@ -573,7 +573,7 @@ def compileAxiom (theory : Name) (language : LanguageInfo) (info : AxiomInfo) (s
     [applyDefinition (name ++ `isInstance) [candidate], applyDefinition `ite [isAll,
       applyDefinition `Sequence.rget [history, applyDefinition `FOL.Formula.arg [L, candidate]],
       numeral 0]]))
-  publishChecked (.function ⟨testName, [], 1, applyDefinition `covrec [] [step]⟩) source
+  publishChecked (.function ⟨testName, [], 1, applyDefinition `covrec [] [step]⟩) source doc?
   let A := Term.bvar 0
   let instanceTest := applyDefinition (name ++ `isInstance) [A]
   let history := applyDefinition `Sequence.generate [A] [step]
