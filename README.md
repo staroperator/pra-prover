@@ -26,7 +26,7 @@ theorem PRA.con_unprovable : Consistent PRA.language PRA.isAxiom →
 
 ### Set theory
 
-Relative consistency of AC, proved via Gödel's $L$:
+Relative consistency of AC, proved via Gödel's $L$ ([doc](https://staroperator.github.io/pra-prover/PRAProver.Library.FOL.SetTheory.RelativeConsistency.Choice.html#d-FOL.ZFC.consistent_of_ZF)):
 
 ```lean
 theorem ZFC.consistent_of_ZF :
