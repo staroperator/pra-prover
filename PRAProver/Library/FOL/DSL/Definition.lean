@@ -154,6 +154,9 @@ private partial def substDefinition (k : Nat) (info : DefinitionInfo) (fs : List
         else mkEqTrans (operation nested g.language value)
           (operation canonical g.language value) result equal proof
       steps := steps ++ [(p.transport g.language s value, result, proof)]
+    else if info.termPositions.contains i then
+      let (result, proof) ← substTerm k value
+      steps := steps ++ [(substitutedTerm s g.language value, result, proof)]
     else steps := steps ++ [(value, value, .forallElim .eqRefl value)]
   let build := info.apply
   let applied := applyTheorem theoremName [] (s :: values)

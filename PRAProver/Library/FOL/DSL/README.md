@@ -467,5 +467,6 @@ registration hooks for custom syntax builders:
   is treated as a closed term with no free object variables.
 - `registerCalculation thm`: register a quantifier-free numerical equation `∀ xs, lhs = rhs`
   without proof premises as a reduction rule during symbolic syntax calculation.
-- `registerFormulaBuilder symbol thm`: register a substitution theorem for a custom numerical
-  formula constructor `symbol` so the frontend tracks its term arguments across substitutions.
+- `registerFormulaBuilder symbol thm`: register a substitution theorem (for `FOL.Formula.subst`
+  or `FOL.Formula.substWithDepth`) for a custom numerical formula constructor `symbol` so the
+  frontend tracks its term arguments across substitutions while keeping `symbol` closed.

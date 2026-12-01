@@ -24,6 +24,15 @@ theorem PRA.con_unprovable : Consistent PRA.language PRA.isAxiom →
     ¬ (PRA ⊢ con PRA.language PRA.isAxiom.code)
 ```
 
+### Set theory
+
+Relative consistency of AC, proved via Gödel's $L$:
+
+```lean
+theorem ZFC.consistent_of_ZF :
+    Consistent SetTheory.language ZF.isAxiom → Consistent SetTheory.language ZFC.isAxiom
+```
+
 ## Language features
 
 The language of PRA-Prover is a type-theoretic formalization of PRA (we will call it the PRA

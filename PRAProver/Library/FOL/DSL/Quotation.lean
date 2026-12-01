@@ -388,14 +388,20 @@ private partial def containsParameter : TermView → Bool
   | .app _ args | .code _ _ args => args.any containsParameter
   | _ => false
 
+private def DefinitionInfo.hasOnlyTermBinders (d : DefinitionInfo) : Bool :=
+  d.resultArity == 0 && d.implicit.isEmpty &&
+    d.syntaxParameters.size == d.binders.size &&
+    d.syntaxParameters.all (·.kind == .term 0)
+
 private def abbreviation (L : LanguageInfo) (ctx : TemplateContext) (d : DefinitionInfo)
     (slots : List TermView) (actuals : List TermView := []) :
     CommandElabM (Sum TermView FormulaView) := do
   unless d.language == L.name do throwError "FOL definition `{d.name}` uses another language"
-  let some (arguments, body) := d.template |
+  unless d.template.isSome ||
+      (ctx.useDefinitions && d.hasOnlyTermBinders && d.substitution.isSome) do
     throwError "axiom templates require FOL definitions without PRA parameters or splices"
-  unless d.positional.size == slots.length && arguments.size == actuals.length + slots.length do
-    throwError "`{d.name}` expects {arguments.size - d.positional.size} ordinary arguments and \
+  unless d.positional.size == slots.length && d.binders.size == actuals.length + slots.length do
+    throwError "`{d.name}` expects {d.binders.size - d.positional.size} ordinary arguments and \
       {d.positional.size} result slots"
   -- The numerical definition takes its header parameters, result slots, then arrow inputs.
   let (params, inputs) := actuals.splitAt (actuals.length - d.arity)
@@ -407,6 +413,8 @@ private def abbreviation (L : LanguageInfo) (ctx : TemplateContext) (d : Definit
     let code := d.apply slots
     return if d.isFormula then .inr (.code language code values)
       else .inl (.code language code values)
+  let some (arguments, body) := d.template |
+    throwError "axiom templates require FOL definitions without PRA parameters or splices"
   return match body with
     | .inl t => .inl (t.substitute (arguments.toList.zip values))
     | .inr a => .inr (a.substitute (arguments.toList.zip values))
@@ -423,11 +431,12 @@ private def TemplateContext.member (ctx : TemplateContext) (indices : Array (TSy
   return tupleCode values
 
 /-- Read the ordinary term arguments and result slots of a definition in an axiom template. -/
-private def templateApplication (s : Syntax) :
+private def templateApplication (ctx : TemplateContext) (s : Syntax) :
     CommandElabM (DefinitionInfo × List (TSyntax `folTerm) × List (TSyntax `folTerm)) := do
   let name := s[1].getId.eraseMacroScopes
   let some d ← findDefinition name | throwError "unknown FOL definition `{name}`"
-  unless d.template.isSome do
+  unless d.template.isSome ||
+      (ctx.useDefinitions && d.hasOnlyTermBinders && d.substitution.isSome) do
     throwError "axiom templates require FOL definitions without PRA parameters or splices"
   let actuals ← s[2].getArgs.toList.mapM fun arg => do
     let some a := (argumentReadings ⟨arg⟩).find? (·.isOfKind ``formulaArg) |
@@ -442,7 +451,7 @@ private partial def TemplateContext.term (ctx : TemplateContext) (L : LanguageIn
   if let some expanded ← Lean.Elab.liftMacroM (expandMacro? s.raw) then
     return ← ctx.term L vars ⟨expanded⟩
   if s.raw.isOfKind ``termApplication || s.raw.isOfKind ``termApplicationSlots then
-    let (d, slots, actuals) ← templateApplication s
+    let (d, slots, actuals) ← templateApplication ctx s
     let .inl t ← abbreviation L ctx d (← slots.mapM (ctx.term L vars))
       (← actuals.mapM (ctx.term L vars)) | throwError "expected a term definition"
     return t
@@ -513,7 +522,7 @@ private partial def TemplateContext.formula (ctx : TemplateContext) (L : Languag
   if let some expanded ← Lean.Elab.liftMacroM (expandMacro? s.raw) then
     return ← ctx.formula L vars ⟨expanded⟩
   if s.raw.isOfKind ``formulaApplication || s.raw.isOfKind ``formulaApplicationSlots then
-    let (d, slots, actuals) ← templateApplication s
+    let (d, slots, actuals) ← templateApplication ctx s
     let .inr a ← abbreviation L ctx d (← slots.mapM (ctx.term L vars))
       (← actuals.mapM (ctx.term L vars)) | throwError "expected a formula definition"
     return a

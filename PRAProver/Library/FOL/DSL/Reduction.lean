@@ -195,7 +195,8 @@ def registerCalculation (theoremName : Name) : CommandElabM Unit := do
   modifyEnv (openCalculations.setState · {})
 
 /-- Register a numerical formula builder using its proved substitution equation. The equation
-must leave numerical arguments unchanged and substitute each term argument with the same map. -/
+acts by `FOL.Formula.substWithDepth` or `FOL.Formula.subst`, leaves numerical arguments unchanged,
+and substitutes each term argument with the same map. -/
 def registerFormulaBuilder (symbol theoremName : Name) : CommandElabM Unit := do
   let some (.theoremE declaration) :=
       (Surface.CoreEnvironment.getState (← getEnv)).lookup theoremName |
@@ -203,11 +204,18 @@ def registerFormulaBuilder (symbol theoremName : Name) : CommandElabM Unit := do
   let mut type := Core.betaReducePredicate (← Surface.getMaxDepth) declaration.type
   while let .all (.lam _ body) := type do type := body
   let .equal lhs rhs := type | throwError "expected a substitution equation"
-  let (.definition `FOL.Formula.substWithDepth [f], [L, source, depth]) := getAppFnArgs lhs |
-    throwError "expected formula substitution on the left side"
-  let .parameter fi := f | throwError "the substitution must be a declaration parameter"
-  unless declaration.functions[fi]? == some 2 do
-    throwError "the substitution parameter must have two numerical arguments"
+  let (L, source, depth?, termSubst, directSubst) ← match getAppFnArgs lhs with
+    | (.definition `FOL.Formula.substWithDepth [f], [L, source, depth]) =>
+      let .parameter fi := f | throwError "the substitution must be a declaration parameter"
+      unless declaration.functions[fi]? == some 2 do
+        throwError "the substitution parameter must have two numerical arguments"
+      pure (L, source, some depth, .app f depth, false)
+    | (.definition `FOL.Formula.subst [f], [L, source]) =>
+      let .parameter fi := f | throwError "the substitution must be a declaration parameter"
+      unless declaration.functions[fi]? == some 1 do
+        throwError "the substitution parameter must have one numerical argument"
+      pure (L, source, none, f, true)
+    | _ => throwError "expected formula substitution on the left side"
   let (.definition name parameters, arguments) := getAppFnArgs source |
     throwError "expected a numerical formula builder"
   let (.definition name' parameters', arguments') := getAppFnArgs rhs |
@@ -223,14 +231,16 @@ def registerFormulaBuilder (symbol theoremName : Name) : CommandElabM Unit := do
     | .parameter i => declaration.functions[i]? == some 0
     | .bvar _ => true
     | _ => false
-  unless numericalVariable depth && args.all numericalVariable &&
-      !args.contains depth && args.eraseDups.length == args.length do
+  let distinctDepth := match depth? with
+    | some depth => numericalVariable depth && !args.contains depth
+    | none => true
+  unless distinctDepth && args.all numericalVariable && args.eraseDups.length == args.length do
     throwError "the builder arguments and depth must be distinct numerical variables"
   let mut positions := []
   for ((argument, value), i) in (args.zip values).zipIdx do
     if argument == value then continue
-    unless value == applyDefinition `FOL.Term.subst [L, argument] [.app f depth] do
-      throwError "each term argument must use the same substitution at the same depth"
+    unless value == applyDefinition `FOL.Term.subst [L, argument] [termSubst] do
+      throwError "each term argument must use the same substitution"
     positions := positions ++ [i]
   unless !positions.isEmpty do throwError "a formula builder needs at least one term argument"
   registerCalculation theoremName
@@ -238,7 +248,12 @@ def registerFormulaBuilder (symbol theoremName : Name) : CommandElabM Unit := do
   -- The definition entry lists the term arguments, so that a use read with explicit arguments
   -- is written back as the same application.
   if let some d := (definitions.getState (← getEnv)).find? (·.name == symbol) then
-    modifyEnv (definitions.addEntry · { d with builder := true, termPositions := positions })
+    let direct := directSubst && declaration.predicates.isEmpty &&
+      declaration.functions == 1 :: List.replicate args.length 0 &&
+      args == (List.range args.length).map fun i => Term.parameter (1 + i)
+    let substitution := if direct then some theoremName else d.substitution
+    modifyEnv (definitions.addEntry ·
+      { d with substitution, builder := true, termPositions := positions })
 
 /-- Separate a registered builder's term arguments from its numerical parameters. The returned
 code uses consecutive variable positions for those arguments. -/
@@ -531,7 +546,9 @@ mutual
     unless L == applyDefinition (d.language ++ `language) do return none
     let some theoremName := d.substitution | return none
     let arguments := values.zipIdx.map fun (value, i) =>
-      if let some p := d.syntaxAt? i then p.transport L f value else value
+      if let some p := d.syntaxAt? i then p.transport L f value
+      else if d.termPositions.contains i then applyDefinition `FOL.Term.subst [L, value] [f]
+      else value
     return some ⟨d.apply arguments,
       applyTheorem theoremName [] (f :: values)⟩
 
