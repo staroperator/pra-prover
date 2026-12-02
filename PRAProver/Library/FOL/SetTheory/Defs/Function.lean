@@ -9,6 +9,8 @@ public import PRAProver.Library.FOL.SetTheory.Defs.ZF
 - `cartesianProduct(a, b, p)` collects all ordered pairs `(x, y)` with `x ∈ a` and `y ∈ b`.
 - `valueAt(f, x, y)` says that the pair (x, y) belongs to the graph f.
 - `functionOn(f, d)` requires a graph with domain d and exactly one value at each input.
+- `injectiveGraph(f, a, b)` and `bijectiveGraph(f, a, b)` say that `f` is an injection or
+  bijection from `a` to `b`.
 - `iUnion(h, d, b)` specifies the indexed union `b = ⋃_{i ∈ d} h(i)`.
 - `graphRestriction(h, d, k)` restricts a graph `h` to domain `d`.
 -/
@@ -32,6 +34,19 @@ fol_def valueAt over SetTheory : formula of 3 := fun f x y =>
 fol_def functionOn over SetTheory : formula of 2 := fun f d =>
   (∀ p, p ∈ f → ∃ x y, x ∈ d ∧ orderedPair(x, y, p)) ∧
   ∀ x, x ∈ d → ∃ y, valueAt(f, x, y) ∧ ∀ z, valueAt(f, x, z) → z = y
+
+/-- The graph `f` gives an injection from `a` into `b`. -/
+fol_def injectiveGraph over SetTheory : formula of 3 := fun f a b =>
+  functionOn(f, a) ∧
+    (∀ x y, x ∈ a → valueAt(f, x, y) → y ∈ b) ∧
+    ∀ x z y, x ∈ a → z ∈ a → valueAt(f, x, y) → valueAt(f, z, y) → x = z
+
+/-- The graph `f` gives a bijection from `a` onto `b`. -/
+fol_def bijectiveGraph over SetTheory : formula of 3 := fun f a b =>
+  functionOn(f, a) ∧
+    (∀ x y, x ∈ a → valueAt(f, x, y) → y ∈ b) ∧
+    ∀ y, y ∈ b → ∃ x, x ∈ a ∧ valueAt(f, x, y) ∧
+      ∀ z, z ∈ a → valueAt(f, z, y) → z = x
 
 /-- The set `b` is the union of the values of `h` at indices in `beta`. -/
 fol_def iUnion over SetTheory : formula of 3 := fun h beta b =>
