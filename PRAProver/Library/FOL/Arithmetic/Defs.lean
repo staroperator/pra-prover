@@ -110,7 +110,7 @@ fol_theory Q over Arithmetic where
   /-- Successor is injective (`∀ x y, S x = S y → x = y`). -/
   axiom succ_injective := ∀ x y, S x = S y → x = y
   /-- Every number is either zero or a successor (`∀ x, x = 0 ∨ ∃ y, x = S y`). -/
-  axiom zero_or_succ := ∀ x, x = 0 ∨ (∃ y, x = S y)
+  axiom zero_or_succ := ∀ x, x = 0 ∨ ∃ y, x = S y
   /-- Defining equation of addition at `0` (`∀ x, x + 0 = x`). -/
   axiom add_zero := ∀ x, x + 0 = x
   /-- Defining equation of addition at `S y` (`∀ x y, x + S y = S (x + y)`). -/

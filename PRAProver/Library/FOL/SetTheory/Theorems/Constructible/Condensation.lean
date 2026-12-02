@@ -110,8 +110,8 @@ fol_theorem definition_witnesses_of_query : ZF ⊢ ∀ h,
       ∃ r, r ∈ h ∧ formulaExtension(a, n, e, r)) ∧
     (∀ a p r, a ∈ h → p ∈ h → r ∈ h → (∃ y, truthSetSection(a, p, r, y)) →
       ∃ y, y ∈ h ∧ truthSetSection(a, p, r, y)) ∧
-    (∀ a e p, a ∈ h → e ∈ h → p ∈ h → (∃ x, skolemCounterexample(a, e, p, x)) →
-      ∃ x, x ∈ h ∧ skolemCounterexample(a, e, p, x)) := by
+    ∀ a e p, a ∈ h → e ∈ h → p ∈ h → (∃ x, skolemCounterexample(a, e, p, x)) →
+      ∃ x, x ∈ h ∧ skolemCounterexample(a, e, p, x) := by
   pintro h pairs finite closed
   phave parts :
       (hullWitnessClosed (fun q z => definitionParameterQuery(q, z)))(h) ∧
@@ -187,11 +187,11 @@ fol_theorem condensationSuccessorClosed_of_definition_witnesses : ZF ⊢ ∀ h,
     (∀ a y, a ∈ h → y ∈ h → definableSubset(a, y) →
       ∃ p, p ∈ h ∧ ∃ m n e r, finiteOrdinal(m) ∧ assignment(a, m, p) ∧ successor(m, n) ∧
         finiteOrdinal(e) ∧ formulaExtension(a, n, e, r) ∧
-        ∀ x, x ∈ y ↔ x ∈ a ∧ (∃ s, prependAssignment(p, x, s) ∧ s ∈ r)) →
+        ∀ x, x ∈ y ↔ x ∈ a ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ r) →
     (∀ a n e, a ∈ h → n ∈ h → e ∈ h → (∃ r, formulaExtension(a, n, e, r)) →
       ∃ r, r ∈ h ∧ formulaExtension(a, n, e, r)) →
     (∀ a p r, a ∈ h → p ∈ h → r ∈ h →
-      ∃ y, y ∈ h ∧ ∀ x, x ∈ y ↔ x ∈ a ∧ (∃ s, prependAssignment(p, x, s) ∧ s ∈ r)) →
+      ∃ y, y ∈ h ∧ ∀ x, x ∈ y ↔ x ∈ a ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ r) →
     (∀ a e p, a ∈ h → e ∈ h → p ∈ h → (∃ x, skolemCounterexample(a, e, p, x)) →
       ∃ x, x ∈ h ∧ skolemCounterexample(a, e, p, x)) →
     condensationSuccessorClosed(h) := by
@@ -281,7 +281,7 @@ fol_theorem condensationSuccessorClosed_of_definition_witnesses : ZF ⊢ ∀ h,
     · pintro a y ah yh definable
       phave chosen : ∃ p, p ∈ h ∧ ∃ m n e r, finiteOrdinal(m) ∧ assignment(a, m, p) ∧
           successor(m, n) ∧ finiteOrdinal(e) ∧ formulaExtension(a, n, e, r) ∧
-          ∀ x, x ∈ y ↔ x ∈ a ∧ (∃ s, prependAssignment(p, x, s) ∧ s ∈ r)
+          ∀ x, x ∈ y ↔ x ∈ a ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ r
       · papply describe[a, y]
         · pexact ah
         · pexact yh
@@ -378,8 +378,8 @@ fol_theorem condensationSuccessorClosed_of_query : ZF ⊢ ∀ h,
         ∃ r, r ∈ h ∧ formulaExtension(a, n, e, r)) ∧
       (∀ a p r, a ∈ h → p ∈ h → r ∈ h → (∃ y, truthSetSection(a, p, r, y)) →
         ∃ y, y ∈ h ∧ truthSetSection(a, p, r, y)) ∧
-      (∀ a e p, a ∈ h → e ∈ h → p ∈ h → (∃ x, skolemCounterexample(a, e, p, x)) →
-        ∃ x, x ∈ h ∧ skolemCounterexample(a, e, p, x))
+      ∀ a e p, a ∈ h → e ∈ h → p ∈ h → (∃ x, skolemCounterexample(a, e, p, x)) →
+        ∃ x, x ∈ h ∧ skolemCounterexample(a, e, p, x)
   · papply definition_witnesses_of_query[h]
     · pexact pairHull
     · pexact finiteIn

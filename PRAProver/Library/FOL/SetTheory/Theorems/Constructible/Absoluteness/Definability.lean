@@ -81,11 +81,11 @@ fol_theorem equalEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r i j, equal
     · pexact le
     · pexact code
   phave atI : ∀ᴸ j, equalCodeInL(i, j, e) → i ∈ n → j ∈ n → ∃ᴸ w, formulaExtensionInL(a, n, e, w) ∧
-      (∀ᴸ s, s ∈ w ↔ assignmentInL(a, n, s) ∧ equalEntriesInL(s, i, j))
+      ∀ᴸ s, s ∈ w ↔ assignmentInL(a, n, s) ∧ equalEntriesInL(s, i, j)
   · papply operation[i]
     pexact li
-  phave existsSet : ∃ᴸ w, formulaExtensionInL(a, n, e, w) ∧ (∀ᴸ s, s ∈ w ↔ assignmentInL(a, n, s) ∧
-      equalEntriesInL(s, i, j))
+  phave existsSet : ∃ᴸ w, formulaExtensionInL(a, n, e, w) ∧ ∀ᴸ s, s ∈ w ↔ assignmentInL(a, n, s) ∧
+      equalEntriesInL(s, i, j)
   · papply atI[j]
     · pexact lj
     · pexact internalCode
@@ -96,7 +96,7 @@ fol_theorem equalEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r i j, equal
   papply existsSet
   pintro w lw both
   pcases both with ⟨history, internal⟩
-  phave ambient : (∀ s, s ∈ w ↔ assignment(a, n, s) ∧ equalEntries(s, i, j))
+  phave ambient : ∀ s, s ∈ w ↔ assignment(a, n, s) ∧ equalEntries(s, i, j)
   · papply equalTruthSet_iff_in_L[a, n, w, i, j]
     · pexact la
     · pexact finite
@@ -125,11 +125,11 @@ fol_theorem memberEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r i j, memb
     · pexact le
     · pexact code
   phave atI : ∀ᴸ j, memCodeInL(i, j, e) → i ∈ n → j ∈ n → ∃ᴸ w, formulaExtensionInL(a, n, e, w) ∧
-      (∀ᴸ s, s ∈ w ↔ assignmentInL(a, n, s) ∧ memberEntriesInL(s, i, j))
+      ∀ᴸ s, s ∈ w ↔ assignmentInL(a, n, s) ∧ memberEntriesInL(s, i, j)
   · papply operation[i]
     pexact li
-  phave existsSet : ∃ᴸ w, formulaExtensionInL(a, n, e, w) ∧ (∀ᴸ s, s ∈ w ↔ assignmentInL(a, n, s) ∧
-      memberEntriesInL(s, i, j))
+  phave existsSet : ∃ᴸ w, formulaExtensionInL(a, n, e, w) ∧ ∀ᴸ s, s ∈ w ↔ assignmentInL(a, n, s) ∧
+      memberEntriesInL(s, i, j)
   · papply atI[j]
     · pexact lj
     · pexact internalCode
@@ -140,7 +140,7 @@ fol_theorem memberEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r i j, memb
   papply existsSet
   pintro w lw both
   pcases both with ⟨history, internal⟩
-  phave ambient : (∀ s, s ∈ w ↔ assignment(a, n, s) ∧ memberEntries(s, i, j))
+  phave ambient : ∀ s, s ∈ w ↔ assignment(a, n, s) ∧ memberEntries(s, i, j)
   · papply memTruthSet_iff_in_L[a, n, w, i, j]
     · pexact la
     · pexact finite
@@ -170,22 +170,22 @@ fol_theorem impEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r p q u v, imp
     · pexact le
     · pexact code
   phave atP : ∀ᴸ q u, ∀ᴸ v, impCodeInL(p, q, e) → formulaExtensionInL(a, n, p, u) →
-      formulaExtensionInL(a, n, q, v) → ∃ᴸ w, formulaExtensionInL(a, n, e, w) ∧ (∀ᴸ s, s ∈ w ↔
-      assignmentInL(a, n, s) ∧ (s ∈ u → s ∈ v))
+      formulaExtensionInL(a, n, q, v) → ∃ᴸ w, formulaExtensionInL(a, n, e, w) ∧ ∀ᴸ s, s ∈ w ↔
+      assignmentInL(a, n, s) ∧ (s ∈ u → s ∈ v)
   · papply operation[p]
     pexact lp
   phave atQ : ∀ᴸ u, ∀ᴸ v, impCodeInL(p, q, e) → formulaExtensionInL(a, n, p, u) →
-      formulaExtensionInL(a, n, q, v) → ∃ᴸ w, formulaExtensionInL(a, n, e, w) ∧ (∀ᴸ s, s ∈ w ↔
-      assignmentInL(a, n, s) ∧ (s ∈ u → s ∈ v))
+      formulaExtensionInL(a, n, q, v) → ∃ᴸ w, formulaExtensionInL(a, n, e, w) ∧ ∀ᴸ s, s ∈ w ↔
+      assignmentInL(a, n, s) ∧ (s ∈ u → s ∈ v)
   · papply atP[q]
     pexact lq
   phave atU : ∀ᴸ v, impCodeInL(p, q, e) → formulaExtensionInL(a, n, p, u) → formulaExtensionInL(a,
-      n, q, v) → ∃ᴸ w, formulaExtensionInL(a, n, e, w) ∧ (∀ᴸ s, s ∈ w ↔ assignmentInL(a, n, s) ∧ (s
-      ∈ u → s ∈ v))
+      n, q, v) → ∃ᴸ w, formulaExtensionInL(a, n, e, w) ∧ ∀ᴸ s, s ∈ w ↔ assignmentInL(a, n, s) ∧ (s
+      ∈ u → s ∈ v)
   · papply atQ[u]
     pexact lu
-  phave existsSet : ∃ᴸ w, formulaExtensionInL(a, n, e, w) ∧ (∀ᴸ s, s ∈ w ↔ assignmentInL(a, n, s) ∧
-      (s ∈ u → s ∈ v))
+  phave existsSet : ∃ᴸ w, formulaExtensionInL(a, n, e, w) ∧ ∀ᴸ s, s ∈ w ↔ assignmentInL(a, n, s) ∧
+      (s ∈ u → s ∈ v)
   · papply atU[v]
     · pexact lv
     · pexact internalCode
@@ -196,7 +196,7 @@ fol_theorem impEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r p q u v, imp
   papply existsSet
   pintro w lw both
   pcases both with ⟨history, internal⟩
-  phave ambient : (∀ s, s ∈ w ↔ assignment(a, n, s) ∧ (s ∈ u → s ∈ v))
+  phave ambient : ∀ s, s ∈ w ↔ assignment(a, n, s) ∧ (s ∈ u → s ∈ v)
   · papply impTruthSet_iff_in_L[a, n, w, u, v]
     · pexact la
     · pexact finite
@@ -214,8 +214,8 @@ fol_theorem impEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r p q u v, imp
 
 fol_theorem allEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r p m u, allEvaluationInL(a, n, e) →
     L(a) → finiteOrdinal(n) → L(e) → L(p) → L(m) → L(u) → finiteOrdinal(m) → allCode(p, e) →
-    successor(n, m) → formulaExtensionInL(a, m, p, u) → (∀ s, s ∈ r ↔ assignment(a, n, s) ∧ (∀ x t,
-    x ∈ a → prependAssignment(s, x, t) → assignment(a, m, t) → t ∈ u)) → L(r) ∧
+    successor(n, m) → formulaExtensionInL(a, m, p, u) → (∀ s, s ∈ r ↔ assignment(a, n, s) ∧ ∀ x t,
+    x ∈ a → prependAssignment(s, x, t) → assignment(a, m, t) → t ∈ u) → L(r) ∧
     formulaExtensionInL(a, n, e, r) := by
   pintro a n e r p m u operation la finite le lp lm lu fm code next child truth
   phave internalCode : allCodeInL(p, e)
@@ -233,17 +233,17 @@ fol_theorem allEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r p m u, allEv
     · pexact lm
     · pexact next
   phave atP : ∀ᴸ m, ∀ᴸ u, allCodeInL(p, e) → successorInL(n, m) → formulaExtensionInL(a, m, p, u) →
-      ∃ᴸ w, formulaExtensionInL(a, n, e, w) ∧ (∀ᴸ s, s ∈ w ↔ assignmentInL(a, n, s) ∧ (∀ᴸ x t, x ∈ a
-      → prependAssignmentInL(s, x, t) → assignmentInL(a, m, t) → t ∈ u))
+      ∃ᴸ w, formulaExtensionInL(a, n, e, w) ∧ ∀ᴸ s, s ∈ w ↔ assignmentInL(a, n, s) ∧ ∀ᴸ x t, x ∈ a
+      → prependAssignmentInL(s, x, t) → assignmentInL(a, m, t) → t ∈ u
   · papply operation[p]
     pexact lp
   phave atM : ∀ᴸ u, allCodeInL(p, e) → successorInL(n, m) → formulaExtensionInL(a, m, p, u) → ∃ᴸ w,
-      formulaExtensionInL(a, n, e, w) ∧ (∀ᴸ s, s ∈ w ↔ assignmentInL(a, n, s) ∧ (∀ᴸ x t, x ∈ a →
-      prependAssignmentInL(s, x, t) → assignmentInL(a, m, t) → t ∈ u))
+      formulaExtensionInL(a, n, e, w) ∧ ∀ᴸ s, s ∈ w ↔ assignmentInL(a, n, s) ∧ ∀ᴸ x t, x ∈ a →
+      prependAssignmentInL(s, x, t) → assignmentInL(a, m, t) → t ∈ u
   · papply atP[m]
     pexact lm
-  phave existsSet : ∃ᴸ w, formulaExtensionInL(a, n, e, w) ∧ (∀ᴸ s, s ∈ w ↔ assignmentInL(a, n, s) ∧
-      (∀ᴸ x t, x ∈ a → prependAssignmentInL(s, x, t) → assignmentInL(a, m, t) → t ∈ u))
+  phave existsSet : ∃ᴸ w, formulaExtensionInL(a, n, e, w) ∧ ∀ᴸ s, s ∈ w ↔ assignmentInL(a, n, s) ∧
+      ∀ᴸ x t, x ∈ a → prependAssignmentInL(s, x, t) → assignmentInL(a, m, t) → t ∈ u
   · papply atM[u]
     · pexact lu
     · pexact internalCode
@@ -254,8 +254,8 @@ fol_theorem allEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r p m u, allEv
   papply existsSet
   pintro w lw both
   pcases both with ⟨history, internal⟩
-  phave ambient : (∀ s, s ∈ w ↔ assignment(a, n, s) ∧ (∀ x t, x ∈ a → prependAssignment(s, x, t) →
-      assignment(a, m, t) → t ∈ u))
+  phave ambient : ∀ s, s ∈ w ↔ assignment(a, n, s) ∧ ∀ x t, x ∈ a → prependAssignment(s, x, t) →
+      assignment(a, m, t) → t ∈ u
   · papply allTruthSet_iff_in_L[a, n, w, m, u]
     · pexact la
     · pexact finite
@@ -263,8 +263,8 @@ fol_theorem allEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r p m u, allEv
     · pexact fm
     · pexact internal
   phave same : w = r
-  · papply (truthSet_unique (fun s => assignment(a, n, s) ∧ (∀ x t, x ∈ a → prependAssignment(s, x,
-      t) → assignment(a, m, t) → t ∈ u)))[w, r]
+  · papply (truthSet_unique (fun s => assignment(a, n, s) ∧ ∀ x t, x ∈ a → prependAssignment(s, x,
+      t) → assignment(a, m, t) → t ∈ u))[w, r]
     · pexact ambient
     · pexact truth
   papply missing
@@ -474,8 +474,8 @@ fol_theorem extensionRule_of_in_L : ZF ⊢ ∀ a h n e r,
     pconstructor
     · pexact hj
     · phave equivalent :
-        (∀ s, s ∈ r ↔ assignment(a, n, s) ∧ equalEntries(s, i, j)) ↔
-        (∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧ equalEntriesInL(s, i, j))
+        ∀ s, s ∈ r ↔ assignment(a, n, s) ∧ equalEntries(s, i, j) ↔
+        ∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧ equalEntriesInL(s, i, j)
       · papply equalTruthSet_iff_in_L[a, n, r, i, j]
         · pexact la
         · pexact finite
@@ -510,8 +510,8 @@ fol_theorem extensionRule_of_in_L : ZF ⊢ ∀ a h n e r,
     pconstructor
     · pexact hj
     · phave equivalent :
-        (∀ s, s ∈ r ↔ assignment(a, n, s) ∧ memberEntries(s, i, j)) ↔
-        (∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧ memberEntriesInL(s, i, j))
+        ∀ s, s ∈ r ↔ assignment(a, n, s) ∧ memberEntries(s, i, j) ↔
+        ∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧ memberEntriesInL(s, i, j)
       · papply memTruthSet_iff_in_L[a, n, r, i, j]
         · pexact la
         · pexact finite
@@ -569,10 +569,10 @@ fol_theorem extensionRule_of_in_L : ZF ⊢ ∀ a h n e r,
       papply fromL
       pexact last
     · phave equivalent :
-        (∀ s, s ∈ r ↔ assignment(a, n, s) ∧
-          (s ∈ u → s ∈ v)) ↔
-        (∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧
-          (s ∈ u → s ∈ v))
+        ∀ s, s ∈ r ↔ assignment(a, n, s) ∧
+          (s ∈ u → s ∈ v) ↔
+        ∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧
+          (s ∈ u → s ∈ v)
       · papply impTruthSet_iff_in_L[a, n, r, u, v]
         · pexact la
         · pexact finite
@@ -628,12 +628,12 @@ fol_theorem extensionRule_of_in_L : ZF ⊢ ∀ a h n e r,
       papply fromL
       pexact child
     · phave equivalent :
-        (∀ s, s ∈ r ↔ assignment(a, n, s) ∧
+        ∀ s, s ∈ r ↔ assignment(a, n, s) ∧
           (∀ x t, x ∈ a → prependAssignment(s, x, t) →
-          assignment(a, m, t) → t ∈ u)) ↔
-        (∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧
-          (∀ᴸ x t, x ∈ a → prependAssignmentInL(s, x, t) →
-          assignmentInL(a, m, t) → t ∈ u))
+          assignment(a, m, t) → t ∈ u) ↔
+        ∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧
+          ∀ᴸ x t, x ∈ a → prependAssignmentInL(s, x, t) →
+          assignmentInL(a, m, t) → t ∈ u
       · papply allTruthSet_iff_in_L[a, n, r, m, u]
         · pexact la
         · pexact finite
@@ -712,10 +712,10 @@ end FOL.ZF
 namespace FOL.SetTheory
 
 fol_def truthSetSection over SetTheory : formula of 4 := fun a p r b =>
-  ∀ x, x ∈ b ↔ (x ∈ a ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ r)
+  ∀ x, x ∈ b ↔ x ∈ a ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ r
 
 fol_def truthSetSectionInL over SetTheory : formula of 4 := fun a p r b =>
-  ∀ᴸ x, x ∈ b ↔ (x ∈ a ∧ (∃ᴸ s, prependAssignmentInL(p, x, s) ∧ s ∈ r))
+  ∀ᴸ x, x ∈ b ↔ x ∈ a ∧ ∃ᴸ s, prependAssignmentInL(p, x, s) ∧ s ∈ r
 
 end FOL.SetTheory
 
@@ -730,7 +730,7 @@ fol_theorem truthSetSection_iff_in_L : ZF ⊢ ∀ a p r b,
   pintro a p r b la lp lr lb
   phave rowIff : ∀ x, L(x) →
       ((∃ s, prependAssignment(p, x, s) ∧ s ∈ r) ↔
-        (∃ᴸ s, prependAssignmentInL(p, x, s) ∧ s ∈ r))
+        ∃ᴸ s, prependAssignmentInL(p, x, s) ∧ s ∈ r)
   · pintro x lx
     pconstructor
     · pintro found denied
@@ -768,10 +768,10 @@ fol_theorem truthSetSection_iff_in_L : ZF ⊢ ∀ a p r b,
       · pexact member
   phave atX : ∀ x, L(x) →
       (x ∈ a ∧ (∃ s, prependAssignment(p, x, s) ∧ s ∈ r) ↔
-        x ∈ a ∧ (∃ᴸ s, prependAssignmentInL(p, x, s) ∧ s ∈ r))
+        x ∈ a ∧ ∃ᴸ s, prependAssignmentInL(p, x, s) ∧ s ∈ r)
   · pintro x lx
     phave comparison : (∃ s, prependAssignment(p, x, s) ∧ s ∈ r) ↔
-        (∃ᴸ s, prependAssignmentInL(p, x, s) ∧ s ∈ r)
+        ∃ᴸ s, prependAssignmentInL(p, x, s) ∧ s ∈ r
     · papply rowIff[x]
       pexact lx
     pcases comparison with ⟨toL, fromL⟩
@@ -791,7 +791,7 @@ fol_theorem truthSetSection_iff_in_L : ZF ⊢ ∀ a p r b,
   pconstructor
   · pintro external x lx
     phave comparison : x ∈ a ∧ (∃ s, prependAssignment(p, x, s) ∧ s ∈ r) ↔
-        x ∈ a ∧ (∃ᴸ s, prependAssignmentInL(p, x, s) ∧ s ∈ r)
+        x ∈ a ∧ ∃ᴸ s, prependAssignmentInL(p, x, s) ∧ s ∈ r
     · papply atX[x]
       pexact lx
     pcases comparison with ⟨toL, fromL⟩
@@ -811,11 +811,11 @@ fol_theorem truthSetSection_iff_in_L : ZF ⊢ ∀ a p r b,
       · papply transitive_L[b, x]
         · pexact lb
         · pexact member
-      phave truth : x ∈ b ↔ x ∈ a ∧ (∃ᴸ s, prependAssignmentInL(p, x, s) ∧ s ∈ r)
+      phave truth : x ∈ b ↔ x ∈ a ∧ ∃ᴸ s, prependAssignmentInL(p, x, s) ∧ s ∈ r
       · papply internal[x]
         pexact lx
       phave comparison : x ∈ a ∧ (∃ s, prependAssignment(p, x, s) ∧ s ∈ r) ↔
-          x ∈ a ∧ (∃ᴸ s, prependAssignmentInL(p, x, s) ∧ s ∈ r)
+          x ∈ a ∧ ∃ᴸ s, prependAssignmentInL(p, x, s) ∧ s ∈ r
       · papply atX[x]
         pexact lx
       pcases comparison with ⟨_, fromL⟩
@@ -828,11 +828,11 @@ fol_theorem truthSetSection_iff_in_L : ZF ⊢ ∀ a p r b,
       · papply transitive_L[a, x]
         · pexact la
         · pexact member
-      phave truth : x ∈ b ↔ x ∈ a ∧ (∃ᴸ s, prependAssignmentInL(p, x, s) ∧ s ∈ r)
+      phave truth : x ∈ b ↔ x ∈ a ∧ ∃ᴸ s, prependAssignmentInL(p, x, s) ∧ s ∈ r
       · papply internal[x]
         pexact lx
       phave comparison : x ∈ a ∧ (∃ s, prependAssignment(p, x, s) ∧ s ∈ r) ↔
-          x ∈ a ∧ (∃ᴸ s, prependAssignmentInL(p, x, s) ∧ s ∈ r)
+          x ∈ a ∧ ∃ᴸ s, prependAssignmentInL(p, x, s) ∧ s ∈ r
       · papply atX[x]
         pexact lx
       pcases comparison with ⟨toL, _⟩

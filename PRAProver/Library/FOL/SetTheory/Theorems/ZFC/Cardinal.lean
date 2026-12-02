@@ -103,8 +103,8 @@ fol_theorem indexed_union_injectsInto_product (P : formula of 2) : ZFC ⊢ ∀ i
           · pexact distinct
   pcases chosen with ⟨g, hg, values⟩
   phave graph : ∃ h, functionOn(h, b) ∧ ∀ x v, x ∈ b → valueAt(h, x, v) →
-      v ∈ c ∧ (∃ j f y a, j ∈ i ∧ valueAt(g, j, f) ∧
-        P(j, a) ∧ x ∈ a ∧ valueAt(f, x, y) ∧ orderedPair(j, y, v))
+      v ∈ c ∧ ∃ j f y a, j ∈ i ∧ valueAt(g, j, f) ∧
+        P(j, a) ∧ x ∈ a ∧ valueAt(f, x, y) ∧ orderedPair(j, y, v)
   · papply (ZFC.exists_choice_graph (fun x v => ∃ j f y a, j ∈ i ∧ valueAt(g, j, f) ∧
         P(j, a) ∧ x ∈ a ∧ valueAt(f, x, y) ∧ orderedPair(j, y, v)))[b, c]
     pintro x hx
@@ -170,21 +170,21 @@ fol_theorem indexed_union_injectsInto_product (P : formula of 2) : ZFC ⊢ ∀ i
   · pexact hh
   · pconstructor
     · pintro x v hx hxv
-      phave info : v ∈ c ∧ (∃ j f y a, j ∈ i ∧ valueAt(g, j, f) ∧
-          P(j, a) ∧ x ∈ a ∧ valueAt(f, x, y) ∧ orderedPair(j, y, v))
+      phave info : v ∈ c ∧ ∃ j f y a, j ∈ i ∧ valueAt(g, j, f) ∧
+          P(j, a) ∧ x ∈ a ∧ valueAt(f, x, y) ∧ orderedPair(j, y, v)
       · papply read[x, v]
         · pexact hx
         · pexact hxv
       pcases info with ⟨inProduct, _⟩
       pexact inProduct
     · pintro x z v hx hz hxv hzv
-      phave infoX : v ∈ c ∧ (∃ j f y a, j ∈ i ∧ valueAt(g, j, f) ∧
-          P(j, a) ∧ x ∈ a ∧ valueAt(f, x, y) ∧ orderedPair(j, y, v))
+      phave infoX : v ∈ c ∧ ∃ j f y a, j ∈ i ∧ valueAt(g, j, f) ∧
+          P(j, a) ∧ x ∈ a ∧ valueAt(f, x, y) ∧ orderedPair(j, y, v)
       · papply read[x, v]
         · pexact hx
         · pexact hxv
-      phave infoZ : v ∈ c ∧ (∃ j f y a, j ∈ i ∧ valueAt(g, j, f) ∧
-          P(j, a) ∧ z ∈ a ∧ valueAt(f, z, y) ∧ orderedPair(j, y, v))
+      phave infoZ : v ∈ c ∧ ∃ j f y a, j ∈ i ∧ valueAt(g, j, f) ∧
+          P(j, a) ∧ z ∈ a ∧ valueAt(f, z, y) ∧ orderedPair(j, y, v)
       · papply read[z, v]
         · pexact hz
         · pexact hzv
@@ -993,7 +993,7 @@ fol_theorem successor_assignmentSet_injectsInto_product : ZFC ⊢ ∀ a n m b d 
       pexact hs
     pcases assigned with ⟨whole, range⟩
     phave existsRestriction : ∃ t, functionOn(t, n) ∧
-        ∀ j x, valueAt(t, j, x) ↔ (j ∈ n ∧ valueAt(s, j, x))
+        ∀ j x, valueAt(t, j, x) ↔ j ∈ n ∧ valueAt(s, j, x)
     · papply ZF.functionOn_restrict[s, m, n]
       · pexact whole
       · pintro j hj

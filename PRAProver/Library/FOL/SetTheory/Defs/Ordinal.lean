@@ -24,11 +24,11 @@ fol_def ordinal over SetTheory : formula of 1 := fun a =>
   transitive(a) ∧ ∀ x, x ∈ a → transitive(x)
 
 fol_def limitOrdinal over SetTheory : formula of 1 := fun a =>
-  ordinal(a) ∧ (∃ x, x ∈ a) ∧ ¬ (∃ b, successor(b, a))
+  ordinal(a) ∧ (∃ x, x ∈ a) ∧ ¬ ∃ b, successor(b, a)
 
 /-- An ordinal is finite when neither it nor any earlier ordinal is a nonzero limit. -/
 fol_def finiteOrdinal over SetTheory : formula of 1 := fun n =>
-  ordinal(n) ∧ ∀ k, (k ∈ n ∨ k = n) → (empty(k) ∨ ∃ j, successor(j, k))
+  ordinal(n) ∧ ∀ k, k ∈ n ∨ k = n → empty(k) ∨ ∃ j, successor(j, k)
 
 /-- The set of all finite von Neumann ordinals. -/
 fol_def omega over SetTheory : formula of 1 := fun w =>

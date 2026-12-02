@@ -52,14 +52,14 @@ open SetTheory
 
 /-- Replacement collects the graph of the choices specified by the formula `P`. -/
 fol_theorem choice_function_of_unique_selection (P : formula of 2) : ZF ⊢
-    ∀ a, (∀ x, x ∈ a → ∃ y, P(x, y) ∧ y ∈ x ∧ (∀ z, P(x, z) → z = y)) →
+    ∀ a, (∀ x, x ∈ a → ∃ y, P(x, y) ∧ y ∈ x ∧ ∀ z, P(x, z) → z = y) →
       ∃ f, choiceFunction(a, f) := by
   pintro a select
   phave graph :
-      ∃ f, functionOn(f, a) ∧ ∀ x y, valueAt(f, x, y) ↔ (P(x, y) ∧ x ∈ a)
+      ∃ f, functionOn(f, a) ∧ ∀ x y, valueAt(f, x, y) ↔ P(x, y) ∧ x ∈ a
   · papply (functionGraph_exists (fun x y => P(x, y)))[a]
     pintro x hx
-    phave selected : ∃ y, P(x, y) ∧ y ∈ x ∧ (∀ z, P(x, z) → z = y)
+    phave selected : ∃ y, P(x, y) ∧ y ∈ x ∧ ∀ z, P(x, z) → z = y
     · papply select[x]
       pexact hx
     pcases selected with ⟨y, hy, member, unique⟩
@@ -72,7 +72,7 @@ fol_theorem choice_function_of_unique_selection (P : formula of 2) : ZF ⊢
   pconstructor
   · pexact domain
   · pintro x hx
-    phave selected : ∃ y, P(x, y) ∧ y ∈ x ∧ (∀ z, P(x, z) → z = y)
+    phave selected : ∃ y, P(x, y) ∧ y ∈ x ∧ ∀ z, P(x, z) → z = y
     · papply select[x]
       pexact hx
     pcases selected with ⟨y, hy, member, unique⟩
@@ -107,7 +107,7 @@ fol_theorem selectorGraph_exists_unique (P : formula of 2) : ZF ⊢ ∀ a,
       ∀ g, (selectorGraph P)(a, g) → g = f := by
   pintro a choose
   pcases ZF.powerSet[a] with ⟨power, subsets⟩
-  phave domainSet : ∃ d, ∀ b, b ∈ d ↔ (b ∈ power ∧ ∃ x, x ∈ b)
+  phave domainSet : ∃ d, ∀ b, b ∈ d ↔ b ∈ power ∧ ∃ x, x ∈ b
   · papply (ZF.separate (fun u b => ∃ x, x ∈ b))[power]
   pcases domainSet with ⟨d, domain⟩
   phave mem : ∀ b, b ∈ d ↔ nonempty(b) ∧ subset(b, a)
@@ -132,7 +132,7 @@ fol_theorem selectorGraph_exists_unique (P : formula of 2) : ZF ⊢ ∀ a,
         pexact inc
       · pexact nonempty
   phave collected : ∃ f, functionOn(f, d) ∧
-      ∀ b x, valueAt(f, b, x) ↔ (P(b, x) ∧ b ∈ d)
+      ∀ b x, valueAt(f, b, x) ↔ P(b, x) ∧ b ∈ d
   · papply (functionGraph_exists (fun b x => P(b, x)))[d]
     pintro b hb
     phave chosen : ∃ x, P(b, x) ∧ x ∈ b ∧ ∀ y, P(b, y) → y = x
@@ -222,7 +222,7 @@ fol_def tupleAgreeBelow over SetTheory : formula of 3 := fun p q n =>
   ∀ j x, j ∈ n → (valueAt(p, j, x) ↔ valueAt(q, j, x))
 
 fol_def tupleCoordinates over SetTheory : formula of 5 := fun a s p i b =>
-  ∀ x, x ∈ b ↔ (x ∈ a ∧ ∃ q, q ∈ s ∧ tupleAgreeBelow(q, p, i) ∧ valueAt(q, i, x))
+  ∀ x, x ∈ b ↔ x ∈ a ∧ ∃ q, q ∈ s ∧ tupleAgreeBelow(q, p, i) ∧ valueAt(q, i, x)
 
 fol_def chosenPrefix over SetTheory : formula of 5 := fun a f s p n =>
   ∀ i b x, i ∈ n → tupleCoordinates(a, s, p, i, b) → valueAt(p, i, x) → valueAt(f, b, x)
@@ -566,7 +566,7 @@ namespace SetTheory
 
 fol_def definedSection over SetTheory : formula of 5 := fun a m p e x =>
   ∃ n r, successor(m, n) ∧ formulaExtension(a, n, e, r) ∧
-    ∀ z, z ∈ x ↔ (z ∈ a ∧ ∃ t, prependAssignment(p, z, t) ∧ t ∈ r)
+    ∀ z, z ∈ x ↔ z ∈ a ∧ ∃ t, prependAssignment(p, z, t) ∧ t ∈ r
 
 fol_def definesMember over SetTheory : formula of 5 := fun a b m e p =>
   assignment(a, m, p) ∧ ∃ x, x ∈ b ∧ definedSection(a, m, p, e, x)
@@ -600,7 +600,7 @@ fol_theorem definingTuples_exists : ZF ⊢ ∀ a b m e, ∃ s, definingTuples(a,
   pintro a b m e
   pcases assignmentSet_exists[a, m] with ⟨rows, allRows⟩
   phave separated : ∃ s, ∀ p, p ∈ s ↔
-      (p ∈ rows ∧ ∃ x, x ∈ b ∧ definedSection(a, m, p, e, x))
+      p ∈ rows ∧ ∃ x, x ∈ b ∧ definedSection(a, m, p, e, x)
   · papply (ZF.separate (fun d p => ∃ x, x ∈ b ∧ definedSection(a, m, p, e, x)))[rows]
   pcases separated with ⟨s, hs⟩
   pexists s
@@ -1015,7 +1015,7 @@ fol_theorem exists_unique_limit_choice : ZF ⊢ ∀ i a h b,
       subsetChoiceFunction(c, f)) →
     nonempty(b) ∧ subset(b, a) →
     ∃ x, limitChoice(i, h, b, x) ∧ x ∈ b ∧
-      (∀ y, limitChoice(i, h, b, y) → y = x) := by
+      ∀ y, limitChoice(i, h, b, y) → y = x := by
   pintro i a h b lim ha graph selectors hb
   phave first : ∃ j, firstLevelMeeting(i, b, j)
   · papply first_level_meeting_exists[i, a, b]

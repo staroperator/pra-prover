@@ -31,7 +31,7 @@ namespace SetTheory
 fol_def describesSubset over SetTheory : formula of 3 := fun a c b =>
   ∃ e p m n r, orderedPair(e, p, c) ∧ finiteOrdinal(e) ∧ finiteOrdinal(m) ∧
     assignment(a, m, p) ∧ successor(m, n) ∧ formulaExtension(a, n, e, r) ∧
-    ∀ x, x ∈ b ↔ (x ∈ a ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ r)
+    ∀ x, x ∈ b ↔ x ∈ a ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ r
 
 end SetTheory
 

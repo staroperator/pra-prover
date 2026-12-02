@@ -198,16 +198,16 @@ namespace FOL.SetTheory
 
 /-- Unordered pairing with the membership test restricted to constructible sets. -/
 fol_def unorderedPairInL over SetTheory : formula of 3 := fun x y p =>
-  ∀ z, L(z) → (z ∈ p ↔ (z = x ∨ z = y))
+  ∀ z, L(z) → (z ∈ p ↔ z = x ∨ z = y)
 
 /-- Kuratowski pairing with both witnesses and all membership tests restricted to L. -/
 fol_def orderedPairInL over SetTheory : formula of 3 := fun x y p =>
-  ¬ (∀ s, L(s) → ¬ (¬ (∀ t, L(t) → ¬
-    (unorderedPairInL(x, x, s) ∧ unorderedPairInL(x, y, t) ∧ unorderedPairInL(s, t, p)))))
+  ¬ ∀ s, L(s) → ¬ ¬ ∀ t, L(t) → ¬
+    (unorderedPairInL(x, x, s) ∧ unorderedPairInL(x, y, t) ∧ unorderedPairInL(s, t, p))
 
 /-- Graph lookup using the ordered pair formula inside L. -/
 fol_def valueAtInL over SetTheory : formula of 3 := fun f x y =>
-  ¬ (∀ p, L(p) → ¬ (p ∈ f ∧ orderedPairInL(x, y, p)))
+  ¬ ∀ p, L(p) → ¬ (p ∈ f ∧ orderedPairInL(x, y, p))
 
 open Formula
 
@@ -303,7 +303,7 @@ fol_theorem unorderedPair_iff_in_L : ZF ⊢ ∀ x y p, L(x) → L(y) → L(p) �
       · papply transitive_L[p, z]
         · pexact hp
         · pexact hz
-      phave test : z ∈ p ↔ (z = x ∨ z = y)
+      phave test : z ∈ p ↔ z = x ∨ z = y
       · papply pair[z]
         pexact hLz
       papply test
@@ -315,7 +315,7 @@ fol_theorem unorderedPair_iff_in_L : ZF ⊢ ∀ x y p, L(x) → L(y) → L(p) �
           pexact hx
         · prw [zy]
           pexact hy
-      phave test : z ∈ p ↔ (z = x ∨ z = y)
+      phave test : z ∈ p ↔ z = x ∨ z = y
       · papply pair[z]
         pexact hLz
       papply test
@@ -493,10 +493,10 @@ namespace FOL.SetTheory
 
 /-- The graph and uniqueness tests in `functionOn` with quantifiers restricted to L. -/
 fol_def functionOnInL over SetTheory : formula of 2 := fun f d =>
-  (∀ p, L(p) → p ∈ f → ¬ (∀ x, L(x) → ¬ (¬ (∀ y, L(y) → ¬
-    (x ∈ d ∧ orderedPairInL(x, y, p)))))) ∧
-  ∀ x, L(x) → x ∈ d → ¬ (∀ y, L(y) → ¬ (valueAtInL(f, x, y) ∧
-    ∀ z, L(z) → valueAtInL(f, x, z) → z = y))
+  (∀ p, L(p) → p ∈ f → ¬ ∀ x, L(x) → ¬ ¬ ∀ y, L(y) → ¬
+    (x ∈ d ∧ orderedPairInL(x, y, p))) ∧
+  ∀ x, L(x) → x ∈ d → ¬ ∀ y, L(y) → ¬ (valueAtInL(f, x, y) ∧
+    ∀ z, L(z) → valueAtInL(f, x, z) → z = y)
 
 /-- The assignment predicate with each quantifier restricted to L. -/
 fol_def assignmentInL over SetTheory : formula of 3 := fun a n s =>
@@ -641,8 +641,8 @@ fol_theorem functionOn_iff_in_L_forall : ZF ⊢ ∀ f d, L(f) → L(d) →
       · papply transitive_L[f, p]
         · pexact hf
         · pexact member
-      phave hasEdge : ¬ (∀ x, L(x) → ¬ (¬ (∀ y, L(y) → ¬
-          (x ∈ d ∧ orderedPairInL(x, y, p)))))
+      phave hasEdge : ¬ ∀ x, L(x) → ¬ ¬ ∀ y, L(y) → ¬
+          (x ∈ d ∧ orderedPairInL(x, y, p))
       · papply edges[p]
         · pexact hp
         · pexact member
@@ -666,8 +666,8 @@ fol_theorem functionOn_iff_in_L_forall : ZF ⊢ ∀ f d, L(f) → L(d) →
       · papply transitive_L[d, x]
         · pexact hd
         · pexact domain
-      phave hasValue : ¬ (∀ y, L(y) → ¬ (valueAtInL(f, x, y) ∧
-          ∀ z, L(z) → valueAtInL(f, x, z) → z = y))
+      phave hasValue : ¬ ∀ y, L(y) → ¬ (valueAtInL(f, x, y) ∧
+          ∀ z, L(z) → valueAtInL(f, x, z) → z = y)
       · papply values[x]
         · pexact hx
         · pexact domain
@@ -776,11 +776,11 @@ fol_def emptyInL over SetTheory : formula of 1 := fun a =>
   ∀ z, L(z) → z ∉ a
 
 fol_def successorInL over SetTheory : formula of 2 := fun a b =>
-  ∀ z, L(z) → (z ∈ b ↔ (z ∈ a ∨ z = a))
+  ∀ z, L(z) → (z ∈ b ↔ z ∈ a ∨ z = a)
 
 fol_def prependedValueInL over SetTheory : formula of 4 := fun p x i y =>
-  (emptyInL(i) ∧ y = x) ∨
-    ¬ (∀ j, L(j) → ¬ (successorInL(j, i) ∧ valueAtInL(p, j, y)))
+  emptyInL(i) ∧ y = x ∨
+    ¬ ∀ j, L(j) → ¬ (successorInL(j, i) ∧ valueAtInL(p, j, y))
 
 fol_def prependAssignmentInL over SetTheory : formula of 3 := fun p x s =>
   ∀ i, L(i) → ∀ y, L(y) → (valueAtInL(s, i, y) ↔ prependedValueInL(p, x, i, y))
@@ -928,7 +928,7 @@ fol_theorem successor_constructible : ZF ⊢ ∀ a b, L(a) → successor(a, b) �
   pintro a b ha succ
   pcases ha with ⟨i, c, level, hc⟩
   phave properties : transitive(c) ∧
-      (∀ j d, j ∈ i → constructibleLevel(j, d) → ∀ z, z ∈ d → z ∈ c)
+      ∀ j d, j ∈ i → constructibleLevel(j, d) → ∀ z, z ∈ d → z ∈ c
   · papply level_transitive_and_contains_earlier[i, c]
     pexact level
   pcases properties with ⟨trans, _⟩
@@ -1126,12 +1126,12 @@ end FOL.ZF
 namespace FOL.SetTheory
 
 fol_def limitOrdinalInL over SetTheory : formula of 1 := fun i =>
-  ordinalInL(i) ∧ (¬ (∀ x, L(x) → ¬ (x ∈ i))) ∧
-    ¬ (¬ (∀ j, L(j) → ¬ successorInL(j, i)))
+  ordinalInL(i) ∧ ¬ (∀ x, L(x) → ¬ x ∈ i) ∧
+    ¬ ¬ ∀ j, L(j) → ¬ successorInL(j, i)
 
 fol_def iUnionInL over SetTheory : formula of 3 := fun h i b =>
-  ∀ x, L(x) → (x ∈ b ↔ ¬ (∀ j, L(j) → ¬ (¬ (∀ a, L(a) → ¬
-    (j ∈ i ∧ valueAtInL(h, j, a) ∧ x ∈ a)))))
+  ∀ x, L(x) → (x ∈ b ↔ ¬ ∀ j, L(j) → ¬ ¬ ∀ a, L(a) → ¬
+    (j ∈ i ∧ valueAtInL(h, j, a) ∧ x ∈ a))
 
 open Formula OrdinalRelativization
 
@@ -1250,14 +1250,14 @@ fol_theorem iUnion_of_in_L : ZF ⊢ ∀ h i b, L(h) → L(i) → L(b) →
     · papply transitive_L[b, x]
       · pexact lb
       · pexact member
-    phave atX : x ∈ b ↔ ¬ (∀ j, L(j) → ¬ (¬ (∀ a, L(a) → ¬
-        (j ∈ i ∧ valueAtInL(h, j, a) ∧ x ∈ a))))
+    phave atX : x ∈ b ↔ ¬ ∀ j, L(j) → ¬ ¬ ∀ a, L(a) → ¬
+        (j ∈ i ∧ valueAtInL(h, j, a) ∧ x ∈ a)
     · papply union[x]
       pexact lx
     pcontradiction
     pintro none
-    phave located : ¬ (∀ j, L(j) → ¬ (¬ (∀ a, L(a) → ¬
-        (j ∈ i ∧ valueAtInL(h, j, a) ∧ x ∈ a))))
+    phave located : ¬ ∀ j, L(j) → ¬ ¬ ∀ a, L(a) → ¬
+        (j ∈ i ∧ valueAtInL(h, j, a) ∧ x ∈ a)
     · papply atX
       pexact member
     papply located
@@ -1291,8 +1291,8 @@ fol_theorem iUnion_of_in_L : ZF ⊢ ∀ h i b, L(h) → L(i) → L(b) →
     · papply transitive_L[a, x]
       · pexact la
       · pexact contains
-    phave atX : x ∈ b ↔ ¬ (∀ j, L(j) → ¬ (¬ (∀ a, L(a) → ¬
-        (j ∈ i ∧ valueAtInL(h, j, a) ∧ x ∈ a))))
+    phave atX : x ∈ b ↔ ¬ ∀ j, L(j) → ¬ ¬ ∀ a, L(a) → ¬
+        (j ∈ i ∧ valueAtInL(h, j, a) ∧ x ∈ a)
     · papply union[x]
       pexact lx
     papply atX

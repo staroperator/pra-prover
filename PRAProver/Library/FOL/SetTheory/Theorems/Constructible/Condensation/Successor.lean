@@ -561,8 +561,8 @@ fol_theorem formulaExtension_of_membershipIsomorphism : ZF ⊢
       pexact iso
     pcases childEval with ⟨v, hv, compare⟩
     phave eval : ∃ z, formulaExtension(b, n, e, z) ∧
-        ∀ t, t ∈ z ↔ assignment(b, n, t) ∧ (∀ y w, y ∈ b → prependAssignment(t, y, w) →
-          assignment(b, m, w) → w ∈ v)
+        ∀ t, t ∈ z ↔ assignment(b, n, t) ∧ ∀ y w, y ∈ b → prependAssignment(t, y, w) →
+          assignment(b, m, w) → w ∈ v
     · papply allOp[p, m, v]
       · pexact code
       · pexact next
@@ -575,8 +575,8 @@ fol_theorem formulaExtension_of_membershipIsomorphism : ZF ⊢
     · pintro s t sa tb matchRow
       pconstructor
       · pintro sr
-        phave test : assignment(a, n, s) ∧ (∀ x w, x ∈ a → prependAssignment(s, x, w) →
-            assignment(a, m, w) → w ∈ u)
+        phave test : assignment(a, n, s) ∧ ∀ x w, x ∈ a → prependAssignment(s, x, w) →
+            assignment(a, m, w) → w ∈ u
         · papply truth[s]
           pexact sr
         pcases test with ⟨_, allRows⟩
@@ -610,8 +610,8 @@ fol_theorem formulaExtension_of_membershipIsomorphism : ZF ⊢
           · pexact sc
           · pexact la
       · pintro tz
-        phave test : assignment(b, n, t) ∧ (∀ y w, y ∈ b → prependAssignment(t, y, w) →
-            assignment(b, m, w) → w ∈ v)
+        phave test : assignment(b, n, t) ∧ ∀ y w, y ∈ b → prependAssignment(t, y, w) →
+            assignment(b, m, w) → w ∈ v
         · papply other[t]
           pexact tz
         pcases test with ⟨_, allRows⟩
@@ -655,8 +655,8 @@ fol_theorem section_iff_of_membershipIsomorphism : ZF ⊢
     finiteOrdinal(m) → successor(m, n) →
     assignment(a, m, p) → assignment(b, m, q) → matchingAssignments(f, p, q) →
     formulaExtension(a, n, e, r) → formulaExtension(b, n, e, v) →
-    (∀ x, x ∈ d ↔ x ∈ a ∧ (∃ s, prependAssignment(p, x, s) ∧ s ∈ r)) →
-    (∀ y, y ∈ c ↔ y ∈ b ∧ (∃ t, prependAssignment(q, y, t) ∧ t ∈ v)) →
+    (∀ x, x ∈ d ↔ x ∈ a ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ r) →
+    (∀ y, y ∈ c ↔ y ∈ b ∧ ∃ t, prependAssignment(q, y, t) ∧ t ∈ v) →
     ∀ x y, valueAt(f, x, y) → (x ∈ d ↔ y ∈ c) := by
   pintro f a b m n p q e r v d c iso fm next pa qb matchRow hr hv dmem cmem
   phave existsEval : ∃ w, formulaExtension(b, n, e, w) ∧
@@ -687,7 +687,7 @@ fol_theorem section_iff_of_membershipIsomorphism : ZF ⊢
     pexact fxy
   pconstructor
   · pintro xd
-    phave row : x ∈ a ∧ (∃ s, prependAssignment(p, x, s) ∧ s ∈ r)
+    phave row : x ∈ a ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ r
     · papply dmem[x]
       pexact xd
     pcases row with ⟨_, s, ps, sr⟩
@@ -722,7 +722,7 @@ fol_theorem section_iff_of_membershipIsomorphism : ZF ⊢
       · papply equiv
         pexact sr
   · pintro yc
-    phave row : y ∈ b ∧ (∃ t, prependAssignment(q, y, t) ∧ t ∈ v)
+    phave row : y ∈ b ∧ ∃ t, prependAssignment(q, y, t) ∧ t ∈ v
     · papply cmem[y]
       pexact yc
     pcases row with ⟨_, t, qt, tv⟩
@@ -778,10 +778,10 @@ fol_def condensationSuccessorClosed over SetTheory : formula of 1 := fun h =>
   (∀ a y, a ∈ h → y ∈ h → definableSubset(a, y) →
     ∃ m p n e r, finiteOrdinal(m) ∧ assignment(a, m, p) ∧ assignment(h, m, p) ∧
       successor(m, n) ∧ finiteOrdinal(e) ∧ formulaExtension(a, n, e, r) ∧
-      (∀ x, x ∈ y ↔ x ∈ a ∧ (∃ s, prependAssignment(p, x, s) ∧ s ∈ r))) ∧
+      ∀ x, x ∈ y ↔ x ∈ a ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ r) ∧
   ∀ a m p n e r, a ∈ h → finiteOrdinal(m) → assignment(a, m, p) → assignment(h, m, p) →
     successor(m, n) → finiteOrdinal(e) → formulaExtension(a, n, e, r) →
-    ∃ y, y ∈ h ∧ (∀ x, x ∈ y ↔ x ∈ a ∧ (∃ s, prependAssignment(p, x, s) ∧ s ∈ r))
+    ∃ y, y ∈ h ∧ ∀ x, x ∈ y ↔ x ∈ a ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ r
 
 end SetTheory
 
@@ -794,7 +794,7 @@ fol_theorem membershipIsomorphism_on_trace : ZF ⊢ ∀ h f a a' b,
     (∀ x y, x ∈ h → y ∈ h → (∀ z, z ∈ h → (z ∈ x ↔ z ∈ y)) → x = y) →
     a ∈ h → valueAt(f, a, a') → (∀ x, x ∈ b ↔ x ∈ h ∧ x ∈ a) →
     ∃ g, membershipIsomorphism(g, b, a') ∧
-      ∀ x y, valueAt(g, x, y) ↔ (x ∈ b ∧ valueAt(f, x, y)) := by
+      ∀ x y, valueAt(g, x, y) ↔ x ∈ b ∧ valueAt(f, x, y) := by
   pintro h f a a' b hf ext ah fa bmem
   phave injectivity : ∀ x, x ∈ h → ∀ y u, y ∈ h → valueAt(f, x, u) → valueAt(f, y, u) → x = y
   · papply collapseRecursion_injective[h, f]
@@ -818,7 +818,7 @@ fol_theorem membershipIsomorphism_on_trace : ZF ⊢ ∀ h f a a' b,
     pcases both with ⟨xh, _⟩
     pexact xh
   phave restriction : ∃ g, functionOn(g, b) ∧ ∀ x y,
-      valueAt(g, x, y) ↔ (x ∈ b ∧ valueAt(f, x, y))
+      valueAt(g, x, y) ↔ x ∈ b ∧ valueAt(f, x, y)
   · papply functionOn_restrict[f, h, b]
     · pexact graph
     · pexact bh
@@ -948,8 +948,8 @@ fol_theorem collapseRecursion_section_eq : ZF ⊢
     finiteOrdinal(m) → successor(m, n) →
     assignment(b, m, p) → assignment(a', m, q) → matchingAssignments(g, p, q) →
     formulaExtension(a, n, e, r) → formulaExtension(a', n, e, v) →
-    (∀ x, x ∈ y ↔ x ∈ a ∧ (∃ s, prependAssignment(p, x, s) ∧ s ∈ r)) →
-    (∀ z, z ∈ c ↔ z ∈ a' ∧ (∃ t, prependAssignment(q, z, t) ∧ t ∈ v)) →
+    (∀ x, x ∈ y ↔ x ∈ a ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ r) →
+    (∀ z, z ∈ c ↔ z ∈ a' ∧ ∃ t, prependAssignment(q, z, t) ∧ t ∈ v) →
     y' = c := by
   pintro h f a b a' g y y' c m n p q e r v hf yh fy bmem closed iso
   pintro values fm next pb qa matchesRow hr hv ymem cmem
@@ -1001,7 +1001,7 @@ fol_theorem collapseRecursion_section_eq : ZF ⊢
     · papply yImage[z]
       pexact zy
     pcases preimage with ⟨x, xh, xy, fx⟩
-    phave data : x ∈ a ∧ (∃ s, prependAssignment(p, x, s) ∧ s ∈ r)
+    phave data : x ∈ a ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ r
     · papply ymem[x]
       pexact xy
     pcases data with ⟨xa, _⟩
@@ -1022,7 +1022,7 @@ fol_theorem collapseRecursion_section_eq : ZF ⊢
     · pexact xb
     · pexact xy
   · pintro zc
-    phave data : z ∈ a' ∧ (∃ t, prependAssignment(q, z, t) ∧ t ∈ v)
+    phave data : z ∈ a' ∧ ∃ t, prependAssignment(q, z, t) ∧ t ∈ v
     · papply cmem[z]
       pexact zc
     pcases data with ⟨za, _⟩
@@ -1101,7 +1101,7 @@ fol_theorem collapseRecursion_definablePowerset : ZF ⊢ ∀ h f a d a' d',
     phave form : ∃ m p n e r, finiteOrdinal(m) ∧ assignment(a, m, p) ∧
         assignment(h, m, p) ∧ successor(m, n) ∧ finiteOrdinal(e) ∧
         formulaExtension(a, n, e, r) ∧
-        ∀ x, x ∈ y ↔ x ∈ a ∧ (∃ s, prependAssignment(p, x, s) ∧ s ∈ r)
+        ∀ x, x ∈ y ↔ x ∈ a ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ r
     · papply chooseDefinition[a, y]
       · pexact ah
       · pexact yh
@@ -1184,7 +1184,7 @@ fol_theorem collapseRecursion_definablePowerset : ZF ⊢ ∀ h f a d a' d',
       papply every[a]
     pcases eval with ⟨r, hr⟩
     phave chosen : ∃ y, y ∈ h ∧
-        ∀ x, x ∈ y ↔ x ∈ a ∧ (∃ s, prependAssignment(p, x, s) ∧ s ∈ r)
+        ∀ x, x ∈ y ↔ x ∈ a ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ r
     · papply chooseSection[a, m, p, n, e, r]
       · pexact ah
       · pexact fm

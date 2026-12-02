@@ -615,7 +615,7 @@ fol_theorem finiteOrdinal_of_natAdd_left : ZF ⊢
 /-- Adding a finite ordinal preserves or increases the starting value. If the number
 of successor steps has a member, at least one step occurred. -/
 fol_theorem natAdd_left_mem_or_eq : ZF ⊢ ∀ a b r, natAdd(a, b, r) →
-    (a ∈ r ∨ a = r) ∧ (∀ k, k ∈ b → a ∈ r) := by
+    (a ∈ r ∨ a = r) ∧ ∀ k, k ∈ b → a ∈ r := by
   pintro a b r add
   phave fa : finiteOrdinal(a)
   · papply finiteOrdinal_of_natAdd_left[a, b, r]
@@ -624,9 +624,9 @@ fol_theorem natAdd_left_mem_or_eq : ZF ⊢ ∀ a b r, natAdd(a, b, r) →
   · pcases add with ⟨fb, _⟩
     pexact fb
   phave monotone : ∀ j, finiteOrdinal(j) → ∃ u, finiteOrdinal(u) ∧ natAdd(a, j, u) ∧
-      (a ∈ u ∨ a = u) ∧ (∀ k, k ∈ j → a ∈ u)
+      (a ∈ u ∨ a = u) ∧ ∀ k, k ∈ j → a ∈ u
   · papply (finiteOrdinal_induction (fun j => ∃ u, finiteOrdinal(u) ∧ natAdd(a, j, u) ∧
-      (a ∈ u ∨ a = u) ∧ (∀ k, k ∈ j → a ∈ u)))
+      (a ∈ u ∨ a = u) ∧ ∀ k, k ∈ j → a ∈ u))
     · pintro j empty
       pexists a
       pconstructor
@@ -667,7 +667,7 @@ fol_theorem natAdd_left_mem_or_eq : ZF ⊢ ∀ a b r, natAdd(a, b, r) →
       · pintro k hk
         pexact av
   phave existsU : ∃ u, finiteOrdinal(u) ∧ natAdd(a, b, u) ∧
-      (a ∈ u ∨ a = u) ∧ (∀ k, k ∈ b → a ∈ u)
+      (a ∈ u ∨ a = u) ∧ ∀ k, k ∈ b → a ∈ u
   · papply monotone[b]
     pexact fb
   pcases existsU with ⟨u, _, addU, before, strict⟩
@@ -681,7 +681,7 @@ fol_theorem natAdd_left_mem_or_eq : ZF ⊢ ∀ a b r, natAdd(a, b, r) →
   · pexact strict
 
 fol_theorem mem_or_eq_trans_of_ordinal : ZF ⊢ ∀ a b c, ordinal(c) →
-    (a ∈ b ∨ a = b) → (b ∈ c ∨ b = c) → (a ∈ c ∨ a = c) := by
+    a ∈ b ∨ a = b → b ∈ c ∨ b = c → a ∈ c ∨ a = c := by
   pintro a b c ord ab bc
   pcases bc with bMem | eqBC
   · pleft
@@ -696,7 +696,7 @@ fol_theorem mem_or_eq_trans_of_ordinal : ZF ⊢ ∀ a b c, ordinal(c) →
     pexact ab
 
 fol_theorem successor_mem_or_eq_of_mem : ZF ⊢ ∀ a b c, ordinal(b) →
-    successor(a, c) → a ∈ b → (c ∈ b ∨ c = b) := by
+    successor(a, c) → a ∈ b → c ∈ b ∨ c = b := by
   pintro a b c ob next member
   phave oc : ordinal(c)
   · papply ordinal_successor[a, c]
@@ -726,7 +726,7 @@ fol_theorem successor_mem_or_eq_of_mem : ZF ⊢ ∀ a b c, ordinal(b) →
     pexact mem
 
 fol_theorem successor_mem_or_eq_of_mem_or_eq : ZF ⊢ ∀ a b c d, ordinal(b) →
-    successor(a, c) → successor(b, d) → (a ∈ b ∨ a = b) → (c ∈ d ∨ c = d) := by
+    successor(a, c) → successor(b, d) → a ∈ b ∨ a = b → c ∈ d ∨ c = d := by
   pintro a b c d ob nextC nextD before
   pcases before with member | same
   · phave earlier : c ∈ b ∨ c = b
@@ -747,7 +747,7 @@ fol_theorem successor_mem_or_eq_of_mem_or_eq : ZF ⊢ ∀ a b c d, ordinal(b) �
     · pexact nextD
 
 fol_theorem natAdd_right_mem_or_eq : ZF ⊢ ∀ a b r, natAdd(a, b, r) →
-    (b ∈ r ∨ b = r) := by
+    b ∈ r ∨ b = r := by
   pintro a b r add
   phave fa : finiteOrdinal(a)
   · papply finiteOrdinal_of_natAdd_left[a, b, r]
@@ -819,7 +819,7 @@ fol_theorem natAdd_right_mem_or_eq : ZF ⊢ ∀ a b r, natAdd(a, b, r) →
 
 /-- Multiplication by a nonzero finite ordinal is at least its right argument. -/
 fol_theorem natMul_right_mem_or_eq : ZF ⊢ ∀ a b r l, natMul(a, b, r) → l ∈ a →
-    (b ∈ r ∨ b = r) := by
+    b ∈ r ∨ b = r := by
   pintro a b r l mul positive
   pcases mul with ⟨fa, z, zero, fb, e, d, h, trace, rule⟩
   phave fz : finiteOrdinal(z)
@@ -849,7 +849,7 @@ fol_theorem natMul_right_mem_or_eq : ZF ⊢ ∀ a b r l, natMul(a, b, r) → l �
         · pexact fa
       pcases existsV with ⟨v, fv, add⟩
       phave uv : u ∈ v
-      · phave step : (u ∈ v ∨ u = v) ∧ (∀ k, k ∈ a → u ∈ v)
+      · phave step : (u ∈ v ∨ u = v) ∧ ∀ k, k ∈ a → u ∈ v
         · papply natAdd_left_mem_or_eq[u, a, v]
           pexact add
         pcases step with ⟨_, strict⟩
@@ -914,7 +914,7 @@ fol_theorem natMul_right_mem_or_eq : ZF ⊢ ∀ a b r l, natMul(a, b, r) → l �
   pexact before
 
 fol_theorem natTriangular_mem_or_eq : ZF ⊢
-    ∀ n t, natTriangular(n, t) → (n ∈ t ∨ n = t) := by
+    ∀ n t, natTriangular(n, t) → n ∈ t ∨ n = t := by
   pintro n t triangular
   phave fn : finiteOrdinal(n)
   · pcases triangular with ⟨z, _, finite, _⟩
@@ -1006,7 +1006,7 @@ fol_theorem natPair_arguments_mem_or_eq : ZF ⊢ ∀ i j p, natPair(i, j, p) →
         pexact addN
       · papply natTriangular_mem_or_eq[n, t]
         pexact triangle
-    · phave bounded : (t ∈ p ∨ t = p) ∧ (∀ k, k ∈ i → t ∈ p)
+    · phave bounded : (t ∈ p ∨ t = p) ∧ ∀ k, k ∈ i → t ∈ p
       · papply natAdd_left_mem_or_eq[t, i, p]
         pexact addP
       pcases bounded with ⟨tp, _⟩

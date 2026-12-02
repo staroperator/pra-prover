@@ -102,26 +102,26 @@ definable subsets to constructible sets.
 -/
 
 fol_def extensionRuleInL over SetTheory : formula of 5 := fun a h n e r =>
-  (natZeroInL(e) ∧ emptyInL(r)) ∨
+  natZeroInL(e) ∧ emptyInL(r) ∨
   (∃ᴸ i j, equalCodeInL(i, j, e) ∧ i ∈ n ∧ j ∈ n ∧
-    (∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧ equalEntriesInL(s, i, j))) ∨
+    ∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧ equalEntriesInL(s, i, j)) ∨
   (∃ᴸ i j, memCodeInL(i, j, e) ∧ i ∈ n ∧ j ∈ n ∧
-    (∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧ memberEntriesInL(s, i, j))) ∨
+    ∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧ memberEntriesInL(s, i, j)) ∨
   (∃ᴸ p q u v, impCodeInL(p, q, e) ∧ extensionEntryInL(h, n, p, u) ∧
     extensionEntryInL(h, n, q, v) ∧
-    (∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧ (s ∈ u → s ∈ v))) ∨
-  (∃ᴸ p m u, allCodeInL(p, e) ∧ successorInL(n, m) ∧ extensionEntryInL(h, m, p, u) ∧
-    (∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧
-      (∀ᴸ x t, x ∈ a → prependAssignmentInL(s, x, t) → assignmentInL(a, m, t) → t ∈ u)))
+    ∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧ (s ∈ u → s ∈ v)) ∨
+  ∃ᴸ p m u, allCodeInL(p, e) ∧ successorInL(n, m) ∧ extensionEntryInL(h, m, p, u) ∧
+    ∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧
+      ∀ᴸ x t, x ∈ a → prependAssignmentInL(s, x, t) → assignmentInL(a, m, t) → t ∈ u
 
 fol_def formulaExtensionInL over SetTheory : formula of 4 := fun a n e r =>
-  ∃ᴸ h, extensionEntryInL(h, n, e, r) ∧ (∀ᴸ m p u, extensionEntryInL(h, m, p, u) →
-    finiteOrdinalInL(m) ∧ extensionRuleInL(a, h, m, p, u))
+  ∃ᴸ h, extensionEntryInL(h, n, e, r) ∧ ∀ᴸ m p u, extensionEntryInL(h, m, p, u) →
+    finiteOrdinalInL(m) ∧ extensionRuleInL(a, h, m, p, u)
 
 fol_def definableSubsetInL over SetTheory : formula of 2 := fun a b =>
   ∃ᴸ m p n e r, finiteOrdinalInL(m) ∧ assignmentInL(a, m, p) ∧ successorInL(m, n) ∧
-    finiteOrdinalInL(e) ∧ formulaExtensionInL(a, n, e, r) ∧ (∀ᴸ x, x ∈ b ↔ x ∈ a ∧ (∃ᴸ s,
-    prependAssignmentInL(p, x, s) ∧ s ∈ r))
+    finiteOrdinalInL(e) ∧ formulaExtensionInL(a, n, e, r) ∧ ∀ᴸ x, x ∈ b ↔ x ∈ a ∧ ∃ᴸ s,
+    prependAssignmentInL(p, x, s) ∧ s ∈ r
 
 fol_def definablePowersetInL over SetTheory : formula of 2 := fun a d =>
   ∀ᴸ b, b ∈ d ↔ definableSubsetInL(a, b)
@@ -138,23 +138,23 @@ fol_def emptyEvaluationInL over SetTheory : formula of 3 := fun a n e =>
 
 fol_def equalEvaluationInL over SetTheory : formula of 3 := fun a n e =>
   ∀ᴸ i j, equalCodeInL(i, j, e) → i ∈ n → j ∈ n →
-    ∃ᴸ r, formulaExtensionInL(a, n, e, r) ∧ (∀ᴸ s, s ∈ r ↔
-      assignmentInL(a, n, s) ∧ equalEntriesInL(s, i, j))
+    ∃ᴸ r, formulaExtensionInL(a, n, e, r) ∧ ∀ᴸ s, s ∈ r ↔
+      assignmentInL(a, n, s) ∧ equalEntriesInL(s, i, j)
 
 fol_def memberEvaluationInL over SetTheory : formula of 3 := fun a n e =>
   ∀ᴸ i j, memCodeInL(i, j, e) → i ∈ n → j ∈ n →
-    ∃ᴸ r, formulaExtensionInL(a, n, e, r) ∧ (∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧
-      memberEntriesInL(s, i, j))
+    ∃ᴸ r, formulaExtensionInL(a, n, e, r) ∧ ∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧
+      memberEntriesInL(s, i, j)
 
 fol_def impEvaluationInL over SetTheory : formula of 3 := fun a n e =>
   ∀ᴸ p q u v, impCodeInL(p, q, e) → formulaExtensionInL(a, n, p, u) →
     formulaExtensionInL(a, n, q, v) → ∃ᴸ r, formulaExtensionInL(a, n, e, r) ∧
-      (∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧ (s ∈ u → s ∈ v))
+      ∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧ (s ∈ u → s ∈ v)
 
 fol_def allEvaluationInL over SetTheory : formula of 3 := fun a n e =>
   ∀ᴸ p m u, allCodeInL(p, e) → successorInL(n, m) → formulaExtensionInL(a, m, p, u) →
-    ∃ᴸ r, formulaExtensionInL(a, n, e, r) ∧ (∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧
-      (∀ᴸ x t, x ∈ a → prependAssignmentInL(s, x, t) → assignmentInL(a, m, t) → t ∈ u))
+    ∃ᴸ r, formulaExtensionInL(a, n, e, r) ∧ ∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧
+      ∀ᴸ x t, x ∈ a → prependAssignmentInL(s, x, t) → assignmentInL(a, m, t) → t ∈ u
 
 fol_def evaluationOperationsAtInL over SetTheory : formula of 1 := fun a =>
   ∀ᴸ n e, finiteOrdinalInL(n) → emptyEvaluationInL(a, n, e) ∧ equalEvaluationInL(a, n, e) ∧
@@ -164,7 +164,7 @@ fol_def evaluationOperationsInL over SetTheory : formula :=
   ∀ᴸ a, evaluationOperationsAtInL(a)
 
 fol_def sectionExistsAtInL over SetTheory : formula of 1 := fun a =>
-  ∀ᴸ p r, ∃ᴸ b, ∀ᴸ x, x ∈ b ↔ x ∈ a ∧ (∃ᴸ s, prependAssignmentInL(p, x, s) ∧ s ∈ r)
+  ∀ᴸ p r, ∃ᴸ b, ∀ᴸ x, x ∈ b ↔ x ∈ a ∧ ∃ᴸ s, prependAssignmentInL(p, x, s) ∧ s ∈ r
 
 fol_def sectionExistenceInL over SetTheory : formula :=
   ∀ᴸ a, sectionExistsAtInL(a)
@@ -293,8 +293,8 @@ fol_theorem assignment_iff_in_L_forall : ZF ⊢ ∀ a n s, L(a) → L(n) → L(s
 /-- A truth-set equation agrees in L when its row test agrees on constructible rows. -/
 fol_theorem truthSet_iff_in_L (P Q : formula of 1) : ZF ⊢ ∀ a n r,
     L(a) → finiteOrdinal(n) → L(r) → (∀ s, L(s) → (P(s) ↔ Q(s))) →
-    ((∀ s, s ∈ r ↔ (assignment(a, n, s) ∧ P(s))) ↔
-      (∀ᴸ s, s ∈ r ↔ (assignmentInL(a, n, s) ∧ Q(s)))) := by
+    (∀ s, s ∈ r ↔ assignment(a, n, s) ∧ P(s) ↔
+      ∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧ Q(s)) := by
   pintro a n r la finite lr agree
   phave ln : L(n)
   · papply ordinal_constructible[n]
@@ -488,8 +488,8 @@ fol_theorem prependAssignment_iff_in_L_forall : ZF ⊢
 /-- The universal formula tests the same extended rows inside and outside L. -/
 fol_theorem allRowTest_iff_in_L : ZF ⊢ ∀ a m s u, L(a) → finiteOrdinal(m) → L(s) →
     ((∀ x t, x ∈ a → prependAssignment(s, x, t) → assignment(a, m, t) → t ∈ u) ↔
-      (∀ᴸ x t, x ∈ a → prependAssignmentInL(s, x, t) →
-        assignmentInL(a, m, t) → t ∈ u)) := by
+      ∀ᴸ x t, x ∈ a → prependAssignmentInL(s, x, t) →
+        assignmentInL(a, m, t) → t ∈ u) := by
   pintro a m s u la finite ls
   phave lm : L(m)
   · papply ordinal_constructible[m]
@@ -539,8 +539,8 @@ fol_theorem allRowTest_iff_in_L : ZF ⊢ ∀ a m s u, L(a) → finiteOrdinal(m) 
 
 fol_theorem equalTruthSet_iff_in_L : ZF ⊢ ∀ a n r i j,
     L(a) → finiteOrdinal(n) → L(r) → L(i) → L(j) →
-    ((∀ s, s ∈ r ↔ (assignment(a, n, s) ∧ equalEntries(s, i, j))) ↔
-      (∀ᴸ s, s ∈ r ↔ (assignmentInL(a, n, s) ∧ equalEntriesInL(s, i, j)))) := by
+    (∀ s, s ∈ r ↔ assignment(a, n, s) ∧ equalEntries(s, i, j) ↔
+      ∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧ equalEntriesInL(s, i, j)) := by
   pintro a n r i j la finite lr li lj
   papply (truthSet_iff_in_L (fun s => equalEntries(s, i, j))
     (fun s => equalEntriesInL(s, i, j)))[a, n, r]
@@ -555,8 +555,8 @@ fol_theorem equalTruthSet_iff_in_L : ZF ⊢ ∀ a n r i j,
 
 fol_theorem memTruthSet_iff_in_L : ZF ⊢ ∀ a n r i j,
     L(a) → finiteOrdinal(n) → L(r) → L(i) → L(j) →
-    ((∀ s, s ∈ r ↔ (assignment(a, n, s) ∧ memberEntries(s, i, j))) ↔
-      (∀ᴸ s, s ∈ r ↔ (assignmentInL(a, n, s) ∧ memberEntriesInL(s, i, j)))) := by
+    (∀ s, s ∈ r ↔ assignment(a, n, s) ∧ memberEntries(s, i, j) ↔
+      ∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧ memberEntriesInL(s, i, j)) := by
   pintro a n r i j la finite lr li lj
   papply (truthSet_iff_in_L (fun s => memberEntries(s, i, j))
     (fun s => memberEntriesInL(s, i, j)))[a, n, r]
@@ -570,8 +570,8 @@ fol_theorem memTruthSet_iff_in_L : ZF ⊢ ∀ a n r i j,
     · pexact lj
 
 fol_theorem impTruthSet_iff_in_L : ZF ⊢ ∀ a n r u v, L(a) → finiteOrdinal(n) → L(r) →
-    ((∀ s, s ∈ r ↔ (assignment(a, n, s) ∧ (s ∈ u → s ∈ v))) ↔
-      (∀ᴸ s, s ∈ r ↔ (assignmentInL(a, n, s) ∧ (s ∈ u → s ∈ v)))) := by
+    (∀ s, s ∈ r ↔ assignment(a, n, s) ∧ (s ∈ u → s ∈ v) ↔
+      ∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧ (s ∈ u → s ∈ v)) := by
   pintro a n r u v la finite lr
   papply (truthSet_iff_in_L (fun s => s ∈ u → s ∈ v)
     (fun s => s ∈ u → s ∈ v))[a, n, r]
@@ -587,11 +587,11 @@ fol_theorem impTruthSet_iff_in_L : ZF ⊢ ∀ a n r u v, L(a) → finiteOrdinal(
 
 fol_theorem allTruthSet_iff_in_L : ZF ⊢ ∀ a n r m u,
     L(a) → finiteOrdinal(n) → L(r) → finiteOrdinal(m) →
-    ((∀ s, s ∈ r ↔ (assignment(a, n, s) ∧
-        (∀ x t, x ∈ a → prependAssignment(s, x, t) → assignment(a, m, t) → t ∈ u))) ↔
-      (∀ᴸ s, s ∈ r ↔ (assignmentInL(a, n, s) ∧
-        (∀ᴸ x t, x ∈ a → prependAssignmentInL(s, x, t) →
-          assignmentInL(a, m, t) → t ∈ u)))) := by
+    (∀ s, s ∈ r ↔ assignment(a, n, s) ∧
+        (∀ x t, x ∈ a → prependAssignment(s, x, t) → assignment(a, m, t) → t ∈ u) ↔
+      ∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧
+        ∀ᴸ x t, x ∈ a → prependAssignmentInL(s, x, t) →
+          assignmentInL(a, m, t) → t ∈ u) := by
   pintro a n r m u la finite lr nextFinite
   papply (truthSet_iff_in_L
     (fun s => ∀ x t, x ∈ a → prependAssignment(s, x, t) → assignment(a, m, t) → t ∈ u)

@@ -47,6 +47,7 @@ public import PRAProver.Library.FOL.DSL.Decoding
 public import PRAProver.Library.FOL.DSL.Definition
 public import PRAProver.Library.FOL.DSL.Display
 public import PRAProver.Library.FOL.DSL.Expression
+public import PRAProver.Library.FOL.DSL.Linter
 public import PRAProver.Library.FOL.DSL.Proof.Contextual
 public import PRAProver.Library.FOL.DSL.Proof.Derivation
 public import PRAProver.Library.FOL.DSL.Proof.Emission

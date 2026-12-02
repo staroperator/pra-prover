@@ -110,7 +110,7 @@ fol_theorem empty_successor_mem : ZF ⊢
     pexact hxe
 
 fol_theorem empty_ne_successor : ZF ⊢
-    ∀ e one, empty(e) → successor(e, one) → ¬ (e = one) := by
+    ∀ e one, empty(e) → successor(e, one) → ¬ e = one := by
   pintro e one he hone heq
   papply he[one]
   psubst heq
@@ -121,7 +121,7 @@ fol_theorem empty_ne_successor : ZF ⊢
 
 fol_theorem empty_successor_successor_mem : ZF ⊢
     ∀ e one two x, empty(e) → successor(e, one) → successor(one, two) →
-    (x ∈ two ↔ (x = e ∨ x = one)) := by
+    (x ∈ two ↔ x = e ∨ x = one) := by
   pintro e one two x he hone htwo
   pconstructor
   · pintro hx
@@ -426,7 +426,7 @@ fol_theorem ZF.mem_induction_on (P : formula of 1) : ZF ⊢
   pintro d step x hxd
   pcontradiction
   pintro notPx
-  phave separated : ∃ s, ∀ u, u ∈ s ↔ (u ∈ d ∧ ¬ P(u))
+  phave separated : ∃ s, ∀ u, u ∈ s ↔ u ∈ d ∧ ¬ P(u)
   · papply (ZF.separate (fun a u => ¬ P(u)))[d]
   · pcases separated with ⟨s, hs⟩
     phave inhabited : ∃ u, u ∈ s
@@ -547,7 +547,7 @@ fol_theorem ordinal_induction_cases (P : formula of 1) : ZF ⊢
         papply none
         pexists j
         pexact hj
-      phave noPred : ¬ (∃ j, successor(j, i))
+      phave noPred : ¬ ∃ j, successor(j, i)
       · pintro pred
         pcases pred with ⟨j, step⟩
         phave hj : j ∈ i
@@ -665,8 +665,8 @@ fol_theorem zero_mem_finite_successor : ZF ⊢ ∀ m n z, finiteOrdinal(m) →
 fol_theorem successor_mem_finite_successor : ZF ⊢ ∀ m n j k, finiteOrdinal(m) →
     successor(m, n) → j ∈ m → successor(j, k) → k ∈ n := by
   pintro m n j k finite succ hj next
-  phave below : ∀ d, finiteOrdinal(d) → j ∈ d → (k ∈ d ∨ k = d)
-  · papply (finiteOrdinal_induction (fun d => j ∈ d → (k ∈ d ∨ k = d)))
+  phave below : ∀ d, finiteOrdinal(d) → j ∈ d → k ∈ d ∨ k = d
+  · papply (finiteOrdinal_induction (fun d => j ∈ d → k ∈ d ∨ k = d))
     · pintro z empty h
       pexfalso
       papply empty[j]
@@ -704,16 +704,16 @@ open SetTheory
 
 /-- Two ordinals are equal or one is a member of the other. -/
 fol_theorem ordinal_trichotomy : ZF ⊢ ∀ a b, ordinal(a) → ordinal(b) →
-    (a ∈ b ∨ a = b ∨ b ∈ a) := by
+    a ∈ b ∨ a = b ∨ b ∈ a := by
   pintro a b oa ob
   phave bound : ∃ d, ordinal(d) ∧ a ∈ d ∧ b ∈ d
   · papply ordinals_common_bound[a, b]
     · pexact oa
     · pexact ob
   pcases bound with ⟨d, od, ha, hb⟩
-  phave compare : ∀ i, i ∈ d → ∀ j, j ∈ d → (i ∈ j ∨ i = j ∨ j ∈ i)
+  phave compare : ∀ i, i ∈ d → ∀ j, j ∈ d → i ∈ j ∨ i = j ∨ j ∈ i
   · papply (ordinal_induction
-      (fun i => ∀ j, j ∈ d → (i ∈ j ∨ i = j ∨ j ∈ i)))[d]
+      (fun i => ∀ j, j ∈ d → i ∈ j ∨ i = j ∨ j ∈ i))[d]
     · pexact od
     · pintro i hi beforeI
       papply (ordinal_induction (fun j => i ∈ j ∨ i = j ∨ j ∈ i))[d]
@@ -736,7 +736,7 @@ fol_theorem ordinal_trichotomy : ZF ⊢ ∀ a b, ordinal(a) → ordinal(b) →
         pintro x
         pconstructor
         · pintro hx
-          phave compareX : ∀ k, k ∈ d → (x ∈ k ∨ x = k ∨ k ∈ x)
+          phave compareX : ∀ k, k ∈ d → x ∈ k ∨ x = k ∨ k ∈ x
           · papply beforeI[x]
             pexact hx
           phave cases : x ∈ j ∨ x = j ∨ j ∈ x
@@ -777,14 +777,14 @@ fol_theorem ordinal_trichotomy : ZF ⊢ ∀ a b, ordinal(a) → ordinal(b) →
               psubst eq
               pexact hx
             · pexact hxi
-  phave compareA : ∀ j, j ∈ d → (a ∈ j ∨ a = j ∨ j ∈ a)
+  phave compareA : ∀ j, j ∈ d → a ∈ j ∨ a = j ∨ j ∈ a
   · papply compare[a]
     pexact ha
   papply compareA[b]
   pexact hb
 
 fol_theorem ordinal_eq_or_mem_of_subset : ZF ⊢ ∀ w d, ordinal(w) → ordinal(d) →
-    subset(w, d) → (w = d ∨ w ∈ d) := by
+    subset(w, d) → w = d ∨ w ∈ d := by
   pintro w d ow od sub
   phave cases : w ∈ d ∨ w = d ∨ d ∈ w
   · papply ordinal_trichotomy[w, d]
@@ -833,7 +833,7 @@ fol_theorem exists_least_ordinal (Q : formula of 1) : ZF ⊢
   · papply ordinal_successor[k, d]
     · pexact ok
     · pexact hd
-  phave domain : ∃ s, ∀ i, i ∈ s ↔ (i ∈ d ∧ Q(i))
+  phave domain : ∃ s, ∀ i, i ∈ s ↔ i ∈ d ∧ Q(i)
   · papply (separate (fun domain i => Q(i)))[d]
   pcases domain with ⟨s, hs⟩
   phave inhabited : ∃ i, i ∈ s
@@ -1031,7 +1031,7 @@ fol_theorem inductiveSet_of_mem_iff_finiteOrdinal : ZF ⊢ ∀ w,
 
 /-- The finite ordinals form a nonzero limit ordinal. -/
 fol_theorem exists_omega_limit : ZF ⊢
-    ∃ w, limitOrdinal(w) ∧ (∀ n, n ∈ w ↔ finiteOrdinal(n)) := by
+    ∃ w, limitOrdinal(w) ∧ ∀ n, n ∈ w ↔ finiteOrdinal(n) := by
   pcases ZF.infinity with ⟨a, ha⟩
   phave finiteInA : ∀ n, finiteOrdinal(n) → n ∈ a
   · papply mem_of_finiteOrdinal_of_inductiveSet[a]

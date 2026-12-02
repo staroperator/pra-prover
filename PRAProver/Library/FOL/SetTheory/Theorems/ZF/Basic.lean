@@ -25,7 +25,7 @@ namespace FOL
 fol_theorem ZF.guarded_foundation (C : formula of 1) : ZF ⊢
     (∀ a x, C(a) → x ∈ a → C(x)) →
     ∀ a, C(a) → (∃ u, C(u) ∧ u ∈ a) →
-      ∃ x, C(x) ∧ x ∈ a ∧ (∀ y, C(y) → y ∈ x → y ∉ a) := by
+      ∃ x, C(x) ∧ x ∈ a ∧ ∀ y, C(y) → y ∈ x → y ∉ a := by
   pintro trans a ha member
   pcases member with ⟨u, hu, hua⟩
   phave ambient : ∃ v, v ∈ a
@@ -47,7 +47,7 @@ fol_theorem ZF.guarded_foundation (C : formula of 1) : ZF ⊢
           pexact hyx
 
 fol_theorem ZF.guarded_emptySet (C : formula of 1) : ZF ⊢
-    (∃ e, C(e) ∧ SetTheory.empty(e)) → ∃ e, C(e) ∧ (∀ z, C(z) → z ∉ e) := by
+    (∃ e, C(e) ∧ SetTheory.empty(e)) → ∃ e, C(e) ∧ ∀ z, C(z) → z ∉ e := by
   pintro empty
   pcases empty with ⟨e, he, hz⟩
   pexists e
@@ -124,10 +124,10 @@ end ZF
 /-! ## Separation in ZF -/
 
 fol_theorem ZF.separate (p : formula of 2) : ZF ⊢
-    ∀ a, ∃ b, ∀ x, x ∈ b ↔ (x ∈ a ∧ p(a, x)) := by
+    ∀ a, ∃ b, ∀ x, x ∈ b ↔ x ∈ a ∧ p(a, x) := by
   pintro a
-  phave h : (∀ x, (x ∈ a ∧ p(a, x)) → x ∈ a) →
-      ∃ b, ∀ x, x ∈ b ↔ (x ∈ a ∧ p(a, x))
+  phave h : (∀ x, x ∈ a ∧ p(a, x) → x ∈ a) →
+      ∃ b, ∀ x, x ∈ b ↔ x ∈ a ∧ p(a, x)
   · pexact (ZF.separation (fun d x => x ∈ d ∧ p(d, x)))[a]
   · papply h
     pintro x hx

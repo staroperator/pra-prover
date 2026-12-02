@@ -1017,9 +1017,9 @@ fol_theorem exists_four_intro (p q : formula of 2) (r : formula of 4) : Q ⊢
 
 fol_theorem recWitness_num_elim (p q z w : Nat) : Q ⊢
     ∀ y, (recWitness ${p} ${q})(y, ${num z}, ${num w}) →
-    ((betaSequence ${p} ${recStepFormula q})(${num (unpairLeft w)}, ${num (unpairRight w)},
+    (betaSequence ${p} ${recStepFormula q})(${num (unpairLeft w)}, ${num (unpairRight w)},
     ${num (unpairRight z)}, ${num (unpairLeft z)}) ∧ betaBounded(y, ${num (unpairLeft w)},
-    ${num (unpairRight w)}, ${num (unpairRight z)})) := by
+    ${num (unpairRight w)}, ${num (unpairRight z)}) := by
   have inputParts := pairGraph_components_num z
   have codeParts := pairGraph_components_num w
   pintro y witness

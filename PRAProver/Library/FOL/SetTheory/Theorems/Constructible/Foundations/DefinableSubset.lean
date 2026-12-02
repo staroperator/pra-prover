@@ -354,7 +354,7 @@ fol_theorem definableSubset_sUnion : ZF ⊢ ∀ a x u, transitive(a) → x ∈ a
     · pexact rightRelation
   phave existential : (definesRelation (fun s => ∃ w t, w ∈ a ∧
       prependAssignment(s, w, t) ∧ assignment(a, three, t) ∧
-      (memberEntries(t, one, zero) ∧ memberEntries(t, zero, two))))(a, two)
+      memberEntries(t, one, zero) ∧ memberEntries(t, zero, two)))(a, two)
   · papply (definesRelation_exists
       (fun t => memberEntries(t, one, zero) ∧ memberEntries(t, zero, two)))[a, two, three]
     · pexact finiteTwo
@@ -362,7 +362,7 @@ fol_theorem definableSubset_sUnion : ZF ⊢ ∀ a x u, transitive(a) → x ∈ a
     · pexact body
   papply (definableSubset_of_relation
       (fun s => ∃ w t, w ∈ a ∧ prependAssignment(s, w, t) ∧ assignment(a, three, t) ∧
-        (memberEntries(t, one, zero) ∧ memberEntries(t, zero, two))))[a, u, one, p, two]
+        memberEntries(t, one, zero) ∧ memberEntries(t, zero, two)))[a, u, one, p, two]
   · pexact finiteOne
   · pexact assignmentP
   · pexact oneTwo
@@ -388,8 +388,8 @@ fol_theorem definableSubset_sUnion : ZF ⊢ ∀ a x u, transitive(a) → x ∈ a
       · pexact zeroOne
       · pexact parameterValue
     phave tests : ∀ w t, prependAssignment(s, w, t) → assignment(a, three, t) →
-        ((memberEntries(t, one, zero) ∧ memberEntries(t, zero, two)) ↔
-          (z ∈ w ∧ w ∈ x))
+        (memberEntries(t, one, zero) ∧ memberEntries(t, zero, two) ↔
+          z ∈ w ∧ w ∈ x)
     · pintro w t prependT rowT
       phave tw : valueAt(t, zero, w)
       · papply prependAssignment_head[s, w, t, zero]
@@ -495,7 +495,7 @@ open SetTheory
 /-- The members of a transitive set that are subsets of one of its elements form a
 definable subset. -/
 fol_theorem definableSubset_subsets : ZF ⊢ ∀ b a d, transitive(b) → a ∈ b →
-    (∀ x, x ∈ d ↔ (x ∈ b ∧ subset(x, a))) → definableSubset(b, d) := by
+    (∀ x, x ∈ d ↔ x ∈ b ∧ subset(x, a)) → definableSubset(b, d) := by
   pintro b a d trans ha subsets
   pcases finiteOrdinal_three_exists with
     ⟨zero, one, two, three, empty, zeroOne, oneTwo, twoThree, finiteThree, hz, ho, ht⟩
@@ -565,7 +565,7 @@ fol_theorem definableSubset_subsets : ZF ⊢ ∀ b a d, transitive(b) → a ∈ 
       · pexact zeroOne
       · pexact parameterValue
     phave tests : ∀ z t, prependAssignment(s, z, t) → assignment(b, three, t) →
-        ((memberEntries(t, zero, one) → memberEntries(t, zero, two)) ↔ (z ∈ x → z ∈ a))
+        (memberEntries(t, zero, one) → memberEntries(t, zero, two) ↔ z ∈ x → z ∈ a)
     · pintro z t prependT rowT
       phave tz : valueAt(t, zero, z)
       · papply prependAssignment_head[s, z, t, zero]
@@ -656,7 +656,7 @@ open SetTheory
 
 /-- The subset of a transitive set consisting of its ordinals is definable over that set. -/
 fol_theorem definableSubset_ordinals : ZF ⊢ ∀ a d, transitive(a) →
-    (∀ x, x ∈ d ↔ (x ∈ a ∧ ordinal(x))) → definableSubset(a, d) := by
+    (∀ x, x ∈ d ↔ x ∈ a ∧ ordinal(x)) → definableSubset(a, d) := by
   pintro a d trans members
   pcases finiteOrdinal_three_exists with
     ⟨zero, one, two, three, empty, stepOne, stepTwo, stepThree, finiteThree,
@@ -1144,18 +1144,18 @@ fol_theorem definableSubset_ordinals : ZF ⊢ ∀ a d, transitive(a) →
     pconstructor
     · pintro test
       phave bounded : ∀ u, u ∈ a → ∀ v, v ∈ a → ∀ w, w ∈ a →
-          ((v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u))
+          (v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u)
       · pintro u hu v hv w hw
         phave atU : ∀ v, v ∈ a → ∀ w, w ∈ a → ∀ z, valueAt(s, zero, z) →
-            ((v ∈ z → w ∈ v → w ∈ z) ∧ (u ∈ z → v ∈ u → w ∈ v → w ∈ u))
+            (v ∈ z → w ∈ v → w ∈ z) ∧ (u ∈ z → v ∈ u → w ∈ v → w ∈ u)
         · papply test[u]
           pexact hu
         phave atV : ∀ w, w ∈ a → ∀ z, valueAt(s, zero, z) →
-            ((v ∈ z → w ∈ v → w ∈ z) ∧ (u ∈ z → v ∈ u → w ∈ v → w ∈ u))
+            (v ∈ z → w ∈ v → w ∈ z) ∧ (u ∈ z → v ∈ u → w ∈ v → w ∈ u)
         · papply atU[v]
           pexact hv
         phave atW : ∀ z, valueAt(s, zero, z) →
-            ((v ∈ z → w ∈ v → w ∈ z) ∧ (u ∈ z → v ∈ u → w ∈ v → w ∈ u))
+            (v ∈ z → w ∈ v → w ∈ z) ∧ (u ∈ z → v ∈ u → w ∈ v → w ∈ u)
         · papply atV[w]
           pexact hw
         papply atW[x]
@@ -1174,11 +1174,11 @@ fol_theorem definableSubset_ordinals : ZF ⊢ ∀ a d, transitive(a) →
             · pexact va
             · pexact hw
           phave atX : ∀ v, v ∈ a → ∀ w, w ∈ a →
-              ((v ∈ x → w ∈ v → w ∈ x) ∧ (x ∈ x → v ∈ x → w ∈ v → w ∈ x))
+              (v ∈ x → w ∈ v → w ∈ x) ∧ (x ∈ x → v ∈ x → w ∈ v → w ∈ x)
           · papply bounded[x]
             pexact hx
           phave atV : ∀ w, w ∈ a →
-              ((v ∈ x → w ∈ v → w ∈ x) ∧ (x ∈ x → v ∈ x → w ∈ v → w ∈ x))
+              (v ∈ x → w ∈ v → w ∈ x) ∧ (x ∈ x → v ∈ x → w ∈ v → w ∈ x)
           · papply atX[v]
             pexact va
           phave tests : (v ∈ x → w ∈ v → w ∈ x) ∧ (x ∈ x → v ∈ x → w ∈ v → w ∈ x)
@@ -1202,11 +1202,11 @@ fol_theorem definableSubset_ordinals : ZF ⊢ ∀ a d, transitive(a) →
             · pexact va
             · pexact hw
           phave atU : ∀ v, v ∈ a → ∀ w, w ∈ a →
-              ((v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u))
+              (v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u)
           · papply bounded[u]
             pexact ua
           phave atV : ∀ w, w ∈ a →
-              ((v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u))
+              (v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u)
           · papply atU[v]
             pexact va
           phave tests : (v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u)

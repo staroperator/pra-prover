@@ -153,9 +153,9 @@ theorem ZF.relativize_extensionality :
 /-- Foundation holds inside a definable class by separation from the given set. -/
 fol_theorem ZF.foundation_in_class (C : formula of 1) : ZF ⊢
     ∀ a, C(a) → ¬ (∀ u, C(u) → u ∉ a) →
-      ¬ (∀ x, C(x) → ¬ (x ∈ a ∧ ∀ y, C(y) → y ∈ x → y ∉ a)) := by
+      ¬ ∀ x, C(x) → ¬ (x ∈ a ∧ ∀ y, C(y) → y ∈ x → y ∉ a) := by
   pintro a ha nonempty
-  phave separated : ∃ s, ∀ u, u ∈ s ↔ (u ∈ a ∧ C(u))
+  phave separated : ∃ s, ∀ u, u ∈ s ↔ u ∈ a ∧ C(u)
   · papply (ZF.separate (fun d u => C(u)))[a]
   · pcases separated with ⟨s, hs⟩
     phave inhabited : ∃ u, u ∈ s
@@ -190,7 +190,7 @@ fol_theorem ZF.foundation_in_class (C : formula of 1) : ZF ⊢
 
 fol_theorem ZF.foundation_in_L : ZF ⊢
     ∀ a, L(a) → ¬ (∀ u, L(u) → u ∉ a) →
-      ¬ (∀ x, L(x) → ¬ (x ∈ a ∧ ∀ y, L(y) → y ∈ x → y ∉ a)) := by
+      ¬ ∀ x, L(x) → ¬ (x ∈ a ∧ ∀ y, L(y) → y ∈ x → y ∉ a) := by
   papply (ZF.foundation_in_class (fun u => L(u)))
 
 /-- The translation of the foundation axiom is provable in ZF for the class L. -/
@@ -218,7 +218,7 @@ theorem ZF.relativize_foundation :
 /-! ## Relativizing the empty-set axiom to L -/
 
 fol_theorem ZF.emptySet_in_L : ZF ⊢
-    ¬ (∀ e, L(e) → ¬ (∀ z, L(z) → z ∉ e)) := by
+    ¬ ∀ e, L(e) → ¬ ∀ z, L(z) → z ∉ e := by
   pintro denied
   pcases ZF.exists_constructible_empty with ⟨e, empty, he⟩
   papply denied[e]
@@ -264,7 +264,7 @@ open SetTheory Formula
 
 fol_theorem ZF.pairing_in_L_of_closed : ZF ⊢ pairingClosedInL →
     ∀ x, L(x) → ∀ y, L(y) →
-      ¬ (∀ p, L(p) → ¬ (∀ z, L(z) → (z ∈ p ↔ (z = x ∨ z = y)))) := by
+      ¬ ∀ p, L(p) → ¬ ∀ z, L(z) → (z ∈ p ↔ z = x ∨ z = y) := by
   pintro closed x hx y hy denied
   pcases ZF.pairing[x, y] with ⟨p, pair⟩
   papply denied[p]
@@ -343,8 +343,8 @@ end SetTheory
 open SetTheory Formula
 
 fol_theorem ZF.unionSet_in_L_of_closed : ZF ⊢ unionClosedInL →
-    ∀ a, L(a) → ¬ (∀ b, L(b) →
-      ¬ (∀ z, L(z) → (z ∈ b ↔ ¬ (∀ x, L(x) → ¬ (x ∈ a ∧ z ∈ x))))) := by
+    ∀ a, L(a) → ¬ ∀ b, L(b) →
+      ¬ ∀ z, L(z) → (z ∈ b ↔ ¬ ∀ x, L(x) → ¬ (x ∈ a ∧ z ∈ x)) := by
   pintro closed a ha denied
   pcases ZF.unionSet[a] with ⟨b, hb⟩
   papply denied[b]
@@ -433,10 +433,10 @@ open SetTheory Formula
 
 fol_theorem ZF.infinity_in_L_of_inductiveSet : ZF ⊢
     (∃ a, L(a) ∧ inductiveSet(a)) →
-    ¬ (∀ a, L(a) → ¬ (
-      (¬ (∀ e, L(e) → ¬ (e ∈ a ∧ ∀ z, L(z) → z ∉ e))) ∧
-      ∀ x, L(x) → x ∈ a → ¬ (∀ y, L(y) →
-        ¬ (y ∈ a ∧ ∀ z, L(z) → (z ∈ y ↔ (z ∈ x ∨ z = x)))))) := by
+    ¬ ∀ a, L(a) → ¬ (
+      ¬ (∀ e, L(e) → ¬ (e ∈ a ∧ ∀ z, L(z) → z ∉ e)) ∧
+      ∀ x, L(x) → x ∈ a → ¬ ∀ y, L(y) →
+        ¬ (y ∈ a ∧ ∀ z, L(z) → (z ∈ y ↔ z ∈ x ∨ z = x))) := by
   pintro witness denied
   pcases witness with ⟨a, ha, hInductive⟩
   pcases hInductive with ⟨empty, successors⟩
@@ -658,10 +658,10 @@ open SetTheory Formula
 
 /-- The constructible subsets of a constructible set form a set in L. -/
 fol_theorem ZF.exists_constructible_powerSet : ZF ⊢ ∀ a, L(a) →
-    ∃ d, L(d) ∧ ∀ x, x ∈ d ↔ (L(x) ∧ subset(x, a)) := by
+    ∃ d, L(d) ∧ ∀ x, x ∈ d ↔ L(x) ∧ subset(x, a) := by
   pintro a ha
   pcases ZF.powerSet[a] with ⟨p, powers⟩
-  phave family : ∃ d, ∀ x, x ∈ d ↔ (L(x) ∧ subset(x, a))
+  phave family : ∃ d, ∀ x, x ∈ d ↔ L(x) ∧ subset(x, a)
   · papply (ZF.separate_bounded_predicate (fun x => L(x) ∧ subset(x, a)))[p]
     pintro x hx
     pcases hx with ⟨_, sub⟩
@@ -713,10 +713,10 @@ fol_theorem ZF.exists_constructible_powerSet : ZF ⊢ ∀ a, L(a) →
           · pexact sub
   · pexact members
 
-fol_theorem ZF.powerSet_in_L : ZF ⊢ ∀ a, L(a) → ¬ (∀ d, L(d) →
-    ¬ (∀ x, L(x) → (x ∈ d ↔ ∀ z, L(z) → z ∈ x → z ∈ a))) := by
+fol_theorem ZF.powerSet_in_L : ZF ⊢ ∀ a, L(a) → ¬ ∀ d, L(d) →
+    ¬ ∀ x, L(x) → (x ∈ d ↔ ∀ z, L(z) → z ∈ x → z ∈ a) := by
   pintro a ha denied
-  phave family : ∃ d, L(d) ∧ ∀ x, x ∈ d ↔ (L(x) ∧ subset(x, a))
+  phave family : ∃ d, L(d) ∧ ∀ x, x ∈ d ↔ L(x) ∧ subset(x, a)
   · papply ZF.exists_constructible_powerSet[a]
     pexact ha
   pcases family with ⟨d, hd, members⟩
@@ -804,7 +804,7 @@ fol_theorem orderedPair_constructible : ZF ⊢ ∀ x y p, L(x) → L(y) →
   · pexact outer
 
 fol_theorem adjoin_constructible : ZF ⊢ ∀ h p g, L(h) → L(p) →
-    (∀ z, z ∈ g ↔ (z ∈ h ∨ z = p)) → L(g) := by
+    (∀ z, z ∈ g ↔ z ∈ h ∨ z = p) → L(g) := by
   pintro h p g hh hp members
   pcases ZF.pairing[p, p] with ⟨s, singleton⟩
   phave hs : L(s)
@@ -874,7 +874,7 @@ fol_theorem functionOn_constructible_of_finiteOrdinal : ZF ⊢ ∀ n, finiteOrdi
     pexact hx
   · pintro n d finite next induction g graph range
     phave restricted : ∃ h, functionOn(h, n) ∧
-        ∀ i y, valueAt(h, i, y) ↔ (i ∈ n ∧ valueAt(g, i, y))
+        ∀ i y, valueAt(h, i, y) ↔ i ∈ n ∧ valueAt(g, i, y)
     · papply functionOn_restrict[g, d, n]
       · pexact graph
       · pintro i hi

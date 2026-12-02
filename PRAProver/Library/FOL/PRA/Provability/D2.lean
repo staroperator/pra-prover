@@ -3211,8 +3211,8 @@ fol_def finalResultAt over PRA (e : Nat) : term of 2 := fun a b =>
 fol_def projectionSubstitutions over PRA (e body : Nat) : formula :=
   (∀ a, eval[Formula.instantiate.code](pair(syntaxLanguage(),
     pair(${num (Formula.all body)}, numCode(a)))) = (firstResultAt e)(a)) ∧
-  (∀ a b, eval[Formula.instantiate.code](pair(syntaxLanguage(),
-    pair((firstBodyAt e)(a), numCode(b)))) = (finalResultAt e)(a, b))
+  ∀ a b, eval[Formula.instantiate.code](pair(syntaxLanguage(),
+    pair((firstBodyAt e)(a), numCode(b)))) = (finalResultAt e)(a, b)
 
 def firstArgumentsProgram : Nat :=
   Primrec.Code.pair (numAtProgram Primrec.Code.left) (Primrec.Code.const 1)

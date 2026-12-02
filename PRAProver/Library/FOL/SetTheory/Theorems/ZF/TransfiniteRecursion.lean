@@ -194,7 +194,7 @@ fol_theorem recursive_history_collect (S : formula of 3) : ZF ⊢
       ∃ h, (recursiveHistory S)(d, h) ∧ ∀ k, (recursiveHistory S)(d, k) → k = h := by
   pintro d hd total
   phave collected : ∃ h, functionOn(h, d) ∧
-      ∀ i a, valueAt(h, i, a) ↔ ((recursiveValue S)(i, a) ∧ i ∈ d)
+      ∀ i a, valueAt(h, i, a) ↔ (recursiveValue S)(i, a) ∧ i ∈ d
   · papply (functionGraph_exists (fun i a => (recursiveValue S)(i, a)))[d]
     pexact total
   pcases collected with ⟨h, graph, values⟩
@@ -619,7 +619,7 @@ fol_theorem exists_omega_iteration (P : formula of 2) : ZF ⊢
       · pexact history
       · pexact step
   phave collected : ∃ h, functionOn(h, naturals) ∧ ∀ n v, valueAt(h, n, v) ↔
-      ((finiteIteration (fun u w => P(u, w)))(e, a, n, v) ∧ n ∈ naturals)
+      (finiteIteration (fun u w => P(u, w)))(e, a, n, v) ∧ n ∈ naturals
   · papply (functionGraph_exists
       (fun n v => (finiteIteration (fun u w => P(u, w)))(e, a, n, v)))[naturals]
     pintro n hn
@@ -700,7 +700,7 @@ fol_theorem exists_set_closed_under_iteration (R : formula of 2) : ZF ⊢
     · pexact finite
   pcases history with ⟨h, graph, start, next⟩
   pcases graph with ⟨_, values⟩
-  phave image : ∃ s, ∀ j, j ∈ s ↔ (∃ n, n ∈ naturals ∧ valueAt(h, n, j))
+  phave image : ∃ s, ∀ j, j ∈ s ↔ ∃ n, n ∈ naturals ∧ valueAt(h, n, j)
   · papply (ZF.replacement (fun d n j => valueAt(h, n, j)))[naturals]
     pexact values
   pcases image with ⟨s, hs⟩

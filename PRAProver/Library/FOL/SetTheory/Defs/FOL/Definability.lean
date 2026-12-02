@@ -20,7 +20,7 @@ The truth set r evaluates e on assignments of length m + 1. -/
 fol_def definableSubset over SetTheory : formula of 2 := fun a b =>
   ∃ m p n e r, finiteOrdinal(m) ∧ assignment(a, m, p) ∧ successor(m, n) ∧
     finiteOrdinal(e) ∧ formulaExtension(a, n, e, r) ∧
-    ∀ x, x ∈ b ↔ (x ∈ a ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ r)
+    ∀ x, x ∈ b ↔ x ∈ a ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ r
 
 /-- d is the set of all subsets definable over a with parameters from a. -/
 fol_def definablePowerset over SetTheory : formula of 2 := fun a d =>

@@ -21,7 +21,7 @@ fol_def assignment over SetTheory : formula of 3 := fun a n s =>
 
 /-- The proposed value y at index i after x is placed in front of p. -/
 fol_def prependedValue over SetTheory : formula of 4 := fun p x i y =>
-  (natZero(i) ∧ y = x) ∨ ∃ j, successor(j, i) ∧ valueAt(p, j, y)
+  natZero(i) ∧ y = x ∨ ∃ j, successor(j, i) ∧ valueAt(p, j, y)
 
 /-- The entries of s are those of the extended assignment (x, p₀, p₁, …). -/
 fol_def prependAssignment over SetTheory : formula of 3 := fun p x s =>

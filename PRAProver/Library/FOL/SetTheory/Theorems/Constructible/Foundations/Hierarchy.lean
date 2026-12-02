@@ -116,9 +116,9 @@ fol_theorem constructibleLevel_one_value : ZF ⊢ ∀ e one b,
 /-! ## Sequences witnessing the first two levels -/
 
 fol_theorem levelSequence_at_empty : ZF ⊢ ∀ h e, empty(e) →
-    (((∀ i, i ∉ e) → ∀ x, x ∉ e) ∧
+    ((∀ i, i ∉ e) → ∀ x, x ∉ e) ∧
      (∀ i a, successor(i, e) → valueAt(h, i, a) → definablePowerset(a, e)) ∧
-     (limitOrdinal(e) → iUnion(h, e, e))) := by
+     (limitOrdinal(e) → iUnion(h, e, e)) := by
   pintro h e he
   pconstructor
   · pintro hnone
@@ -138,9 +138,9 @@ fol_theorem levelSequence_at_empty : ZF ⊢ ∀ h e, empty(e) →
 fol_theorem levelSequence_at_empty_successor : ZF ⊢
     ∀ h e one two, empty(e) → successor(e, one) → successor(one, two) →
       definablePowerset(e, one) → functionOn(h, two) → valueAt(h, e, e) →
-      (((∀ i, i ∉ one) → ∀ x, x ∉ one) ∧
+      ((∀ i, i ∉ one) → ∀ x, x ∉ one) ∧
        (∀ i a, successor(i, one) → valueAt(h, i, a) → definablePowerset(a, one)) ∧
-       (limitOrdinal(one) → iUnion(h, one, one))) := by
+       (limitOrdinal(one) → iUnion(h, one, one)) := by
   pintro h e one two he hone htwo hdef hfun hzero
   pconstructor
   · pintro hnone
@@ -291,7 +291,7 @@ fol_theorem definablePowerset_empty : ZF ⊢ ∀ e one,
 and a is L₁ exactly when a = one. -/
 fol_theorem initial_constructible_levels : ZF ⊢ ∀ e one, empty(e) → successor(e, one) →
     (∀ a, constructibleLevel(e, a) ↔ a = e) ∧
-    (∀ a, constructibleLevel(one, a) ↔ a = one) := by
+    ∀ a, constructibleLevel(one, a) ↔ a = one := by
   pintro e one empty succ
   phave defEmpty : definablePowerset(e, one)
   · papply definablePowerset_empty[e, one]
@@ -504,7 +504,7 @@ fol_theorem levelSequence_value_eq_of_agree_below : ZF ⊢ ∀ h k d f i a b,
       pexact hempty
     · papply kzero
       pexact hempty
-  phave hnotSucc : ¬ (∃ j, successor(j, i))
+  phave hnotSucc : ¬ ∃ j, successor(j, i)
   · pintro hsucc
     pcases hsucc with ⟨j, hji⟩
     phave hj : j ∈ i
@@ -740,11 +740,11 @@ fol_theorem iUnion_of_valueAt_iff_below : ZF ⊢ ∀ h k i b,
 /-- Restrict a level sequence to a transitive subdomain, preserving its values there. -/
 fol_theorem levelSequence_restrict : ZF ⊢ ∀ h d f,
     levelSequence(h, d) → transitive(f) → (∀ x, x ∈ f → x ∈ d) →
-    ∃ k, levelSequence(k, f) ∧ ∀ x a, valueAt(k, x, a) ↔ (x ∈ f ∧ valueAt(h, x, a)) := by
+    ∃ k, levelSequence(k, f) ∧ ∀ x a, valueAt(k, x, a) ↔ x ∈ f ∧ valueAt(h, x, a) := by
   pintro h d f hseq trans subset
   pcases hseq with ⟨hfun, stages⟩
   phave restriction : ∃ k,
-      functionOn(k, f) ∧ ∀ x a, valueAt(k, x, a) ↔ (x ∈ f ∧ valueAt(h, x, a))
+      functionOn(k, f) ∧ ∀ x a, valueAt(k, x, a) ↔ x ∈ f ∧ valueAt(h, x, a)
   · papply functionOn_restrict[h, d, f]
     · pexact hfun
     · pexact subset
@@ -825,12 +825,12 @@ open SetTheory
 
 fol_theorem level_rules_of_agree_below : ZF ⊢ ∀ h k i b,
     (∀ j a, j ∈ i → (valueAt(h, j, a) ↔ valueAt(k, j, a))) →
-    ((empty(i) → empty(b)) ∧
+    (empty(i) → empty(b)) ∧
       (∀ j a, successor(j, i) → valueAt(h, j, a) → definablePowerset(a, b)) ∧
-      (limitOrdinal(i) → iUnion(h, i, b))) →
-    ((empty(i) → empty(b)) ∧
+      (limitOrdinal(i) → iUnion(h, i, b)) →
+    (empty(i) → empty(b)) ∧
       (∀ j a, successor(j, i) → valueAt(k, j, a) → definablePowerset(a, b)) ∧
-      (limitOrdinal(i) → iUnion(k, i, b))) := by
+      (limitOrdinal(i) → iUnion(k, i, b)) := by
   pintro h k i b agree rules
   pcases rules with ⟨zero, next, limit⟩
   pconstructor
@@ -851,9 +851,9 @@ fol_theorem level_rules_of_agree_below : ZF ⊢ ∀ h k i b,
 
 fol_theorem levelSequence_append : ZF ⊢ ∀ h d f b, ordinal(d) → levelSequence(h, d) →
     successor(d, f) →
-    ((empty(d) → empty(b)) ∧
+    (empty(d) → empty(b)) ∧
       (∀ j a, successor(j, d) → valueAt(h, j, a) → definablePowerset(a, b)) ∧
-      (limitOrdinal(d) → iUnion(h, d, b))) →
+      (limitOrdinal(d) → iUnion(h, d, b)) →
     ∃ k, levelSequence(k, f) ∧ valueAt(k, d, b) := by
   pintro h d f b hd seq succ newRules
   pcases seq with ⟨graph, stages⟩
@@ -1059,7 +1059,7 @@ fol_theorem constructibleLevel_of_valueAt : ZF ⊢ ∀ h d i a, ordinal(d) →
   · pcases successor_exists[i] with ⟨f, succ⟩
     pexists f
     phave restricted : ∃ k, levelSequence(k, f) ∧
-        ∀ x v, valueAt(k, x, v) ↔ (x ∈ f ∧ valueAt(h, x, v))
+        ∀ x v, valueAt(k, x, v) ↔ x ∈ f ∧ valueAt(h, x, v)
     · papply levelSequence_restrict[h, d, f]
       · pexact seq
       · phave ofdom : ordinal(f)
@@ -1130,7 +1130,7 @@ fol_theorem collect_constructible_levels : ZF ⊢ ∀ d,
       ∀ i a, i ∈ d → (valueAt(h, i, a) ↔ constructibleLevel(i, a)) := by
   pintro d levels
   phave collection : ∃ h, functionOn(h, d) ∧
-      ∀ i a, valueAt(h, i, a) ↔ (constructibleLevel(i, a) ∧ i ∈ d)
+      ∀ i a, valueAt(h, i, a) ↔ constructibleLevel(i, a) ∧ i ∈ d
   · papply (functionGraph_exists (fun i a => constructibleLevel(i, a)))[d]
     pintro i hi
     phave witness : ∃ a, constructibleLevel(i, a)
@@ -1482,7 +1482,7 @@ fol_theorem transitive_L : ZF ⊢ ∀ a x, L(a) → x ∈ a → L(x) := by
           pexact empty
         papply emptyLevel[u]
         pexact huc
-      phave notSucc : ¬ (∃ j, successor(j, i))
+      phave notSucc : ¬ ∃ j, successor(j, i)
       · pintro someSucc
         pcases someSucc with ⟨j, ji⟩
         phave jd : j ∈ d
@@ -1730,7 +1730,7 @@ namespace SetTheory
 `L_i` contains `x`. -/
 fol_def constructibleRank over SetTheory : formula of 2 := fun x i =>
   (∃ b, constructibleLevel(i, b) ∧ x ∈ b) ∧
-    (∀ j, j ∈ i → ¬ (∃ c, constructibleLevel(j, c) ∧ x ∈ c))
+    ∀ j, j ∈ i → ¬ ∃ c, constructibleLevel(j, c) ∧ x ∈ c
 
 end SetTheory
 
@@ -1744,7 +1744,7 @@ fol_theorem exists_unique_constructibleRank : ZF ⊢ ∀ x, L(x) →
   pintro x hx
   pcases hx with ⟨alpha, a, ha, hxa⟩
   phave minimal : ∃ i, ordinal(i) ∧ (∃ b, constructibleLevel(i, b) ∧ x ∈ b) ∧
-      ∀ j, j ∈ i → ¬ (∃ c, constructibleLevel(j, c) ∧ x ∈ c)
+      ∀ j, j ∈ i → ¬ ∃ c, constructibleLevel(j, c) ∧ x ∈ c
   · papply (exists_least_ordinal (fun i => ∃ b, constructibleLevel(i, b) ∧ x ∈ b))
     pexists alpha
     pconstructor

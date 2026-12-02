@@ -208,8 +208,8 @@ fol_theorem codedTupleRelation_all (M Q : formula of 2) : ZF ⊢ ∀ a n m,
   · papply exists_allCode[p]
     pexact fp
   pcases code with ⟨e, fe, he⟩
-  phave rows : ∃ r, ∀ s, s ∈ r ↔ (assignment(a, n, s) ∧
-      ∀ x v, x ∈ a → prependAssignment(s, x, v) → assignment(a, m, v) → v ∈ u)
+  phave rows : ∃ r, ∀ s, s ∈ r ↔ assignment(a, n, s) ∧
+      ∀ x v, x ∈ a → prependAssignment(s, x, v) → assignment(a, m, v) → v ∈ u
   · papply (assignment_separation (fun s => ∀ x v, x ∈ a → prependAssignment(s, x, v) →
       assignment(a, m, v) → v ∈ u))[a, n]
   pcases rows with ⟨r, truth⟩
@@ -278,10 +278,10 @@ fol_theorem codedTupleRelation_all (M Q : formula of 2) : ZF ⊢ ∀ a n m,
 Separation. The predicate on extended tuples includes membership in the domain d. -/
 fol_theorem section_of_codedTupleRelation (M Q P : formula of 2) : ZF ⊢ ∀ a n p t d,
     M(p, t) → (codedTupleRelation (extendedRowTuple M) Q)(a, n) →
-    (∀ x f, x ∈ a → orderedPair(x, t, f) → (Q(a, f) ↔ (x ∈ d ∧ P(d, x)))) →
+    (∀ x f, x ∈ a → orderedPair(x, t, f) → (Q(a, f) ↔ x ∈ d ∧ P(d, x))) →
     ∃ e r, finiteOrdinal(e) ∧ formulaExtension(a, n, e, r) ∧
       ∀ x s, x ∈ a → prependAssignment(p, x, s) → assignment(a, n, s) →
-        (s ∈ r ↔ (x ∈ d ∧ P(d, x))) := by
+        (s ∈ r ↔ x ∈ d ∧ P(d, x)) := by
   pintro a n p t d matching coded evaluate
   pcases coded with ⟨e, r, finite, ext, agrees⟩
   pexists e
@@ -303,7 +303,7 @@ fol_theorem section_of_codedTupleRelation (M Q P : formula of 2) : ZF ⊢ ∀ a 
       pconstructor
       · pexact cons
       · pexact pair
-  phave test : Q(a, f) ↔ (x ∈ d ∧ P(d, x))
+  phave test : Q(a, f) ↔ x ∈ d ∧ P(d, x)
   · papply evaluate[x, f]
     · pexact hx
     · pexact pair
@@ -1668,7 +1668,7 @@ fol_theorem rowExistence_zero_rule : ZF ⊢ ∀ a n t, empty(n) →
 fol_theorem orderedPair_coordinates_mem_transitive : ZF ⊢ ∀ a t x e,
     transitive(a) → t ∈ a → orderedPair(x, e, t) → x ∈ a ∧ e ∈ a := by
   pintro a t x e trans member pair
-  phave entries : ∀ z, (z = x ∨ z = e) → z ∈ a
+  phave entries : ∀ z, z = x ∨ z = e → z ∈ a
   · pintro z coord
     phave chain : ∃ w, w ∈ t ∧ z ∈ w
     · papply orderedPair_mem_iff[x, e, t, z]

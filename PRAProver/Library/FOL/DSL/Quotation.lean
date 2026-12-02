@@ -1,6 +1,6 @@
 module
 
-public meta import PRAProver.Library.FOL.DSL.Syntax
+public meta import PRAProver.Library.FOL.DSL.Linter
 public meta import PRAProver.Library.FOL.DSL.Substitution
 
 /-!

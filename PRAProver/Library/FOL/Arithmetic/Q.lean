@@ -256,7 +256,7 @@ fol_theorem mul_num (a b : Nat) : Q ⊢ ${num a} * ${num b} = ${num (a * b)} := 
     · prw [Q.mul_succ, ih]
     · pexact Q.add_num (a * k) a
 
-fol_theorem add_assoc_num (n : Nat) : Q ⊢ ∀ x y, (x + y) + ${num n} = x + (y + (num n)) := by
+fol_theorem add_assoc_num (n : Nat) : Q ⊢ ∀ x y, x + y + ${num n} = x + (y + (num n)) := by
   sigma_induction n with
   | zero =>
     rw [num_zero]
@@ -311,7 +311,7 @@ fol_theorem add_le_add_num_iff (n : Nat) : Q ⊢ ∀ x y, x + ${num n} ≤ y + $
   · pintro h
     pcases h with ⟨a, ha⟩
     pexists a
-    ptrans (a + x) + ${num n}
+    ptrans a + x + ${num n}
     · psymm
       pexact (Q.add_assoc_num n)[a, x]
     · prw [ha]
@@ -329,7 +329,7 @@ fol_theorem add_lt_add_num_iff (n : Nat) : Q ⊢ ∀ x y, x + ${num n} < y + ${n
     pexists a
     ptrans a + (S x + (num n))
     · prw [Q.succ_add_num n]
-    · ptrans (a + S x) + ${num n}
+    · ptrans a + S x + ${num n}
       · psymm
         pexact (Q.add_assoc_num n)[a, S x]
       · prw [ha]

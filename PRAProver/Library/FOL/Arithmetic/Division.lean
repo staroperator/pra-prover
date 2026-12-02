@@ -173,7 +173,7 @@ fol_theorem remainder_add_multiple : PA ⊢
   pconstructor
   · passumption
   · pexists q + t
-    ptrans (m * q + r) + m * t
+    ptrans m * q + r + m * t
     · prw [he]
     · pring
 
@@ -187,7 +187,7 @@ fol_theorem remainder_add_divisible : PA ⊢
   pconstructor
   · passumption
   · pexists q + u * t
-    ptrans (m * q + r) + (m * u) * t
+    ptrans m * q + r + m * u * t
     · prw [he, hdq]
     · pring
 

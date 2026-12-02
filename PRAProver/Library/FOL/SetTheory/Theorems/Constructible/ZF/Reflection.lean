@@ -127,7 +127,7 @@ fol_theorem exists_level_with_witnesses (P : formula of 2) : ZF ⊢ ∀ s,
     ∃ i b, constructibleLevel(i, b) ∧
       ∀ x, x ∈ s → (∃ y, L(y) ∧ P(x, y)) → ∃ y, y ∈ b ∧ P(x, y) := by
   pintro s
-  phave domain : ∃ d, ∀ x, x ∈ d ↔ (x ∈ s ∧ ∃ y, L(y) ∧ P(x, y))
+  phave domain : ∃ d, ∀ x, x ∈ d ↔ x ∈ s ∧ ∃ y, L(y) ∧ P(x, y)
   · papply (separate (fun domain x => ∃ y, L(y) ∧ P(x, y)))[s]
   pcases domain with ⟨d, hd⟩
   phave levels : ∃ r, ∀ a, a ∈ r ↔ ∃ x, x ∈ d ∧ (leastWitnessLevel P)(x, a)
@@ -198,9 +198,9 @@ namespace FOL.SetTheory
 /-- Bounded comprehension in L for the range of an already interpreted relation `P`. -/
 fol_def rangeSeparationInL over SetTheory (P : formula of 3) : formula :=
   ∀ a, L(a) → ∀ b, L(b) →
-    (∀ y, L(y) → (¬ (∀ x, L(x) → ¬ (x ∈ a ∧ P(a, x, y)))) → y ∈ b) →
-    ¬ (∀ r, L(r) → ¬ (∀ y, L(y) →
-      (y ∈ r ↔ ¬ (∀ x, L(x) → ¬ (x ∈ a ∧ P(a, x, y))))))
+    (∀ y, L(y) → ¬ (∀ x, L(x) → ¬ (x ∈ a ∧ P(a, x, y))) → y ∈ b) →
+    ¬ ∀ r, L(r) → ¬ ∀ y, L(y) →
+      (y ∈ r ↔ ¬ ∀ x, L(x) → ¬ (x ∈ a ∧ P(a, x, y)))
 
 end FOL.SetTheory
 
@@ -212,9 +212,9 @@ open SetTheory
 fol_def replacementInL over SetTheory (P : formula of 3) : formula :=
   ∀ a, L(a) →
     (∀ x, L(x) → x ∈ a →
-      ¬ (∀ y, L(y) → ¬ (P(a, x, y) ∧ ∀ z, L(z) → P(a, x, z) → z = y))) →
-    ¬ (∀ b, L(b) → ¬ (∀ y, L(y) →
-      (y ∈ b ↔ ¬ (∀ x, L(x) → ¬ (x ∈ a ∧ P(a, x, y))))))
+      ¬ ∀ y, L(y) → ¬ (P(a, x, y) ∧ ∀ z, L(z) → P(a, x, z) → z = y)) →
+    ¬ ∀ b, L(b) → ¬ ∀ y, L(y) →
+      (y ∈ b ↔ ¬ ∀ x, L(x) → ¬ (x ∈ a ∧ P(a, x, y)))
 
 end FOL.ZF.replacement
 
@@ -240,7 +240,7 @@ fol_theorem collection_in_L (P : formula of 2) : ZF ⊢ ∀ a,
 
 fol_def constructibleRangeBounds over SetTheory : formula :=
   (∀ a x, L(a) → x ∈ a → L(x)) ∧
-    (∀ s, (∀ y, y ∈ s → L(y)) → ∃ b, L(b) ∧ ∀ y, y ∈ s → y ∈ b)
+    ∀ s, (∀ y, y ∈ s → L(y)) → ∃ b, L(b) ∧ ∀ y, y ∈ s → y ∈ b
 
 /-- Transitivity of L and a common constructible bound for any set of constructible objects. -/
 fol_theorem constructibleRangeBounds_provable : ZF ⊢ constructibleRangeBounds := by
@@ -265,7 +265,7 @@ fol_theorem replacement_in_L_of_range_bound_and_separation (P : formula of 3) : 
   phave range : ∃ s, ∀ y, y ∈ s ↔ ∃ x, x ∈ a ∧ L(y) ∧ P(a, x, y)
   · phave replace :
         (∀ x, x ∈ a → ∃ y, (L(y) ∧ P(a, x, y)) ∧
-          ∀ z, (L(z) ∧ P(a, x, z)) → z = y) →
+          ∀ z, L(z) ∧ P(a, x, z) → z = y) →
         ∃ s, ∀ y, y ∈ s ↔ ∃ x, x ∈ a ∧ L(y) ∧ P(a, x, y)
     · pexact (replacement (fun d x y => L(y) ∧ P(d, x, y)))[a]
     · papply replace
@@ -301,8 +301,8 @@ fol_theorem replacement_in_L_of_range_bound_and_separation (P : formula of 3) : 
     pexact hly
   pcases bounded with ⟨b, hb, contains⟩
   phave atA : ∀ b, L(b) →
-      (∀ y, L(y) → (¬ (∀ x, L(x) → ¬ (x ∈ a ∧ P(a, x, y)))) → y ∈ b) →
-      ¬ (∀ r, L(r) → ¬ (∀ y, L(y) → (y ∈ r ↔ ¬ (∀ x, L(x) → ¬ (x ∈ a ∧ P(a, x, y))))))
+      (∀ y, L(y) → ¬ (∀ x, L(x) → ¬ (x ∈ a ∧ P(a, x, y))) → y ∈ b) →
+      ¬ ∀ r, L(r) → ¬ ∀ y, L(y) → (y ∈ r ↔ ¬ ∀ x, L(x) → ¬ (x ∈ a ∧ P(a, x, y)))
   · papply separate[a]
     pexact ha
   papply atA[b]
@@ -344,7 +344,7 @@ fol_def packWitnessQuery over SetTheory (R : formula of 3) : formula of 2 :=
   fun t y => ∃ u x, orderedPair(u, x, t) ∧ R(u, x, y)
 
 fol_def taggedWitnessQuery over SetTheory (P : formula of 2) (Q : formula of 2) : formula of 3 :=
-  fun e x y => (empty(e) ∧ P(x, y)) ∨ (¬ empty(e) ∧ Q(x, y))
+  fun e x y => empty(e) ∧ P(x, y) ∨ ¬ empty(e) ∧ Q(x, y)
 
 /-- The first coordinate of the input selects `P` when empty and `Q` otherwise. -/
 fol_def combineWitnessQueries over SetTheory (P : formula of 2) (Q : formula of 2) : formula of 2 :=
@@ -442,7 +442,7 @@ fol_theorem witness_closed_of_combineWitnessQueries (P : formula of 2) (Q : form
       (∀ t, t ∈ b → (∃ y, L(y) ∧ (combineWitnessQueries P Q)(t, y)) →
         ∃ y, y ∈ b ∧ (combineWitnessQueries P Q)(t, y)) →
       (∀ x, x ∈ b → (∃ y, L(y) ∧ P(x, y)) → ∃ y, y ∈ b ∧ P(x, y)) ∧
-      (∀ x, x ∈ b → (∃ y, L(y) ∧ Q(x, y)) → ∃ y, y ∈ b ∧ Q(x, y)) := by
+      ∀ x, x ∈ b → (∃ y, L(y) ∧ Q(x, y)) → ∃ y, y ∈ b ∧ Q(x, y) := by
   pintro d b limit level closed
   phave closedUnderSuccessor : inductiveSet(b)
   · papply inductiveSet_of_limit_level[d, b]
@@ -538,8 +538,8 @@ fol_def stageWitnesses over SetTheory (P : formula of 2) : formula of 2 :=
 
 /-- Take the least ordinal satisfying Q at i, with i itself as the value for nonordinal i. -/
 fol_def leastOrdinalStep over SetTheory (Q : formula of 2) : formula of 2 :=
-  fun i j => (ordinal(i) ∧ ordinal(j) ∧ Q(i, j) ∧
-    (∀ k, k ∈ j → ¬ Q(i, k))) ∨ (¬ ordinal(i) ∧ j = i)
+  fun i j => ordinal(i) ∧ ordinal(j) ∧ Q(i, j) ∧
+    (∀ k, k ∈ j → ¬ Q(i, k)) ∨ ¬ ordinal(i) ∧ j = i
 
 /-- Take the least ordinal above i whose level has the witnesses required at i. -/
 fol_def witnessStageStep over SetTheory (P : formula of 2) : formula of 2 :=
@@ -1110,8 +1110,8 @@ fol_theorem reflect_all_packed_of_witness_closed (W : formula of 2) (P : formula
   pintro subformula d b limit level closed
   phave closures :
       (∀ t, t ∈ b → (∃ y, L(y) ∧ W(t, y)) → ∃ y, y ∈ b ∧ W(t, y)) ∧
-      (∀ u, u ∈ b → (∃ x, L(x) ∧ ∃ t, orderedPair(x, u, t) ∧ ¬ P(t)) →
-        ∃ x, x ∈ b ∧ ∃ t, orderedPair(x, u, t) ∧ ¬ P(t))
+      ∀ u, u ∈ b → (∃ x, L(x) ∧ ∃ t, orderedPair(x, u, t) ∧ ¬ P(t)) →
+        ∃ x, x ∈ b ∧ ∃ t, orderedPair(x, u, t) ∧ ¬ P(t)
   · papply (witness_closed_of_combineWitnessQueries W
       (fun u x => ∃ t, orderedPair(x, u, t) ∧ ¬ P(t)))[d, b]
     · pexact limit

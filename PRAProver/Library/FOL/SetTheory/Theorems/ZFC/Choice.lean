@@ -71,14 +71,14 @@ fol_theorem exists_choice_graph (P : formula of 2) : ZFC ⊢ ∀ d c,
   pintro d c total
   pcases exists_subsetChoiceFunction[c] with ⟨g, hg⟩
   phave collection : ∃ f, functionOn(f, d) ∧ ∀ b v,
-      valueAt(f, b, v) ↔ ((∃ s,
-        (∀ u, u ∈ s ↔ (u ∈ c ∧ P(b, u))) ∧
-        valueAt(g, s, v) ∧ v ∈ s) ∧ b ∈ d)
+      valueAt(f, b, v) ↔ (∃ s,
+        (∀ u, u ∈ s ↔ u ∈ c ∧ P(b, u)) ∧
+        valueAt(g, s, v) ∧ v ∈ s) ∧ b ∈ d
   · papply (ZF.functionGraph_exists (fun b v => ∃ s,
-      (∀ u, u ∈ s ↔ (u ∈ c ∧ P(b, u))) ∧
+      (∀ u, u ∈ s ↔ u ∈ c ∧ P(b, u)) ∧
       valueAt(g, s, v) ∧ v ∈ s))[d]
     pintro b hb
-    phave fiber : ∃ s, ∀ u, u ∈ s ↔ (u ∈ c ∧ P(b, u))
+    phave fiber : ∃ s, ∀ u, u ∈ s ↔ u ∈ c ∧ P(b, u)
     · papply (ZF.separate (fun z u => P(b, u)))[c]
     pcases fiber with ⟨s, hs⟩
     phave inhabited : nonempty(s) ∧ subset(s, c)
@@ -131,7 +131,7 @@ fol_theorem exists_choice_graph (P : formula of 2) : ZFC ⊢ ∀ d c,
   phave valid : ∀ b v, b ∈ d → valueAt(f, b, v) → v ∈ c ∧ P(b, v)
   · pintro b v hb value
     phave witnessed : (∃ s,
-        (∀ u, u ∈ s ↔ (u ∈ c ∧ P(b, u))) ∧
+        (∀ u, u ∈ s ↔ u ∈ c ∧ P(b, u)) ∧
         valueAt(g, s, v) ∧ v ∈ s) ∧ b ∈ d
     · papply graph[b, v]
       pexact value

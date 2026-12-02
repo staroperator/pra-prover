@@ -153,7 +153,7 @@ fol_theorem collapseRecursion_agree : ZF ⊢ ∀ h d e f g,
   · pexact gb
 
 fol_theorem collapseRecursion_collect : ZF ⊢ ∀ h, ∃ d f, collapseRecursion(h, d, f) ∧
-    (∀ x, x ∈ d ↔ x ∈ h ∧ ∃ a, collapseValue(h, x, a)) := by
+    ∀ x, x ∈ d ↔ x ∈ h ∧ ∃ a, collapseValue(h, x, a) := by
   pintro h
   pcases (separate (fun h x => ∃ a, collapseValue(h, x, a)))[h] with ⟨d, hd⟩
   phave dh : subset(d, h)

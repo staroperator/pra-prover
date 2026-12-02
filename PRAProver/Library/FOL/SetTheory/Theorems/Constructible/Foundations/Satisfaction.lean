@@ -112,7 +112,7 @@ fol_theorem formulaExtension_falsum : ZF ⊢ ∀ a n e r, finiteOrdinal(n) →
 fol_theorem formulaExtension_equal : ZF ⊢ ∀ a n e r i j, finiteOrdinal(n) →
     equalCode(i, j, e) → i ∈ n → j ∈ n →
     (∀ s, s ∈ r ↔
-      (assignment(a, n, s) ∧ (∃ x, valueAt(s, i, x) ∧ valueAt(s, j, x)))) →
+      assignment(a, n, s) ∧ ∃ x, valueAt(s, i, x) ∧ valueAt(s, j, x)) →
     formulaExtension(a, n, e, r) := by
   pintro a n e r i j finite code hi hj truth
   papply formulaExtension_singleton[a, n, e, r]
@@ -133,7 +133,7 @@ fol_theorem formulaExtension_equal : ZF ⊢ ∀ a n e r i j, finiteOrdinal(n) �
 fol_theorem formulaExtension_mem : ZF ⊢ ∀ a n e r i j, finiteOrdinal(n) →
     memCode(i, j, e) → i ∈ n → j ∈ n →
     (∀ s, s ∈ r ↔
-      (assignment(a, n, s) ∧ (∃ x y, valueAt(s, i, x) ∧ valueAt(s, j, y) ∧ x ∈ y))) →
+      assignment(a, n, s) ∧ ∃ x y, valueAt(s, i, x) ∧ valueAt(s, j, y) ∧ x ∈ y) →
     formulaExtension(a, n, e, r) := by
   pintro a n e r i j finite code hi hj truth
   papply formulaExtension_singleton[a, n, e, r]
@@ -235,9 +235,9 @@ fol_theorem extensionRule_mono : ZF ⊢ ∀ a h k n e r,
     · pexact truth
 
 fol_theorem extensionEntry_union : ZF ⊢ ∀ h g k,
-    (∀ w, w ∈ k ↔ (w ∈ h ∨ w ∈ g)) →
+    (∀ w, w ∈ k ↔ w ∈ h ∨ w ∈ g) →
     ∀ n e r, extensionEntry(k, n, e, r) ↔
-      (extensionEntry(h, n, e, r) ∨ extensionEntry(g, n, e, r)) := by
+      extensionEntry(h, n, e, r) ∨ extensionEntry(g, n, e, r) := by
   pintro h g k members n e r
   pconstructor
   · pintro entry
@@ -285,7 +285,7 @@ fol_theorem extensionEntry_union : ZF ⊢ ∀ h g k,
 
 fol_theorem extensionEntry_union_exists : ZF ⊢ ∀ h g, ∃ k,
     ∀ n e r, extensionEntry(k, n, e, r) ↔
-      (extensionEntry(h, n, e, r) ∨ extensionEntry(g, n, e, r)) := by
+      extensionEntry(h, n, e, r) ∨ extensionEntry(g, n, e, r) := by
   pintro h g
   pcases ZF.pairing[h, g] with ⟨d, hd⟩
   pcases ZF.unionSet[d] with ⟨k, hk⟩
@@ -377,7 +377,7 @@ fol_theorem formulaExtension_of_rule : ZF ⊢ ∀ a h n e r,
 
 fol_theorem formulaExtension_imp : ZF ⊢ ∀ a n e r p q u v, finiteOrdinal(n) →
     impCode(p, q, e) → formulaExtension(a, n, p, u) → formulaExtension(a, n, q, v) →
-    (∀ s, s ∈ r ↔ (assignment(a, n, s) ∧ (s ∈ u → s ∈ v))) →
+    (∀ s, s ∈ r ↔ assignment(a, n, s) ∧ (s ∈ u → s ∈ v)) →
     formulaExtension(a, n, e, r) := by
   pintro a n e r p q u v finite code antecedent consequent truth
   pcases antecedent with ⟨h, hp, hr⟩
@@ -440,8 +440,8 @@ fol_theorem formulaExtension_imp : ZF ⊢ ∀ a n e r p q u v, finiteOrdinal(n) 
 
 fol_theorem formulaExtension_all : ZF ⊢ ∀ a n e r p m u, finiteOrdinal(n) →
     allCode(p, e) → successor(n, m) → formulaExtension(a, m, p, u) →
-    (∀ s, s ∈ r ↔ (assignment(a, n, s) ∧
-      (∀ x t, x ∈ a → prependAssignment(s, x, t) → assignment(a, m, t) → t ∈ u))) →
+    (∀ s, s ∈ r ↔ assignment(a, n, s) ∧
+      ∀ x t, x ∈ a → prependAssignment(s, x, t) → assignment(a, m, t) → t ∈ u) →
     formulaExtension(a, n, e, r) := by
   pintro a n e r p m u finite code next child truth
   pcases child with ⟨h, hp, rules⟩
@@ -569,7 +569,7 @@ open SetTheory
 
 fol_theorem extensionRule_falsum_unique : ZF ⊢
     ∀ a n e r s k,
-    ((∀ x, x ∉ e) ∧ (∀ x, x ∉ r)) →
+    (∀ x, x ∉ e) ∧ (∀ x, x ∉ r) →
     extensionRule(a, k, n, e, s) →
     r = s := by
   pintro a n e r s k
@@ -604,7 +604,7 @@ fol_theorem extensionRule_falsum_unique : ZF ⊢
 fol_theorem extensionRule_equal_unique : ZF ⊢
     ∀ a n e r s k,
     (∃ i j, equalCode(i, j, e) ∧ i ∈ n ∧ j ∈ n ∧
-      ∀ s, s ∈ r ↔ (assignment(a, n, s) ∧ (∃ x, valueAt(s, i, x) ∧ valueAt(s, j, x)))) →
+      ∀ s, s ∈ r ↔ assignment(a, n, s) ∧ ∃ x, valueAt(s, i, x) ∧ valueAt(s, j, x)) →
     extensionRule(a, k, n, e, s) →
     r = s := by
   pintro a n e r s k
@@ -647,8 +647,8 @@ fol_theorem extensionRule_equal_unique : ZF ⊢
 fol_theorem extensionRule_mem_unique : ZF ⊢
     ∀ a n e r s k,
     (∃ i j, memCode(i, j, e) ∧ i ∈ n ∧ j ∈ n ∧
-      ∀ s, s ∈ r ↔ (assignment(a, n, s) ∧
-        (∃ x y, valueAt(s, i, x) ∧ valueAt(s, j, y) ∧ x ∈ y))) →
+      ∀ s, s ∈ r ↔ assignment(a, n, s) ∧
+        ∃ x y, valueAt(s, i, x) ∧ valueAt(s, j, y) ∧ x ∈ y) →
     extensionRule(a, k, n, e, s) →
     r = s := by
   pintro a n e r s k
@@ -672,7 +672,7 @@ fol_theorem extensionRule_mem_unique : ZF ⊢
       · pexact memberCode'
     pcases same with ⟨first, second⟩
     papply (truthSet_unique (fun t => assignment(a, n, t) ∧
-        (∃ x y, valueAt(t, i, x) ∧ valueAt(t, j, y) ∧ x ∈ y)))[r, s]
+        ∃ x y, valueAt(t, i, x) ∧ valueAt(t, j, y) ∧ x ∈ y))[r, s]
     · pexact memberTruth
     · psubst first
       psubst second
@@ -691,7 +691,7 @@ fol_theorem extensionRule_mem_unique : ZF ⊢
 fol_theorem extensionRule_imp_unique : ZF ⊢
     ∀ a n e r s h k,
     (∃ p q u v, impCode(p, q, e) ∧ extensionEntry(h, n, p, u) ∧ extensionEntry(h, n, q, v) ∧
-      ∀ s, s ∈ r ↔ (assignment(a, n, s) ∧ (s ∈ u → s ∈ v))) →
+      ∀ s, s ∈ r ↔ assignment(a, n, s) ∧ (s ∈ u → s ∈ v)) →
     extensionRule(a, k, n, e, s) →
     (∀ m p u, extensionEntry(h, m, p, u) → p ∈ e →
         ∀ v, formulaExtension(a, m, p, v) → u = v) →
@@ -758,8 +758,8 @@ fol_theorem extensionRule_imp_unique : ZF ⊢
 fol_theorem extensionRule_all_unique : ZF ⊢
     ∀ a n e r s h k,
     (∃ p m u, allCode(p, e) ∧ successor(n, m) ∧ extensionEntry(h, m, p, u) ∧
-      ∀ s, s ∈ r ↔ (assignment(a, n, s) ∧ (∀ x t, x ∈ a → prependAssignment(s, x, t) →
-        assignment(a, m, t) → t ∈ u))) →
+      ∀ s, s ∈ r ↔ assignment(a, n, s) ∧ ∀ x t, x ∈ a → prependAssignment(s, x, t) →
+        assignment(a, m, t) → t ∈ u) →
     extensionRule(a, k, n, e, s) →
     (∀ m p u, extensionEntry(h, m, p, u) → p ∈ e →
         ∀ v, formulaExtension(a, m, p, v) → u = v) →
@@ -810,7 +810,7 @@ fol_theorem extensionRule_all_unique : ZF ⊢
       psubst sameLength
       pexact pEntry'
     papply (truthSet_unique (fun t => assignment(a, n, t) ∧
-      (∀ x w, x ∈ a → prependAssignment(t, x, w) → assignment(a, m, w) → w ∈ u)))[r, s]
+      ∀ x w, x ∈ a → prependAssignment(t, x, w) → assignment(a, m, w) → w ∈ u))[r, s]
     · pexact allTruth
     · psubst sameLength
       psubst sameChild
@@ -860,9 +860,9 @@ fol_theorem formulaExtension_unique : ZF ⊢
 /-- A formula code and a fixed parameter assignment determine the subset they define. -/
 fol_theorem definableSection_unique : ZF ⊢
     ∀ a m p e b c, (∃ n r, successor(m, n) ∧ formulaExtension(a, n, e, r) ∧
-      (∀ x, x ∈ b ↔ x ∈ a ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ r)) →
+      ∀ x, x ∈ b ↔ x ∈ a ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ r) →
     (∃ n r, successor(m, n) ∧ formulaExtension(a, n, e, r) ∧
-      (∀ x, x ∈ c ↔ x ∈ a ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ r)) → b = c := by
+      ∀ x, x ∈ c ↔ x ∈ a ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ r) → b = c := by
   pintro a m p e b c left right
   pcases left with ⟨n, r, next, hr, hb⟩
   pcases right with ⟨k, s, next', hs, hc⟩

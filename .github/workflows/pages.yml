@@ -30,9 +30,12 @@ jobs:
         with:
           auto-config: 'false'
           build: 'true'
-          build-args: -R -KserializeExports=true PRAProver
+          build-args: --wfail -R -KserializeExports=true PRAProver
           use-github-cache: 'false'
           use-mathlib-cache: 'false'
+
+      - name: Check the Lean export driver
+        run: lake env lean -DwarningAsError=true PRAProver/Export/Main.lean
 
       - name: Verify all PRA exports with the Rust checker
         run: >-
@@ -42,7 +45,7 @@ jobs:
       - name: Generate documentation
         run: |
           rm -rf .lake/build/pra
-          lake build PRAProver:docs
+          lake --wfail build PRAProver:docs
           test -s .lake/build/doc/index.html
 
       - name: Upload the site

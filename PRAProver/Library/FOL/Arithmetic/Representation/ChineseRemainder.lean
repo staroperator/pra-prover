@@ -71,7 +71,7 @@ fol_theorem bezout_mul : PA ⊢
   pcases hu with ⟨v, hf⟩
   pexists x * u
   pexists y + v + m * y * v
-  ptrans (a * x) * (b * u)
+  ptrans a * x * (b * u)
   · pring
   · ptrans (1 + m * y) * (1 + m * v)
     · prw [he, hf]
@@ -81,13 +81,13 @@ fol_theorem bezout_mul : PA ⊢
 fol_theorem remainder_adjust_eq : PA ⊢ ∀ b d m r x y w,
     d * x = 1 + m * y → b + w = m * b + r → b + d * (x * w) = m * (b + y * w) + r := by
   pintro b d m r x y w he hw
-  ptrans b + (d * x) * w
+  ptrans b + d * x * w
   · psymm
     prw [mul_assoc]
-  · ptrans (b + w) + m * (y * w)
+  · ptrans b + w + m * (y * w)
     · prw [he, right_distrib, one_mul, mul_assoc, add_assoc]
-    · ptrans (m * b + m * (y * w)) + r
-      · ptrans (m * b + r) + m * (y * w)
+    · ptrans m * b + m * (y * w) + r
+      · ptrans m * b + r + m * (y * w)
         · prw [hw]
         · pexact add_right_comm[m * b, r, m * (y * w)]
       · prw [left_distrib]
@@ -145,7 +145,7 @@ fol_theorem remainderPrefix_succ_add_mul (p : formula of 2) : PA ⊢
 
 fol_theorem divides_betaModulus_mul_of_lt_succ : PA ⊢
     ∀ c k d, (∀ i, i < k → divides betaModulus(c, i) d) →
-    (∀ i, i < S k → divides betaModulus(c, i) (d * betaModulus(c, k))) := by
+    ∀ i, i < S k → divides betaModulus(c, i) (d * betaModulus(c, k)) := by
   pintro c k d h i hi
   phave cases : i < k ∨ i = k
   · papply lt_succ_iff_lt_or_eq[i, k]
@@ -162,7 +162,7 @@ fol_theorem divides_betaModulus_mul_of_lt_succ : PA ⊢
 fol_theorem bezout_mul_betaModulus_of_le : PA ⊢
     ∀ c k l d, (∀ i j, i < j → j < l → (bezout betaModulus(c, i)
     betaModulus(c, j))) → (∀ j, k ≤ j → j < l → bezout d betaModulus(c, j)) →
-    (∀ j, S k ≤ j → j < l → bezout (d * betaModulus(c, k)) betaModulus(c, j)) := by
+    ∀ j, S k ≤ j → j < l → bezout (d * betaModulus(c, k)) betaModulus(c, j) := by
   pintro c k l d hpairs hfuture j hkj hjl
   papply bezout_mul[d, betaModulus(c, k), betaModulus(c, j)]
   · papply hfuture[j]
@@ -179,7 +179,7 @@ fol_theorem bezout_mul_betaModulus_of_le : PA ⊢
 fol_theorem exists_divides_betaModulus_and_bezout : PA ⊢
     ∀ c l n, (∀ i j, i < j → j < l → (bezout betaModulus(c, i)
     betaModulus(c, j))) → ∃ d, (∀ i, i < n → divides betaModulus(c, i) d) ∧
-    (∀ j, n ≤ j → j < l → bezout d betaModulus(c, j)) := by
+    ∀ j, n ≤ j → j < l → bezout d betaModulus(c, j) := by
   pintro c l n
   pinduction n with
   | zero =>
@@ -195,7 +195,7 @@ fol_theorem exists_divides_betaModulus_and_bezout : PA ⊢
   | succ k ih =>
     pintro hpairs
     phave hex : ∃ d, (∀ i, i < k → divides betaModulus(c, i) d) ∧
-        (∀ j, k ≤ j → j < l → bezout d betaModulus(c, j))
+        ∀ j, k ≤ j → j < l → bezout d betaModulus(c, j)
     · papply ih
       passumption
     · pcases hex with ⟨d, hd⟩
@@ -242,7 +242,7 @@ fol_theorem remainderPrefix_succ (p : formula of 2) : PA ⊢
   pintro c l k hpairs hkl hchoice hcode
   pcases hcode with ⟨b, hb⟩
   phave hdex : ∃ d, (∀ i, i < k → divides betaModulus(c, i) d) ∧
-      (∀ j, k ≤ j → j < l → bezout d betaModulus(c, j))
+      ∀ j, k ≤ j → j < l → bezout d betaModulus(c, j)
   · papply exists_divides_betaModulus_and_bezout[c, l, k]
     passumption
   · pcases hdex with ⟨d, hd⟩

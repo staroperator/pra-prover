@@ -51,7 +51,7 @@ fol_def levelLocation over SetTheory : formula :=
   ∀ x, L(x) → ∃ i a, L(i) ∧ L(a) ∧ constructibleLevel(i, a) ∧ x ∈ a
 
 fol_def levelWitness over SetTheory (P : formula of 2) : formula :=
-  ∀ x, L(x) → ¬ (∀ i, L(i) → ¬ (¬ (∀ a, L(a) → ¬ (P(i, a) ∧ x ∈ a))))
+  ∀ x, L(x) → ¬ ∀ i, L(i) → ¬ ¬ ∀ a, L(a) → ¬ (P(i, a) ∧ x ∈ a)
 
 theorem subst_constructibleLevelInL (f : Nat → Nat) :
     f 0 = Term.var language 0 → f 1 = Term.var language 1 →
@@ -117,7 +117,7 @@ open SetTheory Formula
 fol_theorem level_witness_of_agreement (P : formula of 2) :
     ZF ⊢ (∀ x, L(x) → ∃ i a, L(i) ∧ L(a) ∧ constructibleLevel(i, a) ∧ x ∈ a) →
       (∀ i a, L(i) → L(a) → constructibleLevel(i, a) → P(i, a)) →
-      ∀ x, L(x) → ¬ (∀ i, L(i) → ¬ (¬ (∀ a, L(a) → ¬ (P(i, a) ∧ x ∈ a)))) := by
+      ∀ x, L(x) → ¬ ∀ i, L(i) → ¬ ¬ ∀ a, L(a) → ¬ (P(i, a) ∧ x ∈ a) := by
   pintro locate agree x hx none
   phave located : ∃ i a, L(i) ∧ L(a) ∧ constructibleLevel(i, a) ∧ x ∈ a
   · papply locate[x]
@@ -174,7 +174,7 @@ fol_def levelExistsAt over SetTheory : formula of 1 := fun i =>
 fol_def levelExistence over SetTheory : formula := ∀ i, levelExistsAt(i)
 
 fol_def internalLevelExistence over SetTheory (P : formula of 2) : formula :=
-  ∀ i, L(i) → ordinalInL(i) → ¬ (∀ a, L(a) → ¬ P(i, a))
+  ∀ i, L(i) → ordinalInL(i) → ¬ ∀ a, L(a) → ¬ P(i, a)
 
 fol_def internalLevelCorrect over SetTheory (P : formula of 2) : formula :=
   ∀ i a, L(i) → L(a) → P(i, a) → constructibleLevel(i, a)
@@ -266,10 +266,10 @@ namespace FOL.SetTheory
 open Formula RelativizedFormulas
 
 fol_def levelSequenceInL over SetTheory : formula of 2 := fun h length =>
-  ${functionOnInL h length} ∧ (∀ᴸ i b, i ∈ length → valueAtInL(h, i, b) →
+  ${functionOnInL h length} ∧ ∀ᴸ i b, i ∈ length → valueAtInL(h, i, b) →
     (emptyInL(i) → emptyInL(b)) ∧
     (∀ᴸ j a, successorInL(j, i) → valueAtInL(h, j, a) → definablePowersetInL(a, b)) ∧
-    (limitOrdinalInL(i) → iUnionInL(h, i, b)))
+    (limitOrdinalInL(i) → iUnionInL(h, i, b))
 
 theorem levelSequence_terms : ∀ h length,
     relativize guard (levelSequence h length) = levelSequenceInL h length := by
@@ -277,7 +277,7 @@ theorem levelSequence_terms : ∀ h length,
   relativize_definition
 
 fol_def hierarchyLevelInL over SetTheory : formula of 2 := fun i a =>
-  ${ordinalInL i} ∧ (∃ᴸ d h, successorInL(i, d) ∧ levelSequenceInL(h, d) ∧ valueAtInL(h, i, a))
+  ${ordinalInL i} ∧ ∃ᴸ d h, successorInL(i, d) ∧ levelSequenceInL(h, d) ∧ valueAtInL(h, i, a)
 
 theorem constructibleLevel_terms : ∀ i a,
     relativize guard (constructibleLevel i a) = hierarchyLevelInL i a := by
@@ -326,10 +326,10 @@ fol_theorem levelSequence_of_in_L : ZF ⊢ definablePowersetCorrectInL → ∀ h
     · pexact lookup
   pcases coords with ⟨li, lb⟩
   phave atI : ∀ b, L(b) → i ∈ d → valueAtInL(h, i, b) →
-      ((emptyInL(i) → emptyInL(b)) ∧
+      (emptyInL(i) → emptyInL(b)) ∧
         (∀ j, L(j) → ∀ a, L(a) → successorInL(j, i) → valueAtInL(h, j, a) →
           definablePowersetInL(a, b)) ∧
-        (limitOrdinalInL(i) → iUnionInL(h, i, b)))
+        (limitOrdinalInL(i) → iUnionInL(h, i, b))
   · papply stages[i]
     pexact li
   phave rules : (emptyInL(i) → emptyInL(b)) ∧

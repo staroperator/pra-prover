@@ -113,7 +113,7 @@ fol_theorem coordinateValue_zero_under_pair : ZF ⊢ free t x e |
 /-- Prepending an element shifts each specified value one coordinate higher. -/
 fol_theorem packedTail_value_of_orderedPair (P : formula of 2) : ZF ⊢
     ∀ x e t y, orderedPair(x, e, t) → (∀ u, P(e, u) ↔ u = y) →
-      (∀ u, (packedTail P)(t, u) ↔ u = y) := by
+      ∀ u, (packedTail P)(t, u) ↔ u = y := by
   pintro x e t y pair old u
   phave step : (packedTail P)(t, u) ↔ P(e, u)
   · papply (packedTail_iff_of_orderedPair P)[x, e, t, u]
@@ -130,11 +130,11 @@ fol_theorem packedTail_value_of_orderedPair (P : formula of 2) : ZF ⊢
 
 fol_theorem packedTail_value_under_pair (P : formula of 2) : ZF ⊢ free t x e y |
     orderedPair(x, e, t) → (∀ u, P(e, u) ↔ u = y) →
-      (∀ u, (packedTail P)(t, u) ↔ u = y) := by
+      ∀ u, (packedTail P)(t, u) ↔ u = y := by
   papply (packedTail_value_of_orderedPair P)[x, e, t, y]
 
 fol_theorem packed_imp_iff (G : formula) (P Q R S : formula) : ZF ⊢
-    (G → (P ↔ Q)) → (G → (R ↔ S)) → (G → ((P → R) ↔ (Q → S))) := by
+    (G → (P ↔ Q)) → (G → (R ↔ S)) → G → (P → R ↔ Q → S) := by
   pintro pq rs guard
   phave left : P ↔ Q
   · papply pq
@@ -157,7 +157,7 @@ fol_theorem packed_imp_iff (G : formula) (P Q R S : formula) : ZF ⊢
 /-- A fixed premise may supply the body agreement needed to compare the quantifiers. -/
 fol_theorem packed_all_iff (G : formula) (P R : formula of 1) : ZF ⊢ free t |
     (G → ∀ x f, L(x) → orderedPair(x, t, f) → (P(f) ↔ R(x))) →
-    (G → ((allPackedL P)(t) ↔ ∀ x, L(x) → R(x))) := by
+    G → ((allPackedL P)(t) ↔ ∀ x, L(x) → R(x)) := by
   pintro body guard
   papply (allPackedL_iff_of_orderedPair P R)[t]
   papply body
@@ -739,7 +739,7 @@ namespace FOL.ZF
 open SetTheory
 
 fol_theorem prepend_guard_base (A D : formula) : ZF ⊢
-    (A → D) → ((A ∧ (⊥ → ⊥)) → D ∧ (⊥ → ⊥)) := by
+    (A → D) → A ∧ (⊥ → ⊥) → D ∧ (⊥ → ⊥) := by
   pintro head premise
   pcases premise with ⟨pair, truth⟩
   pconstructor
@@ -748,7 +748,7 @@ fol_theorem prepend_guard_base (A D : formula) : ZF ⊢
   · pexact truth
 
 fol_theorem prepend_guard_step (A B C D E : formula) : ZF ⊢
-    (A → C → D) → ((A ∧ B) → E) → ((A ∧ (C ∧ B)) → D ∧ E) := by
+    (A → C → D) → (A ∧ B → E) → A ∧ C ∧ B → D ∧ E := by
   pintro transfer prior premise
   pcases premise with ⟨pair, top, below⟩
   pconstructor
@@ -950,12 +950,12 @@ fol_def sectionPacking over SetTheory (G : formula of 2) : formula :=
 fol_def sectionTest over SetTheory (G : formula of 2) (H D : formula of 1)
     (P : formula of 2) : formula :=
   ∀ d t, G(d, t) → D(t) ∧
-    ∀ x f, orderedPair(x, t, f) → (H(f) ↔ (x ∈ d ∧ P(d, x)))
+    ∀ x f, orderedPair(x, t, f) → (H(f) ↔ x ∈ d ∧ P(d, x))
 
 fol_def sectionParameterWitness over SetTheory (H D : formula of 1) (P : formula of 2) :
     formula :=
   ∀ d, L(d) → ∃ t, L(t) ∧ D(t) ∧
-    ∀ x f, orderedPair(x, t, f) → (H(f) ↔ (x ∈ d ∧ P(d, x)))
+    ∀ x f, orderedPair(x, t, f) → (H(f) ↔ x ∈ d ∧ P(d, x))
 
 end FOL.SetTheory
 

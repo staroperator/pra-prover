@@ -27,9 +27,9 @@ namespace SetTheory
 /-- The graph h gives the levels indexed by the members of the ordinal length. -/
 fol_def levelSequence over SetTheory : formula of 2 := fun h length =>
   functionOn(h, length) ∧ ∀ beta b, beta ∈ length → valueAt(h, beta, b) →
-    ((empty(beta) → empty(b)) ∧
+    (empty(beta) → empty(b)) ∧
      (∀ i a, successor(i, beta) → valueAt(h, i, a) → definablePowerset(a, b)) ∧
-     (limitOrdinal(beta) → iUnion(h, beta, b)))
+     (limitOrdinal(beta) → iUnion(h, beta, b))
 
 /-- A sequence of length alpha + 1 witnesses the construction up to and including level alpha. -/
 fol_def constructibleLevel over SetTheory : formula of 2 := fun alpha a =>

@@ -30,12 +30,12 @@ namespace SetTheory
 
 /-- The elements of a omitted by the values of h on i. -/
 fol_def enumerationRemainder over SetTheory : formula of 4 := fun a i h r =>
-  ∀ x, x ∈ r ↔ (x ∈ a ∧ ∀ j, j ∈ i → ¬ valueAt(h, j, x))
+  ∀ x, x ∈ r ↔ x ∈ a ∧ ∀ j, j ∈ i → ¬ valueAt(h, j, x)
 
 /-- The enumeration chooses from the remainder using f. After it exhausts a, it returns a. -/
 fol_def enumerationStep over SetTheory : formula of 5 := fun a f i h x =>
   ∃ r, enumerationRemainder(a, i, h, r) ∧
-    ((x ∈ r ∧ valueAt(f, r, x)) ∨ (empty(r) ∧ x = a))
+    (x ∈ r ∧ valueAt(f, r, x) ∨ empty(r) ∧ x = a)
 
 fol_def enumerationHistory over SetTheory : formula of 4 := fun a f d h =>
   (recursiveHistory (fun i k x => enumerationStep(a, f, i, k, x)))(d, h)

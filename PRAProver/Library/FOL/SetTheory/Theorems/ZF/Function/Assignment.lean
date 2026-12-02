@@ -112,7 +112,7 @@ fol_theorem exists_finiteAssignmentSet : ZF ⊢ ∀ a, ∃ t, finiteAssignmentSe
   pintro a
   pcases exists_omega with ⟨w, hw⟩
   phave collection : ∃ g, functionOn(g, w) ∧
-      ∀ m rows, valueAt(g, m, rows) ↔ (assignmentSet(a, m, rows) ∧ m ∈ w)
+      ∀ m rows, valueAt(g, m, rows) ↔ assignmentSet(a, m, rows) ∧ m ∈ w
   · papply (functionGraph_exists (fun m rows => assignmentSet(a, m, rows)))[w]
     pintro m member
     pcases assignmentSet_exists[a, m] with ⟨rows, hrows⟩

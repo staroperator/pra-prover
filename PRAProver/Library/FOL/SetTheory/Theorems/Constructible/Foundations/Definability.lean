@@ -137,11 +137,11 @@ fol_theorem unary_assignmentSet_exists : ZF ⊢ ∀ a e n, empty(e) → successo
     ∃ rows, assignmentSet(a, n, rows) := by
   pintro a e n he succ
   phave collected : ∃ rows, ∀ s,
-      s ∈ rows ↔ ∃ x, x ∈ a ∧ (functionOn(s, n) ∧ valueAt(s, e, x))
+      s ∈ rows ↔ ∃ x, x ∈ a ∧ functionOn(s, n) ∧ valueAt(s, e, x)
   · phave collect :
         (∀ x, x ∈ a → ∃ s, (functionOn(s, n) ∧ valueAt(s, e, x)) ∧
-          ∀ t, (functionOn(t, n) ∧ valueAt(t, e, x)) → t = s) →
-        ∃ rows, ∀ s, s ∈ rows ↔ ∃ x, x ∈ a ∧ (functionOn(s, n) ∧ valueAt(s, e, x))
+          ∀ t, functionOn(t, n) ∧ valueAt(t, e, x) → t = s) →
+        ∃ rows, ∀ s, s ∈ rows ↔ ∃ x, x ∈ a ∧ functionOn(s, n) ∧ valueAt(s, e, x)
     · pexact (ZF.replacement
         (fun domain x s => functionOn(s, n) ∧ valueAt(s, e, x)))[a]
     papply collect
@@ -170,7 +170,7 @@ fol_theorem unary_assignmentSet_exists : ZF ⊢ ∀ a e n, empty(e) → successo
   pintro s
   pconstructor
   · pintro hs
-    phave member : ∃ x, x ∈ a ∧ (functionOn(s, n) ∧ valueAt(s, e, x))
+    phave member : ∃ x, x ∈ a ∧ functionOn(s, n) ∧ valueAt(s, e, x)
     · papply hr[s]
       pexact hs
     pcases member with ⟨x, hx, graph, value⟩
@@ -302,7 +302,7 @@ fol_theorem prependAssignment_exists : ZF ⊢ ∀ a m n p x,
           psubst back
           pexact value
   phave graphExists : ∃ s, functionOn(s, n) ∧
-      ∀ i y, valueAt(s, i, y) ↔ (prependedValue(p, x, i, y) ∧ i ∈ n)
+      ∀ i y, valueAt(s, i, y) ↔ prependedValue(p, x, i, y) ∧ i ∈ n
   · papply (functionGraph_exists (fun i y => prependedValue(p, x, i, y)))[n]
     pexact entries
   pcases graphExists with ⟨s, func, values⟩
@@ -451,9 +451,9 @@ open SetTheory
 
 fol_theorem empty_successor_successor_successor_mem : ZF ⊢ ∀ e one two three i,
     empty(e) → successor(e, one) → successor(one, two) → successor(two, three) →
-    (i ∈ three ↔ (i = e ∨ i = one ∨ i = two)) := by
+    (i ∈ three ↔ i = e ∨ i = one ∨ i = two) := by
   pintro e one two three i he hone htwo hthree
-  phave old : i ∈ two ↔ (i = e ∨ i = one)
+  phave old : i ∈ two ↔ i = e ∨ i = one
   · papply empty_successor_successor_mem[e, one, two, i]
     · pexact he
     · pexact hone
@@ -547,7 +547,7 @@ fol_theorem assignmentSet_realize_three : ZF ⊢ ∀ a e one two three rows x y 
     · papply valueAt_index[s, three, i, v]
       · pexact graph
       · pexact value
-    phave indices : i ∈ three ↔ (i = e ∨ i = one ∨ i = two)
+    phave indices : i ∈ three ↔ i = e ∨ i = one ∨ i = two
     · papply empty_successor_successor_successor_mem[e, one, two, three, i]
       · pexact he
       · pexact hone
@@ -602,7 +602,7 @@ namespace SetTheory
 /-- Some numerical formula code defines the given predicate on assignments of length n. -/
 fol_def definesRelation over SetTheory (P : formula of 1) : formula of 2 := fun a n =>
   ∃ e r, finiteOrdinal(e) ∧ formulaExtension(a, n, e, r) ∧
-    ∀ s, s ∈ r ↔ (assignment(a, n, s) ∧ P(s))
+    ∀ s, s ∈ r ↔ assignment(a, n, s) ∧ P(s)
 
 end SetTheory
 
@@ -613,7 +613,7 @@ open SetTheory
 /-! ## Atomic definable relations -/
 
 fol_theorem assignment_separation (P : formula of 1) : ZF ⊢ ∀ a n,
-    ∃ r, ∀ s, s ∈ r ↔ (assignment(a, n, s) ∧ P(s)) := by
+    ∃ r, ∀ s, s ∈ r ↔ assignment(a, n, s) ∧ P(s) := by
   pintro a n
   pcases assignmentSet_exists[a, n] with ⟨rows, spec⟩
   papply (separate_bounded_predicate (fun s => assignment(a, n, s) ∧ P(s)))[rows]
@@ -666,7 +666,7 @@ fol_theorem definesRelation_equal : ZF ⊢ ∀ a n i j, finiteOrdinal(n) → i �
       · pexact finite
       · pexact hj
   pcases code with ⟨e, fe, he⟩
-  phave setExists : ∃ r, ∀ s, s ∈ r ↔ (assignment(a, n, s) ∧ equalEntries(s, i, j))
+  phave setExists : ∃ r, ∀ s, s ∈ r ↔ assignment(a, n, s) ∧ equalEntries(s, i, j)
   · papply (assignment_separation (fun s => equalEntries(s, i, j)))[a, n]
   pcases setExists with ⟨r, truth⟩
   pexists e
@@ -694,7 +694,7 @@ fol_theorem definesRelation_mem : ZF ⊢ ∀ a n i j, finiteOrdinal(n) → i ∈
       · pexact finite
       · pexact hj
   pcases code with ⟨e, fe, he⟩
-  phave setExists : ∃ r, ∀ s, s ∈ r ↔ (assignment(a, n, s) ∧ memberEntries(s, i, j))
+  phave setExists : ∃ r, ∀ s, s ∈ r ↔ assignment(a, n, s) ∧ memberEntries(s, i, j)
   · papply (assignment_separation (fun s => memberEntries(s, i, j)))[a, n]
   pcases setExists with ⟨r, truth⟩
   pexists e
@@ -748,7 +748,7 @@ fol_theorem definesRelation_imp (P Q : formula of 1) : ZF ⊢ ∀ a n, finiteOrd
     · pexact fp
     · pexact fq
   pcases code with ⟨e, fe, he⟩
-  phave sep : ∃ r, ∀ s, s ∈ r ↔ (assignment(a, n, s) ∧ (s ∈ u → s ∈ v))
+  phave sep : ∃ r, ∀ s, s ∈ r ↔ assignment(a, n, s) ∧ (s ∈ u → s ∈ v)
   · papply (assignment_separation (fun s => s ∈ u → s ∈ v))[a, n]
   pcases sep with ⟨r, truth⟩
   pexists e
@@ -840,8 +840,8 @@ fol_theorem definesRelation_all (P : formula of 1) : ZF ⊢ ∀ a n m, finiteOrd
   · papply exists_allCode[p]
     pexact fp
   pcases code with ⟨e, fe, he⟩
-  phave sep : ∃ r, ∀ s, s ∈ r ↔ (assignment(a, n, s) ∧
-      ∀ x t, x ∈ a → prependAssignment(s, x, t) → assignment(a, m, t) → t ∈ u)
+  phave sep : ∃ r, ∀ s, s ∈ r ↔ assignment(a, n, s) ∧
+      ∀ x t, x ∈ a → prependAssignment(s, x, t) → assignment(a, m, t) → t ∈ u
   · papply (assignment_separation (fun s => ∀ x t, x ∈ a → prependAssignment(s, x, t) →
       assignment(a, m, t) → t ∈ u))[a, n]
   pcases sep with ⟨r, truth⟩
@@ -894,8 +894,8 @@ fol_theorem definesRelation_exists (P : formula of 1) : ZF ⊢ ∀ a n m, finite
     (definesRelation (fun s => ∃ x t, x ∈ a ∧ prependAssignment(s, x, t) ∧
       assignment(a, m, t) ∧ P(t)))(a, n) := by
   pintro a n m finite succ body
-  papply (definesRelation_congr (fun s => ¬ (∀ x t, x ∈ a → prependAssignment(s, x, t) →
-    assignment(a, m, t) → ¬ P(t))) (fun s => ∃ x t, x ∈ a ∧ prependAssignment(s, x, t) ∧
+  papply (definesRelation_congr (fun s => ¬ ∀ x t, x ∈ a → prependAssignment(s, x, t) →
+    assignment(a, m, t) → ¬ P(t)) (fun s => ∃ x t, x ∈ a ∧ prependAssignment(s, x, t) ∧
     assignment(a, m, t) ∧ P(t)))[a, n]
   · papply (definesRelation_not (fun s => ∀ x t, x ∈ a → prependAssignment(s, x, t) →
       assignment(a, m, t) → ¬ P(t)))[a, n]
@@ -945,21 +945,21 @@ fol_def emptyEvaluation over SetTheory : formula of 3 := fun a n e =>
   empty(e) → formulaExtension(a, n, e, e)
 
 fol_def equalEvaluation over SetTheory : formula of 3 := fun a n e =>
-  ∀ i j, equalCode(i, j, e) → i ∈ n → j ∈ n → ∃ r, formulaExtension(a, n, e, r) ∧ (∀ s, s ∈ r ↔
-    assignment(a, n, s) ∧ equalEntries(s, i, j))
+  ∀ i j, equalCode(i, j, e) → i ∈ n → j ∈ n → ∃ r, formulaExtension(a, n, e, r) ∧ ∀ s, s ∈ r ↔
+    assignment(a, n, s) ∧ equalEntries(s, i, j)
 
 fol_def memberEvaluation over SetTheory : formula of 3 := fun a n e =>
-  ∀ i j, memCode(i, j, e) → i ∈ n → j ∈ n → ∃ r, formulaExtension(a, n, e, r) ∧ (∀ s, s ∈ r ↔
-    assignment(a, n, s) ∧ memberEntries(s, i, j))
+  ∀ i j, memCode(i, j, e) → i ∈ n → j ∈ n → ∃ r, formulaExtension(a, n, e, r) ∧ ∀ s, s ∈ r ↔
+    assignment(a, n, s) ∧ memberEntries(s, i, j)
 
 fol_def impEvaluation over SetTheory : formula of 3 := fun a n e =>
   ∀ p q u v, impCode(p, q, e) → formulaExtension(a, n, p, u) → formulaExtension(a, n, q, v) → ∃ r,
-    formulaExtension(a, n, e, r) ∧ (∀ s, s ∈ r ↔ assignment(a, n, s) ∧ (s ∈ u → s ∈ v))
+    formulaExtension(a, n, e, r) ∧ ∀ s, s ∈ r ↔ assignment(a, n, s) ∧ (s ∈ u → s ∈ v)
 
 fol_def allEvaluation over SetTheory : formula of 3 := fun a n e =>
   ∀ p m u, allCode(p, e) → successor(n, m) → formulaExtension(a, m, p, u) → ∃ r,
-    formulaExtension(a, n, e, r) ∧ (∀ s, s ∈ r ↔ assignment(a, n, s) ∧ (∀ x t, x ∈ a →
-    prependAssignment(s, x, t) → assignment(a, m, t) → t ∈ u))
+    formulaExtension(a, n, e, r) ∧ ∀ s, s ∈ r ↔ assignment(a, n, s) ∧ ∀ x t, x ∈ a →
+    prependAssignment(s, x, t) → assignment(a, m, t) → t ∈ u
 
 fol_def evaluationOperationsAt over SetTheory : formula of 1 := fun a =>
   ∀ n e, finiteOrdinal(n) → emptyEvaluation(a, n, e) ∧ equalEvaluation(a, n, e) ∧
@@ -969,7 +969,7 @@ fol_def evaluationOperations over SetTheory : formula :=
   ∀ a, evaluationOperationsAt(a)
 
 fol_def sectionExistsAt over SetTheory : formula of 1 := fun a =>
-  ∀ p r, ∃ b, ∀ x, x ∈ b ↔ x ∈ a ∧ (∃ s, prependAssignment(p, x, s) ∧ s ∈ r)
+  ∀ p r, ∃ b, ∀ x, x ∈ b ↔ x ∈ a ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ r
 
 fol_def sectionExistence over SetTheory : formula :=
   ∀ a, sectionExistsAt(a)
@@ -990,7 +990,7 @@ fol_theorem evaluationOperations_provable : ZF ⊢ evaluationOperations := by
     · pexact empty
   pconstructor
   · pintro i j code hi hj
-    phave rows : ∃ r, ∀ s, s ∈ r ↔ (assignment(a, n, s) ∧ (equalEntries(s, i, j)))
+    phave rows : ∃ r, ∀ s, s ∈ r ↔ assignment(a, n, s) ∧ (equalEntries(s, i, j))
     · papply (assignment_separation (fun s => equalEntries(s, i, j)))[a, n]
     pcases rows with ⟨r, truth⟩
     pexists r
@@ -1004,7 +1004,7 @@ fol_theorem evaluationOperations_provable : ZF ⊢ evaluationOperations := by
     · pexact truth
   pconstructor
   · pintro i j code hi hj
-    phave rows : ∃ r, ∀ s, s ∈ r ↔ (assignment(a, n, s) ∧ (memberEntries(s, i, j)))
+    phave rows : ∃ r, ∀ s, s ∈ r ↔ assignment(a, n, s) ∧ (memberEntries(s, i, j))
     · papply (assignment_separation (fun s => memberEntries(s, i, j)))[a, n]
     pcases rows with ⟨r, truth⟩
     pexists r
@@ -1018,7 +1018,7 @@ fol_theorem evaluationOperations_provable : ZF ⊢ evaluationOperations := by
     · pexact truth
   pconstructor
   · pintro p q u v code left right
-    phave rows : ∃ r, ∀ s, s ∈ r ↔ (assignment(a, n, s) ∧ (s ∈ u → s ∈ v))
+    phave rows : ∃ r, ∀ s, s ∈ r ↔ assignment(a, n, s) ∧ (s ∈ u → s ∈ v)
     · papply (assignment_separation (fun s => s ∈ u → s ∈ v))[a, n]
     pcases rows with ⟨r, truth⟩
     pexists r
@@ -1031,8 +1031,8 @@ fol_theorem evaluationOperations_provable : ZF ⊢ evaluationOperations := by
       · pexact truth
     · pexact truth
   pintro p m u code next child
-  phave rows : ∃ r, ∀ s, s ∈ r ↔ (assignment(a, n, s) ∧ (∀ x t, x ∈ a → prependAssignment(s, x, t) →
-       assignment(a, m, t) → t ∈ u))
+  phave rows : ∃ r, ∀ s, s ∈ r ↔ assignment(a, n, s) ∧ ∀ x t, x ∈ a → prependAssignment(s, x, t) →
+       assignment(a, m, t) → t ∈ u
   · papply (assignment_separation (fun s => ∀ x t, x ∈ a → prependAssignment(s, x, t) →
       assignment(a, m, t) → t ∈ u))[a, n]
   pcases rows with ⟨r, truth⟩

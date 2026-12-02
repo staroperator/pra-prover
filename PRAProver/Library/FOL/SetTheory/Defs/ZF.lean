@@ -35,7 +35,7 @@ fol_def nonempty over SetTheory : formula of 1 := fun x => ∃ z, z ∈ x
 
 /-- `unorderedPair(x, y, p)` says that the members of `p` are `x` and `y`. -/
 fol_def unorderedPair over SetTheory : formula of 3 := fun x y p =>
-  ∀ z, z ∈ p ↔ (z = x ∨ z = y)
+  ∀ z, z ∈ p ↔ z = x ∨ z = y
 
 /-- `subset(a, b)` says that every member of `a` belongs to `b`. -/
 fol_def subset over SetTheory : formula of 2 := fun a b =>
@@ -47,11 +47,11 @@ fol_def sUnion over SetTheory : formula of 2 := fun a b =>
 
 /-- `union(a, b, c)` says that `c` is the binary union `a ∪ b`. -/
 fol_def union over SetTheory : formula of 3 := fun a b c =>
-  ∀ z, z ∈ c ↔ (z ∈ a ∨ z ∈ b)
+  ∀ z, z ∈ c ↔ z ∈ a ∨ z ∈ b
 
 /-- `inter(a, b, c)` says that `c` is the binary intersection `a ∩ b`. -/
 fol_def inter over SetTheory : formula of 3 := fun a b c =>
-  ∀ z, z ∈ c ↔ (z ∈ a ∧ z ∈ b)
+  ∀ z, z ∈ c ↔ z ∈ a ∧ z ∈ b
 
 /-- `powerset(a, b)` says that `b` consists of all subsets of `a`. -/
 fol_def powerset over SetTheory : formula of 2 := fun a b =>
@@ -59,7 +59,7 @@ fol_def powerset over SetTheory : formula of 2 := fun a b =>
 
 /-- `successor(a, b)` says that `b` is `a ∪ {a}`. -/
 fol_def successor over SetTheory : formula of 2 := fun a b =>
-  ∀ z, z ∈ b ↔ (z ∈ a ∨ z = a)
+  ∀ z, z ∈ b ↔ z ∈ a ∨ z = a
 
 /-- `inductiveSet(a)` says that `a` contains an empty set and contains the successor of each of
 its members. -/
@@ -98,8 +98,8 @@ fol_theory ZF over SetTheory where
   (`∀ a, (∀ x, x ∈ a → ∃ y, p(a, x, y) ∧ (∀ z, p(a, x, z) → z = y)) → ∃ b, ∀ y, y ∈ b ↔ (∃ x, x ∈ a
   ∧ p(a, x, y))`. -/
   axiom replacement (p : formula of 3) :=
-    ∀ a, (∀ x, x ∈ a → ∃ y, p(a, x, y) ∧ (∀ z, p(a, x, z) → z = y)) →
-      ∃ b, ∀ y, y ∈ b ↔ (∃ x, x ∈ a ∧ p(a, x, y))
+    ∀ a, (∀ x, x ∈ a → ∃ y, p(a, x, y) ∧ ∀ z, p(a, x, z) → z = y) →
+      ∃ b, ∀ y, y ∈ b ↔ ∃ x, x ∈ a ∧ p(a, x, y)
 
 end FOL
 

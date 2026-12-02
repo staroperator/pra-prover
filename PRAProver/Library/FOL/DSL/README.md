@@ -8,12 +8,17 @@ checked PRA proofs of `FOL.Provable`.
 Import `PRAProver.Library.FOL.DSL.Tactic` for the first-order proof tactics. Theory modules
 that re-export it also make those tactics available.
 
+Inside a `pra` block, the `linter.fol.redundantParens` warning marks the opening parenthesis
+when the FOL parser already gives an operator or quantifier the intended scope. For example,
+write `p ↔ q ∧ r`. Keep the parentheses in `(p ↔ q) ∧ r`.
+
 ## Module organization
 
 | Module | Responsibility |
 | --- | --- |
 | `Declaration`, `Schema`, `Theory` | Language metadata, parameterized axiom schemas, and theory declarations. |
 | `Syntax`, `Quotation`, `Expression` | Command and quotation syntax, variable binding, and theorem elaboration. |
+| `Linter` | Warnings for redundant grouping in first-order terms and formulas. |
 | `Definition` | `fol_def` declarations and automatic generation of substitution theorems. |
 | `Substitution`, `Reduction`, `Decoding` | Symbolic substitutions, proof-producing syntax calculation, and formula decoding. |
 | `Display` | Sequent and formula formatting for goals, hypotheses, and diagnostics. |

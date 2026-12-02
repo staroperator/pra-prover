@@ -220,8 +220,8 @@ fol_theorem formulaExtension_exists_of_formulaExtension : ZF ⊢ ∀ a n e r,
         pexact code
     pcases previous[b] with ⟨v, hv⟩
     phave rows : ∃ z, formulaExtension(b, n, e, z) ∧ ∀ s, s ∈ z ↔
-        assignment(b, n, s) ∧ (∀ x t, x ∈ b → prependAssignment(s, x, t) →
-          assignment(b, m, t) → t ∈ v)
+        assignment(b, n, s) ∧ ∀ x t, x ∈ b → prependAssignment(s, x, t) →
+          assignment(b, m, t) → t ∈ v
     · papply allOp[p, m, v]
       · pexact code
       · pexact next
@@ -263,8 +263,8 @@ fol_theorem assignment_of_mem_formulaExtension : ZF ⊢ ∀ a n e r,
     pcases row with ⟨assign, _⟩
     pexact assign
   · pcases all with ⟨p, m, u, _, _, _, truth⟩
-    phave row : assignment(a, n, s) ∧ (∀ x t, x ∈ a → prependAssignment(s, x, t) →
-        assignment(a, m, t) → t ∈ u)
+    phave row : assignment(a, n, s) ∧ ∀ x t, x ∈ a → prependAssignment(s, x, t) →
+        assignment(a, m, t) → t ∈ u
     · papply truth[s]
       pexact sr
     pcases row with ⟨assign, _⟩
@@ -462,7 +462,7 @@ fol_theorem elementary_of_witnessClosedSubset : ZF ⊢ ∀ a n e r,
       · pexact closed
     pcases small with ⟨v, hv, compare⟩
     phave existsTruth : ∃ z, ∀ s, s ∈ z ↔ assignment(b, n, s) ∧
-        (∀ x t, x ∈ b → prependAssignment(s, x, t) → assignment(b, m, t) → t ∈ v)
+        ∀ x t, x ∈ b → prependAssignment(s, x, t) → assignment(b, m, t) → t ∈ v
     · papply (assignment_separation (fun s =>
         ∀ x t, x ∈ b → prependAssignment(s, x, t) → assignment(b, m, t) → t ∈ v))[b, n]
     pcases existsTruth with ⟨z, hz⟩
@@ -478,7 +478,7 @@ fol_theorem elementary_of_witnessClosedSubset : ZF ⊢ ∀ a n e r,
       pconstructor
       · pintro sr
         phave facts : assignment(a, n, s) ∧
-            (∀ x t, x ∈ a → prependAssignment(s, x, t) → assignment(a, m, t) → t ∈ u)
+            ∀ x t, x ∈ a → prependAssignment(s, x, t) → assignment(a, m, t) → t ∈ u
         · papply truth[s]
           pexact sr
         pcases facts with ⟨_, allRows⟩
@@ -498,7 +498,7 @@ fol_theorem elementary_of_witnessClosedSubset : ZF ⊢ ∀ a n e r,
             pexact tb
       · pintro sz
         phave facts : assignment(b, n, s) ∧
-            (∀ x t, x ∈ b → prependAssignment(s, x, t) → assignment(b, m, t) → t ∈ v)
+            ∀ x t, x ∈ b → prependAssignment(s, x, t) → assignment(b, m, t) → t ∈ v
         · papply hz[s]
           pexact sz
         pcases facts with ⟨_, allRows⟩
@@ -532,8 +532,8 @@ fol_theorem elementary_of_witnessClosedSubset : ZF ⊢ ∀ a n e r,
 fol_theorem section_trace_of_witnessClosedSubset : ZF ⊢ ∀ a b m n p e u v d c,
     subset(b, a) → witnessClosedSubset(b, a) → assignment(b, m, p) →
     formulaExtension(a, n, e, u) → formulaExtension(b, n, e, v) →
-    (∀ x, x ∈ d ↔ x ∈ a ∧ (∃ s, prependAssignment(p, x, s) ∧ s ∈ u)) →
-    (∀ x, x ∈ c ↔ x ∈ b ∧ (∃ s, prependAssignment(p, x, s) ∧ s ∈ v)) →
+    (∀ x, x ∈ d ↔ x ∈ a ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ u) →
+    (∀ x, x ∈ c ↔ x ∈ b ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ v) →
     ∀ x, x ∈ c ↔ x ∈ b ∧ x ∈ d := by
   pintro a b m n p e u v d c ba closed params hu hv dmem cmem
   phave agrees : ∃ w, formulaExtension(b, n, e, w) ∧
@@ -617,7 +617,7 @@ fol_theorem definableSubset_iff_trace : ZF ⊢ ∀ a b c,
     (definableSubset(b, c) ↔ ∃ m p n e u d,
       finiteOrdinal(m) ∧ assignment(b, m, p) ∧ successor(m, n) ∧ finiteOrdinal(e) ∧
       formulaExtension(a, n, e, u) ∧
-      (∀ x, x ∈ d ↔ x ∈ a ∧ (∃ s, prependAssignment(p, x, s) ∧ s ∈ u)) ∧
+      (∀ x, x ∈ d ↔ x ∈ a ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ u) ∧
       ∀ x, x ∈ c ↔ x ∈ b ∧ x ∈ d) := by
   pintro a b c ba closed
   pconstructor

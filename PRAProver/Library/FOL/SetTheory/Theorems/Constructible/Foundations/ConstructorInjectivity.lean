@@ -93,11 +93,11 @@ fol_theorem natMul_zero : ZF ⊢ ∀ k z, finiteOrdinal(k) → natZero(z) → na
 /-- The next multiple after index i is at most the multiple at any index above i. -/
 fol_theorem natMul_next_le : ZF ⊢ ∀ k j, finiteOrdinal(k) → finiteOrdinal(j) →
     ∀ i a b c, i ∈ j → natMul(k, i, a) → natAdd(a, k, b) → natMul(k, j, c) →
-      (b ∈ c ∨ b = c) := by
+      b ∈ c ∨ b = c := by
   pintro k j fk fj
   papply (finiteOrdinal_induction (fun j => ∀ i a b c,
     i ∈ j → natMul(k, i, a) → natAdd(a, k, b) → natMul(k, j, c) →
-      (b ∈ c ∨ b = c)))[j]
+      b ∈ c ∨ b = c))[j]
   · pintro j empty i a b c less first step last
     pexfalso
     papply empty[i]
@@ -120,7 +120,7 @@ fol_theorem natMul_next_le : ZF ⊢ ∀ k j, finiteOrdinal(k) → finiteOrdinal(
         · pexact first
         · pexact step
         · pexact product
-      phave dc : (d ∈ c ∨ d = c) ∧ (∀ t, t ∈ k → d ∈ c)
+      phave dc : (d ∈ c ∨ d = c) ∧ ∀ t, t ∈ k → d ∈ c
       · papply natAdd_left_mem_or_eq[d, k, c]
         pexact add
       pcases dc with ⟨dc, _⟩
@@ -333,10 +333,10 @@ open SetTheory
 fol_theorem natMul_add_positive_compare : ZF ⊢ ∀ k i j a b d t s e,
     finiteOrdinal(k) → i ∈ j →
     natMul(k, i, a) → natMul(k, j, b) → natAdd(a, k, d) →
-    (t ∈ k ∨ t = k) → natAdd(a, t, e) → (∃ z, z ∈ s) → natAdd(b, s, e) → ⊥ := by
+    t ∈ k ∨ t = k → natAdd(a, t, e) → (∃ z, z ∈ s) → natAdd(b, s, e) → ⊥ := by
   pintro k i j a b d t s e fk earlier first second next within firstOffset positive secondOffset
   phave bound : ∀ l x y z, l ∈ j → natMul(k, l, x) → natAdd(x, k, y) → natMul(k, j, z) →
-      (y ∈ z ∨ y = z)
+      y ∈ z ∨ y = z
   · papply natMul_next_le[k, j]
     · pexact fk
     · pcases second with ⟨_, _, _, finite, _⟩
@@ -394,7 +394,7 @@ fol_theorem natMul_add_positive_compare : ZF ⊢ ∀ k i j a b d t s e,
 The lower endpoint is excluded and the upper endpoint is included. -/
 fol_theorem natMul_add_positive_injective : ZF ⊢ ∀ k i j a b t s e,
     natMul(k, i, a) → natMul(k, j, b) →
-    (t ∈ k ∨ t = k) → (s ∈ k ∨ s = k) → (∃ z, z ∈ t) → (∃ z, z ∈ s) →
+    t ∈ k ∨ t = k → s ∈ k ∨ s = k → (∃ z, z ∈ t) → (∃ z, z ∈ s) →
     natAdd(a, t, e) → natAdd(b, s, e) → i = j ∧ t = s := by
   pintro k i j a b t s e first second tBound sBound tPos sPos atT atS
   phave fk : finiteOrdinal(k)
@@ -672,9 +672,9 @@ fol_theorem empty_not_allCode_of_offset : ZF ⊢
 
 fol_theorem equalCode_not_memCode_of_offsets : ZF ⊢
     ∀ one four six,
-    (one ∈ four) →
-    (one ∈ six) →
-    (four ∈ six) →
+    one ∈ four →
+    one ∈ six →
+    four ∈ six →
     (∃ z, z ∈ one) →
     (∃ z, z ∈ four) →
     (∀ i j e, equalCode(i, j, e) →
@@ -714,15 +714,15 @@ fol_theorem equalCode_not_memCode_of_offsets : ZF ⊢
 
 fol_theorem equalCode_not_impCode_of_offsets : ZF ⊢
     ∀ one two three,
-    (one ∈ three) →
-    (two ∈ three) →
+    one ∈ three →
+    two ∈ three →
     (∃ z, z ∈ one) →
     (∃ z, z ∈ two) →
     (∀ i j e, impCode(i, j, e) →
       ∃ p a, natPair(i, j, p) ∧ natMul(three, p, a) ∧ natAdd(a, two, e)) →
     (∀ i j e, equalCode(i, j, e) →
       ∃ p a, natMul(three, p, a) ∧ natAdd(a, one, e)) →
-    (one ∈ two) →
+    one ∈ two →
     ∀ e i j p q, equalCode(i, j, e) → impCode(p, q, e) → ⊥ := by
   pintro one two three
   pintro oneBeforeThree twoBeforeThree onePositive twoPositive impOffset equalModThree oneBeforeTwo
@@ -756,7 +756,7 @@ fol_theorem equalCode_not_impCode_of_offsets : ZF ⊢
 
 fol_theorem equalCode_not_allCode_of_offsets : ZF ⊢
     ∀ one three,
-    (one ∈ three) →
+    one ∈ three →
     (∃ z, z ∈ one) →
     (∃ z, z ∈ three) →
     (∀ i e, allCode(i, e) →
@@ -796,15 +796,15 @@ fol_theorem equalCode_not_allCode_of_offsets : ZF ⊢
 
 fol_theorem memCode_not_impCode_of_offsets : ZF ⊢
     ∀ one two three,
-    (one ∈ three) →
-    (two ∈ three) →
+    one ∈ three →
+    two ∈ three →
     (∃ z, z ∈ one) →
     (∃ z, z ∈ two) →
     (∀ i j e, impCode(i, j, e) →
       ∃ p a, natPair(i, j, p) ∧ natMul(three, p, a) ∧ natAdd(a, two, e)) →
     (∀ i j e, memCode(i, j, e) →
       ∃ p a, natMul(three, p, a) ∧ natAdd(a, one, e)) →
-    (one ∈ two) →
+    one ∈ two →
     ∀ e i j p q, memCode(i, j, e) → impCode(p, q, e) → ⊥ := by
   pintro one two three
   pintro oneBeforeThree twoBeforeThree onePositive twoPositive impOffset memModThree oneBeforeTwo
@@ -838,7 +838,7 @@ fol_theorem memCode_not_impCode_of_offsets : ZF ⊢
 
 fol_theorem memCode_not_allCode_of_offsets : ZF ⊢
     ∀ one three,
-    (one ∈ three) →
+    one ∈ three →
     (∃ z, z ∈ one) →
     (∃ z, z ∈ three) →
     (∀ i e, allCode(i, e) →
@@ -878,7 +878,7 @@ fol_theorem memCode_not_allCode_of_offsets : ZF ⊢
 
 fol_theorem impCode_not_allCode_of_offsets : ZF ⊢
     ∀ two three,
-    (two ∈ three) →
+    two ∈ three →
     (∃ z, z ∈ two) →
     (∃ z, z ∈ three) →
     (∀ i j e, impCode(i, j, e) →
@@ -918,7 +918,7 @@ fol_theorem impCode_not_allCode_of_offsets : ZF ⊢
 
 fol_theorem equalCode_injective_of_offset : ZF ⊢
     ∀ one six,
-    (one ∈ six) →
+    one ∈ six →
     (∃ z, z ∈ one) →
     (∀ i j e, equalCode(i, j, e) →
       ∃ p a, natPair(i, j, p) ∧ natMul(six, p, a) ∧ natAdd(a, one, e)) →
@@ -954,7 +954,7 @@ fol_theorem equalCode_injective_of_offset : ZF ⊢
 
 fol_theorem memCode_injective_of_offset : ZF ⊢
     ∀ four six,
-    (four ∈ six) →
+    four ∈ six →
     (∃ z, z ∈ four) →
     (∀ i j e, memCode(i, j, e) →
       ∃ p a, natPair(i, j, p) ∧ natMul(six, p, a) ∧ natAdd(a, four, e)) →
@@ -990,7 +990,7 @@ fol_theorem memCode_injective_of_offset : ZF ⊢
 
 fol_theorem impCode_injective_of_offset : ZF ⊢
     ∀ two three,
-    (two ∈ three) →
+    two ∈ three →
     (∃ z, z ∈ two) →
     (∀ i j e, impCode(i, j, e) →
       ∃ p a, natPair(i, j, p) ∧ natMul(three, p, a) ∧ natAdd(a, two, e)) →

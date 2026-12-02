@@ -64,10 +64,10 @@ fol_theorem bezout_succ_mul_of_mul_eq_add : PA ⊢
     ∀ u v c t, 0 < v * c → v * t = u * t + c → bezout succ(u * c) succ(v * c) := by
   pintro u v c t hpos hstep
   papply bezout_succ_of_square_difference[u * c, v * c,
-    (v * v * c) * (v * t), (v * v * c) * (u * t)]
+    v * v * c * (v * t), v * v * c * (u * t)]
   · pexact hpos
   · pring
-  · ptrans (v * v * c) * (u * t + c)
+  · ptrans v * v * c * (u * t + c)
     · prw [hstep]
     · pring
 
@@ -202,7 +202,7 @@ fol_theorem beta_extend : PA ⊢
     Arithmetic.beta(z, d, e, n) := by
   pintro b c n z
   phave extension : ∃ d e, ∀ i, i < S n → ∃ r,
-      ((i < n ∧ Arithmetic.beta(r, b, c, i)) ∨ (i = n ∧ r = z)) ∧
+      (i < n ∧ Arithmetic.beta(r, b, c, i) ∨ i = n ∧ r = z) ∧
         Arithmetic.beta(r, d, e, i)
   · papply (beta_comprehension
       (fun i r => (i < n ∧ Arithmetic.beta(r, b, c, i)) ∨ (i = n ∧ r = z)))[S n]
@@ -228,7 +228,7 @@ fol_theorem beta_extend : PA ⊢
     pconstructor
     · pintro i r hin hr
       phave selected : ∃ s,
-          ((i < n ∧ Arithmetic.beta(s, b, c, i)) ∨ (i = n ∧ s = z)) ∧
+          (i < n ∧ Arithmetic.beta(s, b, c, i) ∨ i = n ∧ s = z) ∧
             Arithmetic.beta(s, d, e, i)
       · papply hall[i]
         papply lt_succ_of_lt[i, n]
@@ -249,7 +249,7 @@ fol_theorem beta_extend : PA ⊢
             pexact le_refl[n]
           · passumption
     · phave selected : ∃ r,
-          ((n < n ∧ Arithmetic.beta(r, b, c, n)) ∨ (n = n ∧ r = z)) ∧
+          (n < n ∧ Arithmetic.beta(r, b, c, n) ∨ n = n ∧ r = z) ∧
             Arithmetic.beta(r, d, e, n)
       · papply hall[n]
         pexact lt_succ_self[n]

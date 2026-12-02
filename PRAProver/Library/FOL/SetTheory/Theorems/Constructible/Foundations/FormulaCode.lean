@@ -445,7 +445,7 @@ fol_theorem impCode_children_mem : ZF ⊢ ∀ p q e, impCode(p, q, e) → p ∈ 
   · papply natPair_arguments_mem_or_eq[p, q, r]
     pexact pair
   pcases bounds with ⟨beforeP, beforeQ⟩
-  phave advance : ∀ x, (x ∈ r ∨ x = r) → x ∈ e
+  phave advance : ∀ x, x ∈ r ∨ x = r → x ∈ e
   · pintro x before
     papply nextE[x]
     pleft
@@ -473,7 +473,7 @@ fol_theorem allCode_child_mem : ZF ⊢ ∀ p e, allCode(p, e) → p ∈ e := by
     · pexact mul
     · pexact ht
   phave ne : n ∈ e
-  · phave bounded : (n ∈ e ∨ n = e) ∧ (∀ k, k ∈ three → n ∈ e)
+  · phave bounded : (n ∈ e ∨ n = e) ∧ ∀ k, k ∈ three → n ∈ e
     · papply natAdd_left_mem_or_eq[n, three, e]
       pexact add
     pcases bounded with ⟨_, strict⟩

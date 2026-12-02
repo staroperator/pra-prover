@@ -30,7 +30,7 @@ fol_def successorCardinal over SetTheory : formula of 2 := fun k s =>
   cardinal(k) ∧ cardinal(s) ∧ k ∈ s ∧ ∀ j, j ∈ s → k ∈ j → ¬ cardinal(j)
 
 fol_def infinite over SetTheory : formula of 1 := fun a =>
-  ¬ (∃ n, finiteOrdinal(n) ∧ equinumerous(n, a))
+  ¬ ∃ n, finiteOrdinal(n) ∧ equinumerous(n, a)
 
 end SetTheory
 

@@ -629,7 +629,7 @@ fol_theorem separationSection_of_reflecting_rows (H D : formula of 1) (Q P : for
       (sectionParameterWitness H D P) → (separationSection P) := by
   pintro reflect rows parameters d ld
   phave tuple : ∃ t, L(t) ∧ D(t) ∧
-      ∀ x f, orderedPair(x, t, f) → (H(f) ↔ (x ∈ d ∧ P(d, x)))
+      ∀ x f, orderedPair(x, t, f) → (H(f) ↔ x ∈ d ∧ P(d, x))
   · papply parameters[d]
     pexact ld
   pcases tuple with ⟨t, lt, deep, test⟩
@@ -678,7 +678,7 @@ fol_theorem separationSection_of_reflecting_rows (H D : formula of 1) (Q P : for
       phave reflects : H(f) ↔ Q(a, f)
       · papply agreement[f]
         pexact hf
-      phave reads : H(f) ↔ (x ∈ d ∧ P(d, x))
+      phave reads : H(f) ↔ x ∈ d ∧ P(d, x)
       · papply test[x, f]
         pexact pairXF
       pcases reflects with ⟨toLevel, fromLevel⟩

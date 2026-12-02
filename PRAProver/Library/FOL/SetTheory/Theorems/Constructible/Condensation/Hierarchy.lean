@@ -401,9 +401,9 @@ fol_theorem levelSequence_exists_of_relation (R : formula of 2) : ZF ⊢ ∀ d, 
       definablePowerset(a, b)) →
     (∀ j b, j ∈ d → R(j, b) → limitOrdinal(j) →
       ∀ x, x ∈ b ↔ ∃ i a, i ∈ j ∧ R(i, a) ∧ x ∈ a) →
-    ∃ h, levelSequence(h, d) ∧ ∀ i a, valueAt(h, i, a) ↔ (R(i, a) ∧ i ∈ d) := by
+    ∃ h, levelSequence(h, d) ∧ ∀ i a, valueAt(h, i, a) ↔ R(i, a) ∧ i ∈ d := by
   pintro d ord total zero next limit
-  phave sequence : ∃ h, functionOn(h, d) ∧ ∀ i a, valueAt(h, i, a) ↔ (R(i, a) ∧ i ∈ d)
+  phave sequence : ∃ h, functionOn(h, d) ∧ ∀ i a, valueAt(h, i, a) ↔ R(i, a) ∧ i ∈ d
   · papply (functionGraph_exists R)[d]
     pexact total
   pcases sequence with ⟨h, graph, values⟩
@@ -490,7 +490,7 @@ fol_theorem constructibleLevel_of_stage_relation (R : formula of 2) : ZF ⊢ ∀
     constructibleLevel(d, m) ∧ ∀ i a, i ∈ d → R(i, a) → constructibleLevel(i, a) := by
   pintro d m hLimit total zero next limit cover
   pcases hLimit with ⟨ord, inhabited, noPredecessor⟩
-  phave graph : ∃ h, levelSequence(h, d) ∧ ∀ i a, valueAt(h, i, a) ↔ (R(i, a) ∧ i ∈ d)
+  phave graph : ∃ h, levelSequence(h, d) ∧ ∀ i a, valueAt(h, i, a) ↔ R(i, a) ∧ i ∈ d
   · papply (levelSequence_exists_of_relation R)[d]
     · pexact ord
     · pexact total

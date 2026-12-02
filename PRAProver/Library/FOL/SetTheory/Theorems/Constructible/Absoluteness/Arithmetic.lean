@@ -38,7 +38,7 @@ macro_rules
   | `(folFormula| ∃ᴸ $xs:ident* , $p:folFormula) => do
     let mut body := p
     for x in xs.reverse do
-      body ← `(folFormula| ¬ (∀ $x:ident, L($x:ident) → ¬ ($body)))
+      body ← `(folFormula| ¬ ∀ $x:ident, L($x:ident) → ¬ ($body))
     return body
 
 end
@@ -232,7 +232,7 @@ namespace FOL.SetTheory
 open Formula RelativizedFormulas
 
 fol_def finiteOrdinalInL over SetTheory : formula of 1 := fun n =>
-  ordinalInL(n) ∧ (∀ᴸ k, k ∈ n ∨ k = n → emptyInL(k) ∨ (∃ᴸ j, successorInL(j, k)))
+  ordinalInL(n) ∧ ∀ᴸ k, k ∈ n ∨ k = n → emptyInL(k) ∨ ∃ᴸ j, successorInL(j, k)
 
 theorem finiteOrdinal_terms : ∀ n,
     relativize guard (finiteOrdinal n) = finiteOrdinalInL n := by
@@ -249,7 +249,7 @@ theorem natZero_terms : ∀ z,
 
 fol_def finiteHistoryInL over SetTheory : formula of 6 := fun z b n y d h =>
   natZeroInL(z) ∧ successorInL(n, d) ∧ functionOnInL(h, d) ∧ z ∈ d ∧ valueAtInL(h, z, b) ∧
-    valueAtInL(h, n, y) ∧ (∀ᴸ i u, i ∈ d → valueAtInL(h, i, u) → finiteOrdinalInL(u))
+    valueAtInL(h, n, y) ∧ ∀ᴸ i u, i ∈ d → valueAtInL(h, i, u) → finiteOrdinalInL(u)
 
 theorem finiteHistory_terms : ∀ z b n y d h,
     relativize guard (finiteHistory z b n y d h) = finiteHistoryInL z b n y d h := by
@@ -258,9 +258,9 @@ theorem finiteHistory_terms : ∀ z b n y d h,
 
 /-- Finite recursion with constructible history witnesses and a step interpreted in L. -/
 fol_def finiteRecursionInL over SetTheory (P : formula of 3) : formula of 3 := fun b n y =>
-  finiteOrdinalInL(n) ∧ (∃ᴸ z d h, finiteHistoryInL(z, b, n, y, d, h) ∧
-    (∀ᴸ i j u v, j ∈ d → successorInL(i, j) → valueAtInL(h, i, u) → valueAtInL(h, j, v) →
-      P(i, u, v)))
+  finiteOrdinalInL(n) ∧ ∃ᴸ z d h, finiteHistoryInL(z, b, n, y, d, h) ∧
+    ∀ᴸ i j u v, j ∈ d → successorInL(i, j) → valueAtInL(h, i, u) → valueAtInL(h, j, v) →
+      P(i, u, v)
 
 theorem finiteRecursion_terms : ∀ step stepInL b n y,
     relativize guard step = stepInL →
@@ -333,7 +333,7 @@ theorem natAdd_terms : ∀ a b c,
 
 fol_def natMulInL over SetTheory : formula of 3 := fun a b c =>
   finiteOrdinalInL(a) ∧
-    (∃ᴸ z, natZeroInL(z) ∧ (finiteRecursionInL (fun i u v => natAddInL(u, a, v)))(z, b, c))
+    ∃ᴸ z, natZeroInL(z) ∧ (finiteRecursionInL (fun i u v => natAddInL(u, a, v)))(z, b, c)
 
 theorem natMul_terms : ∀ a b c,
     relativize guard (natMul a b c) = natMulInL a b c := by
@@ -554,7 +554,7 @@ fol_theorem finiteOrdinal_iff_in_L_forall : ZF ⊢ ∀ n, L(n) →
           · pexact member
         · psubst same
           pexact ln
-      phave alternatives : emptyInL(k) ∨ ¬ (∀ j, L(j) → ¬ successorInL(j, k))
+      phave alternatives : emptyInL(k) ∨ ¬ ∀ j, L(j) → ¬ successorInL(j, k)
       · papply cases[k]
         · pexact lk
         · pexact hk
@@ -972,7 +972,7 @@ fol_theorem zeroRecursion_iff_in_L (P Q : formula of 3) : ZF ⊢
     (∀ i u v, L(i) → L(u) → L(v) → (P(i, u, v) ↔ Q(i, u, v))) →
     ∀ b c, L(b) → L(c) →
       ((∃ z, natZero(z) ∧ (finiteRecursion P)(z, b, c)) ↔
-        ¬ (∀ z, L(z) → ¬ (natZeroInL(z) ∧ (finiteRecursionInL Q)(z, b, c)))) := by
+        ¬ ∀ z, L(z) → ¬ (natZeroInL(z) ∧ (finiteRecursionInL Q)(z, b, c))) := by
   pintro agree b c lb lc
   phave atB : ∀ z n y, L(z) → L(n) → L(y) →
       ((finiteRecursion P)(z, n, y) ↔ (finiteRecursionInL Q)(z, n, y))
@@ -1045,8 +1045,8 @@ fol_theorem natMul_iff_in_L : ZF ⊢ ∀ a b c, L(a) → L(b) → L(c) →
   pcases finiteIff with ⟨finiteToL, finiteFromL⟩
   phave recursor : ∀ b c, L(b) → L(c) →
       ((∃ z, natZero(z) ∧ (finiteRecursion (fun i u v => natAdd(u, a, v)))(z, b, c)) ↔
-        ¬ (∀ z, L(z) → ¬ (natZeroInL(z) ∧
-          (finiteRecursionInL (fun i u v => natAddInL(u, a, v)))(z, b, c))))
+        ¬ ∀ z, L(z) → ¬ (natZeroInL(z) ∧
+          (finiteRecursionInL (fun i u v => natAddInL(u, a, v)))(z, b, c)))
   · papply (zeroRecursion_iff_in_L
       (fun i u v => natAdd(u, a, v)) (fun i u v => natAddInL(u, a, v)))
     pintro i u v li lu lv
@@ -1056,8 +1056,8 @@ fol_theorem natMul_iff_in_L : ZF ⊢ ∀ a b c, L(a) → L(b) → L(c) →
     · pexact lv
   phave recursorIff :
       (∃ z, natZero(z) ∧ (finiteRecursion (fun i u v => natAdd(u, a, v)))(z, b, c)) ↔
-        ¬ (∀ z, L(z) → ¬ (natZeroInL(z) ∧
-          (finiteRecursionInL (fun i u v => natAddInL(u, a, v)))(z, b, c)))
+        ¬ ∀ z, L(z) → ¬ (natZeroInL(z) ∧
+          (finiteRecursionInL (fun i u v => natAddInL(u, a, v)))(z, b, c))
   · papply recursor[b, c]
     · pexact lb
     · pexact lc
@@ -1080,7 +1080,7 @@ fol_theorem natMul_iff_in_L : ZF ⊢ ∀ a b c, L(a) → L(b) → L(c) →
 
 fol_theorem triangularStep_iff_in_L : ZF ⊢ ∀ i u v, L(i) → L(u) → L(v) →
     ((∃ k, successor(i, k) ∧ natAdd(u, k, v)) ↔
-      ¬ (∀ k, L(k) → ¬ (successorInL(i, k) ∧ natAddInL(u, k, v)))) := by
+      ¬ ∀ k, L(k) → ¬ (successorInL(i, k) ∧ natAddInL(u, k, v))) := by
   pintro i u v li lu lv
   phave witnessIff : ∀ k, L(k) → (successor(i, k) ∧ natAdd(u, k, v) ↔
       successorInL(i, k) ∧ natAddInL(u, k, v))

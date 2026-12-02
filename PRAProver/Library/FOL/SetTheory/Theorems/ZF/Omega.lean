@@ -210,7 +210,7 @@ fol_theorem unorderedPair_injectsInto_omega : ZF ⊢ ∀ a b p w,
   · papply finiteOrdinal_empty_successor_exists[e]
     pexact he
   pcases tags with ⟨one, _, eOne, finiteOne⟩
-  phave eNeOne : ¬ (e = one)
+  phave eNeOne : ¬ e = one
   · pintro same
     phave member : e ∈ e
     · prw [← same] at eOne
@@ -227,7 +227,7 @@ fol_theorem unorderedPair_injectsInto_omega : ZF ⊢ ∀ a b p w,
   papply (injectsInto_of_relation (fun x y =>
     (x = a ∧ y = e) ∨ (¬ (x = a) ∧ y = one)))[p, w]
   · pintro x hx
-    phave cases : x = a ∨ ¬ (x = a)
+    phave cases : x = a ∨ ¬ x = a
     · pcontradiction
       pintro none
       papply none
@@ -329,7 +329,7 @@ namespace SetTheory
 
 /-- On the finite ordinals, shift to the successor. Leave all other ordinals in place. -/
 fol_def shiftFiniteOrdinal over SetTheory : formula of 2 := fun x y =>
-  (finiteOrdinal(x) ∧ successor(x, y)) ∨ (¬ finiteOrdinal(x) ∧ y = x)
+  finiteOrdinal(x) ∧ successor(x, y) ∨ ¬ finiteOrdinal(x) ∧ y = x
 
 end SetTheory
 
@@ -451,7 +451,7 @@ fol_theorem successor_injectsInto_of_omega_subset : ZF ⊢ ∀ w d s,
     papply finiteOrdinal_empty[e]
     pexact empty
   papply (injectsInto_of_relation (fun x y =>
-    (x ∈ d ∧ shiftFiniteOrdinal(x, y)) ∨ (x = d ∧ y = e)))[s, d]
+    x ∈ d ∧ shiftFiniteOrdinal(x, y) ∨ x = d ∧ y = e))[s, d]
   · pintro x hx
     phave cases : x ∈ d ∨ x = d
     · papply step[x]

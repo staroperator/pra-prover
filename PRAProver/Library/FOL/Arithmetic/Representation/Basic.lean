@@ -304,7 +304,7 @@ fol_theorem mulGraph_unique : PA ⊢ ∀ x z y w, mulGraph(y, x, z) → mulGraph
   pintro x z y w hy hw
   prw [hy, hw]
 
-fol_theorem add_add_self : PA ⊢ ∀ x y, (x + y) + (x + y) = (x + x) + (y + y) := by
+fol_theorem add_add_self : PA ⊢ ∀ x y, x + y + (x + y) = x + x + (y + y) := by
   pintro x y
   phave h : y + (x + y) = x + (y + y)
   · pexact add_left_comm[y, x, y]
@@ -324,7 +324,7 @@ fol_theorem triangular_exists : PA ⊢ ∀ n, ∃ t, n ≤ t ∧ t + t = n * S n
     pexists t + S k
     pconstructor
     · pexact le_add_left[S k, t]
-    · phave h : S k * S (S k) = k * S k + (S k + S k)
+    · phave h : S k * S S k = k * S k + (S k + S k)
       · ptrans S k * S k + S k
         · pexact Q.mul_succ[S k, S k]
         · prw [succ_mul, add_assoc]
@@ -335,7 +335,7 @@ fol_theorem pairGraph_total : PA ⊢ ∀ x y, ∃ z, pairGraph(z, x, y) := by
   pintro x y
   pcases triangular_exists[x + y] with ⟨t, ht⟩
   pcases ht with ⟨hlo, he⟩
-  phave hd : (t + x) + (t + x) = (x + y) * S (x + y) + (x + x)
+  phave hd : t + x + (t + x) = (x + y) * S (x + y) + (x + x)
   · prw [add_add_self, he]
   · pexists t + x
     pconstructor
@@ -462,16 +462,16 @@ fol_theorem pairGraph_surjective : PA ⊢ ∀ z, ∃ x y, pairGraph(z, x, y) := 
       · papply h
         passumption
 
-fol_theorem cantor_polynomial_succ : PA ⊢ ∀ n, S n * S (S n) = n * S n + (S n + S n) := by
+fol_theorem cantor_polynomial_succ : PA ⊢ ∀ n, S n * S S n = n * S n + (S n + S n) := by
   pintro n
   ptrans S n * S n + S n
   · pexact Q.mul_succ[S n, S n]
   · prw [succ_mul, add_assoc]
 
 fol_theorem cantor_polynomial_lt_succ : PA ⊢ ∀ n x, x ≤ n → n * S n + (x + x) < S n *
-    S (S n) := by
+    S S n := by
   pintro n x hxn
-  papply lt_of_eq_right[n * S n + (x + x), n * S n + (S n + S n), S n * S (S n)]
+  papply lt_of_eq_right[n * S n + (x + x), n * S n + (S n + S n), S n * S S n]
   · papply add_lt_add_iff_left[x + x, S n + S n, n * S n]
     papply add_lt_add_of_le_of_lt[x, S n, x, S n]
     · papply le_succ_of_le[x, n]
@@ -482,10 +482,10 @@ fol_theorem cantor_polynomial_lt_succ : PA ⊢ ∀ n x, x ≤ n → n * S n + (x
     pexact cantor_polynomial_succ[n]
 
 fol_theorem cantor_polynomial_le_of_lt : PA ⊢
-    ∀ n m a, n < m → S n * S (S n) ≤ m * S m + (a + a) := by
+    ∀ n m a, n < m → S n * S S n ≤ m * S m + (a + a) := by
   pintro n m a hnm
-  papply le_trans[S n * S (S n), m * S m, m * S m + (a + a)]
-  · papply mul_le_mul[S n, m, S (S n), S m]
+  papply le_trans[S n * S S n, m * S m, m * S m + (a + a)]
+  · papply mul_le_mul[S n, m, S S n, S m]
     · passumption
     · papply Q.succ_le_succ_iff[S n, m]
       passumption
@@ -494,7 +494,7 @@ fol_theorem cantor_polynomial_le_of_lt : PA ⊢
 fol_theorem cantor_polynomial_lt : PA ⊢
     ∀ n m x a, x ≤ n → n < m → n * S n + (x + x) < m * S m + (a + a) := by
   pintro n m x a hxn hnm
-  papply lt_of_lt_of_le[n * S n + (x + x), S n * S (S n), m * S m + (a + a)]
+  papply lt_of_lt_of_le[n * S n + (x + x), S n * S S n, m * S m + (a + a)]
   · papply cantor_polynomial_lt_succ[n, x]
     passumption
   · papply cantor_polynomial_le_of_lt[n, m, a]
@@ -710,8 +710,8 @@ theorem pairGraph_components_num_of_eq (z a b : Nat) :
     z = pair a b →
     (Q ⊢ ${Formula.instantiate language (fol_formula[Arithmetic |
       pairGraph(${num z}, ${num a}, ${Term.var language 0}) →
-        (${num a} = ${num (unpairLeft z)} ∧
-          ${Term.var language 0} = ${num (unpairRight z)})]) (num b)}) := by
+        ${num a} = ${num (unpairLeft z)} ∧
+          ${Term.var language 0} = ${num (unpairRight z)}]) (num b)}) := by
   intro h
   rw [h, unpairLeft_pair, unpairRight_pair]
   pintro hg
@@ -723,8 +723,8 @@ theorem pairGraph_components_num_of_ne (z a b : Nat) :
     ¬ z = pair a b →
     (Q ⊢ ${Formula.instantiate language (fol_formula[Arithmetic |
       pairGraph(${num z}, ${num a}, ${Term.var language 0}) →
-        (${num a} = ${num (unpairLeft z)} ∧
-          ${Term.var language 0} = ${num (unpairRight z)})]) (num b)}) := by
+        ${num a} = ${num (unpairLeft z)} ∧
+          ${Term.var language 0} = ${num (unpairRight z)}]) (num b)}) := by
   intro h
   have hn := not_pairGraph_num a b z h
   pintro hg
@@ -743,8 +743,8 @@ theorem pairGraphComponentsProof_isProofOf (z a b : Nat) :
     IsProofOf language isAxiom
     (Formula.instantiate language (fol_formula[Arithmetic |
       pairGraph(${num z}, ${num a}, ${Term.var language 0}) →
-        (${num a} = ${num (unpairLeft z)} ∧
-          ${Term.var language 0} = ${num (unpairRight z)})]) (num b))
+        ${num a} = ${num (unpairLeft z)} ∧
+          ${Term.var language 0} = ${num (unpairRight z)}]) (num b))
     (pairGraphComponentsProof z a b) := by
   by_cases h : z = pair a b
   · rw [pairGraphComponentsProof, and_right (eqb_eq_one z (pair a b)) h]
@@ -755,12 +755,12 @@ theorem pairGraphComponentsProof_isProofOf (z a b : Nat) :
 theorem pairGraph_components_num_of_lt_right (z a : Nat) : Q ⊢
     ${Formula.instantiate language (fol_formula[Arithmetic |
       ∀ b, b < ${num (S z)} → pairGraph(${num z}, ${Term.var language 0}, b) →
-        (${Term.var language 0} = ${num (unpairLeft z)} ∧
-          b = ${num (unpairRight z)})]) (num a)} := by
+        ${Term.var language 0} = ${num (unpairLeft z)} ∧
+          b = ${num (unpairRight z)}]) (num a)} := by
   have h := boundedAll_of_isProofOf (fol_formula[Arithmetic |
       pairGraph(${num z}, ${num a}, ${Term.var language 0}) →
-        (${num a} = ${num (unpairLeft z)} ∧
-          ${Term.var language 0} = ${num (unpairRight z)})]) (S z)
+        ${num a} = ${num (unpairLeft z)} ∧
+          ${Term.var language 0} = ${num (unpairRight z)}]) (S z)
     (fun b => pairGraphComponentsProof z a b) (fun b hb => pairGraphComponentsProof_isProofOf z a b)
   rw [boundedAll] at h
   pexact h
@@ -768,17 +768,17 @@ theorem pairGraph_components_num_of_lt_right (z a : Nat) : Q ⊢
 extract_witness pairGraph_components_num_of_lt_right
 
 fol_theorem pairGraph_components_num_of_lt (z : Nat) : Q ⊢
-    ∀ a b, a < ${num (S z)} → b < ${num (S z)} → (pairGraph(${num z}, a, b) →
-      (a = (num (unpairLeft z)) ∧ b = (num (unpairRight z)))) := by
+    ∀ a b, a < ${num (S z)} → b < ${num (S z)} → pairGraph(${num z}, a, b) →
+      a = (num (unpairLeft z)) ∧ b = (num (unpairRight z)) := by
   have h := boundedAll_of_isProofOf (fol_formula[Arithmetic |
       ∀ b, b < ${num (S z)} → pairGraph(${num z}, ${Term.var language 0}, b) →
-        (${Term.var language 0} = ${num (unpairLeft z)} ∧ b = ${num (unpairRight z)})]) (S z)
+        ${Term.var language 0} = ${num (unpairLeft z)} ∧ b = ${num (unpairRight z)}]) (S z)
     (fun a => pairGraph_components_num_of_lt_right.witness z a)
     (fun a ha => pairGraph_components_num_of_lt_right.witness_correct z a)
   rw [boundedAll] at h
   pintro a b ha hb
-  phave ha' : ∀ b, b < ${num (S z)} → (pairGraph(${num z}, a, b) →
-      (a = (num (unpairLeft z)) ∧ b = (num (unpairRight z))))
+  phave ha' : ∀ b, b < ${num (S z)} → pairGraph(${num z}, a, b) →
+      a = (num (unpairLeft z)) ∧ b = (num (unpairRight z))
   · papply h[a]
     passumption
   · papply ha'[b]
@@ -786,7 +786,7 @@ fol_theorem pairGraph_components_num_of_lt (z : Nat) : Q ⊢
 
 fol_theorem pairGraph_components_num (z : Nat) : Q ⊢
     ∀ a b, pairGraph(${num z}, a, b) →
-    (a = (num (unpairLeft z)) ∧ b = (num (unpairRight z))) := by
+    a = (num (unpairLeft z)) ∧ b = (num (unpairRight z)) := by
   have bounded := pairGraph_components_num_of_lt z
   rw [num_succ] at bounded
   pintro a b h

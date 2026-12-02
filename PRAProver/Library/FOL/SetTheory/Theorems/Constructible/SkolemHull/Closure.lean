@@ -261,8 +261,8 @@ namespace SetTheory
 
 /-- A hull step adds the chosen witnesses for each coded query with a finite row in u. -/
 fol_def skolemStep over SetTheory (W : formula of 2) : formula of 3 := fun a u v =>
-  ∀ x, x ∈ v ↔ (x ∈ u ∨ (x ∈ a ∧ ∃ n e p q,
-    finiteOrdinal(n) ∧ finiteOrdinal(e) ∧ assignment(u, n, p) ∧ orderedPair(e, p, q) ∧ W(q, x)))
+  ∀ x, x ∈ v ↔ x ∈ u ∨ x ∈ a ∧ ∃ n e p q,
+    finiteOrdinal(n) ∧ finiteOrdinal(e) ∧ assignment(u, n, p) ∧ orderedPair(e, p, q) ∧ W(q, x)
 
 end SetTheory
 
@@ -276,12 +276,12 @@ fol_theorem exists_skolemStep (W : formula of 2) : ZF ⊢ ∀ a u,
   pintro a u
   pcases unorderedPair_exists[u, a] with ⟨p, pair⟩
   pcases ZF.unionSet[p] with ⟨d, union⟩
-  phave stage : ∃ v, ∀ x, x ∈ v ↔ (x ∈ u ∨ (x ∈ a ∧ ∃ n e r q,
+  phave stage : ∃ v, ∀ x, x ∈ v ↔ x ∈ u ∨ x ∈ a ∧ ∃ n e r q,
       finiteOrdinal(n) ∧ finiteOrdinal(e) ∧ assignment(u, n, r) ∧ orderedPair(e, r, q) ∧
-        W(q, x)))
-  · papply (separate_bounded_predicate (fun x => x ∈ u ∨ (x ∈ a ∧ ∃ n e r q,
+        W(q, x)
+  · papply (separate_bounded_predicate (fun x => x ∈ u ∨ x ∈ a ∧ ∃ n e r q,
         finiteOrdinal(n) ∧ finiteOrdinal(e) ∧ assignment(u, n, r) ∧ orderedPair(e, r, q) ∧
-          W(q, x))))[d]
+          W(q, x)))[d]
     pintro x hx
     papply union[x]
     pcases hx with old | added
@@ -318,7 +318,7 @@ fol_theorem exists_skolem_history (W : formula of 2) : ZF ⊢ ∀ w a seed, omeg
     ∃ h b, functionOn(h, w) ∧ (∀ e, empty(e) → valueAt(h, e, seed)) ∧
       (∀ i j u v, i ∈ w → successor(i, j) → valueAt(h, i, u) → valueAt(h, j, v) →
         (skolemStep W)(a, u, v)) ∧
-      (∀ x, x ∈ b ↔ ∃ i u, i ∈ w ∧ valueAt(h, i, u) ∧ x ∈ u) := by
+      ∀ x, x ∈ b ↔ ∃ i u, i ∈ w ∧ valueAt(h, i, u) ∧ x ∈ u := by
   pintro w a seed hw
   phave history : ∃ h, functionOn(h, w) ∧ (∀ e, empty(e) → valueAt(h, e, seed)) ∧
       ∀ i j u v, i ∈ w → successor(i, j) → valueAt(h, i, u) → valueAt(h, j, v) →
@@ -327,7 +327,7 @@ fol_theorem exists_skolem_history (W : formula of 2) : ZF ⊢ ∀ w a seed, omeg
     · pexact (exists_skolemStep W)[a]
     · pexact hw
   pcases history with ⟨h, graph, start, next⟩
-  phave range : ∃ d, ∀ u, u ∈ d ↔ (∃ i, i ∈ w ∧ valueAt(h, i, u))
+  phave range : ∃ d, ∀ u, u ∈ d ↔ ∃ i, i ∈ w ∧ valueAt(h, i, u)
   · papply (ZF.replacement (fun s i u => valueAt(h, i, u)))[w]
     pcases graph with ⟨_, total⟩
     pexact total
@@ -413,9 +413,9 @@ fol_theorem skolem_history_closed (W : formula of 2) : ZF ⊢ ∀ w a seed h b, 
         · pexact succ
         · pexact hiu
         · pexact hjv
-      phave member : x ∈ u ∨ (x ∈ a ∧ ∃ n e p q,
+      phave member : x ∈ u ∨ x ∈ a ∧ ∃ n e p q,
           finiteOrdinal(n) ∧ finiteOrdinal(e) ∧ assignment(u, n, p) ∧
-            orderedPair(e, p, q) ∧ W(q, x))
+            orderedPair(e, p, q) ∧ W(q, x)
       · papply step[x]
         pexact hx
       pcases member with old | added
@@ -548,7 +548,7 @@ fol_theorem exists_skolem_closed (W : formula of 2) : ZF ⊢ ∀ w a seed,
   phave history : ∃ h b, functionOn(h, w) ∧ (∀ e, empty(e) → valueAt(h, e, seed)) ∧
       (∀ i j u v, i ∈ w → successor(i, j) → valueAt(h, i, u) → valueAt(h, j, v) →
         (skolemStep W)(a, u, v)) ∧
-      (∀ x, x ∈ b ↔ ∃ i u, i ∈ w ∧ valueAt(h, i, u) ∧ x ∈ u)
+      ∀ x, x ∈ b ↔ ∃ i u, i ∈ w ∧ valueAt(h, i, u) ∧ x ∈ u
   · papply (exists_skolem_history W)[w, a, seed]
     pexact hw
   pcases history with ⟨h, b, graph, start, next, union⟩
@@ -755,7 +755,7 @@ fol_theorem exists_small_skolem_closed_of_stage_bound (W : formula of 2) : ZFC �
   phave history : ∃ h b, functionOn(h, w) ∧ (∀ e, empty(e) → valueAt(h, e, seed)) ∧
       (∀ i j u v, i ∈ w → successor(i, j) → valueAt(h, i, u) → valueAt(h, j, v) →
         (skolemStep W)(a, u, v)) ∧
-      (∀ x, x ∈ b ↔ ∃ i u, i ∈ w ∧ valueAt(h, i, u) ∧ x ∈ u)
+      ∀ x, x ∈ b ↔ ∃ i u, i ∈ w ∧ valueAt(h, i, u) ∧ x ∈ u
   · papply (ZF.exists_skolem_history W)[w, a, seed]
     pexact hw
   pcases history with ⟨h, b, graph, start, next, union⟩
@@ -844,9 +844,9 @@ fol_theorem skolemStep_injectsInto_of_square (W : formula of 2) : ZFC ⊢ ∀ a 
   pintro a u v w k q unique step numbers wInto uInto square qInto
   pcases ZF.exists_finiteAssignmentSet[u] with ⟨t, assignments⟩
   pcases ZF.exists_cartesianProduct[w, t] with ⟨p, product⟩
-  phave image : ∃ d, ∀ x, x ∈ d ↔ (x ∈ v ∧ x ∈ a ∧ ∃ n e s c,
+  phave image : ∃ d, ∀ x, x ∈ d ↔ x ∈ v ∧ x ∈ a ∧ ∃ n e s c,
       finiteOrdinal(n) ∧ finiteOrdinal(e) ∧ assignment(u, n, s) ∧
-      orderedPair(e, s, c) ∧ W(c, x))
+      orderedPair(e, s, c) ∧ W(c, x)
   · papply (ZF.separate (fun v x => x ∈ a ∧ ∃ n e s c,
       finiteOrdinal(n) ∧ finiteOrdinal(e) ∧ assignment(u, n, s) ∧
       orderedPair(e, s, c) ∧ W(c, x)))[v]
@@ -922,9 +922,9 @@ fol_theorem skolemStep_injectsInto_of_square (W : formula of 2) : ZFC ⊢ ∀ a 
   · pintro x
     pconstructor
     · pintro hx
-      phave included : x ∈ u ∨ (x ∈ a ∧ ∃ n e s c,
+      phave included : x ∈ u ∨ x ∈ a ∧ ∃ n e s c,
           finiteOrdinal(n) ∧ finiteOrdinal(e) ∧ assignment(u, n, s) ∧
-          orderedPair(e, s, c) ∧ W(c, x))
+          orderedPair(e, s, c) ∧ W(c, x)
       · papply step[x]
         pexact hx
       pcases included with old | added

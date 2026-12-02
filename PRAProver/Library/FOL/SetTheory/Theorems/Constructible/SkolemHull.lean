@@ -52,7 +52,7 @@ at the first entry. Tag two asks for the assignment itself. -/
 fol_def hullWitnessAction over SetTheory (R : formula of 2) : formula of 5 :=
   fun z o e p x =>
     (e = z ∧ ∃ u v, valueAt(p, z, u) ∧ valueAt(p, o, v) ∧ orderedPair(u, v, x)) ∨
-    (e = o ∧ ∃ u, valueAt(p, z, u) ∧ R(u, x)) ∨ (successor(o, e) ∧ x = p)
+    (e = o ∧ ∃ u, valueAt(p, z, u) ∧ R(u, x)) ∨ successor(o, e) ∧ x = p
 
 /-- Read the tag and the row from the query and apply the indicated witness requirement. -/
 fol_def packHullWitness over SetTheory (R : formula of 2) : formula of 4 :=
@@ -95,7 +95,7 @@ fol_theorem pairClosed_witnessClosed_of_raw (R : formula of 2) : ZF ⊢ ∀ h z 
   phave zo : z ∈ o
   · papply successor_mem_self[z, o]
     pexact one
-  phave notSame : ¬ (z = o)
+  phave notSame : ¬ z = o
   · pintro eq
     prw [← eq] at zo
     papply empty[z]
@@ -689,7 +689,7 @@ fol_theorem exists_small_witness_hull (P : formula of 2) : ZFL ⊢ ∀ seed k,
   pintro seed k ck inf size
   pcases (exists_level_bounding_tuple_witnesses P)[seed] with ⟨a, seedSub, supplies⟩
   pcases ZF.exists_tuple_query_set[a] with ⟨c, queries⟩
-  phave dom : ∃ d, ∀ q, q ∈ d ↔ (q ∈ c ∧ ∃ y, P(q, y))
+  phave dom : ∃ d, ∀ q, q ∈ d ↔ q ∈ c ∧ ∃ y, P(q, y)
   · papply (ZF.separate (fun z q => ∃ y, P(q, y)))[c]
   pcases dom with ⟨d, domain⟩
   phave selected : ∃ f, functionOn(f, d) ∧
@@ -707,7 +707,7 @@ fol_theorem exists_small_witness_hull (P : formula of 2) : ZFL ⊢ ∀ seed k,
   pcases selected with ⟨f, graph, picks⟩
   phave hull : ∃ h, subset(seed, h) ∧ subset(h, a) ∧ injectsInto(h, k) ∧
       ∀ n e p q x, finiteOrdinal(n) → finiteOrdinal(e) → assignment(h, n, p) →
-        orderedPair(e, p, q) → (q ∈ d ∧ valueAt(f, q, x)) → x ∈ a → x ∈ h
+        orderedPair(e, p, q) → q ∈ d ∧ valueAt(f, q, x) → x ∈ a → x ∈ h
   · papply (ZFC.exists_small_skolem_closed (fun q x => q ∈ d ∧ valueAt(f, q, x)))[a, seed, k]
     · pexact ck
     · pexact inf

@@ -228,7 +228,7 @@ fol_theorem natTriangular_mem : ZF ⊢ ∀ n m t s, n ∈ m →
       · pexact triW
       · pexact triV
     prw [same] at add
-    phave increases : (u ∈ v ∨ u = v) ∧ (∀ k, k ∈ j → u ∈ v)
+    phave increases : (u ∈ v ∨ u = v) ∧ ∀ k, k ∈ j → u ∈ v
     · papply natAdd_left_mem_or_eq[u, j, v]
       pexact add
     pcases increases with ⟨_, strict⟩
@@ -267,7 +267,7 @@ fol_theorem natPair_mem_natTriangular_of_sum_mem : ZF ⊢ ∀ i j n t p m s,
   phave pr : p ∈ r
   · papply natAdd_mem_right[t, i, q, p, r]
     · papply next[i]
-      phave bounded : (i ∈ n ∨ i = n) ∧ (∀ k, k ∈ j → i ∈ n)
+      phave bounded : (i ∈ n ∨ i = n) ∧ ∀ k, k ∈ j → i ∈ n
       · papply natAdd_left_mem_or_eq[i, j, n]
         pexact sum
       pcases bounded with ⟨before, _⟩
@@ -313,7 +313,7 @@ fol_theorem natPair_sum_unique : ZF ⊢ ∀ i j k l n m t s p,
     natAdd(k, l, m) → natTriangular(m, s) → natAdd(s, k, p) → n = m := by
   pintro i j k l n m t s p sumN triT codeT sumM triS codeS
   phave contradict : ∀ u v x y a b, u ∈ v → natAdd(x, y, u) → natTriangular(u, a) →
-      natAdd(a, x, p) → natTriangular(v, b) → (b ∈ p ∨ b = p) → ⊥
+      natAdd(a, x, p) → natTriangular(v, b) → b ∈ p ∨ b = p → ⊥
   · pintro u v x y a b uv sum triA code triB bp
     phave pb : p ∈ b
     · papply natPair_mem_natTriangular_of_sum_mem[x, y, u, a, p, v, b]
@@ -349,7 +349,7 @@ fol_theorem natPair_sum_unique : ZF ⊢ ∀ i j k l n m t s p,
     · pexact triT
     · pexact codeT
     · pexact triS
-    · phave bound : (s ∈ p ∨ s = p) ∧ (∀ x, x ∈ k → s ∈ p)
+    · phave bound : (s ∈ p ∨ s = p) ∧ ∀ x, x ∈ k → s ∈ p
       · papply natAdd_left_mem_or_eq[s, k, p]
         pexact codeS
       pcases bound with ⟨before, _⟩
@@ -363,7 +363,7 @@ fol_theorem natPair_sum_unique : ZF ⊢ ∀ i j k l n m t s p,
     · pexact triS
     · pexact codeS
     · pexact triT
-    · phave bound : (t ∈ p ∨ t = p) ∧ (∀ x, x ∈ i → t ∈ p)
+    · phave bound : (t ∈ p ∨ t = p) ∧ ∀ x, x ∈ i → t ∈ p
       · papply natAdd_left_mem_or_eq[t, i, p]
         pexact codeT
       pcases bound with ⟨before, _⟩
