@@ -33,7 +33,7 @@ def evalSubst : Tactic := closedFirst fun stx => do
   let .equal (.var x) t := graph.nodes[p]!.formula |
     throwError "psubst expects an equation with a variable on the left"
   let L := languageTerm g.theory.language
-  let T := applyDefinition (g.theory.name ++ `isAxiom)
+  let T := g.theory.axiomTest
   let arguments := [L, T, ← (TermView.var x).encode L [] g.free, ← t.encode L [] g.free,
     ← target.encode L [x] g.free]
   let congruence := `FOL.Equality.substitution_congruence

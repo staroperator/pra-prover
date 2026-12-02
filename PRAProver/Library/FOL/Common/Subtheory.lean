@@ -15,6 +15,7 @@ proof tree is a numerical function too.
   by the tree `proof A`, and keeps the other nodes.
 - `isProofOf_replace` shows that the replaced tree is a `U`-proof of the same conclusion.
 - `subtheory_of_isProofOf` concludes `Subtheory L T U`.
+- `subtheory_withAxiom_of_isProofOf` also substitutes a proof of one additional axiom.
 -/
 
 @[expose] public section
@@ -220,6 +221,22 @@ theorem subtheory_of_isProofOf (L : Nat) (T U proof : Nat → Nat) :
   have h := isProofOf_replace L T U proof supplied p valid
   rw [conclusion] at h
   exact (Proof.replace proof p, h)
+
+/-- Proofs of the axioms of T and a proof of A carry derivations from T + A into U. -/
+theorem subtheory_withAxiom_of_isProofOf (L : Nat) (T U proof : Nat → Nat) :
+    ∀ A, (∀ B, T B = 1 → IsProofOf L U B (proof B)) → Provable L U A →
+      Subtheory L (withAxiom T A) U := by
+  intro A axioms added
+  rcases added with (p, hp)
+  apply subtheory_of_isProofOf L (withAxiom T A) U (fun B => ite (eqb B A) p (proof B))
+  intro B h
+  by_cases same : B = A
+  · rw [same, eqb_self A, ite_succ]
+    exact hp
+  · have different := and_right (eqb_eq_zero B A) same
+    rw [different, ite_zero]
+    rw [withAxiom, different, ite_zero] at h
+    exact axioms B h
 
 end FOL
 

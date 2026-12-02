@@ -62,7 +62,7 @@ private def instantiated (g : ProofGoal) (initial : DeriveM Nat)
     let .all x a := body | return stepwise
     body := a.replace x t
   let L := languageTerm g.theory.language
-  let theory := applyDefinition (g.theory.name ++ `isAxiom)
+  let theory := g.theory.axiomTest
   let Γ := g.context.code
   let (formula, derived) ← derivedProof g graph root
   let mut code ← formula.encode L [] g.free
@@ -208,7 +208,7 @@ private def casesRule (g : ProofGoal) (initial : DeriveM Nat) : TacticM Unit := 
   -- Eliminate an existential statement by a single rule; the branch goal is `∀ x, A → B`.
   if let .imp (.all x (.imp body .falsum)) .falsum := graph.nodes[root]!.formula then
     let L := languageTerm g.theory.language
-    let theory := applyDefinition (g.theory.name ++ `isAxiom)
+    let theory := g.theory.axiomTest
     let Γ := g.context.code
     let (existential, proof) ← derivedProof g graph root
     let A ← body.encode L [] (x :: g.free)
@@ -267,7 +267,7 @@ private def dropCaseSource (index : Nat) : TacticM Unit := do
   unless index < entries.length do throwError "missing case source"
   let context := (entries.eraseIdx index).foldr consList tail
   let L := languageTerm g.theory.language
-  let T := applyDefinition (g.theory.name ++ `isAxiom)
+  let T := g.theory.axiomTest
   let premise := provableUnder L T context g.code
   let proof := ofSequent L T g.context.code g.code
     (weakenCaseContext L T tail entries index g.code (asSequent L T context g.code (.hyp 0)))
@@ -371,9 +371,14 @@ def evalBasicTactic : Tactic := closedFirst fun stx => do
   | `(praTactic| passumption) =>
     let g ← currentGoal
     if let some p ← contextProjection (languageTerm g.theory.language)
-        (applyDefinition (g.theory.name ++ `isAxiom)) g.context g.formula g.free then
+        g.theory.axiomTest g.context g.formula g.free then
       finish g (addNode g.formula (.localProof p))
       return
+    for i in List.finRange g.theory.addedAxioms.size do
+      let code := g.theory.addedAxioms[i]
+      if (← readFormula g.theory.language [] g.free code).equiv g.formula then
+        finish g (← addedAxiomRule g i)
+        return
     let (hs, _) := assumptions g.formula
     -- The goal behind each leading premise, with the premises introduced before it.
     let mut target := g.formula
@@ -422,7 +427,7 @@ def evalBasicTactic : Tactic := closedFirst fun stx => do
       throwError "pexists expects an existential goal"
     let t ← termArgument g term
     let L := languageTerm g.theory.language
-    let theory := applyDefinition (g.theory.name ++ `isAxiom)
+    let theory := g.theory.axiomTest
     let A ← body.encode L [] (x :: g.free)
     let witness ← t.encode L [] g.free
     let explicit ← (body.replace x t).encode L [] g.free
@@ -452,7 +457,7 @@ def evalBasicTactic : Tactic := closedFirst fun stx => do
     if target == .falsum then
       let localFacts ← g.context.entries.mapM fun (_, a) => do
         let some proof ← contextProjection (languageTerm g.theory.language)
-            (applyDefinition (g.theory.name ++ `isAxiom)) g.context a g.free |
+            g.theory.axiomTest g.context a g.free |
           throwError "missing local assumption projection"
         pure (a, proof)
       finish g do

@@ -90,6 +90,23 @@ fol_theory AddTheory over Arith extends Base where
   A restriction `test = 1` is checked as written; any other equality `a = b` is checked as
   `eqb a b = 1`. The theorem `T.ax` takes a proof of the restriction as a PRA antecedent.
 
+### Adding axioms to a statement
+
+Write `T + A₁ + … + Aₙ ⊢ B` to use additional axioms in one statement. Each identifier after
+`+` names a formula of arity zero in the language of `T`. A theorem parameter declared with
+`: formula` can supply an axiom.
+
+```lean
+fol_theorem first_axiom (p q : formula) : Base + p + q ⊢ p := by
+  pexact p
+```
+
+The notation adds axioms from left to right. For example, `T + A + B` uses the axiom test
+`FOL.withAxiom (FOL.withAxiom T.isAxiom A) B`. The same notation works with `⊢ free x | …`.
+A goal in `T + A + B` can use proofs from `T + A` and from any named subtheory of `T`.
+When the source proof uses added axioms, its base theory must match and its axiom list must
+be a prefix of the goal's list.
+
 ## Syntax parameters, definitions, and quotations
 
 `axiom`, `fol_def`, and `fol_theorem` share syntax parameter types alongside ordinary PRA
@@ -259,9 +276,13 @@ h₂ : A₂
 ⊢ C
 ```
 
-Proofs from the environment or local PRA hypotheses can be used in a goal when they have no object
-assumptions or share the goal's assumption list, and proofs from a parent theory are automatically
-lifted along the `extends` chain.
+A proof from the environment or a local PRA hypothesis can have an empty list of object
+assumptions or the same list as the goal. Tactics can use a theorem of another theory when a
+chain of inclusions connects it to the goal theory. Each `extends` declaration records its parent.
+Inside a `pra` block, `register_fol_subtheory h` adds a direct inclusion to the registry using
+a checked PRA theorem `h : Subtheory L S.isAxiom T.isAxiom`. To use a proof from S in T,
+the resolver searches backwards from T through parent links and registered inclusions.
+It applies the proofs along a shortest chain from S to T.
 
 ## Logical and structural tactics
 

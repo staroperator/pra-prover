@@ -117,12 +117,14 @@ syntax:max (name := formulaParameterType) (priority := high) &"formula" (" of " 
 syntax (Lean.Parser.Command.docComment)? "axiom " ident (ppSpace praParam)*
   (" assuming " praExpr)? " := " folFormula : folAxiom
 syntax folAxiomSeq := sepBy1IndentSemicolon(folAxiom)
+syntax (name := subtheoryDecl) "register_fol_subtheory " ident : praDecl
 syntax (name := theoryDecl) "fol_theory " ident " over " ident
   (" extends " ident)? " where" ppIndent(colGt folAxiomSeq) : praDecl
 syntax (name := termQuote) "fol_term" "[" ident " | " folTerm "]" : praExpr
 syntax (name := formulaQuote) "fol_formula" "[" ident " | " folFormula "]" : praExpr
-syntax:20 (name := provableQuote) ident " ⊢ " folFormula : praExpr
-syntax:20 (name := openProvableQuote) ident " ⊢ " &"free " ident+ " | "
+syntax folTheoryRef := ident (" + " ident)*
+syntax:20 (name := provableQuote) atomic(folTheoryRef " ⊢ ") folFormula : praExpr
+syntax:20 (name := openProvableQuote) atomic(folTheoryRef " ⊢ ") &"free " ident+ " | "
   folFormula : praExpr
 declare_syntax_cat folDefInput
 
@@ -134,9 +136,9 @@ syntax (name := formulaDefinition) "fol_def " ident " over " ident (ppSpace praP
   " : " (atomic(folDefInput " → "))* &"formula" (" of " num)? " := " ("fun " ident+ " => ")?
   folFormula : praDecl
 syntax (name := folTheorem) "fol_theorem " ident (ppSpace praParam)* " : "
-  ident " ⊢ " folFormula " := " praExpr : praDecl
+  atomic(folTheoryRef " ⊢ ") folFormula " := " praExpr : praDecl
 syntax (name := openFolTheorem) "fol_theorem " ident (ppSpace praParam)* " : "
-  ident " ⊢ " &"free " ident+ " | " folFormula " := " praExpr : praDecl
+  atomic(folTheoryRef " ⊢ ") &"free " ident+ " | " folFormula " := " praExpr : praDecl
 
 /-! A proof reference names an assumption, an axiom, or a PRA proof, applies one to its
 arguments in the application form, or splices a PRA proof expression. The bracketed list that

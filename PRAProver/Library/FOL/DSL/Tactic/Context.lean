@@ -89,9 +89,8 @@ private def provability (type : Core.Predicate) :
   let depth ← Surface.getMaxDepth
   let some (L, theory, code, context) := provabilityParts? depth type |
     throwError "expected an FOL provability goal"
-  let some T := (theories.getState (← getEnv)).find? fun T =>
-      theory == applyDefinition (T.name ++ `isAxiom) && L == languageTerm T.language |
-    throwError "the FOL theory must be a declared theory"
+  let some T ← theoryOfTest? L theory |
+    throwError "expected a declared FOL theory, optionally extended by additional axioms"
   return (T, code, context)
 
 /-- Read the current provability goal, its local assumptions, and its visible object variables.
@@ -156,9 +155,37 @@ def normalizeProvable (proof : Core.Proof) (type : Core.Predicate) :
   let proof ← transportUnder L theory context conclusion normalized.value proof
   return (proof, provableUnder L theory context normalized.value)
 
+/-- Find a shortest chain of checked inclusions from the source to the goal theory. Search
+backwards from the goal so that each theory supplies its own parent inclusion. -/
+private def inclusionPath (source target : TheoryInfo) : CommandElabM (List Core.Proof) := do
+  if source.name == target.name then return []
+  let registered := subtheoryRules.getState (← getEnv)
+  let mut pending := #[(target.name, ([] : List Core.Proof))]
+  let mut seen := [target.name]
+  let mut index := 0
+  while index < pending.size do
+    let (name, path) := pending[index]!
+    index := index + 1
+    let T ← findTheoryByName name
+    let mut edges := #[]
+    if let some parent := T.parent then
+      let inclusion := applyTheorem `FOL.subtheory_of_axiom_inclusion []
+        [languageTerm T.language, applyDefinition (parent ++ `isAxiom), T.axiomTest]
+        [applyTheorem (name ++ `isAxiom_of_parent)]
+      edges := edges.push (parent, inclusion)
+    for rule in registered do
+      if rule.target == name then edges := edges.push (rule.source, applyTheorem rule.theoremName)
+    for (prev, proof) in edges do
+      if prev == source.name then return proof :: path
+      unless seen.contains prev do
+        seen := prev :: seen
+        pending := pending.push (prev, proof :: path)
+  throwError "no subtheory inclusion from `{source.name}` to `{target.name}`"
+
 /-- Turn a PRA proof of the provability statement `type` into a derivation step for the goal.
 The formula is read in the goal's object variables. A proof with local assumptions must have
-the goal's list of assumptions. A proof in a parent theory is carried to the goal's theory. -/
+the goal's list of assumptions. Declared and registered inclusions carry the proof to the
+goal theory. -/
 def proofRule (g : ProofGoal) (proof : Core.Proof) (type : Core.Predicate) :
     CommandElabM (DeriveM Nat) := do
   let (T, code, sourceContext) ← provability type
@@ -167,7 +194,7 @@ def proofRule (g : ProofGoal) (proof : Core.Proof) (type : Core.Predicate) :
   let formula ← readFormula T.language [] g.free code
   let mut proof := proof
   let L := languageTerm T.language
-  let originalTheory := applyDefinition (T.name ++ `isAxiom)
+  let originalTheory := T.axiomTest
   let canonical ← formula.encode L [] g.free
   let mut proofCode := canonical
   if let some source := sourceContext then
@@ -177,21 +204,27 @@ def proofRule (g : ProofGoal) (proof : Core.Proof) (type : Core.Predicate) :
     proofCode := foldImplications source canonical
   else
     proof ← transportProvable L originalTheory code canonical proof
-  let mut extension := g.theory
-  let mut path : List TheoryInfo := []
-  while extension.name != T.name do
-    let some parent := extension.parent |
-      throwError "the proof belongs to a theory outside the goal's extension chain"
-    path := extension :: path
-    extension ← findTheory parent
-  for child in path do
-    let some parent := child.parent | throwError "missing parent theory"
-    let inclusion := applyTheorem `FOL.subtheory_of_axiom_inclusion []
-      [languageTerm T.language, applyDefinition (parent ++ `isAxiom),
-       applyDefinition (child.name ++ `isAxiom)]
-      [applyTheorem (child.name ++ `isAxiom_of_parent)]
+  unless T.addedAxioms.isEmpty || (T.name == g.theory.name &&
+      T.addedAxioms == g.theory.addedAxioms.extract 0 T.addedAxioms.size) do
+    throwError "the proof uses an axiom extension outside the goal's extension chain"
+  for inclusion in ← inclusionPath T g.theory do
     proof := .impElim (.forallElim inclusion proofCode) proof
+  let mut base := { g.theory with addedAxioms := T.addedAxioms }.axiomTest
+  for a in g.theory.addedAxioms.extract T.addedAxioms.size g.theory.addedAxioms.size do
+    let inclusion := applyTheorem `FOL.subtheory_withAxiom [a] [L, base]
+    proof := .impElim (.forallElim inclusion proofCode) proof
+    base := applyDefinition `FOL.withAxiom [a] [base]
   return addNode formula (if sourceContext.isSome then .localProof proof else .proven proof)
+
+/-- Prove the axiom at position `i` in the extension and lift its proof to the goal. -/
+def addedAxiomRule (g : ProofGoal) (i : Fin g.theory.addedAxioms.size) :
+    CommandElabM (DeriveM Nat) := do
+  let a := g.theory.addedAxioms[i]
+  let L := languageTerm g.theory.language
+  let base := { g.theory with addedAxioms := g.theory.addedAxioms.extract 0 i }.axiomTest
+  let test := applyDefinition `FOL.withAxiom [a] [base]
+  let proof := applyTheorem `FOL.provable_withAxiom_self [a] [L, base]
+  proofRule g proof (provable L test a)
 
 private def goalHypotheses : TacticM (List Predicate) := do
   let goal ← getGoal
@@ -339,19 +372,26 @@ def rule (g : ProofGoal) (ref : TSyntax `folRef) : TacticM (DeriveM Nat) := with
     let name := id.getId.eraseMacroScopes
     if let some index := g.context.entries.findIdx? (fun (n, _) => n == name) then
       let L := languageTerm g.theory.language
-      let theory := applyDefinition (g.theory.name ++ `isAxiom)
+      let theory := g.theory.axiomTest
       let formula := g.context.entries[index]!.2
       if let some (entry, proof) := assumptionProof L theory g.context.code index then
         let proof ← transportUnder L theory g.context.code entry
           (← formula.encode L [] g.free) proof
         return addNode formula (.localProof proof)
+    if !g.theory.addedAxioms.isEmpty then
+      let parameters := activeSyntaxParameters.getState (← getEnv)
+      if parameters.any (fun p => p.name == name && p.isFormula) ||
+          (← findDefinition name).any (·.isFormula) then
+        let code ← coreTerm stx
+        if let some i := g.theory.addedAxioms.findFinIdx? (· == code) then
+          return ← addedAxiomRule g i
     expressionRule g ref m!"{name}" stx
   | _ => throwUnsupportedSyntax
 
 /-- Construct the underlying PRA goal predicate under the goal's local assumptions. -/
 private def goalPredicate (g : ProofGoal) (code : Core.Term) : CommandElabM Predicate := do
   let L := languageTerm g.theory.language
-  let T := applyDefinition (g.theory.name ++ `isAxiom)
+  let T := g.theory.axiomTest
   return provableUnder L T g.context.code code
 
 private def proofInContext (g : ProofGoal) (graph : Derivation) (root : Nat)
@@ -362,7 +402,7 @@ private def proofInContext (g : ProofGoal) (graph : Derivation) (root : Nat)
 private def transportGoal (g : ProofGoal) (encoded : Core.Term) (p : Core.Proof) :
     CommandElabM Core.Proof := do
   let L := languageTerm g.theory.language
-  let T := applyDefinition (g.theory.name ++ `isAxiom)
+  let T := g.theory.axiomTest
   transportUnder L T g.context.code encoded g.code p
 
 /-- A proof that the formula at `root` of a derivation follows from the goal's assumptions,
@@ -401,7 +441,7 @@ def openGoal : TacticM Bool := do
   let g ← currentGoal
   unless ← isClosedDefinition g.formula do return false
   let L := languageTerm g.theory.language
-  let T := applyDefinition (g.theory.name ++ `isAxiom)
+  let T := g.theory.axiomTest
   let encoded ← g.formula.encode L [] g.free
   let some opened ← openHead encoded | return false
   applySequentRule g [opened.value] encoded fun proofs =>
@@ -436,7 +476,7 @@ def exposeStep (g : ProofGoal) (initial : DeriveM Nat) (wanted : FormulaView →
   let mut formula := graph.nodes[root]!.formula
   if wanted formula then return initial
   let L := languageTerm g.theory.language
-  let T := applyDefinition (g.theory.name ++ `isAxiom)
+  let T := g.theory.axiomTest
   let mut proof := (← derivedProof g graph root).2
   let mut code ← formula.encode L [] g.free
   for _ in [:32] do
@@ -459,7 +499,7 @@ def convertStep (g : ProofGoal) (initial : DeriveM Nat) (target : FormulaView) :
   let formula := graph.nodes[root]!.formula
   if formula.equiv target then return some initial
   let L := languageTerm g.theory.language
-  let T := applyDefinition (g.theory.name ++ `isAxiom)
+  let T := g.theory.axiomTest
   let source ← formula.encode L [] g.free
   let stated ← target.encode L [] g.free
   let some equality ← calculateOpeningEquality source stated | return none
@@ -473,7 +513,7 @@ assumption `location` when one is given. -/
 def openNamed (names : List Name) (location : Option Ident) : TacticM Unit := do
   let g ← currentGoal
   let L := languageTerm g.theory.language
-  let T := applyDefinition (g.theory.name ++ `isAxiom)
+  let T := g.theory.axiomTest
   let changed (code : Core.Term) : TacticM Calculation := do
     let result ← openDefinitions names code
     if result.value == (← openDefinitions [] code).value then
@@ -506,7 +546,7 @@ def openNamed (names : List Name) (location : Option Ident) : TacticM Unit := do
 /-- The derivation step that proves the assumption at position `index` of the goal's list. -/
 def assumptionStep (g : ProofGoal) (index : Nat) : TacticM (DeriveM Nat) := do
   let L := languageTerm g.theory.language
-  let T := applyDefinition (g.theory.name ++ `isAxiom)
+  let T := g.theory.axiomTest
   let some (_, formula) := g.context.entries[index]? | throwError "unknown object assumption"
   let some (entry, proof) := assumptionProof L T g.context.code index |
     throwError "unknown object assumption"
@@ -524,7 +564,7 @@ and with those assumptions then proves `A` from `Γ`. -/
 def replaceAssumption (g : ProofGoal) (index : Nat) (replacement : FormulaView)
     (step : DeriveM Nat) : TacticM Unit := do
   let L := languageTerm g.theory.language
-  let T := applyDefinition (g.theory.name ++ `isAxiom)
+  let T := g.theory.axiomTest
   let (entries, tail) := listEntries g.context.code
   let some (name, _) := g.context.entries[index]? | throwError "unknown object assumption"
   let marked := markName name (← replacement.encode L [] g.free)
@@ -584,7 +624,7 @@ def introduceVariable (name : Ident) : TacticM Unit := do
   let g ← currentGoal
   let .all x body := g.formula | throwError "pintro requires an object universal quantifier"
   let L := languageTerm g.theory.language
-  let theory := applyDefinition (g.theory.name ++ `isAxiom)
+  let theory := g.theory.axiomTest
   let code ← body.encode L [] (x :: g.free)
   let goal ← getGoal
   let result := applyDefinition `FOL.Formula.all [code]
@@ -623,7 +663,7 @@ def introduceAssumption (name : Ident) : TacticM Unit := do
   let g ← currentGoal
   let .imp a b := g.formula | throwError "pintro expects an implication"
   let L := languageTerm g.theory.language
-  let T := applyDefinition (g.theory.name ++ `isAxiom)
+  let T := g.theory.axiomTest
   let A := markName name.getId.eraseMacroScopes (← a.encode L [] g.free)
   let B ← b.encode L [] g.free
   let premise := provableUnder L T (consList A g.context.code) B

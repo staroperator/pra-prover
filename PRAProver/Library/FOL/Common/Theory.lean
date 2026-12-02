@@ -9,6 +9,8 @@ Theories are numerical axiom-membership functions over a fixed language.
 
 - `Subtheory L T U` means that every theorem of `T` is a theorem of `U`.
 - `isProof_mono` preserves the same proof tree under inclusion of axiom sets.
+- `withAxiom T A` adjoins the formula with code `A` to the axioms of `T`.
+- `subtheory_withAxiom` carries proofs in `T` to this extension.
 - `Consistent L T` means that falsity has no proof in `T`.
 - `Independent L T A` says that formula `A` and its negation both have no proof in `T`.
 - `Incomplete L T` means that some sentence is independent of `T`.
@@ -138,6 +140,25 @@ theorem subtheory_of_axiom_inclusion (L : Nat) (T U : Nat → Nat) :
   intro inclusion A h
   rcases h with (p, hp, ha)
   exact (p, isProof_mono L T U inclusion p hp, ha)
+
+/-- The axiom test for adjoining the formula with code `A` to the theory `T`. -/
+def withAxiom (T : Nat → Nat) : Nat → Nat → Nat := fun A B =>
+  ite (eqb B A) 1 (T B)
+
+/-- The extended theory proves the added axiom. -/
+theorem provable_withAxiom_self (L : Nat) (T : Nat → Nat) :
+    ∀ A, Provable L (withAxiom T A) A := by
+  intro A
+  apply Provable.hypothesis L (withAxiom T A) A
+  rw [withAxiom, eqb_self A, ite_succ]
+
+/-- Every proof in the original theory gives a proof in the extended theory. -/
+theorem subtheory_withAxiom (L : Nat) (T : Nat → Nat) :
+    ∀ A, Subtheory L T (withAxiom T A) := by
+  intro A
+  apply subtheory_of_axiom_inclusion L T (withAxiom T A)
+  intro B h
+  rw [withAxiom, h, ite_self]
 
 /-- `Consistent L T` states that no numerical proof in `T` concludes falsity. -/
 def Consistent (L : Nat) (T : Nat → Nat) : Prop := ¬ Provable L T Formula.falsum

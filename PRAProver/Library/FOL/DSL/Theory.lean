@@ -1,5 +1,6 @@
 module
 
+public import PRAProver.Library.FOL.Common.Theory
 public meta import PRAProver.Library.FOL.DSL.Schema
 
 /-!
@@ -45,6 +46,7 @@ structure TheoryInfo where
   axioms : Array AxiomInfo := #[]
   parent : Option Name := none
   inherited : Nat := 0
+  addedAxioms : Array Term := #[]
   deriving Inhabited
 
 initialize theories : SimplePersistentEnvExtension TheoryInfo (Array TheoryInfo) ←
@@ -52,6 +54,12 @@ initialize theories : SimplePersistentEnvExtension TheoryInfo (Array TheoryInfo)
     addEntryFn := Array.push
     addImportedFn := fun entries => entries.foldl (· ++ ·) #[]
   }
+
+/-- Look up the full theory name stored in a parent link or a registered inclusion. -/
+def findTheoryByName (name : Name) : CommandElabM TheoryInfo := do
+  let some T := (theories.getState (← getEnv)).find? (·.name == name) |
+    throwError "unknown first-order theory `{name}`"
+  return T
 
 def findTheory (name : Name) : CommandElabM TheoryInfo := do
   let name := name.eraseMacroScopes
@@ -61,6 +69,44 @@ def findTheory (name : Name) : CommandElabM TheoryInfo := do
       resolved.any (·.name == T.name ++ `isAxiom)) with
   | some T => pure T
   | none => throwError "unknown first-order theory `{name}`"
+
+/-- The numerical axiom test used in a provability goal. -/
+def TheoryInfo.axiomTest (T : TheoryInfo) : Term :=
+  T.addedAxioms.foldl (fun test a => applyDefinition `FOL.withAxiom [a] [test])
+    (applyDefinition (T.name ++ `isAxiom))
+
+/-- Read the named theory and its successive additional axioms from a numerical test. -/
+partial def theoryOfTest? (L test : Term) : CommandElabM (Option TheoryInfo) := do
+  if let (.definition `FOL.withAxiom [base], [a]) := getAppFnArgs test then
+    let some T ← theoryOfTest? L base | return none
+    return some { T with addedAxioms := T.addedAxioms.push a }
+  return (theories.getState (← getEnv)).find? fun T =>
+    L == languageTerm T.language && test == T.axiomTest
+
+/-- A checked proof that every theorem of one named theory is provable in another. -/
+structure SubtheoryRule where
+  source : Name
+  target : Name
+  theoremName : Name
+  deriving Inhabited
+
+initialize subtheoryRules : SimplePersistentEnvExtension SubtheoryRule (Array SubtheoryRule) ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := Array.push
+    addImportedFn := fun entries => entries.foldl (· ++ ·) #[]
+  }
+
+private def registerSubtheory (id : Ident) : CommandElabM Unit := do
+  let env := Surface.CoreEnvironment.getState (← getEnv)
+  let some (.theoremE thm) ← Surface.resolveDeclaration? env id.getId.eraseMacroScopes |
+    throwErrorAt id "expected a checked PRA subtheory theorem"
+  let .definition `FOL.Subtheory [L, src, dst] [] := thm.type |
+    throwErrorAt id "expected a theorem of the form Subtheory L S.isAxiom T.isAxiom"
+  let some S ← theoryOfTest? L src | throwErrorAt id "unknown source theory"
+  let some T ← theoryOfTest? L dst | throwErrorAt id "unknown target theory"
+  unless thm.parameters.isEmpty && S.addedAxioms.isEmpty && T.addedAxioms.isEmpty do
+    throwErrorAt id "expected an unconditional subtheory theorem between two named theories"
+  modifyEnv (subtheoryRules.addEntry · ⟨S.name, T.name, thm.name⟩)
 
 private def familyIndexArity (indices : Array (TSyntax ``folFamilyIndex)) :
     CommandElabM Nat := do
@@ -368,6 +414,7 @@ def elaborateFOLDeclarations : CommandElab := fun stx => do
       pure (some (← getDocStringText doc), decl.raw)
     | entry => pure (none, entry)
   match entry with
+  | `(praDecl| register_fol_subtheory $id:ident) => registerSubtheory id
   | `(praDecl| fol_language $n:ident where $ss:folSymbolSeq) =>
     declareLanguage n.getId.eraseMacroScopes ss.raw[0].getSepArgs entry doc?
   | `(praDecl| fol_theory $n:ident over $L:ident $[extends $P:ident]?

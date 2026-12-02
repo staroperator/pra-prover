@@ -244,7 +244,7 @@ definitions. -/
 private def congruenceInstance (g : ProofGoal) (x : Name) (s u : TermView)
     (abstracted : FormulaView) : TacticM (DeriveM Nat) := do
   let L := languageTerm g.theory.language
-  let T := applyDefinition (g.theory.name ++ `isAxiom)
+  let T := g.theory.axiomTest
   let arguments := [L, T, ← s.encode L [] g.free, ← u.encode L [] g.free,
     ← abstracted.encode L [x] g.free]
   let congruence := `FOL.Equality.substitution_congruence

@@ -87,7 +87,7 @@ def derivationProof (T : TheoryInfo) (graph : Derivation) (root : Nat)
     (parameters : Option (Term × Term) := none) :
     CommandElabM Proof := do
   let (L, theory) := parameters.getD
-    (languageTerm T.language, applyDefinition (T.name ++ `isAxiom))
+    (languageTerm T.language, T.axiomTest)
   let scheduled := scheduleDerivation graph root freeVariables
   let uses := scheduled.foldl (fun counts (node, _) => match node.reason with
     | .mp i j => (counts.modify i (· + 1)).modify j (· + 1)
@@ -186,7 +186,7 @@ def emitDerivation (name : Name) (T : TheoryInfo) (graph : Derivation) (root : N
   let L := languageTerm T.language
   let A ← expected.encode L [] freeVariables
   let proof ← derivationProof T graph root expected freeVariables
-  publishChecked (.theoremE ⟨name, [], provable L (applyDefinition (T.name ++ `isAxiom)) A,
+  publishChecked (.theoremE ⟨name, [], provable L T.axiomTest A,
     proof⟩) source
 
 end PRAProver.Library.FOL.DSL

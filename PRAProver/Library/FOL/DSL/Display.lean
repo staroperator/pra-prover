@@ -42,7 +42,7 @@ open PRAProver.Library.Tactic (markName markedName? unmarked)
 declare_syntax_cat folAssumption
 syntax ident " : " folFormula : folAssumption
 /-- A sequent as it is displayed. It is not accepted as input. -/
-syntax:20 (name := sequentDisplay) atomic(ident ";"
+syntax:20 (name := sequentDisplay) atomic(folTheoryRef ";"
   ppDedent(ppLine (folAssumption ppLine)+ ppRealGroup("⊢ " folFormula))) : praExpr
 
 private def spliceNode (kind : Name) (value : Syntax) (arguments : Option (Array Syntax)) :
@@ -277,9 +277,7 @@ def displayProvable : PredicateDisplay := fun names predicate => do
   let depth ← Surface.getMaxDepth
   let some (language, theory, conclusion, context) := provabilityParts? depth predicate |
     return none
-  let some T := (theories.getState (← getEnv)).find? fun T =>
-      theory == applyDefinition (T.name ++ `isAxiom) && language == languageTerm T.language |
-    return none
+  let some T ← theoryOfTest? language theory | return none
   let L := T.language
   let context := context.getD emptyList
   let (entries, tail) := listEntries context
@@ -304,13 +302,21 @@ def displayProvable : PredicateDisplay := fun names predicate => do
   let shown (c : Core.Term) : CommandElabM (TSyntax `folFormula) := do
     formulaSyntax L names id used (← readFormula L [] free c)
   let goal ← shown codes.head!
-  let theoryName := mkIdent T.name
-  if entries.isEmpty then return some (← `(praExpr| $theoryName:ident ⊢ $goal:folFormula))
+  let mut added := #[]
+  for axiomCode in T.addedAxioms do
+    let `(praExpr| $ax:ident) ← delabTerm names axiomCode | return none
+    let parameters := activeSyntaxParameters.getState (← getEnv)
+    unless parameters.any (fun p => p.name == ax.getId && p.isFormula && p.arity == 0) ||
+        (← findDefinition ax.getId).any (fun d => d.language == L.name && d.isFormula &&
+          d.resultArity == 0 && d.positional.isEmpty) do return none
+    added := added.push ax
+  let theoryName ← `(folTheoryRef| $(mkIdent T.name):ident $[+ $added:ident]*)
+  if entries.isEmpty then return some (← `(praExpr| $theoryName:folTheoryRef ⊢ $goal:folFormula))
   let mut assumptions : Array (TSyntax `folAssumption) := #[]
   for (entry, c) in (entries.zip codes.tail!).reverse do
     let name := ((markedName? entry).map (·.1)).getD `_
     assumptions := assumptions.push
       (← `(folAssumption| $(mkIdent name):ident : $(← shown c):folFormula))
-  return some (← `(praExpr| $theoryName:ident; $assumptions* ⊢ $goal:folFormula))
+  return some (← `(praExpr| $theoryName:folTheoryRef; $assumptions* ⊢ $goal:folFormula))
 
 end PRAProver.Library.FOL.DSL

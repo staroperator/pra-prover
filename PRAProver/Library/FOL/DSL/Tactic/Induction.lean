@@ -51,7 +51,7 @@ private def inductionTheorems (T : TheoryInfo) :
     for info in current.axioms.toList.drop current.inherited do
       if let some pattern := inductionPattern info then
         choices := choices ++ [(current.name ++ info.name, pattern)]
-    theory ← current.parent.mapM fun parent => (findTheory parent : CommandElabM TheoryInfo)
+    theory ← current.parent.mapM findTheoryByName
   return choices
 
 private def selectInduction (T : TheoryInfo) (selected : Option Ident) :

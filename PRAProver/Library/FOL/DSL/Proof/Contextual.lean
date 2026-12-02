@@ -167,7 +167,7 @@ partial def contextualProof (T : TheoryInfo) (graph : Derivation) (root : Nat)
     (expected : FormulaView) (context : LocalContext) (free : List Name) :
     CommandElabM Core.Proof := do
   let L := languageTerm T.language
-  let theory := applyDefinition (T.name ++ `isAxiom)
+  let theory := T.axiomTest
   let scheduled := scheduleDerivation graph root free
   let uses := scheduled.foldl (fun counts (node, _) => match node.reason with
     | .mp i j => (counts.modify i (· + 1)).modify j (· + 1)

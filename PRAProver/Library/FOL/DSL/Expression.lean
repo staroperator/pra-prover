@@ -524,6 +524,16 @@ partial def applicationExpression (L : LanguageInfo) (bound : List Name) (head :
 
 end
 
+private def theoryExpression (ref : TSyntax ``folTheoryRef)
+    (parameters : Array SyntaxParameter := #[]) : CommandElabM (TheoryInfo × TSyntax `praExpr) := do
+  let `(folTheoryRef| $T:ident $[+ $axioms:ident]*) := ref | throwUnsupportedSyntax
+  let theory ← withRef T <| findTheory T.getId
+  let mut test ← expressionCall (theory.name ++ `isAxiom) []
+  for a in axioms do
+    let code ← formulaExpression theory.language [] (← `(folFormula| $a:ident)) parameters
+    test ← expressionCall `FOL.withAxiom [test, code]
+  return (theory, test)
+
 @[pra_expander provableQuote, pra_expander openProvableQuote,
   pra_expander termQuote, pra_expander formulaQuote]
 def expandQuotation : ExpressionExpander := fun stx => do
@@ -533,19 +543,19 @@ def expandQuotation : ExpressionExpander := fun stx => do
   | `(praExpr| fol_formula [ $L:ident | $a:folFormula ]) =>
     formulaExpression (← findLanguage L.getId.eraseMacroScopes) [] a
   | _ =>
-    let (name, formula, free) ← match stx with
-      | `(praExpr| $T:ident ⊢ $a:folFormula) => pure (T.getId.eraseMacroScopes, a, #[])
-      | `(praExpr| $T:ident ⊢ free $xs:ident* | $a:folFormula) =>
-        pure (T.getId.eraseMacroScopes, a, xs)
+    let (ref, formula, free) ← match stx with
+      | `(praExpr| $T:folTheoryRef ⊢ $a:folFormula) => pure (T, a, #[])
+      | `(praExpr| $T:folTheoryRef ⊢ free $xs:ident* | $a:folFormula) =>
+        pure (T, a, xs)
       | _ => throwUnsupportedSyntax
-    let T ← findTheory name
+    let (T, test) ← theoryExpression ref
     let mut body ← formulaExpression T.language [] formula
     for (x, i) in free.toList.zipIdx do
       let value ← expressionCall `FOL.Term.var
         [← languageExpression T.language, ← numberExpression i]
       body ← `(praExpr| let $x:ident := $value; $body)
     expressionCall `FOL.Provable
-      [← languageExpression T.language, ← expressionCall (T.name ++ `isAxiom) [], body]
+      [← languageExpression T.language, test, body]
 
 @[command_elab PRAProver.Surface.praEntry]
 def elaborateTheorem : CommandElab := fun stx => do
@@ -554,14 +564,14 @@ def elaborateTheorem : CommandElab := fun stx => do
     | entry => pure (none, entry)
   let (name, ps, T, a, free, body) ← match entry with
     | `(praDecl| fol_theorem $name:ident $ps:praParam* :
-        $T:ident ⊢ $a:folFormula := $body:praExpr) =>
+        $T:folTheoryRef ⊢ $a:folFormula := $body:praExpr) =>
       pure (name, ps, T, a, #[], body)
     | `(praDecl| fol_theorem $name:ident $ps:praParam* :
-        $T:ident ⊢ free $xs:ident* | $a:folFormula := $body:praExpr) =>
+        $T:folTheoryRef ⊢ free $xs:ident* | $a:folFormula := $body:praExpr) =>
       pure (name, ps, T, a, xs, body)
     | _ => throwUnsupportedSyntax
   let (binders, parameters) ← declarationParameters ps
-  let theory ← findTheory T.getId.eraseMacroScopes
+  let (theory, test) ← theoryExpression T parameters
   let language ← languageExpression theory.language
   let previousData := activeDataParameters.getState (← getEnv)
   let ordinary := (dataParameterNames ps).filter fun n =>
@@ -577,7 +587,7 @@ def elaborateTheorem : CommandElab := fun stx => do
     code ← `(praExpr| let $x:ident := $value; $code)
     body ← `(praExpr| let $x:ident := let _folBoundVariable := $value; _folBoundVariable; $body)
   let type ← expressionCall `FOL.Provable
-    [language, ← expressionCall (theory.name ++ `isAxiom) [], code]
+    [language, test, code]
   -- The statement takes the source range of the formula, so editor information about its
   -- arguments is placed at the formula instead of spanning the whole declaration.
   let type : TSyntax `praExpr := match a.raw.getPos?, a.raw.getTailPos? with

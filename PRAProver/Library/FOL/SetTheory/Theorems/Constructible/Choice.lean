@@ -24,6 +24,7 @@ Culminating theorems:
 - `ZF.choice_of_vEqualsL` proves `ZF ⊢ vEqualsL → choice` by covering the union of any
   family of nonempty sets with a constructible level.
 - `ZFL.choice` concludes `ZFL ⊢ choice`.
+- `ZFC.subtheory_ZFL` carries ZFC proofs into ZFL using this derivation of choice.
 -/
 
 pra
@@ -1518,6 +1519,40 @@ fol_theorem ZF.choice_of_vEqualsL : ZF ⊢ vEqualsL → SetTheory.choice := by
 fol_theorem ZFL.choice : ZFL ⊢ SetTheory.choice := by
   papply ZF.choice_of_vEqualsL
   pexact ZFL.all_constructible
+
+namespace ZFC
+
+/-- A ZF axiom gives a hypothesis leaf in ZFL. For choice, use the supplied proof tree. -/
+theorem isProofOf_axiom_ZFL : ∀ p, IsProofOf SetTheory.language ZFL.isAxiom SetTheory.choice p →
+    ∀ A, isAxiom A = 1 → IsProofOf SetTheory.language ZFL.isAxiom A
+      (ite (ZF.isAxiom A) (Proof.hypothesis A) p) := by
+  intro p hp A h
+  by_cases parent : ZF.isAxiom A = 0
+  · rw [parent, ite_zero]
+    have recognition : isAxiom A =
+        bor (ZF.isAxiom A) (bor (eqb A SetTheory.choice) 0) := rfl
+    have recognizesChoice : ¬ eqb A SetTheory.choice = 0 := by
+      intro noChoice
+      rw [recognition, parent, noChoice] at h
+      exact zero_ne_succ 0 h
+    have equal := and_left (eqb_ne_zero A SetTheory.choice) recognizesChoice
+    exact eq_subst (fun B => IsProofOf SetTheory.language ZFL.isAxiom B p)
+      (eq_symm equal) hp
+  · rw [ite_of_ne_zero _ _ _ parent]
+    have accepted : ZFL.isAxiom A = 1 :=
+      bor_of_ne_zero (ZF.isAxiom A) (bor (ZFL.constructibility.isAxiom A) 0) parent
+    exact (isProof_hypothesis SetTheory.language ZFL.isAxiom A accepted,
+      Proof.conclusion_hypothesis A)
+
+/-- Every ZFC theorem is provable in ZF + V = L. -/
+theorem subtheory_ZFL : Subtheory SetTheory.language isAxiom ZFL.isAxiom := by
+  rcases ZFL.choice with (p, hp)
+  exact subtheory_of_isProofOf SetTheory.language isAxiom ZFL.isAxiom
+    (fun A => ite (ZF.isAxiom A) (Proof.hypothesis A) p) (isProofOf_axiom_ZFL p hp)
+
+register_fol_subtheory subtheory_ZFL
+
+end ZFC
 
 end FOL
 
