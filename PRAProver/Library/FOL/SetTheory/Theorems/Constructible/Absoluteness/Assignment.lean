@@ -17,7 +17,7 @@ constructible arguments.
   constructible pairs belong to `L`.
 - `ZF.functionOn_iff_in_L`, `ZF.assignment_iff_in_L`, and `ZF.prependAssignment_iff_in_L`
   prove absoluteness of function graphs, variable assignments, and prepending an entry.
-- `ZF.limitOrdinal_in_L` and `ZF.unionOfLevels_of_in_L` prove absoluteness of limit ordinals
+- `ZF.limitOrdinal_in_L` and `ZF.iUnion_of_in_L` prove absoluteness of limit ordinals
   and level unions.
 -/
 
@@ -772,14 +772,14 @@ end FOL.ZF
 
 namespace FOL.SetTheory
 
-fol_def isEmptyInL over SetTheory : formula of 1 := fun a =>
+fol_def emptyInL over SetTheory : formula of 1 := fun a =>
   ∀ z, L(z) → z ∉ a
 
 fol_def successorInL over SetTheory : formula of 2 := fun a b =>
   ∀ z, L(z) → (z ∈ b ↔ (z ∈ a ∨ z = a))
 
 fol_def prependedValueInL over SetTheory : formula of 4 := fun p x i y =>
-  (isEmptyInL(i) ∧ y = x) ∨
+  (emptyInL(i) ∧ y = x) ∨
     ¬ (∀ j, L(j) → ¬ (successorInL(j, i) ∧ valueAtInL(p, j, y)))
 
 fol_def prependAssignmentInL over SetTheory : formula of 3 := fun p x s =>
@@ -787,17 +787,17 @@ fol_def prependAssignmentInL over SetTheory : formula of 3 := fun p x s =>
 
 open Formula OrdinalRelativization
 
-theorem relativize_isEmpty : ∀ i,
-    relativize (L (Term.var language 0)) (isEmpty (Term.var language i)) =
-      isEmptyInL (Term.var language i) := by
+theorem relativize_empty : ∀ i,
+    relativize (L (Term.var language 0)) (empty (Term.var language i)) =
+      emptyInL (Term.var language i) := by
   intro i
   let C := L (Term.var language 0)
   let M := membership 0 (i + 1)
-  have code : isEmpty (Term.var language i) = all (neg M) := by
-    rw [isEmpty, Term.shift_var language 1 i]
+  have code : empty (Term.var language i) = all (neg M) := by
+    rw [empty, Term.shift_var language 1 i]
     rfl
-  have restricted : isEmptyInL (Term.var language i) = all (imp C (neg M)) := by
-    rw [isEmptyInL, Term.shift_var language 1 i]
+  have restricted : emptyInL (Term.var language i) = all (imp C (neg M)) := by
+    rw [emptyInL, Term.shift_var language 1 i]
     rfl
   rw [code, restricted, relativize_all C, relativize_neg C, relativize_membership C]
 
@@ -838,16 +838,16 @@ theorem relativize_prependedValue : ∀ i j k l,
   let V := valueAt (v (i + 1)) (v 0) (v (l + 1))
   let W := valueAtInL (v (i + 1)) (v 0) (v (l + 1))
   have code : prependedValue (v i) (v j) (v k) (v l) =
-      disj (conj (isEmpty (v k)) E) (ex (conj S V)) := by
+      disj (conj (empty (v k)) E) (ex (conj S V)) := by
     rw [prependedValue, natZero, Term.shift_var language 1 i, Term.shift_var language 1 k,
       Term.shift_var language 1 l]
   have restricted : prependedValueInL (v i) (v j) (v k) (v l) =
-      disj (conj (isEmptyInL (v k)) E) (existsInClass C (conj T W)) := by
+      disj (conj (emptyInL (v k)) E) (existsInClass C (conj T W)) := by
     rw [prependedValueInL, Term.shift_var language 1 i, Term.shift_var language 1 k,
       Term.shift_var language 1 l]
     rfl
   rw [code, restricted, disj, relativize_imp C, relativize_neg C, relativize_conj C,
-    relativize_isEmpty k, relativize_equal C, relativize_ex C, relativize_conj C,
+    relativize_empty k, relativize_equal C, relativize_ex C, relativize_conj C,
     relativize_successor 0 (k + 1), relativize_valueAt (i + 1) 0 (l + 1)]
   rfl
 
@@ -881,7 +881,7 @@ namespace FOL.ZF
 
 open SetTheory Formula
 
-fol_theorem isEmpty_iff_in_L : ZF ⊢ ∀ a, L(a) → (isEmpty(a) ↔ isEmptyInL(a)) := by
+fol_theorem empty_iff_in_L : ZF ⊢ ∀ a, L(a) → (empty(a) ↔ emptyInL(a)) := by
   pintro a ha
   pconstructor
   · pintro empty z hz
@@ -963,8 +963,8 @@ fol_theorem prependedValue_iff_in_L : ZF ⊢ ∀ p x i y, L(p) → L(i) → L(y)
     (prependedValue(p, x, i, y) ↔ prependedValueInL(p, x, i, y)) := by
   pintro p x i y hp hi hy
   pconstructor
-  · phave emptyIff : isEmpty(i) ↔ isEmptyInL(i)
-    · papply isEmpty_iff_in_L[i]
+  · phave emptyIff : empty(i) ↔ emptyInL(i)
+    · papply empty_iff_in_L[i]
       pexact hi
     pcases emptyIff with ⟨emptyToL, _⟩
     pintro value
@@ -999,8 +999,8 @@ fol_theorem prependedValue_iff_in_L : ZF ⊢ ∀ p x i y, L(p) → L(i) → L(y)
           pexact succ
         · papply lookupToL
           pexact lookup
-  · phave emptyIff : isEmpty(i) ↔ isEmptyInL(i)
-    · papply isEmpty_iff_in_L[i]
+  · phave emptyIff : empty(i) ↔ emptyInL(i)
+    · papply empty_iff_in_L[i]
       pexact hi
     pcases emptyIff with ⟨_, emptyFromL⟩
     pintro value
@@ -1129,7 +1129,7 @@ fol_def limitOrdinalInL over SetTheory : formula of 1 := fun i =>
   ordinalInL(i) ∧ (¬ (∀ x, L(x) → ¬ (x ∈ i))) ∧
     ¬ (¬ (∀ j, L(j) → ¬ successorInL(j, i)))
 
-fol_def unionOfLevelsInL over SetTheory : formula of 3 := fun h i b =>
+fol_def iUnionInL over SetTheory : formula of 3 := fun h i b =>
   ∀ x, L(x) → (x ∈ b ↔ ¬ (∀ j, L(j) → ¬ (¬ (∀ a, L(a) → ¬
     (j ∈ i ∧ valueAtInL(h, j, a) ∧ x ∈ a)))))
 
@@ -1172,9 +1172,9 @@ theorem relativize_limitOrdinal : ∀ i, relativize (L (Term.var language 0))
     relativize_ex C M, relativize_membership C, relativize_neg C, relativize_ex C S,
     relativize_successor]
 
-theorem relativize_unionOfLevels : ∀ h i b, relativize (L (Term.var language 0))
-    (unionOfLevels (Term.var language h) (Term.var language i) (Term.var language b)) =
-      unionOfLevelsInL (Term.var language h) (Term.var language i) (Term.var language b) := by
+theorem relativize_iUnion : ∀ h i b, relativize (L (Term.var language 0))
+    (iUnion (Term.var language h) (Term.var language i) (Term.var language b)) =
+      iUnionInL (Term.var language h) (Term.var language i) (Term.var language b) := by
   intro h i b
   let v := Term.var language
   let C := L (v 0)
@@ -1185,14 +1185,14 @@ theorem relativize_unionOfLevels : ∀ h i b, relativize (L (Term.var language 0
   let W := valueAtInL (v (h + 3)) (v 1) (v 0)
   let E := ex (ex (conj J (conj V X)))
   let R := existsInClass C (existsInClass C (conj J (conj W X)))
-  have shape : unionOfLevels (v h) (v i) (v b) =
+  have shape : iUnion (v h) (v i) (v b) =
       all (conj (imp M E) (imp E M)) := by
-    rw [unionOfLevels, Term.shift_var language 1 b, Term.shift_var language 3 i,
+    rw [iUnion, Term.shift_var language 1 b, Term.shift_var language 3 i,
       Term.shift_var language 3 h]
     rfl
-  have restricted : unionOfLevelsInL (v h) (v i) (v b) =
+  have restricted : iUnionInL (v h) (v i) (v b) =
       all (imp C (conj (imp M R) (imp R M))) := by
-    rw [unionOfLevelsInL, Term.shift_var language 1 b, Term.shift_var language 3 i,
+    rw [iUnionInL, Term.shift_var language 1 b, Term.shift_var language 3 i,
       Term.shift_var language 3 h]
     rfl
   have located : relativize C E = R := by
@@ -1241,8 +1241,8 @@ fol_theorem limitOrdinal_in_L : ZF ⊢ ∀ i, L(i) → limitOrdinal(i) → limit
 
 /-- All earlier indices and all values read from the constructible graph belong to L.
 Their elements therefore suffice to test equality with the union. -/
-fol_theorem unionOfLevels_of_in_L : ZF ⊢ ∀ h i b, L(h) → L(i) → L(b) →
-    unionOfLevelsInL(h, i, b) → unionOfLevels(h, i, b) := by
+fol_theorem iUnion_of_in_L : ZF ⊢ ∀ h i b, L(h) → L(i) → L(b) →
+    iUnionInL(h, i, b) → iUnion(h, i, b) := by
   pintro h i b lh li lb union x
   pconstructor
   · pintro member

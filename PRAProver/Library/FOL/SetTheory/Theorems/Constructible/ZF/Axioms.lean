@@ -232,9 +232,9 @@ theorem ZF.relativize_emptySet :
   let C := L (Term.var language 0)
   let M := rel language 0 (pair (Term.var language 0) (Term.var language 1))
   let translated := neg (all (imp C (neg (all (imp C (neg M))))))
-  have code : ZF.emptySet.formula = ex (isEmpty (Term.var language 0)) := rfl
-  have emptyEq : isEmpty (Term.var language 0) = all (neg M) := by
-    rw [isEmpty, Term.shift_var language 1 0]
+  have code : ZF.emptySet.formula = ex (empty (Term.var language 0)) := rfl
+  have emptyEq : empty (Term.var language 0) = all (neg M) := by
+    rw [empty, Term.shift_var language 1 0]
     rfl
   have index : 0 < Language.relationCount language := by
     rw [relationCount_language]
@@ -336,7 +336,7 @@ namespace SetTheory
 
 /-- The ambient union of a constructible set is constructible. -/
 fol_def unionClosedInL over SetTheory : formula :=
-  ∀ a b, L(a) → isUnion(a, b) → L(b)
+  ∀ a b, L(a) → sUnion(a, b) → L(b)
 
 end SetTheory
 
@@ -388,9 +388,9 @@ theorem ZF.relativize_unionSet_of_closed : Provable language ZF.isAxiom unionClo
     let witness := ex (conj N O)
     let body := all (conj (imp M witness) (imp witness M))
     have code : target =
-        relativize C (all (ex (isUnion (Term.var language 1) (Term.var language 0)))) := rfl
-    have unionEq : isUnion (Term.var language 1) (Term.var language 0) = body := by
-      rw [isUnion, Term.shift_var language 2 1, Term.shift_var language 1 0]
+        relativize C (all (ex (sUnion (Term.var language 1) (Term.var language 0)))) := rfl
+    have unionEq : sUnion (Term.var language 1) (Term.var language 0) = body := by
+      rw [sUnion, Term.shift_var language 2 1, Term.shift_var language 1 0]
       rfl
     have witnessEq : witness = ex (conj N O) := rfl
     have bodyEq : body = all (conj (imp M witness) (imp witness M)) := rfl
@@ -413,7 +413,7 @@ fol_theorem ZF.unionClosedInL : ZF ⊢ SetTheory.unionClosedInL := by
   pcases hx with ⟨i, a, level, hxa⟩
   papply ZF.constructible_of_definableSubset[i, a, u]
   · pexact level
-  · papply ZF.definableSubset_union[a, x, u]
+  · papply ZF.definableSubset_sUnion[a, x, u]
     · papply ZF.level_transitive_and_contains_earlier[i, a]
       pexact level
     · pexact hxa
@@ -477,11 +477,11 @@ theorem ZF.relativize_infinity_of_inductiveSet :
   let member := fun i j => rel language 0 (pair (Term.var language i) (Term.var language j))
   let eqX := equal language (Term.var language 0) (Term.var language 2)
   let either := disj (member 0 2) eqX
-  let empty := ex (conj (member 0 1) (isEmpty (Term.var language 0)))
+  let hasEmpty := ex (conj (member 0 1) (empty (Term.var language 0)))
   let succ := all (conj (imp (member 0 1) either) (imp either (member 0 1)))
   let closure := all (imp (member 0 1) (ex (conj (member 0 2) succ)))
   have code : ZF.infinity.formula = ex (inductiveSet (Term.var language 0)) := rfl
-  have indEq : inductiveSet (Term.var language 0) = conj empty closure := by
+  have indEq : inductiveSet (Term.var language 0) = conj hasEmpty closure := by
     rw [inductiveSet, Term.shift_var language 1 0, Term.shift_var language 2 0,
       successor, Term.shift_var language 1 1, Term.shift_var language 1 0]
     rfl
@@ -496,8 +496,8 @@ theorem ZF.relativize_infinity_of_inductiveSet :
     rw [disj, relativize_imp C (neg (member 0 2)) eqX, relativize_neg C, mem02]
     exact eq_congr (imp (neg (member 0 2)))
       (relativize_equal C (Term.var language 0) (Term.var language 2))
-  have emptyEq : empty = ex (conj (member 0 1) (all (neg (member 0 1)))) := by
-    rw [isEmpty, Term.shift_var language 1 0]
+  have emptyEq : hasEmpty = ex (conj (member 0 1) (all (neg (member 0 1)))) := by
+    rw [empty, Term.shift_var language 1 0]
     rfl
   have closureEq : closure = all (imp (member 0 1) (ex (conj (member 0 2) succ))) := rfl
   have successorEq : succ =
@@ -750,8 +750,8 @@ theorem ZF.relativize_powerSet : Provable language ZF.isAxiom
   let sub := all (imp (member 0 1) (member 0 3))
   let body := conj (imp (member 0 1) sub) (imp sub (member 0 1))
   have code : ZF.powerSet.formula =
-      all (ex (isPowerset (Term.var language 1) (Term.var language 0))) := rfl
-  have powersetEq : isPowerset (Term.var language 1) (Term.var language 0) = all body := by
+      all (ex (powerset (Term.var language 1) (Term.var language 0))) := rfl
+  have powersetEq : powerset (Term.var language 1) (Term.var language 0) = all body := by
     have shiftEq : Term.shift language 1 (Term.var language 1) = Term.var language 2 :=
       Term.shift_var language 1 1
     have subEq : subset (Term.var language 0) (Term.var language 2) = sub := by
@@ -760,7 +760,7 @@ theorem ZF.relativize_powerSet : Provable language ZF.isAxiom
     have subShift : subset (Term.var language 0) (Term.shift language 1 (Term.var language 1)) =
         sub := by
       rw [shiftEq, subEq]
-    rw [isPowerset, subShift, Term.shift_var language 1 0]
+    rw [powerset, subShift, Term.shift_var language 1 0]
     rfl
   have index : 0 < Language.relationCount language := by
     rw [relationCount_language]

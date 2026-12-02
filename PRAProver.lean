@@ -114,6 +114,9 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.Constructible.ZF.RowMatch
 public import PRAProver.Library.FOL.SetTheory.Theorems.Constructible.ZF.Separation
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Basic
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Function
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Function.Assignment
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Nat.Arithmetic
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Nat.Pairing
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Ordinal
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.TransfiniteRecursion
 public import PRAProver.Library.Logic

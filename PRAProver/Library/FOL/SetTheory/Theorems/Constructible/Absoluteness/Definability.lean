@@ -305,14 +305,14 @@ fol_theorem evaluationCorrect_of_operations : ZF ⊢ evaluationOperationsInL →
     pcases rule with zero | equality | member | implies | universal
     · pcases zero with ⟨empty, emptySet⟩
       phave same : r = e
-      · papply eq_of_isEmpty[r, e]
+      · papply eq_of_empty[r, e]
         · pexact emptySet
         · pexact empty
       prw [same]
       pconstructor
       · pexact le
       · papply emptyOp
-        papply isEmpty_iff_in_L[e]
+        papply empty_iff_in_L[e]
         · pexact le
         · pexact empty
     · pcases equality with ⟨i, j, code, hi, hj, truth⟩
@@ -438,14 +438,14 @@ fol_theorem extensionRule_of_in_L : ZF ⊢ ∀ a h n e r,
   · pleft
     pcases bot with ⟨code, truth⟩
     pconstructor
-    · phave equivalent : isEmpty(e) ↔ isEmptyInL(e)
-      · papply isEmpty_iff_in_L[e]
+    · phave equivalent : empty(e) ↔ emptyInL(e)
+      · papply empty_iff_in_L[e]
         pexact le
       pcases equivalent with ⟨_, fromL⟩
       papply fromL
       pexact code
-    · phave equivalent : isEmpty(r) ↔ isEmptyInL(r)
-      · papply isEmpty_iff_in_L[r]
+    · phave equivalent : empty(r) ↔ emptyInL(r)
+      · papply empty_iff_in_L[r]
         pexact lr
       pcases equivalent with ⟨_, fromL⟩
       papply fromL

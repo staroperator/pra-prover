@@ -32,7 +32,7 @@ namespace FOL.ZF
 open SetTheory
 
 fol_theorem prependAssignment_valueAt_zero_iff : ZF ⊢ ∀ p x s z y,
-    prependAssignment(p, x, s) → isEmpty(z) → (valueAt(s, z, y) ↔ y = x) := by
+    prependAssignment(p, x, s) → empty(z) → (valueAt(s, z, y) ↔ y = x) := by
   pintro p x s z y cons empty
   pconstructor
   · pintro value
@@ -78,7 +78,7 @@ fol_theorem prependAssignment_valueAt_succ_iff : ZF ⊢ ∀ p x s j k y,
 
 /-- Extending the two representations by x makes them agree at the first coordinate. -/
 fol_theorem packedCoordinate_agrees_at_zero : ZF ⊢ ∀ p x s e t z,
-    prependAssignment(p, x, s) → orderedPair(x, e, t) → isEmpty(z) →
+    prependAssignment(p, x, s) → orderedPair(x, e, t) → empty(z) →
     ∀ y, (packedCoordinate 0)(t, y) ↔ valueAt(s, z, y) := by
   pintro p x s e t z cons pair empty y
   phave left : (packedCoordinate 0)(t, y) ↔ y = x
@@ -477,11 +477,11 @@ fol_def finiteOrdinalNumeralStep over SetTheory (P : formula of 1) : formula of 
 
 /-- The unary formula for the finite von Neumann ordinal at the given numerical index. -/
 fol_def finiteOrdinalNumeral over SetTheory (k : Nat) : formula of 1 :=
-  ${primrec (isEmpty (Term.var language 0))
+  ${primrec (empty (Term.var language 0))
     (fun _ P => finiteOrdinalNumeralStep P (Term.var language 0)) k}
 
 theorem finiteOrdinalNumeral_zero :
-    finiteOrdinalNumeral 0 = isEmpty (Term.var language 0) := rfl
+    finiteOrdinalNumeral 0 = empty (Term.var language 0) := rfl
 
 theorem finiteOrdinalNumeral_succ : ∀ k,
     finiteOrdinalNumeral (S k) =
@@ -490,7 +490,7 @@ theorem finiteOrdinalNumeral_succ : ∀ k,
   rfl
 
 /-- At length zero, the graph is empty and the tuple has an arbitrary tail. -/
-fol_def emptyRowTuple over SetTheory : formula of 2 := fun s t => isEmpty(s)
+fol_def emptyRowTuple over SetTheory : formula of 2 := fun s t => empty(s)
 
 /-- A graph and a tuple formed by the same sequence of extensions. -/
 fol_def rowTuple over SetTheory (k : Nat) : formula of 2 :=
@@ -565,7 +565,7 @@ theorem bound_finiteOrdinalNumeral : ∀ k, bound language (finiteOrdinalNumeral
   intro k
   induction k with
   | zero =>
-    rw [finiteOrdinalNumeral_zero, isEmpty, Term.shift_var language 1 0]
+    rw [finiteOrdinalNumeral_zero, empty, Term.shift_var language 1 0]
     change bound language (all (neg (memberVar 0 1))) ≤ 1
     rw [bound_all language, bound_neg]
     change pred (bound language (memberVar 0 1)) - 1 = 0
@@ -691,7 +691,7 @@ namespace FOL.ZF
 open SetTheory
 
 /-- There is an empty set, and every empty set is a finite ordinal. -/
-fol_theorem finiteOrdinalNumeral_zero_exists : ZF ⊢ ∃ n, isEmpty(n) ∧ finiteOrdinal(n) := by
+fol_theorem finiteOrdinalNumeral_zero_exists : ZF ⊢ ∃ n, empty(n) ∧ finiteOrdinal(n) := by
   pcases ZF.emptySet with ⟨n, empty⟩
   pexists n
   pconstructor
@@ -733,13 +733,13 @@ fol_theorem finiteOrdinalNumeralStep_unique (P : formula of 1) : ZF ⊢
   · pexact succK
 
 /-- The empty graph matches every tail before the first entry is prepended. -/
-fol_theorem emptyRowTuple_of_empty : ZF ⊢ ∀ s t, isEmpty(s) → emptyRowTuple(s, t) := by
+fol_theorem emptyRowTuple_of_empty : ZF ⊢ ∀ s t, empty(s) → emptyRowTuple(s, t) := by
   pintro s t empty
   pexact empty
 
 /-- There is an empty assignment over every domain, and it matches any tuple tail. -/
 fol_theorem emptyRowTuple_assignment : ZF ⊢ ∀ a t,
-    ∃ z, isEmpty(z) ∧ assignment(a, z, z) ∧ emptyRowTuple(z, t) := by
+    ∃ z, empty(z) ∧ assignment(a, z, z) ∧ emptyRowTuple(z, t) := by
   pintro a t
   pcases ZF.emptySet with ⟨z, empty⟩
   pexists z
@@ -784,7 +784,7 @@ fol_theorem extendedRowTuple_assignment (M : formula of 2) : ZF ⊢ ∀ a n m s 
 
 /-- Extending matched rows reads the new head at an empty index in both representations. -/
 fol_theorem extendedRowTuple_agrees_at_zero (M : formula of 2) : ZF ⊢ ∀ s t z,
-    (extendedRowTuple M)(s, t) → isEmpty(z) →
+    (extendedRowTuple M)(s, t) → empty(z) →
     ∀ y, (packedCoordinate 0)(t, y) ↔ valueAt(s, z, y) := by
   pintro s t z matched empty
   pcases matched with ⟨p, e, x, _, cons, pair⟩
@@ -868,7 +868,7 @@ theorem stepRule_eq : ∀ k, stepRule (finiteOrdinalNumeral k) =
     subst_consSubst_var_zero (shiftSubst language 2) P bound, finiteOrdinalNumeral_succ k]
 
 theorem existsClaim_zero : existsClaim (finiteOrdinalNumeral 0) =
-    ex (conj (isEmpty (Term.var language 0)) (finiteOrdinal (Term.var language 0))) := by
+    ex (conj (empty (Term.var language 0)) (finiteOrdinal (Term.var language 0))) := by
   rw [existsClaim, finiteOrdinalNumeral_zero]
 
 end OrdinalNumerals
@@ -951,7 +951,7 @@ def lookupAgreement (M N P : Nat) : Nat :=
 def baseRule (M : Nat) : Nat :=
   let v := Term.var language;
   lookupAgreement (extendedRowTuple (binarySlots 5 1 0 M) (v 2) (v 1))
-    (isEmpty (v 0)) (binarySlots 0 2 0 (packedCoordinate 0))
+    (empty (v 0)) (binarySlots 0 2 0 (packedCoordinate 0))
 
 def stepRule (M P N : Nat) : Nat :=
   let v := Term.var language;
@@ -1104,7 +1104,7 @@ def membershipClaim (A B : Nat) : Nat :=
 
 def baseConclusion (P : Nat) : Nat :=
   let v := Term.var language;
-  membershipClaim (isEmpty (v 1)) (finiteOrdinalNumeralStep (unarySlot 3 P) (v 0))
+  membershipClaim (empty (v 1)) (finiteOrdinalNumeralStep (unarySlot 3 P) (v 0))
 
 def stepAntecedent (P N : Nat) : Nat := membershipClaim (firstSlot 2 P) (unarySlot 2 N)
 
@@ -1127,11 +1127,11 @@ theorem firstSlot_eq : ∀ d e P, bound language P ≤ 1 → firstSlot d P = fir
   exact subst_agree_below f g 1 agree P hP
 
 theorem firstSlot_zero : firstSlot 0 (finiteOrdinalNumeral 0) =
-    isEmpty (Term.var language 1) := by
+    empty (Term.var language 1) := by
   let v := Term.var language
   let f := consSubst (v 1) (shiftSubst language 0)
-  rw [firstSlot, finiteOrdinalNumeral_zero, isEmpty.subst f (v 0), Term.subst_var f language 0]
-  exact eq_congr (fun t => isEmpty t) (consSubst_zero (v 1) (shiftSubst language 0))
+  rw [firstSlot, finiteOrdinalNumeral_zero, empty.subst f (v 0), Term.subst_var f language 0]
+  exact eq_congr (fun t => empty t) (consSubst_zero (v 1) (shiftSubst language 0))
 
 theorem firstSlot_succ : ∀ i, firstSlot 0 (finiteOrdinalNumeral (S i)) =
     finiteOrdinalNumeralStep (finiteOrdinalNumeral i) (Term.var language 1) := by
@@ -1180,7 +1180,7 @@ open SetTheory SetTheory.NumeralOrder Formula OrdinalNumerals SetTheory.IndexedR
 
 fol_theorem numeralMem_base (P : formula of 1) : ZF ⊢
     (∀ m, P(m) → finiteOrdinal(m)) →
-    ∀ j n, isEmpty(j) → (finiteOrdinalNumeralStep P)(n) → j ∈ n := by
+    ∀ j n, empty(j) → (finiteOrdinalNumeralStep P)(n) → j ∈ n := by
   pintro finite j n empty larger
   pcases larger with ⟨m, hm, next⟩
   phave fm : finiteOrdinal(m)
@@ -1572,12 +1572,12 @@ def existsCode (M N P : Nat) : Nat :=
 
 def baseZero : Nat :=
   let v := Term.var language;
-  all (all (all (imp (isEmpty (v 1)) (assignmentResult (emptyRowTuple (v 0) (v 1))))))
+  all (all (all (imp (empty (v 1)) (assignmentResult (emptyRowTuple (v 0) (v 1))))))
 
 def baseOne : Nat :=
   let v := Term.var language;
   existsCode (extendedRowTuple (emptyRowTuple (v 1) (v 0)) (v 0) (v 1))
-    (finiteOrdinalNumeralStep (isEmpty (v 0)) (v 1)) (packedHead (v 1) (v 0))
+    (finiteOrdinalNumeralStep (empty (v 0)) (v 1)) (packedHead (v 1) (v 0))
 
 def stepCode (M P N : Nat) : Nat :=
   let v := Term.var language;
@@ -1654,7 +1654,7 @@ namespace FOL.ZF
 
 open SetTheory
 
-fol_theorem rowExistence_zero_rule : ZF ⊢ ∀ a n t, isEmpty(n) →
+fol_theorem rowExistence_zero_rule : ZF ⊢ ∀ a n t, empty(n) →
     ∃ r, assignment(a, n, r) ∧ emptyRowTuple(r, t) := by
   pintro a n t empty
   pexists n
@@ -1689,7 +1689,7 @@ fol_theorem orderedPair_coordinates_mem_transitive : ZF ⊢ ∀ a t x e,
     prefl
 
 fol_theorem rowExistence_one_rule : ZF ⊢ ∀ a n t, transitive(a) → t ∈ a →
-    (finiteOrdinalNumeralStep (fun m => isEmpty(m)))(n) →
+    (finiteOrdinalNumeralStep (fun m => empty(m)))(n) →
     (∃ x, packedHead(t, x)) →
     ∃ r, assignment(a, n, r) ∧ (extendedRowTuple emptyRowTuple)(r, t) := by
   pintro a n t trans member numeral defined

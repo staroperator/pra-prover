@@ -6,7 +6,6 @@ public import PRAProver.Library.FOL.SetTheory.Defs.Nat.Arithmetic
 # Assignments for de Bruijn variables
 
 - `assignment(a, n, s)` says that s assigns an element of a to each index below n.
-- `assignmentSet(a, n, rows)` collects these assignments in the set rows.
 - `prependAssignment(p, x, s)` puts x at index zero and shifts each entry of p one place.
 - `equalEntries` and `memberEntries` compare the values at two indices of an assignment.
 -/
@@ -19,9 +18,6 @@ namespace SetTheory
 
 fol_def assignment over SetTheory : formula of 3 := fun a n s =>
   functionOn(s, n) ∧ ∀ i x, valueAt(s, i, x) → x ∈ a
-
-fol_def assignmentSet over SetTheory : formula of 3 := fun a n rows =>
-  ∀ s, s ∈ rows ↔ assignment(a, n, s)
 
 /-- The proposed value y at index i after x is placed in front of p. -/
 fol_def prependedValue over SetTheory : formula of 4 := fun p x i y =>

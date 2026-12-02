@@ -10,14 +10,16 @@ This module builds Kuratowski ordered pairs and set-sized function graphs in ZF,
 formation from functional relations via Replacement and Separation, and supplies restriction
 and one-point extension operations on graphs.
 
-- `ZF.unorderedPair_exists`, `ZF.orderedPair_exists`, and `ZF.orderedPair_eq_iff` construct
-  unordered and ordered pairs and prove coordinate injectivity.
+- `ZF.unorderedPair_exists`, `ZF.orderedPair_exists`, `ZF.orderedPair_eq_iff`, and
+  `ZF.exists_cartesianProduct` construct unordered pairs, ordered pairs, and Cartesian products
+  and prove coordinate injectivity.
 - `ZF.functionOn_empty`, `ZF.functionOn_adjoin`, `ZF.functionOn_successor_empty`, and
   `ZF.functionOn_successor_successor_empty` build finite function graphs by adjoining pairs.
 - `ZF.functionGraph_exists` collects any functional relation on a domain set into a function
   graph.
-- `ZF.functionOn_restrict` and `ZF.functionOn_append` restrict a function graph to a subset of
-  its domain and append a single new value.
+- `ZF.functionOn_restrict`, `ZF.functionOn_append`, and `ZF.iUnion_exists` restrict a function
+  graph to a subset of its domain, append a single new value, and form the indexed union of its
+  values.
 -/
 
 pra
@@ -196,6 +198,22 @@ fol_theorem valueAt_of_orderedPair : ZF ⊢ ∀ h a x p, p ∈ h → orderedPair
   · pexact hp
   · pexact hpair
 
+fol_theorem mem_of_valueAt : ZF ⊢ ∀ p m j y, functionOn(p, m) → valueAt(p, j, y) → j ∈ m := by
+  pintro p m j y graph value
+  pcases graph with ⟨entries, _⟩
+  pcases value with ⟨q, hq, pair⟩
+  phave coords : ∃ k v, k ∈ m ∧ orderedPair(k, v, q)
+  · papply entries[q]
+    pexact hq
+  pcases coords with ⟨k, v, hk, other⟩
+  phave eq : j = k ∧ y = v
+  · papply orderedPair_inj[j, y, k, v, q]
+    · pexact pair
+    · pexact other
+  pcases eq with ⟨same, _⟩
+  psubst same
+  pexact hk
+
 fol_theorem valueAt_unique : ZF ⊢ ∀ h d i a b, functionOn(h, d) → i ∈ d →
     valueAt(h, i, a) → valueAt(h, i, b) → a = b := by
   pintro h d i a b hfun hi ha hb
@@ -327,7 +345,7 @@ fol_theorem functionOn_unorderedPair : ZF ⊢ ∀ a b d x y, unorderedPair(a, b,
               · pexact hx
               · pexact hy
 
-fol_theorem functionOn_successor_empty : ZF ⊢ ∀ e one x, isEmpty(e) →
+fol_theorem functionOn_successor_empty : ZF ⊢ ∀ e one x, empty(e) →
     successor(e, one) → ∃ h, functionOn(h, one) ∧ valueAt(h, e, x) := by
   pintro e one x he hone
   phave pairs : unorderedPair(e, e, one)
@@ -358,7 +376,7 @@ fol_theorem functionOn_successor_empty : ZF ⊢ ∀ e one x, isEmpty(e) →
       · pexact hh
       · pexact hx
 
-fol_theorem functionOn_successor_successor_empty : ZF ⊢ ∀ e one two x y, isEmpty(e) →
+fol_theorem functionOn_successor_successor_empty : ZF ⊢ ∀ e one two x y, empty(e) →
     successor(e, one) → successor(one, two) →
       ∃ h, functionOn(h, two) ∧ valueAt(h, e, x) ∧ valueAt(h, one, y) := by
   pintro e one two x y he hone htwo
@@ -833,6 +851,106 @@ fol_theorem functionOn_append : ZF ⊢
           · pconstructor
             · pexact agrees
             · pexact valueNew
+
+/-- The desired pairs can be separated from the second power set of the union of a and b. -/
+fol_theorem exists_cartesianProduct : ZF ⊢ ∀ a b, ∃ p, cartesianProduct(a, b, p) := by
+  pintro a b
+  pcases unorderedPair_exists[a, b] with ⟨s, hs⟩
+  pcases ZF.unionSet[s] with ⟨u, hu⟩
+  pcases ZF.powerSet[u] with ⟨p, hp⟩
+  pcases ZF.powerSet[p] with ⟨q, hq⟩
+  papply (separate_bounded_predicate
+    (fun c => ∃ x y, x ∈ a ∧ y ∈ b ∧ orderedPair(x, y, c)))[q]
+  pintro c described
+  pcases described with ⟨x, y, hx, hy, pair⟩
+  phave xu : x ∈ u
+  · papply hu[x]
+    pexists a
+    pconstructor
+    · papply unorderedPair_mem_left[a, b, s]
+      pexact hs
+    · pexact hx
+  phave yu : y ∈ u
+  · papply hu[y]
+    pexists b
+    pconstructor
+    · papply unorderedPair_mem_right[a, b, s]
+      pexact hs
+    · pexact hy
+  pcases pair with ⟨l, r, hl, hr, hpair⟩
+  papply hq[c]
+  pintro t ht
+  phave cases : t = l ∨ t = r
+  · papply unorderedPair_mem_cases[l, r, c, t]
+    · pexact hpair
+    · pexact ht
+  pcases cases with eq | eq
+  · psubst eq
+    papply hp[l]
+    pintro z hz
+    phave same : z = x
+    · papply unorderedPair_self_mem[x, l, z]
+      · pexact hl
+      · pexact hz
+    psubst same
+    pexact xu
+  · psubst eq
+    papply hp[r]
+    pintro z hz
+    phave cases : z = x ∨ z = y
+    · papply unorderedPair_mem_cases[x, y, r, z]
+      · pexact hr
+      · pexact hz
+    pcases cases with eq | eq
+    · psubst eq
+      pexact xu
+    · psubst eq
+      pexact yu
+
+/-- The union of the values of a graph on a set exists. -/
+fol_theorem iUnion_exists : ZF ⊢ ∀ h d, functionOn(h, d) →
+    ∃ b, iUnion(h, d, b) := by
+  pintro h d graph
+  pcases graph with ⟨_, total⟩
+  phave range : ∃ r, ∀ a, a ∈ r ↔ ∃ i, i ∈ d ∧ valueAt(h, i, a)
+  · phave collect : (∀ i, i ∈ d →
+          ∃ a, valueAt(h, i, a) ∧ ∀ z, valueAt(h, i, z) → z = a) →
+        ∃ r, ∀ a, a ∈ r ↔ ∃ i, i ∈ d ∧ valueAt(h, i, a)
+    · pexact (ZF.replacement (fun domain input output => valueAt(h, input, output)))[d]
+    · papply collect
+      pexact total
+  pcases range with ⟨r, hr⟩
+  pcases ZF.unionSet[r] with ⟨b, hb⟩
+  pexists b
+  pintro x
+  pconstructor
+  · pintro hx
+    phave containing : ∃ a, a ∈ r ∧ x ∈ a
+    · papply hb[x]
+      pexact hx
+    pcases containing with ⟨a, ha, hxa⟩
+    phave index : ∃ i, i ∈ d ∧ valueAt(h, i, a)
+    · papply hr[a]
+      pexact ha
+    pcases index with ⟨i, hi, value⟩
+    pexists i
+    pexists a
+    pconstructor
+    · pexact hi
+    · pconstructor
+      · pexact value
+      · pexact hxa
+  · pintro containing
+    pcases containing with ⟨i, a, hi, value, hxa⟩
+    papply hb[x]
+    pexists a
+    pconstructor
+    · papply hr[a]
+      pexists i
+      pconstructor
+      · pexact hi
+      · pexact value
+    · pexact hxa
 
 end ZF
 

@@ -11,7 +11,7 @@ the Axiom of Choice in `ZF + V = L` to prove Gödel's relative-consistency theor
 within the PRA language.
 
 - `ZFC.consistent_of_ZF` proves `Con(ZF) → Con(ZFC)`.
-- `ZF.not_provable_neg_choice_of_consistent` shows that a consistent `ZF` cannot refute the
+- `ZF.not_provable_neg_AC_of_consistent` shows that a consistent `ZF` cannot refute the
   Axiom of Choice.
 -/
 
@@ -33,12 +33,12 @@ end ZFC
 namespace ZF
 
 /-- If ZF is consistent, ZF cannot prove the negation of choice. -/
-theorem not_provable_neg_choice_of_consistent :
+theorem not_provable_neg_AC_of_consistent :
     Consistent SetTheory.language isAxiom →
-    ¬ Provable SetTheory.language isAxiom (Formula.neg SetTheory.choice) := by
+    ¬ Provable SetTheory.language isAxiom (Formula.neg SetTheory.AC) := by
   intro consistent refutation
   exact Consistent.not_both SetTheory.language ZFC.isAxiom (ZFC.consistent_of_ZF consistent)
-    SetTheory.choice ZFC.choice (subtheory_ZFC _ refutation)
+    SetTheory.AC ZFC.AC (subtheory_ZFC _ refutation)
 
 end ZF
 

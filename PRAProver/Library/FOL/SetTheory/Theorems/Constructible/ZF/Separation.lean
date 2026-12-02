@@ -1147,7 +1147,7 @@ theorem matchingAssumption_succ : ∀ k,
 theorem matchingAssumption_zero :
     matchingAssumption (rowTuple 0) (finiteOrdinalNumeral 0) (neg falsum) =
       matchingCode (emptyRowTuple (Term.var language 0) (Term.var language 1))
-        (isEmpty (Term.var language 1)) (neg falsum) := by
+        (empty (Term.var language 1)) (neg falsum) := by
   have closed : bound language (neg falsum) ≤ 1 := by
     rw [PackedCoordinates.bound_neg, bound_falsum language]
     exact zero_le 1
@@ -1217,7 +1217,7 @@ fol_theorem codedSectionData_of_matching (M Q P : formula of 2) (N D : formula o
   · pexact agree
 
 fol_theorem sectionRows_matching_zero_rule : ZF ⊢
-    ∀ a n t, transitive(a) → t ∈ a → isEmpty(n) → ¬ ⊥ →
+    ∀ a n t, transitive(a) → t ∈ a → empty(n) → ¬ ⊥ →
     ∃ p, assignment(a, n, p) ∧ emptyRowTuple(p, t) := by
   pintro a n t trans member empty triv
   papply rowExistence_zero_rule[a, n, t]
@@ -1263,7 +1263,7 @@ theorem sectionRows_of_rowTruth_zero : ∀ Q P, bound language Q ≤ 2 →
     matchingAssumption_zero, truthAssumption_eq 0 Q hQ] at proof
   have next := Provable.mp language isAxiom (existsClaim N) _ proof (finiteOrdinalNumeral_exists 0)
   let v := Term.var language
-  let R := matchingCode (emptyRowTuple (v 0) (v 1)) (isEmpty (v 1)) D
+  let R := matchingCode (emptyRowTuple (v 0) (v 1)) (empty (v 1)) D
   have hR : Provable language isAxiom R := sectionRows_matching_zero_rule
   have last := Provable.mp language isAxiom R (imp (rowTruth 1 Q) C) next hR
   exact Provable.mp language isAxiom (rowTruth 1 Q) C last truth

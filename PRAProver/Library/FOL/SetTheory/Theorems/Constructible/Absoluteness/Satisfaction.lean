@@ -102,7 +102,7 @@ definable subsets to constructible sets.
 -/
 
 fol_def extensionRuleInL over SetTheory : formula of 5 := fun a h n e r =>
-  (natZeroInL(e) ∧ isEmptyInL(r)) ∨
+  (natZeroInL(e) ∧ emptyInL(r)) ∨
   (∃ᴸ i j, equalCodeInL(i, j, e) ∧ i ∈ n ∧ j ∈ n ∧
     (∀ᴸ s, s ∈ r ↔ assignmentInL(a, n, s) ∧ equalEntriesInL(s, i, j))) ∨
   (∃ᴸ i j, memCodeInL(i, j, e) ∧ i ∈ n ∧ j ∈ n ∧
@@ -134,7 +134,7 @@ defined by fixing a parameter assignment.
 -/
 
 fol_def emptyEvaluationInL over SetTheory : formula of 3 := fun a n e =>
-  isEmptyInL(e) → formulaExtensionInL(a, n, e, e)
+  emptyInL(e) → formulaExtensionInL(a, n, e, e)
 
 fol_def equalEvaluationInL over SetTheory : formula of 3 := fun a n e =>
   ∀ᴸ i j, equalCodeInL(i, j, e) → i ∈ n → j ∈ n →

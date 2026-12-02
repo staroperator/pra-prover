@@ -24,7 +24,7 @@ fol_def extensionEntry over SetTheory : formula of 4 := fun h n e r =>
 The length `n` bounds variable indices, and a universal quantifier evaluates its
 body on assignments with one new first coordinate. -/
 fol_def extensionRule over SetTheory : formula of 5 := fun a h n e r =>
-  (natZero(e) ∧ isEmpty(r)) ∨
+  (natZero(e) ∧ empty(r)) ∨
   (∃ i j, equalCode(i, j, e) ∧ i ∈ n ∧ j ∈ n ∧
     ∀ s, s ∈ r ↔ (assignment(a, n, s) ∧ equalEntries(s, i, j))) ∨
   (∃ i j, memCode(i, j, e) ∧ i ∈ n ∧ j ∈ n ∧

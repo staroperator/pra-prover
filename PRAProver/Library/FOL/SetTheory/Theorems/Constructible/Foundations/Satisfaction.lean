@@ -99,7 +99,7 @@ fol_theorem formulaExtension_singleton : ZF ⊢ ∀ a n e r,
     · pexact rule[h]
 
 fol_theorem formulaExtension_falsum : ZF ⊢ ∀ a n e r, finiteOrdinal(n) →
-    isEmpty(e) → isEmpty(r) → formulaExtension(a, n, e, r) := by
+    empty(e) → empty(r) → formulaExtension(a, n, e, r) := by
   pintro a n e r finite code empty
   papply formulaExtension_singleton[a, n, e, r]
   · pexact finite

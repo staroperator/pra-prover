@@ -267,9 +267,9 @@ open Formula RelativizedFormulas
 
 fol_def levelSequenceInL over SetTheory : formula of 2 := fun h length =>
   ${functionOnInL h length} ∧ (∀ᴸ i b, i ∈ length → valueAtInL(h, i, b) →
-    (isEmptyInL(i) → isEmptyInL(b)) ∧
+    (emptyInL(i) → emptyInL(b)) ∧
     (∀ᴸ j a, successorInL(j, i) → valueAtInL(h, j, a) → definablePowersetInL(a, b)) ∧
-    (limitOrdinalInL(i) → unionOfLevelsInL(h, i, b)))
+    (limitOrdinalInL(i) → iUnionInL(h, i, b)))
 
 theorem levelSequence_terms : ∀ h length,
     relativize guard (levelSequence h length) = levelSequenceInL h length := by
@@ -326,16 +326,16 @@ fol_theorem levelSequence_of_in_L : ZF ⊢ definablePowersetCorrectInL → ∀ h
     · pexact lookup
   pcases coords with ⟨li, lb⟩
   phave atI : ∀ b, L(b) → i ∈ d → valueAtInL(h, i, b) →
-      ((isEmptyInL(i) → isEmptyInL(b)) ∧
+      ((emptyInL(i) → emptyInL(b)) ∧
         (∀ j, L(j) → ∀ a, L(a) → successorInL(j, i) → valueAtInL(h, j, a) →
           definablePowersetInL(a, b)) ∧
-        (limitOrdinalInL(i) → unionOfLevelsInL(h, i, b)))
+        (limitOrdinalInL(i) → iUnionInL(h, i, b)))
   · papply stages[i]
     pexact li
-  phave rules : (isEmptyInL(i) → isEmptyInL(b)) ∧
+  phave rules : (emptyInL(i) → emptyInL(b)) ∧
       (∀ j, L(j) → ∀ a, L(a) → successorInL(j, i) → valueAtInL(h, j, a) →
         definablePowersetInL(a, b)) ∧
-      (limitOrdinalInL(i) → unionOfLevelsInL(h, i, b))
+      (limitOrdinalInL(i) → iUnionInL(h, i, b))
   · papply atI[b]
     · pexact lb
     · pexact index
@@ -350,11 +350,11 @@ fol_theorem levelSequence_of_in_L : ZF ⊢ definablePowersetCorrectInL → ∀ h
   pcases rules with ⟨zero, step, limit⟩
   pconstructor
   · pintro empty
-    phave output : isEmpty(b) ↔ isEmptyInL(b)
-    · papply isEmpty_iff_in_L[b]
+    phave output : empty(b) ↔ emptyInL(b)
+    · papply empty_iff_in_L[b]
       pexact lb
-    phave input : isEmpty(i) ↔ isEmptyInL(i)
-    · papply isEmpty_iff_in_L[i]
+    phave input : empty(i) ↔ emptyInL(i)
+    · papply empty_iff_in_L[i]
       pexact li
     pcases output with ⟨_, fromL⟩
     pcases input with ⟨toL, _⟩
@@ -394,7 +394,7 @@ fol_theorem levelSequence_of_in_L : ZF ⊢ definablePowersetCorrectInL → ∀ h
         papply toL
         pexact previous
   · pintro lim
-    papply unionOfLevels_of_in_L[h, i, b]
+    papply iUnion_of_in_L[h, i, b]
     · pexact lh
     · pexact li
     · pexact lb

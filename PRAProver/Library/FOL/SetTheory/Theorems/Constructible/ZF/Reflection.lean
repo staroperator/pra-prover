@@ -344,7 +344,7 @@ fol_def packWitnessQuery over SetTheory (R : formula of 3) : formula of 2 :=
   fun t y => ∃ u x, orderedPair(u, x, t) ∧ R(u, x, y)
 
 fol_def taggedWitnessQuery over SetTheory (P : formula of 2) (Q : formula of 2) : formula of 3 :=
-  fun e x y => (isEmpty(e) ∧ P(x, y)) ∨ (¬ isEmpty(e) ∧ Q(x, y))
+  fun e x y => (empty(e) ∧ P(x, y)) ∨ (¬ empty(e) ∧ Q(x, y))
 
 /-- The first coordinate of the input selects `P` when empty and `Q` otherwise. -/
 fol_def combineWitnessQueries over SetTheory (P : formula of 2) (Q : formula of 2) : formula of 2 :=
@@ -455,7 +455,7 @@ fol_theorem witness_closed_of_combineWitnessQueries (P : formula of 2) (Q : form
   · papply next[e]
     pexact he
   pcases existsOne with ⟨o, ho, succ⟩
-  phave nonempty : ¬ isEmpty(o)
+  phave nonempty : ¬ empty(o)
   · pintro denied
     papply denied[e]
     papply successor_mem_self[e, o]

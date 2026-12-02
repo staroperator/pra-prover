@@ -94,9 +94,9 @@ theorem ordinal_terms : ∀ a, relativize guard (ordinal a) = ordinalInL a := by
   rw [var_eq_index a] at eq
   exact eq
 
-theorem isEmpty_terms : ∀ a, relativize guard (isEmpty a) = isEmptyInL a := by
+theorem empty_terms : ∀ a, relativize guard (empty a) = emptyInL a := by
   intro a
-  have eq := relativize_isEmpty a
+  have eq := relativize_empty a
   rw [var_eq_index a] at eq
   exact eq
 
@@ -144,10 +144,10 @@ theorem limitOrdinal_terms : ∀ a, relativize guard (limitOrdinal a) = limitOrd
   rw [var_eq_index a] at eq
   exact eq
 
-theorem unionOfLevels_terms : ∀ a b c,
-    relativize guard (unionOfLevels a b c) = unionOfLevelsInL a b c := by
+theorem iUnion_terms : ∀ a b c,
+    relativize guard (iUnion a b c) = iUnionInL a b c := by
   intro a b c
-  have eq := relativize_unionOfLevels a b c
+  have eq := relativize_iUnion a b c
   rw [var_eq_index a, var_eq_index b, var_eq_index c] at eq
   exact eq
 
@@ -232,7 +232,7 @@ namespace FOL.SetTheory
 open Formula RelativizedFormulas
 
 fol_def finiteOrdinalInL over SetTheory : formula of 1 := fun n =>
-  ordinalInL(n) ∧ (∀ᴸ k, k ∈ n ∨ k = n → isEmptyInL(k) ∨ (∃ᴸ j, successorInL(j, k)))
+  ordinalInL(n) ∧ (∀ᴸ k, k ∈ n ∨ k = n → emptyInL(k) ∨ (∃ᴸ j, successorInL(j, k)))
 
 theorem finiteOrdinal_terms : ∀ n,
     relativize guard (finiteOrdinal n) = finiteOrdinalInL n := by
@@ -240,7 +240,7 @@ theorem finiteOrdinal_terms : ∀ n,
   relativize_definition
 
 fol_def natZeroInL over SetTheory : formula of 1 := fun z =>
-  isEmptyInL(z)
+  emptyInL(z)
 
 theorem natZero_terms : ∀ z,
     relativize guard (natZero z) = natZeroInL z := by
@@ -513,13 +513,13 @@ fol_theorem finiteOrdinal_iff_in_L_forall : ZF ⊢ ∀ n, L(n) →
     · papply toL
       pexact ord
     · pintro k lk hk
-      phave alternatives : isEmpty(k) ∨ ∃ j, successor(j, k)
+      phave alternatives : empty(k) ∨ ∃ j, successor(j, k)
       · papply cases[k]
         pexact hk
       pcases alternatives with empty | pred
       · pleft
-        phave emptyIff : isEmpty(k) ↔ isEmptyInL(k)
-        · papply isEmpty_iff_in_L[k]
+        phave emptyIff : empty(k) ↔ emptyInL(k)
+        · papply empty_iff_in_L[k]
           pexact lk
         pcases emptyIff with ⟨keep, _⟩
         papply keep
@@ -554,14 +554,14 @@ fol_theorem finiteOrdinal_iff_in_L_forall : ZF ⊢ ∀ n, L(n) →
           · pexact member
         · psubst same
           pexact ln
-      phave alternatives : isEmptyInL(k) ∨ ¬ (∀ j, L(j) → ¬ successorInL(j, k))
+      phave alternatives : emptyInL(k) ∨ ¬ (∀ j, L(j) → ¬ successorInL(j, k))
       · papply cases[k]
         · pexact lk
         · pexact hk
       pcases alternatives with empty | pred
       · pleft
-        phave emptyIff : isEmpty(k) ↔ isEmptyInL(k)
-        · papply isEmpty_iff_in_L[k]
+        phave emptyIff : empty(k) ↔ emptyInL(k)
+        · papply empty_iff_in_L[k]
           pexact lk
         pcases emptyIff with ⟨_, remove⟩
         papply remove
@@ -666,8 +666,8 @@ fol_theorem finiteHistory_iff_in_L : ZF ⊢ ∀ z b n y d h,
     L(z) → L(b) → L(n) → L(y) → L(d) → L(h) →
     (finiteHistory(z, b, n, y, d, h) ↔ finiteHistoryInL(z, b, n, y, d, h)) := by
   pintro z b n y d h lz lb ln ly ld lh
-  phave zeroIff : isEmpty(z) ↔ isEmptyInL(z)
-  · papply isEmpty_iff_in_L[z]
+  phave zeroIff : empty(z) ↔ emptyInL(z)
+  · papply empty_iff_in_L[z]
     pexact lz
   phave nextIff : successor(n, d) ↔ successorInL(n, d)
   · papply successor_iff_in_L[n, d]
@@ -982,7 +982,7 @@ fol_theorem zeroRecursion_iff_in_L (P Q : formula of 3) : ZF ⊢
       natZeroInL(z) ∧ (finiteRecursionInL Q)(z, b, c))
   · pintro z lz
     phave zeroIff : natZero(z) ↔ natZeroInL(z)
-    · papply isEmpty_iff_in_L[z]
+    · papply empty_iff_in_L[z]
       pexact lz
     phave recursionIff : (finiteRecursion P)(z, b, c) ↔ (finiteRecursionInL Q)(z, b, c)
     · papply atB[z, b, c]
@@ -1251,7 +1251,7 @@ fol_theorem natPair_iff_in_L : ZF ⊢ ∀ i j p, L(i) → L(j) → L(p) →
 fol_theorem natNum_zero_iff_in_L : ZF ⊢ ∀ n, L(n) →
     ((natNum 0)(n) ↔ (natNumInL 0)(n)) := by
   pintro n ln
-  papply isEmpty_iff_in_L[n]
+  papply empty_iff_in_L[n]
   pexact ln
 
 fol_theorem natNumStep_iff_in_L (P Q : formula of 1) : ZF ⊢

@@ -8,6 +8,7 @@ public import PRAProver.Library.FOL.SetTheory.Defs.ZF
 - `transitive` says that a set contains every member of each of its elements.
 - `ordinal` describes a transitive set of transitive sets. In ZF these are the ordinals.
 - `limitOrdinal` and `finiteOrdinal` classify nonzero limit ordinals and finite ordinals.
+- `omega(w)` says that the members of w are exactly the finite ordinals.
 -/
 
 pra
@@ -27,7 +28,14 @@ fol_def limitOrdinal over SetTheory : formula of 1 := fun a =>
 
 /-- An ordinal is finite when neither it nor any earlier ordinal is a nonzero limit. -/
 fol_def finiteOrdinal over SetTheory : formula of 1 := fun n =>
-  ordinal(n) ∧ ∀ k, (k ∈ n ∨ k = n) → (isEmpty(k) ∨ ∃ j, successor(j, k))
+  ordinal(n) ∧ ∀ k, (k ∈ n ∨ k = n) → (empty(k) ∨ ∃ j, successor(j, k))
+
+/-- The set of all finite von Neumann ordinals. -/
+fol_def omega over SetTheory : formula of 1 := fun w =>
+  ∀ n, n ∈ w ↔ finiteOrdinal(n)
+
+fol_def leastOrdinal over SetTheory (P : formula of 1) : formula of 1 := fun i =>
+  ordinal(i) ∧ P(i) ∧ ∀ j, j ∈ i → ¬ P(j)
 
 end SetTheory
 

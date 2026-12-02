@@ -2,19 +2,21 @@ module
 
 public import PRAProver.Library.FOL.SetTheory.Defs.FOL.Definability
 public import PRAProver.Library.FOL.SetTheory.Theorems.Constructible.Foundations.Satisfaction
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Function.Assignment
 
 /-!
 # Variable assignments, definable relations, and the definable powerset
 
-This module constructs sets of finite variable assignments over a domain set, proves that
+This module proves that
 definable relations are closed under logical connectives and quantifiers, establishes total
 evaluation of all internal formula codes, and builds the definable powerset used at successor
 stages of the constructible hierarchy.
 
-- `ZF.assignmentSet_exists` and `ZF.prependAssignment_exists` build the set of `n`-tuples over
-  any domain and extend assignments when crossing a quantifier.
+- `ZF.prependAssignment_exists` extends an assignment when crossing a quantifier.
 - `ZF.exists_unique_definablePowerset` constructs the set of subsets of a domain definable
   with parameters from that domain.
+- `SetTheory.definesRelation` expresses definability of a predicate on assignments of a fixed
+  length.
 - `ZF.definesRelation_equal`, `ZF.definesRelation_mem`, `ZF.definesRelation_imp`,
   `ZF.definesRelation_all`, and `ZF.definesRelation_boundedAll` close definable relations
   under atomic tests, Boolean connectives, and quantifiers.
@@ -34,7 +36,7 @@ open SetTheory
 
 /-! ## The empty assignment -/
 
-fol_theorem assignment_empty : ZF ⊢ ∀ a zero, isEmpty(zero) → assignment(a, zero, zero) := by
+fol_theorem assignment_empty : ZF ⊢ ∀ a zero, empty(zero) → assignment(a, zero, zero) := by
   pintro a zero empty
   pconstructor
   · pconstructor
@@ -54,7 +56,7 @@ fol_theorem assignment_empty : ZF ⊢ ∀ a zero, isEmpty(zero) → assignment(a
 
 /-! ## One-variable assignments -/
 
-fol_theorem unaryAssignment_value_eq : ZF ⊢ ∀ n e s x i y, isEmpty(e) →
+fol_theorem unaryAssignment_value_eq : ZF ⊢ ∀ n e s x i y, empty(e) →
     successor(e, n) → functionOn(s, n) → valueAt(s, e, x) → valueAt(s, i, y) → y = x := by
   pintro n e s x i y he succ graph hx hy
   phave index : i ∈ n
@@ -83,7 +85,7 @@ fol_theorem unaryAssignment_value_eq : ZF ⊢ ∀ n e s x i y, isEmpty(e) →
   · psubst ei
     pexact hx
 
-fol_theorem unaryAssignment_unique : ZF ⊢ ∀ e n x s t, isEmpty(e) → successor(e, n) →
+fol_theorem unaryAssignment_unique : ZF ⊢ ∀ e n x s t, empty(e) → successor(e, n) →
     functionOn(s, n) → valueAt(s, e, x) → functionOn(t, n) → valueAt(t, e, x) → s = t := by
   pintro e n x s t he succ hs hx ht hy
   papply ZF.extensionality[s, t]
@@ -131,7 +133,7 @@ fol_theorem unaryAssignment_unique : ZF ⊢ ∀ e n x s t, isEmpty(e) → succes
     pexact incl[p]
 
 /-- The assignments with one variable form a set, including when the value set is empty. -/
-fol_theorem unary_assignmentSet_exists : ZF ⊢ ∀ a e n, isEmpty(e) → successor(e, n) →
+fol_theorem unary_assignmentSet_exists : ZF ⊢ ∀ a e n, empty(e) → successor(e, n) →
     ∃ rows, assignmentSet(a, n, rows) := by
   pintro a e n he succ
   phave collected : ∃ rows, ∀ s,
@@ -204,7 +206,7 @@ fol_theorem unary_assignmentSet_exists : ZF ⊢ ∀ a e n, isEmpty(e) → succes
 /-! ## Extending an assignment at a binder -/
 
 fol_theorem prependAssignment_head : ZF ⊢ ∀ p x s z, prependAssignment(p, x, s) →
-    isEmpty(z) → valueAt(s, z, x) := by
+    empty(z) → valueAt(s, z, x) := by
   pintro p x s z cons empty
   papply cons[z, x]
   pleft
@@ -222,22 +224,6 @@ fol_theorem prependAssignment_tail : ZF ⊢ ∀ p x s j k y, prependAssignment(p
   · pexact succ
   · pexact value
 
-fol_theorem mem_of_valueAt : ZF ⊢ ∀ p m j y, functionOn(p, m) → valueAt(p, j, y) → j ∈ m := by
-  pintro p m j y graph value
-  pcases graph with ⟨entries, _⟩
-  pcases value with ⟨q, hq, pair⟩
-  phave coords : ∃ k v, k ∈ m ∧ orderedPair(k, v, q)
-  · papply entries[q]
-    pexact hq
-  pcases coords with ⟨k, v, hk, other⟩
-  phave eq : j = k ∧ y = v
-  · papply orderedPair_inj[j, y, k, v, q]
-    · pexact pair
-    · pexact other
-  pcases eq with ⟨same, _⟩
-  psubst same
-  pexact hk
-
 fol_theorem prependAssignment_exists : ZF ⊢ ∀ a m n p x,
     finiteOrdinal(m) → successor(m, n) → assignment(a, m, p) → x ∈ a →
     ∃ s, assignment(a, n, s) ∧ prependAssignment(p, x, s) := by
@@ -251,7 +237,7 @@ fol_theorem prependAssignment_exists : ZF ⊢ ∀ a m n p x,
       · pexact finite
       · pexact succ
     pcases fn with ⟨ord, cases⟩
-    phave split : isEmpty(i) ∨ ∃ j, successor(j, i)
+    phave split : empty(i) ∨ ∃ j, successor(j, i)
     · papply cases[i]
       pleft
       pexact hi
@@ -422,7 +408,7 @@ fol_theorem exists_unique_definablePowerset : ZF ⊢ ∀ a,
     · pexact hd
 
 fol_theorem definablePowerset_empty_of_definable : ZF ⊢ ∀ e one,
-    isEmpty(e) → successor(e, one) → definableSubset(e, e) → definablePowerset(e, one) := by
+    empty(e) → successor(e, one) → definableSubset(e, e) → definablePowerset(e, one) := by
   pintro e one empty succ self b
   pcases succ[b] with ⟨member, insert⟩
   pconstructor
@@ -463,78 +449,8 @@ namespace ZF
 
 open SetTheory
 
-/-- All the graphs from `n` to `a` form a set. -/
-fol_theorem assignmentSet_exists : ZF ⊢ ∀ a n, ∃ rows, assignmentSet(a, n, rows) := by
-  pintro a n
-  phave unorderedPair_subset : ∀ d x y p,
-    x ∈ d → y ∈ d → unorderedPair(x, y, p) → ∀ u, u ∈ p → u ∈ d
-  · pintro d x y p hx hy hp u hu
-    phave cases : u = x ∨ u = y
-    · papply unorderedPair_mem_cases[x, y, p, u]
-      · pexact hp
-      · pexact hu
-    pcases cases with eq | eq
-    · psubst eq
-      pexact hx
-    · psubst eq
-      pexact hy
-  pcases unorderedPair_exists[a, n] with ⟨u, hu⟩
-  pcases ZF.unionSet[u] with ⟨d, hd⟩
-  phave ha : ∀ x, x ∈ a → x ∈ d
-  · pintro x hx
-    papply hd[x]
-    pexists a
-    pconstructor
-    · papply unorderedPair_mem_left[a, n, u]
-      pexact hu
-    · pexact hx
-  phave hn : ∀ i, i ∈ n → i ∈ d
-  · pintro i hi
-    papply hd[i]
-    pexists n
-    pconstructor
-    · papply unorderedPair_mem_right[a, n, u]
-      pexact hu
-    · pexact hi
-  pcases ZF.powerSet[d] with ⟨p, hp⟩
-  pcases ZF.powerSet[p] with ⟨q, hq⟩
-  pcases ZF.powerSet[q] with ⟨r, hr⟩
-  papply (separate_bounded_predicate
-    (fun s => functionOn(s, n) ∧ ∀ i x, valueAt(s, i, x) → x ∈ a))[r]
-  pintro s row
-  pcases row with ⟨⟨entries, _⟩, range⟩
-  papply hr[s]
-  pintro k hk
-  phave coords : ∃ i x, i ∈ n ∧ orderedPair(i, x, k)
-  · papply entries[k]
-    pexact hk
-  pcases coords with ⟨i, x, hi, pair⟩
-  phave hid : i ∈ d
-  · papply hn[i]
-    pexact hi
-  phave hxd : x ∈ d
-  · papply ha[x]
-    papply range[i, x]
-    papply valueAt_of_orderedPair[s, i, x, k]
-    · pexact hk
-    · pexact pair
-  pcases pair with ⟨l, m, hl, hm, hpair⟩
-  papply hq[k]
-  papply unorderedPair_subset[p, l, m, k]
-  · papply hp[l]
-    papply unorderedPair_subset[d, i, i, l]
-    · pexact hid
-    · pexact hid
-    · pexact hl
-  · papply hp[m]
-    papply unorderedPair_subset[d, i, x, m]
-    · pexact hid
-    · pexact hxd
-    · pexact hm
-  · pexact hpair
-
 fol_theorem empty_successor_successor_successor_mem : ZF ⊢ ∀ e one two three i,
-    isEmpty(e) → successor(e, one) → successor(one, two) → successor(two, three) →
+    empty(e) → successor(e, one) → successor(one, two) → successor(two, three) →
     (i ∈ three ↔ (i = e ∨ i = one ∨ i = two)) := by
   pintro e one two three i he hone htwo hthree
   phave old : i ∈ two ↔ (i = e ∨ i = one)
@@ -577,7 +493,7 @@ fol_theorem empty_successor_successor_successor_mem : ZF ⊢ ∀ e one two three
 
 /-- Any three values in `a` are the coordinates of an assignment in `rows`. -/
 fol_theorem assignmentSet_realize_three : ZF ⊢ ∀ a e one two three rows x y z,
-    isEmpty(e) → successor(e, one) → successor(one, two) → successor(two, three) →
+    empty(e) → successor(e, one) → successor(one, two) → successor(two, three) →
     assignmentSet(a, three, rows) → x ∈ a → y ∈ a → z ∈ a →
     ∃ s, s ∈ rows ∧ valueAt(s, e, x) ∧ valueAt(s, one, y) ∧ valueAt(s, two, z) := by
   pintro a e one two three rows x y z he hone htwo hthree hrows hx hy hz
@@ -680,6 +596,15 @@ end ZF
 end FOL
 
 namespace FOL
+
+namespace SetTheory
+
+/-- Some numerical formula code defines the given predicate on assignments of length n. -/
+fol_def definesRelation over SetTheory (P : formula of 1) : formula of 2 := fun a n =>
+  ∃ e r, finiteOrdinal(e) ∧ formulaExtension(a, n, e, r) ∧
+    ∀ s, s ∈ r ↔ (assignment(a, n, s) ∧ P(s))
+
+end SetTheory
 
 namespace ZF
 
@@ -1017,7 +942,7 @@ end FOL
 namespace FOL.SetTheory
 
 fol_def emptyEvaluation over SetTheory : formula of 3 := fun a n e =>
-  isEmpty(e) → formulaExtension(a, n, e, e)
+  empty(e) → formulaExtension(a, n, e, e)
 
 fol_def equalEvaluation over SetTheory : formula of 3 := fun a n e =>
   ∀ i j, equalCode(i, j, e) → i ∈ n → j ∈ n → ∃ r, formulaExtension(a, n, e, r) ∧ (∀ s, s ∈ r ↔
@@ -1308,7 +1233,7 @@ fol_theorem definableSubset_self : ZF ⊢ ∀ a, definableSubset(a, a) := by
 /-! ## Defining the empty set over itself -/
 
 /-- The empty set is definable over itself by a single atomic equality. -/
-fol_theorem definableSubset_empty : ZF ⊢ ∀ e, isEmpty(e) → definableSubset(e, e) := by
+fol_theorem definableSubset_empty : ZF ⊢ ∀ e, empty(e) → definableSubset(e, e) := by
   pintro e empty
   pexact ZF.definableSubset_self[e]
 
@@ -1329,7 +1254,7 @@ namespace ZF
 
 open SetTheory
 
-fol_theorem finiteOrdinal_three_exists : ZF ⊢ ∃ zero one two three, isEmpty(zero) ∧
+fol_theorem finiteOrdinal_three_exists : ZF ⊢ ∃ zero one two three, empty(zero) ∧
     successor(zero, one) ∧ successor(one, two) ∧ successor(two, three) ∧
     finiteOrdinal(three) ∧ zero ∈ three ∧ one ∈ three ∧ two ∈ three := by
   pcases ZF.emptySet with ⟨zero, empty⟩
@@ -1371,7 +1296,7 @@ fol_theorem finiteOrdinal_three_exists : ZF ⊢ ∃ zero one two three, isEmpty(
   · papply successor_mem_self[two, three]
     pexact twoThree
 
-fol_theorem assignment_successor_empty : ZF ⊢ ∀ a zero one x, isEmpty(zero) →
+fol_theorem assignment_successor_empty : ZF ⊢ ∀ a zero one x, empty(zero) →
     successor(zero, one) → x ∈ a → ∃ p, assignment(a, one, p) ∧ valueAt(p, zero, x) := by
   pintro a zero one x empty succ hx
   phave extended : ∃ p, assignment(a, one, p) ∧ prependAssignment(zero, x, p)

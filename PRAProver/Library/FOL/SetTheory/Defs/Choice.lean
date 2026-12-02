@@ -9,10 +9,12 @@ This module formulates the axiom of choice in the membership language and define
 
 - `SetTheory.choiceFunction(a, f)` says that `f` is a function with domain `a` whose value at each
   member `x` of `a` belongs to `x`.
-- `SetTheory.choice` asserts that every family of nonempty sets has a choice function (allowing an
+- `SetTheory.AC` asserts that every family of nonempty sets has a choice function (allowing an
   empty family or overlapping members).
+- `SetTheory.subsetChoiceFunction(a, f)` says that `f` assigns to every nonempty subset `b` of `a`
+  a unique element belonging to `b`.
 - `ZFC` is Zermelo–Fraenkel set theory with the axiom of choice, extending `ZF` by the sentence
-  `SetTheory.choice` (`ZFC.axiomOfChoice`), with `ZFC.choice` and `ZF.subtheory_ZFC`.
+  `SetTheory.AC` (`ZFC.choice`), with `ZFC.AC` and `ZF.subtheory_ZFC`.
 -/
 
 pra
@@ -28,21 +30,26 @@ fol_def choiceFunction over SetTheory : formula of 2 := fun a f =>
 
 /-- The axiom of choice: every family `a` of nonempty sets has a choice function, even when `a`
 is empty or its members overlap. -/
-fol_def choice over SetTheory : formula :=
+fol_def AC over SetTheory : formula :=
   ∀ a, (∀ x, x ∈ a → ∃ u, u ∈ x) → ∃ f, choiceFunction(a, f)
+
+/-- A graph `f` selects a unique member from every nonempty subset `b` of `a`. -/
+fol_def subsetChoiceFunction over SetTheory : formula of 2 := fun a f =>
+  ∀ b, nonempty(b) ∧ subset(b, a) → ∃ x,
+    valueAt(f, b, x) ∧ x ∈ b ∧ ∀ y, valueAt(f, b, y) → y = x
 
 end SetTheory
 
 /-- Zermelo–Fraenkel set theory with the axiom of choice (`ZFC`), extending `ZF` with
-`SetTheory.choice`. -/
+`SetTheory.AC`. -/
 fol_theory ZFC over SetTheory extends ZF where
-  /-- Every family of nonempty sets has a choice function (`SetTheory.choice`). -/
-  axiom axiomOfChoice := SetTheory.choice
+  /-- Every family of nonempty sets has a choice function (`SetTheory.AC`). -/
+  axiom choice := SetTheory.AC
 
 namespace ZFC
 
-fol_theorem choice : ZFC ⊢ SetTheory.choice := by
-  pexact ZFC.axiomOfChoice
+fol_theorem AC : ZFC ⊢ SetTheory.AC := by
+  pexact ZFC.choice
 
 end ZFC
 

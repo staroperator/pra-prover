@@ -11,7 +11,7 @@ next successor stage of the constructible hierarchy.
 
 - `ZF.definableSubset_pair` and `ZF.definableSubset_successor` show that unordered pairs and
   ordinal successors of elements in a domain are definable subsets of that domain.
-- `ZF.definableSubset_union` shows that the union of an element of a transitive set is a
+- `ZF.definableSubset_sUnion` shows that the union of an element of a transitive set is a
   definable subset of that set.
 - `ZF.definableSubset_subsets` shows that the intersection of a transitive set with the power
   set of one of its elements is a definable subset.
@@ -313,8 +313,8 @@ namespace ZF
 open SetTheory
 
 /-- The union of an element of a transitive set is definable over that set. -/
-fol_theorem definableSubset_union : ZF ⊢ ∀ a x u, transitive(a) → x ∈ a →
-    isUnion(x, u) → definableSubset(a, u) := by
+fol_theorem definableSubset_sUnion : ZF ⊢ ∀ a x u, transitive(a) → x ∈ a →
+    sUnion(x, u) → definableSubset(a, u) := by
   pintro a x u trans hx union
   pcases finiteOrdinal_three_exists with
     ⟨zero, one, two, three, empty, zeroOne, oneTwo, twoThree, finiteThree, hz, ho, ht⟩

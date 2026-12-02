@@ -22,7 +22,7 @@ namespace SetTheory
 
 /-- The numerical zero is the empty ordinal. -/
 fol_def natZero over SetTheory : formula of 1 := fun z =>
-  isEmpty(z)
+  empty(z)
 
 /-- `finiteHistory(z, b, n, y, d, h)` gives the graph h on indices z through n,
 with domain d equal to the successor of n. Its finite ordinal values start at b and end at y. -/
