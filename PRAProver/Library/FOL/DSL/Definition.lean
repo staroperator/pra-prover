@@ -639,13 +639,10 @@ def elaborateDefinition : CommandElab := fun stx => do
   let resultArity := arity
   let previousData := activeDataParameters.getState (← getEnv)
   modifyEnv (activeDataParameters.setState · dataNames)
-  modifyEnv (activeDefinitionBody.setState · true)
   let value ← try
       if formula then formulaExpression L scope body syntaxParameters
       else termExpression L scope body syntaxParameters
-    finally
-      modifyEnv (activeDataParameters.setState · previousData)
-      modifyEnv (activeDefinitionBody.setState · false)
+    finally modifyEnv (activeDataParameters.setState · previousData)
   let mut value := value
   let mut type ← `(praExpr| Nat)
   for x in ordinary.reverse do

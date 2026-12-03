@@ -40,7 +40,7 @@ namespace Q
 open Arithmetic
 
 fol_theorem leastWitness_of_finiteDisj (p n : Nat) : Q ⊢
-    ${finiteDisj n p} → (leastWitness ${p}) := by
+    (finiteDisj n ${p}) → (leastWitness ${p}) := by
   sigma_induction n with
   | zero =>
     rw [finiteDisj_zero]
@@ -53,12 +53,12 @@ fol_theorem leastWitness_of_finiteDisj (p n : Nat) : Q ⊢
     pintro h
     pcontradiction
     pintro hn
-    phave earlier : ¬ ${finiteDisj k p}
+    phave earlier : ¬ (finiteDisj k ${p})
     · pintro he
       papply hn
       papply ih
       passumption
-    · phave forbidden : ¬ ${boundedAny k p}
+    · phave forbidden : ¬ (boundedAny k p)
       · pintro hb
         papply earlier
         papply bounded
@@ -78,7 +78,7 @@ fol_theorem leastWitness_of_finiteDisj (p n : Nat) : Q ⊢
             · passumption
 
 fol_theorem leastWitness_of_boundedAny (p n : Nat) : Q ⊢
-    ${boundedAny n p} → (leastWitness ${p}) := by
+    (boundedAny n p) → (leastWitness ${p}) := by
   pintro h
   papply leastWitness_of_finiteDisj p n
   papply boundedAny_iff_finiteDisj n p

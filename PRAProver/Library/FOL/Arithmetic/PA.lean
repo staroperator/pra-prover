@@ -821,7 +821,7 @@ fol_theorem strong_ind_bounded (p : Nat) : PA ⊢
 
 /-- Strong induction in `PA` for any formula code `p`, with position `0` as the induction variable
 and later positions as surrounding parameters. -/
-fol_theorem strong_ind (p : Nat) : PA ⊢ ${strongInduction p} := by
+fol_theorem strong_ind (p : Nat) : PA ⊢ (strongInduction p) := by
   pintro hs
   phave hb : ${FOL.Formula.all (belowAll p)}
   · papply strong_ind_bounded p
@@ -831,7 +831,7 @@ fol_theorem strong_ind (p : Nat) : PA ⊢ ${strongInduction p} := by
     pexact lt_succ_self[x]
 
 /-- The least-number principle in `PA`: every inhabited formula `p` has a least witness. -/
-fol_theorem exists_min (p : formula of 1) : PA ⊢ ${leastNumber p} := by
+fol_theorem exists_min (p : formula of 1) : PA ⊢ (leastNumber p) := by
   pintro hex
   pcontradiction
   pintro hnone

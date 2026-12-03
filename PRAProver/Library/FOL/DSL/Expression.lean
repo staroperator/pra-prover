@@ -69,32 +69,6 @@ private def shiftExpression (L : LanguageInfo) (depth : Nat) (value : TSyntax `p
   expressionCall (if formula then `FOL.Formula.subst else `FOL.Term.subst)
     [substitution, language, value]
 
-/-- The code of the splice `value` written beneath the binders `bound`. A splice comes from
-outside all binders and is shifted past them. In the body of a `fol_def`, a splice can also
-mention bound variables, such as the places of the definition. Such a splice is read in the
-current scope: a bound name stands for its variable, a syntax parameter is shifted past the
-binders as it is outside a splice, and any other PRA value is used as written. -/
-private def spliceExpression (L : LanguageInfo) (bound : List Name) (value : TSyntax `praExpr)
-    (formula : Bool) (parameters : Array SyntaxParameter) : CommandElabM (TSyntax `praExpr) := do
-  let nameKind := (← `(praExpr| x)).raw.getKind
-  let name? (s : Syntax) : Option Name :=
-    if s.getKind == nameKind && s[0].isIdent then some s[0].getId.eraseMacroScopes else none
-  let mentioned := (value.raw.find? fun s => (name? s).any bound.contains).isSome
-  unless activeDefinitionBody.getState (← getEnv) && mentioned do
-    return ← shiftExpression L bound.length value formula
-  let language ← languageExpression L
-  let mut meanings : List (Name × TSyntax `praExpr) := []
-  for p in parameters do
-    let moved ← shiftExpression L bound.length (← `(praExpr| $(mkIdent p.name):ident))
-      p.isFormula p.arity
-    meanings := (p.name, moved) :: meanings
-  for (x, i) in bound.zipIdx.reverse do
-    meanings := (x, ← expressionCall `FOL.Term.var [language, ← numberExpression i]) :: meanings
-  let replaced ← value.raw.replaceM fun s => do
-    let some meaning := (name? s).bind fun x => meanings.lookup x | return none
-    return some (← `(praExpr| ($meaning))).raw
-  return ⟨replaced⟩
-
 /-- Fill explicit slots in source order, with the last argument at index zero. -/
 private def applySyntax (L : LanguageInfo) (formula : Bool) (value : TSyntax `praExpr)
     (arguments : List (TSyntax `praExpr)) (depth : Nat) : CommandElabM (TSyntax `praExpr) := do
@@ -282,7 +256,8 @@ partial def termExpression (L : LanguageInfo) (bound : List Name) (s : Syntax)
   if let some expanded ← Lean.Elab.liftMacroM (expandMacro? s) then
     return ← termExpression L bound expanded parameters ambient
   let language ← languageExpression L
-  if s.isOfKind ``termSplice then return ← spliceExpression L bound ⟨s[2]⟩ false parameters
+  if s.isOfKind ``termSplice then
+    return ← shiftExpression L (bound.length + ambient) ⟨s[2]⟩ false
   if s.isOfKind ``termApplication || s.isOfKind ``termApplicationSlots then
     let slots := if s.isOfKind ``termApplicationSlots then s[5].getSepArgs.map (⟨·⟩) else #[]
     return ← functionApplication L bound s[1].getId.eraseMacroScopes slots
@@ -434,11 +409,8 @@ private partial def syntaxActual (L : LanguageInfo) (bound : List Name)
     termExpression L scope (← formulaAsTerm body) parameters ambient
   | `(folArg| $body:folFormula) =>
     if body.raw.isOfKind ``formulaSplice then
-      -- A spliced term code is read in the current scope, as in a slot list. A spliced
-      -- formula code, or a term code with places, comes from outside the goal's variables.
-      let depth := if !expected.isFormula && expected.arity == 0 then bound.length
-        else bound.length + ambient
-      return ← shiftExpression L depth ⟨body.raw[2]⟩ expected.isFormula expected.arity
+      return ← shiftExpression L (bound.length + ambient) ⟨body.raw[2]⟩ expected.isFormula
+        expected.arity
     let body ← if expected.isFormula then pure body.raw else pure (← formulaAsTerm body).raw
     let (body, scope) ← completeApplication body expected bound
     if expected.isFormula then formulaExpression L scope body parameters ambient
@@ -460,7 +432,8 @@ partial def formulaExpression (L : LanguageInfo) (bound : List Name) (s : Syntax
     let values ← args.getElems.toList.mapM
       (fun t => termExpression L bound t.raw parameters ambient)
     return ← applySyntax L true p values (bound.length + ambient)
-  if s.isOfKind ``formulaSplice then return ← spliceExpression L bound ⟨s[2]⟩ true parameters
+  if s.isOfKind ``formulaSplice then
+    return ← shiftExpression L (bound.length + ambient) ⟨s[2]⟩ true
   if s.isOfKind ``formulaApplication || s.isOfKind ``formulaApplicationSlots then
     let slots := if s.isOfKind ``formulaApplicationSlots then s[5].getSepArgs.map (⟨·⟩)
       else #[]

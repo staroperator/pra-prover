@@ -423,7 +423,7 @@ theorem numNeProof_checked (a b : Nat) :
 theorem num_ne (a b : Nat) : ¬ a = b → (Q ⊢ ${num a} ≠ ${num b}) :=
   fun h => ⟨numNeProof a b, numNeProof_checked a b h⟩
 
-fol_theorem eqNumDisj_succ_zero (n : Nat) : Q ⊢ ${eqNumDisj (S n) (num 0)} := by
+fol_theorem eqNumDisj_succ_zero (n : Nat) : Q ⊢ (eqNumDisj (S n) (num 0)) := by
   sigma_induction n with
   | zero =>
     pright
@@ -433,7 +433,7 @@ fol_theorem eqNumDisj_succ_zero (n : Nat) : Q ⊢ ${eqNumDisj (S n) (num 0)} := 
     pexact ih
 
 fol_theorem eqNumDisj_congr (n : Nat) : Q ⊢ free y x |
-    x = y → ${eqNumDisj n x} → ${eqNumDisj n y} := by
+    x = y → (eqNumDisj n x) → (eqNumDisj n y) := by
   sigma_induction n with
   | zero =>
     pintro he h
@@ -449,8 +449,8 @@ fol_theorem eqNumDisj_congr (n : Nat) : Q ⊢ free y x |
       prw [he, hx]
 
 fol_theorem eqNumDisj_succ_iff (n : Nat) : Q ⊢ free x |
-    ${eqNumDisj (S n) (FOL.Term.app language language.succ x)} ↔
-    ${eqNumDisj n x} := by
+    (eqNumDisj (S n) succ(x)) ↔
+    (eqNumDisj n x) := by
   sigma_induction n with
   | zero =>
     pconstructor
@@ -482,7 +482,7 @@ fol_theorem eqNumDisj_succ_iff (n : Nat) : Q ⊢ free x |
 
 /-- In `Q`, `x < num n` is equivalent to the finite disjunction `eqNumDisj n x` of equations with
 numerals below `n`. -/
-fol_theorem lt_num_iff (n : Nat) : Q ⊢ free x | x < ${num n} ↔ ${eqNumDisj n x} := by
+fol_theorem lt_num_iff (n : Nat) : Q ⊢ free x | x < ${num n} ↔ (eqNumDisj n x) := by
   sigma_induction n with
   | zero =>
     pconstructor
@@ -518,7 +518,7 @@ fol_theorem lt_num_iff (n : Nat) : Q ⊢ free x | x < ${num n} ↔ ${eqNumDisj n
       · pexists ${num k}
         prw [hx, Q.add_succ, Q.add_zero]
       · pcases hex with ⟨y, hy⟩
-        phave hc : ${eqNumDisj k y}
+        phave hc : (eqNumDisj k y)
         · papply successors[y]
           papply congruence[x, S y]
           · passumption
@@ -530,7 +530,7 @@ fol_theorem lt_num_iff (n : Nat) : Q ⊢ free x | x < ${num n} ↔ ${eqNumDisj n
             pexists a
             prw [hy, Q.add_succ, ha]
 
-fol_theorem le_num_iff (n : Nat) : Q ⊢ free x | x ≤ ${num n} ↔ ${eqNumDisj (S n) x} := by
+fol_theorem le_num_iff (n : Nat) : Q ⊢ free x | x ≤ ${num n} ↔ (eqNumDisj (S n) x) := by
   have strict := FOL.Provable.gen language Q.isAxiom _ (Q.lt_num_iff (S n))
   pconstructor
   · pintro h
@@ -542,7 +542,7 @@ fol_theorem le_num_iff (n : Nat) : Q ⊢ free x | x ≤ ${num n} ↔ ${eqNumDisj
     papply strict[x]
     passumption
 
-fol_theorem eq_or_ge_num (n : Nat) : Q ⊢ free x | ${eqNumDisj n x} ∨ ${num n} ≤ x := by
+fol_theorem eq_or_ge_num (n : Nat) : Q ⊢ free x | (eqNumDisj n x) ∨ ${num n} ≤ x := by
   sigma_induction n with
   | zero =>
     rw [eqNumDisj_zero]
@@ -669,7 +669,7 @@ fol_theorem ne_num_iff (n : Nat) : Q ⊢ free x | x ≠ ${num n} ↔ x < ${num n
   pconstructor
   · pintro hn
     pcases alternatives[x] with hle | hgt
-    · phave hc : ${eqNumDisj (S n) x}
+    · phave hc : (eqNumDisj (S n) x)
       · papply bounded[x]
         passumption
       · pcases hc with hl | he
@@ -693,7 +693,7 @@ fol_theorem ne_num_iff (n : Nat) : Q ⊢ free x | x ≠ ${num n} ↔ x < ${num n
       prw [he, ha]
 
 fol_theorem allEqNumDisj_iff (n p : Nat) : Q ⊢
-    ${allEqNumDisj n p} ↔ ${finiteConj n p} := by
+    (allEqNumDisj n p) ↔ (finiteConj n ${p}) := by
   sigma_induction n with
   | zero =>
     pconstructor
@@ -727,7 +727,7 @@ fol_theorem allEqNumDisj_iff (n p : Nat) : Q ⊢
         · passumption
 
 fol_theorem anyEqNumDisj_iff (n p : Nat) : Q ⊢
-    ${anyEqNumDisj n p} ↔ ${finiteDisj n p} := by
+    (anyEqNumDisj n p) ↔ (finiteDisj n ${p}) := by
   sigma_induction n with
   | zero =>
     pconstructor
@@ -757,7 +757,7 @@ fol_theorem anyEqNumDisj_iff (n p : Nat) : Q ⊢
         · passumption
     · pintro h
       pcases h with previous | last
-      · phave hex : ${anyEqNumDisj k p}
+      · phave hex : (anyEqNumDisj k p)
         · papply backward
           passumption
         · pcases hex with ⟨x, hx⟩
@@ -775,7 +775,7 @@ fol_theorem anyEqNumDisj_iff (n p : Nat) : Q ⊢
 
 /-- A numeral-bounded universal quantifier is equivalent in `Q` to its finite conjunction. -/
 fol_theorem boundedAll_iff_finiteConj (n p : Nat) : Q ⊢
-    ${boundedAll n p} ↔ ${finiteConj n p} := by
+    (boundedAll n p) ↔ (finiteConj n ${p}) := by
   have cases := FOL.Provable.gen language Q.isAxiom _ (Q.lt_num_iff n)
   pcases allEqNumDisj_iff n p with ⟨forward, backward⟩
   pconstructor
@@ -793,7 +793,7 @@ fol_theorem boundedAll_iff_finiteConj (n p : Nat) : Q ⊢
 
 /-- A numeral-bounded existential quantifier is equivalent in `Q` to its finite disjunction. -/
 fol_theorem boundedAny_iff_finiteDisj (n p : Nat) : Q ⊢
-    ${boundedAny n p} ↔ ${finiteDisj n p} := by
+    (boundedAny n p) ↔ (finiteDisj n ${p}) := by
   have cases := FOL.Provable.gen language Q.isAxiom _ (Q.lt_num_iff n)
   pcases anyEqNumDisj_iff n p with ⟨forward, backward⟩
   pconstructor
@@ -807,7 +807,7 @@ fol_theorem boundedAny_iff_finiteDisj (n p : Nat) : Q ⊢
       passumption
     · passumption
   · pintro h
-    phave hex : ${anyEqNumDisj n p}
+    phave hex : (anyEqNumDisj n p)
     · papply backward
       passumption
     · pcases hex with ⟨x, hx⟩

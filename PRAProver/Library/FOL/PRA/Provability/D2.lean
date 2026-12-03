@@ -1246,8 +1246,8 @@ fol_theorem instance_accepted : PRA ⊢ ∀ n,
         n))) = (zeroEquationAt (NumShift.numCode n)) := by
   pintro n
   let p := fol_term[PRA | (instanceProofAt body universal.witness (instantiatedEquation ${n}))]
-  phave accepted : (praIsProof ${p}) = succ(zero) ∧
-    (eval Proof.conclusion.code)(${p}) = (instantiatedEquation n)
+  phave accepted : (praIsProof p) = succ(zero) ∧
+    (eval Proof.conclusion.code)(p) = (instantiatedEquation n)
   · papply (praProofOf_equal_app_of_instantiate language isAxiom.code)[${num body},
       ${num 2}, (NumShift.numCode n), zero, ${num universal.witness}]
     · ptrans (eval Formula.instantiate.code)(pair(${num language},
@@ -5408,26 +5408,26 @@ fol_theorem outer_proof_program_value (c p : Nat) : PRA ⊢ ∀ x n u y a b,
           ((eval (Primrec.Code.comp p outerPairInputProgram))(${input})))) := by
     pexact (transitivity_program_value
         (outerExpressionProgram c) outerMiddleProgram outerNumberProgram
-        (outerCongruenceProgram c p) (Primrec.Code.comp p outerPairInputProgram))[${input}]
+        (outerCongruenceProgram c p) (Primrec.Code.comp p outerPairInputProgram))[input]
   have lhs : (PRA ⊢ (eval (outerExpressionProgram c))(${input}) = (outerAt c ${x} ${n})) := by
-    pexact (outer_expression_value c)[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
+    pexact (outer_expression_value c)[x, n, u, y, a, b]
   have middle : (PRA ⊢ (eval outerMiddleProgram)(${input}) =
       (pairTermNumAt ${x} (pair(${n}, ${u})))) := by
-    pexact outer_middle_program_value[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
+    pexact outer_middle_program_value[x, n, u, y, a, b]
   have rhs : (PRA ⊢ (eval outerNumberProgram)(${input}) =
       (numCode (pair(${x}, pair(${n}, ${u}))))) := by
-    pexact outer_number_program_value[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
+    pexact outer_number_program_value[x, n, u, y, a, b]
   have major : (PRA ⊢ (eval (outerCongruenceProgram c p))(${input}) =
       (Pairing.pairCongruenceProof (numCode ${x}) (innerAt c ${x} ${n}) (numCode ${x}) (numCode
           (pair(${n}, ${u}))) (reflProof (numCode ${x})) (innerProof c p ${x} ${n} ${u}
           ${a}))) := by
-    pexact (outer_congruence_program_value c p)[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
+    pexact (outer_congruence_program_value c p)[x, n, u, y, a, b]
   have minor : (PRA ⊢ (eval (Primrec.Code.comp p outerPairInputProgram))(${input}) =
       (eval p)(pair(${x}, pair(${n}, ${u})))) := by
-    ptrans (eval p)((eval outerPairInputProgram)(${input}))
-    · pexact (PRA.eval_comp p outerPairInputProgram)[${input}]
+    ptrans (eval p)((eval outerPairInputProgram)(input))
+    · pexact (PRA.eval_comp p outerPairInputProgram)[input]
     · pcongr
-      pexact outer_pair_input_value[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
+      pexact outer_pair_input_value[x, n, u, y, a, b]
   have value := transitivityProof_congr _ _ _ _ _ _ _ _ _ _ lhs middle rhs major minor
   have result := Evaluation.trans _ _ _ shape value
   repeat apply FOL.Provable.gen language isAxiom _
@@ -5443,7 +5443,7 @@ theorem eval_transitivity_program_congr (a b c p q : Nat) : ∀ x u v w r s,
   have shape : (PRA ⊢ (eval (transitivityProgram a b c p q))(${x}) =
       (transitivityProof ((eval a)(${x})) ((eval b)(${x})) ((eval c)(${x})) ((eval p)(${x}))
           ((eval q)(${x})))) := by
-    pexact (transitivity_program_value a b c p q)[${x}]
+    pexact (transitivity_program_value a b c p q)[x]
   exact Evaluation.trans _ _ _ shape (transitivityProof_congr _ _ _ _ _ _ _ _ _ _ ha hb hc hp hq)
 
 theorem congruenceProof_congr (e : Nat) : ∀ a b p u v q,
@@ -5460,7 +5460,7 @@ theorem eval_congruence_program_congr (e a b p : Nat) : ∀ x u v q,
   intro x u v q ha hb hp
   have shape : (PRA ⊢ (eval (congruenceProgram e a b p))(${x}) =
       (congruenceProof e ((eval a)(${x})) ((eval b)(${x})) ((eval p)(${x})))) := by
-    pexact (congruence_program_value e a b p)[${x}]
+    pexact (congruence_program_value e a b p)[x]
   exact Evaluation.trans _ _ _ shape (congruenceProof_congr e _ _ _ _ _ _ ha hb hp)
 
 def stepLeftProgram (c : Nat) : Nat :=
@@ -5512,13 +5512,13 @@ fol_theorem step_congruence_program_value (c g p : Nat) : PRA ⊢ ∀ x n u y a 
   let input := fol_term[PRA | (packedStep ${x} ${n} ${u} ${y} ${a} ${b})]
   have lhs : (PRA ⊢ (eval (outerExpressionProgram c))(${input}) =
       (outerAt c ${x} ${n})) := by
-    pexact (outer_expression_value c)[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
+    pexact (outer_expression_value c)[x, n, u, y, a, b]
   have rhs : (PRA ⊢ (eval outerNumberProgram)(${input}) =
       (numCode (pair(${x}, pair(${n}, ${u}))))) := by
-    pexact outer_number_program_value[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
+    pexact outer_number_program_value[x, n, u, y, a, b]
   have proofValue : (PRA ⊢ (eval (outerProofProgram c p))(${input}) =
       (outerProof c p ${x} ${n} ${u} ${a})) := by
-    pexact (outer_proof_program_value c p)[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
+    pexact (outer_proof_program_value c p)[x, n, u, y, a, b]
   have result := eval_congruence_program_congr g (outerExpressionProgram c) outerNumberProgram
     (outerProofProgram c p) input _ _ _ lhs rhs proofValue
   repeat apply FOL.Provable.gen language isAxiom _
@@ -5541,20 +5541,20 @@ fol_theorem step_tail_program_value (c g p : Nat) : PRA ⊢ ∀ x n u y a b,
   let input := fol_term[PRA | (packedStep ${x} ${n} ${u} ${y} ${a} ${b})]
   have lhs : (PRA ⊢ (eval (stepRightProgram c g))(${input}) =
       (stepRightAt c g ${x} ${n})) := by
-    pexact (step_right_program_value c g)[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
+    pexact (step_right_program_value c g)[x, n, u, y, a, b]
   have middle : (PRA ⊢ (eval (stepChildApplicationProgram g))(${input}) =
       (applicationCode ${num g} (numCode (pair(${x}, pair(${n}, ${u})))))) := by
-    pexact (step_child_application_value g)[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
+    pexact (step_child_application_value g)[x, n, u, y, a, b]
   have rhs : (PRA ⊢ (eval outputNumProgram)(${input}) =
       (numCode ${y})) := by
-    pexact output_num_value[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
+    pexact output_num_value[x, n, u, y, a, b]
   have major : (PRA ⊢ (eval (stepCongruenceProgram c g p))(${input}) =
       (congruenceProof g (outerAt c ${x} ${n}) (numCode (pair(${x}, pair(${n}, ${u})))) (outerProof
           c p ${x} ${n} ${u} ${a}))) := by
-    pexact (step_congruence_program_value c g p)[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
+    pexact (step_congruence_program_value c g p)[x, n, u, y, a, b]
   have minor : (PRA ⊢ (eval childProofFieldProgram)(${input}) =
       ${b}) := by
-    pexact child_proof_field_value[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
+    pexact child_proof_field_value[x, n, u, y, a, b]
   have result := eval_transitivity_program_congr (stepRightProgram c g)
     (stepChildApplicationProgram g) outputNumProgram (stepCongruenceProgram c g p)
     childProofFieldProgram input _ _ _ _ _
@@ -5580,19 +5580,19 @@ fol_theorem step_via_axiom_program_value (f g p : Nat) : PRA ⊢ ∀ x n u y a b
   let input := fol_term[PRA | (packedStep ${x} ${n} ${u} ${y} ${a} ${b})]
   have lhs : (PRA ⊢ (eval (stepLeftProgram (Primrec.Code.rec f g)))(${input}) =
       (stepLeftAt (Primrec.Code.rec f g) ${x} ${n})) := by
-    pexact (step_left_program_value (Primrec.Code.rec f g))[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
+    pexact (step_left_program_value (Primrec.Code.rec f g))[x, n, u, y, a, b]
   have middle : (PRA ⊢ (eval (stepRightProgram (Primrec.Code.rec f g) g))(${input}) =
       (stepRightAt (Primrec.Code.rec f g) g ${x} ${n})) := by
-    pexact (step_right_program_value (Primrec.Code.rec f g) g)[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
+    pexact (step_right_program_value (Primrec.Code.rec f g) g)[x, n, u, y, a, b]
   have rhs : (PRA ⊢ (eval outputNumProgram)(${input}) =
       (numCode ${y})) := by
-    pexact output_num_value[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
+    pexact output_num_value[x, n, u, y, a, b]
   have major : (PRA ⊢ (eval (successorAxiomProgram f g))(${input}) =
       (succInstanceProof f g ${x} ${n})) := by
-    pexact (successor_axiom_program_value f g)[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
+    pexact (successor_axiom_program_value f g)[x, n, u, y, a, b]
   have minor : (PRA ⊢ (eval (stepTailProgram (Primrec.Code.rec f g) g p))(${input}) =
       (stepTailAt (Primrec.Code.rec f g) g p ${x} ${n} ${u} ${y} ${a} ${b})) := by
-    pexact (step_tail_program_value (Primrec.Code.rec f g) g p)[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
+    pexact (step_tail_program_value (Primrec.Code.rec f g) g p)[x, n, u, y, a, b]
   have result := eval_transitivity_program_congr (stepLeftProgram (Primrec.Code.rec f g))
     (stepRightProgram (Primrec.Code.rec f g) g) outputNumProgram (successorAxiomProgram f g)
     (stepTailProgram (Primrec.Code.rec f g) g p) input _ _ _ _ _ lhs middle rhs major minor
@@ -5640,20 +5640,19 @@ fol_theorem make_succ_value (f g p : Nat) : PRA ⊢ ∀ x n u y a b,
   let input := fol_term[PRA | (packedStep ${x} ${n} ${u} ${y} ${a} ${b})]
   have lhs : (PRA ⊢ (eval (nextNumericApplicationProgram (Primrec.Code.rec f g)))(${input}) =
       (numericInput (Primrec.Code.rec f g) ${x} (succ(${n})))) := by
-    pexact (next_numeric_application_value (Primrec.Code.rec f g))[
-      ${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
+    pexact (next_numeric_application_value (Primrec.Code.rec f g))[x, n, u, y, a, b]
   have middle : (PRA ⊢ (eval (stepLeftProgram (Primrec.Code.rec f g)))(${input}) =
       (stepLeftAt (Primrec.Code.rec f g) ${x} ${n})) := by
-    pexact (step_left_program_value (Primrec.Code.rec f g))[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
+    pexact (step_left_program_value (Primrec.Code.rec f g))[x, n, u, y, a, b]
   have rhs : (PRA ⊢ (eval outputNumProgram)(${input}) =
       (numCode ${y})) := by
-    pexact output_num_value[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
+    pexact output_num_value[x, n, u, y, a, b]
   have major : (PRA ⊢ (eval (nextNormalizeProgram (Primrec.Code.rec f g) p))(${input}) =
       (liftedPairAt (Primrec.Code.rec f g) p ${x} (succ(${n})))) := by
-    pexact (next_normalize_value (Primrec.Code.rec f g) p)[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
+    pexact (next_normalize_value (Primrec.Code.rec f g) p)[x, n, u, y, a, b]
   have minor : (PRA ⊢ (eval (stepViaAxiomProgram f g p))(${input}) =
       (stepViaAxiom f g p ${x} ${n} ${u} ${y} ${a} ${b})) := by
-    pexact (step_via_axiom_program_value f g p)[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
+    pexact (step_via_axiom_program_value f g p)[x, n, u, y, a, b]
   have result := eval_transitivity_program_congr
     (nextNumericApplicationProgram (Primrec.Code.rec f g))
     (stepLeftProgram (Primrec.Code.rec f g)) outputNumProgram

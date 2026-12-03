@@ -123,10 +123,6 @@ def dataParameterNames (ps : Array (TSyntax `praParam)) : Array Name := Id.run d
 
 initialize activeSyntaxContext : EnvExtension Nat ← registerEnvExtension (pure 0)
 
-/-- Whether the body of a `fol_def` is being elaborated. A splice in the body can mention the
-bound variables of the body. -/
-initialize activeDefinitionBody : EnvExtension Bool ← registerEnvExtension (pure false)
-
 /-- The free variables of the statement being elaborated, in the order of their indices. The
 variable at position `i` is the variable of index `i` outside every quantifier. -/
 initialize activeFreeVariables : EnvExtension (Array Name) ← registerEnvExtension (pure #[])

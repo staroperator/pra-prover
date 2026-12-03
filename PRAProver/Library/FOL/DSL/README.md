@@ -243,13 +243,12 @@ the code: the last place is variable zero, and the variables of the context foll
 The annotation records how callers use the result; it does not check the injected code's
 free-variable bound or prove that it has the declared syntax shape.
 
-Within an FOL body, a splice holds a code from outside the binders around it, and each binder
-shifts the variables of that code. A splice in the body of a `fol_def` can also mention the
-bound variables of the body, such as the places named after `fun`. Such a splice is read in the
-current scope. A bound name stands for the code of its variable, so
-`fun x => ${Formula.equal L x x}` has the body `Formula.equal L (Term.var L 0) (Term.var L 0)`.
-A term or formula parameter of the definition is shifted past the binders, as it is outside a
-splice. Any other PRA value in such a splice is used as written.
+A `${e}` expression holds a code from outside. It is shifted past every bound variable at the
+place where it is written: the quantifiers around it, the places of a `fol_def`, and the
+variables a proof has introduced with tactics such as `pintro` and `pcases`. A parameter
+written as `${p}` therefore names the same code in a statement and at every step of its proof.
+A bound variable has no name inside `${e}`; a term or formula that mentions one is written in
+FOL syntax.
 
 When a term or formula definition `D` has a body whose substitutions can be proved automatically,
 `fol_def` generates a theorem `D.subst` for `Term.subst` or `Formula.subst`, respectively. This
@@ -277,7 +276,7 @@ spliced from PRA expressions into FOL syntax:
 | `fol_formula[L \| A]` | Numerical code of the first-order formula `A` in language `L`. |
 | `T ⊢ A` | PRA proposition `FOL.Provable L.language T.isAxiom fol_formula[L \| A]`. |
 | `T ⊢ free x y \| A` | Provability of `A` with free object variables `x`, `y` bound to variable codes `0`, `1`, ... |
-| `${e}` | Splice a numerical PRA expression `e` as a term or formula code, shifting free variables under binders. |
+| `${e}` | Splice a numerical PRA expression `e` as a term or formula code, shifted past every bound variable in scope. |
 | `${p}[t₁, ..., tₙ]` | Fill the `n` places of a formula code `p` with the terms `t₁, ..., tₙ` (with `tₙ` at index `0`). |
 
 ```lean
