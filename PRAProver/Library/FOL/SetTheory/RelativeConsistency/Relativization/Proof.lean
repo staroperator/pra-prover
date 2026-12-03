@@ -174,11 +174,12 @@ theorem relativize_subst_of_bound_le_one (f : Nat → Nat) : ∀ C,
         fixedTerm t d (le_trans _ _ _ (le_max_left _ _) h),
         fixedTerm u d (le_trans _ _ _ (le_max_right _ _) h)]
     · intro j xs d hj h
-      have hj0 := eq_zero_of_isRelation j hj
+      have hj0 := eq_mem_of_isRelation j hj
       rw [hj0, ← pair_unpair xs] at h
-      rw [Formula.bound_rel language 0 _ isRelation_mem, mem_arity,
+      rw [Formula.bound_rel language language.mem _ isRelation_mem, mem_arity,
         Tuple.map_two (Term.bound language), Tuple.max_two] at h
-      rw [hj0, ← pair_unpair xs, Formula.substWithDepth_rel g language 0 _ d isRelation_mem,
+      rw [hj0, ← pair_unpair xs,
+        Formula.substWithDepth_rel g language language.mem _ d isRelation_mem,
         mem_arity, Tuple.map_two (Term.subst (g d) language),
         fixedTerm (unpairLeft xs) d (le_trans _ _ _ (le_max_left _ _) h),
         fixedTerm (unpairRight xs) d (le_trans _ _ _ (le_max_right _ _) h)]
@@ -251,7 +252,7 @@ def swap01 : Nat → Nat :=
 
 /-- The guard for a bound variable in slot 0 and the domain in slot 1. -/
 def setGuard : Nat :=
-  rel language 0 (pair (Term.var language 0) (Term.var language 1))
+  rel language language.mem (pair (Term.var language 0) (Term.var language 1))
 
 def shiftEquality : Nat → Nat → Nat := fun t u =>
   equal language (Term.shift language 1 t) (Term.shift language 1 u)
@@ -1210,7 +1211,7 @@ theorem relativize_relationCongruence : ∀ C j xs ys, Language.IsRelation langu
       (imp (rel language j xs) (rel language j ys)) := by
   intro C j xs ys hj
   have arity : Language.relationSymbolArity language j = 2 := by
-    rw [eq_zero_of_isRelation j hj, mem_arity]
+    rw [eq_mem_of_isRelation j hj, mem_arity]
   rw [arity, ← pair_unpair xs, ← pair_unpair ys, equalPremises_two]
   let x := unpairLeft xs
   let y := unpairRight xs

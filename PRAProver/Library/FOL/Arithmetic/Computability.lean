@@ -17,7 +17,11 @@ namespace FOL
 
 pra
 
-derive_primrec Arithmetic.language Q.succ_ne_zero.formula Q.succ_ne_zero.isAxiom
+derive_primrec Arithmetic.language Arithmetic.language.zero Arithmetic.language.succ
+
+derive_primrec Arithmetic.language.add Arithmetic.language.mul
+
+derive_primrec Q.succ_ne_zero.formula Q.succ_ne_zero.isAxiom
 
 derive_primrec Q.succ_injective.formula Q.succ_injective.isAxiom Q.zero_or_succ.formula
 

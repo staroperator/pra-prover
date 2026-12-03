@@ -140,7 +140,7 @@ partial def formulaTransport (x : Name) (p : Nat) (a : FormulaView) (q : Nat) :
   | .relation i ts | .indexedRelation i _ ts =>
     let (rel, symbol) := match a with
       | .indexedRelation _ k _ => (FormulaView.indexedRelation i k, SchemaArg.member i k true)
-      | _ => (FormulaView.relation i, SchemaArg.number i)
+      | _ => (FormulaView.relation i, SchemaArg.symbol i true)
     let proofs ← ts.mapM (termTransport x p)
     let us := ts.map (·.replace x s)
     let vs := ts.map (·.replace x t)

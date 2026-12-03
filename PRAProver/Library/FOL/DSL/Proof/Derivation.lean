@@ -57,6 +57,8 @@ inductive SchemaArg where
   | term (value : TermView)
   | tuple (values : List TermView)
   | number (value : Nat)
+  /-- The number of an ordinary function or relation symbol. -/
+  | symbol (index : Nat) (isRelation : Bool := false)
   | member (family : Nat) (index : Core.Term) (isRelation : Bool := false)
   deriving BEq, Hashable, Repr, Inhabited
 
@@ -209,7 +211,7 @@ def eqCongr (index : Nat) (proofs : List Nat) (member : Option Core.Term := none
   if xs == ys then return ← eqRefl (app xs)
   let result := FormulaView.equal (app xs) (app ys)
   let schema := pairs.foldr (fun (a, b) r => .imp (.equal a b) r) result
-  let symbol := member.map (fun k => SchemaArg.member index k) |>.getD (.number index)
+  let symbol := member.map (fun k => SchemaArg.member index k) |>.getD (.symbol index)
   let mut p ← logical schema 9 [symbol, .tuple xs, .tuple ys]
   for q in proofs do p ← mp p q
   return p

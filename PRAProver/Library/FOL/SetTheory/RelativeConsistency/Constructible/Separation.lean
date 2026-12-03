@@ -204,11 +204,11 @@ theorem subst_insert_shift : ∀ A, subst insertAtTwo language (shift language A
 
 theorem subst_member (f : Nat → Nat) : ∀ i j,
     subst f language (ZF.separation.member i j) =
-      rel language 0 (pair (f i) (f j)) := by
+      rel language language.mem (pair (f i) (f j)) := by
   intro i j
   change substWithDepth (liftSubst f language) language
-    (rel language 0 (pair (Term.var language i) (Term.var language j))) 0 = _
-  rw [substWithDepth_rel (liftSubst f language) language 0 _ 0 isRelation_mem, mem_arity,
+    (rel language language.mem (pair (Term.var language i) (Term.var language j))) 0 = _
+  rw [substWithDepth_rel (liftSubst f language) language language.mem _ 0 isRelation_mem, mem_arity,
     Tuple.map_two (Term.subst (liftSubst f language 0) language),
     Term.subst_var (liftSubst f language 0), Term.subst_var (liftSubst f language 0),
     liftSubst_zero f language i, liftSubst_zero f language j]

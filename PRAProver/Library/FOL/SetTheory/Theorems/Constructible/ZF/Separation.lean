@@ -725,9 +725,9 @@ theorem mem_indices_lt : ∀ j xs k, Language.IsRelation language j →
   intro j xs k hj h
   let t := unpairLeft xs
   let u := unpairRight xs
-  have hj0 := eq_zero_of_isRelation j hj
+  have hj0 := eq_mem_of_isRelation j hj
   have htu : xs = pair t u := eq_symm (pair_unpair xs)
-  rw [hj0, htu, bound_rel language 0 _ isRelation_mem, mem_arity,
+  rw [hj0, htu, bound_rel language language.mem _ isRelation_mem, mem_arity,
     Tuple.map_two (Term.bound language), Tuple.max_two] at h
   constructor
   · exact term_index_lt t k (le_trans _ _ _ (le_max_left _ _) h)

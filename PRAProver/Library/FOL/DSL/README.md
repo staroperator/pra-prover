@@ -51,15 +51,26 @@ fol_theory AddTheory over Arith extends Base where
 - `constant c` declares a constant symbol. `function f of n` and `relation R of n` declare function
   and relation symbols of arity `n` (relations require `n ≥ 1`). Elaboration produces the
   numerical language definition `Arith.language`.
-- `d (k : Nat) : constant` declares a family of constants. Write `d[k]` for member `k`.
+- `d (k : Nat) : constant` declares a family of constants. Write `(d k)` for member `k`.
 - `f (k : Nat) : function of n` and `R (k : Nat) : relation of n` (with `n ≥ 1`) declare
-  indexed function and relation families. Write `f[k](t₁, ..., tₙ)` or `R[k](t₁, ..., tₙ)` to
-  apply member `k`. Inside the brackets, a numerical PRA expression selects the member.
-  Object-variable substitution leaves the member indices unchanged.
+  indexed function and relation families. Write `(f k)(t₁, ..., tₙ)` or `(R k)(t₁, ..., tₙ)` to
+  apply member `k`. This is the application form that definitions use: a numerical PRA
+  expression after the name selects the member, and an expression that is not a name or a
+  numeral is written in parentheses, as in `(f (a + 1))(x)`. Object-variable substitution
+  leaves the member indices unchanged.
 - A family may take multiple index parameters, such as `f (a b : Nat) : function of 3`,
-  applied as `f[a, b](x, y, z)`. Multiple indices are packed in declaration order using the
-  fixed-length tuple encoding (for example, `[a, b]` encodes as `pair a b`, while a single index
-  `[k]` is `k` itself).
+  applied as `(f a b)(x, y, z)`. Multiple indices are packed in declaration order using the
+  fixed-length tuple encoding (for example, the indices `a` and `b` are packed as `pair a b`,
+  while a single index `k` is `k` itself).
+- Elaboration also defines the number of every symbol under the name of the language:
+  `Arith.language.zero`, `Arith.language.succ`, and `Arith.language.add` are the numbers of the
+  three symbols above, and a family `f (k : Nat)` gets a function `L.language.f k` that
+  returns the number of member `k`. Terms and formulas refer to a symbol through this
+  definition, so the code of `add(x, y)` reads
+  `Term.app Arith.language Arith.language.add (pair x y)`. The theorems about a symbol
+  (`isFunction_add`, `add_arity`, and so on) are stated with the same definition. In
+  first-order syntax over a language, a name that the language declares always denotes its
+  symbol; a first-order definition with the same name cannot be referred to there.
 - The numerical language code is the right-nested tuple `(c, fs, rs, C, F, R)`. The counts `c`
   and `C` give the number of ordinary constants and constant families. The sequences `fs`, `rs`,
   `F`, and `R` store arities minus one for ordinary functions and relations and their families.
@@ -82,7 +93,7 @@ fol_theory AddTheory over Arith extends Base where
   parameters or splices can appear inside axiom templates.
 - A numerical parameter such as `(a : Nat)` can occur as a family index. Include an occurrence
   from which the checker can recover `a`. Other indices can be computed from it.
-  For example, in `∀ x, f[a + 1](x) = f[a](x)` the checker reads `a` on the right and compares
+  For example, in `∀ x, (f (a + 1))(x) = (f a)(x)` the checker reads `a` on the right and compares
   the entire formula with the instance at that value.
 - To recover a parameter inside a constructor application, call
   `registerAxiomIndexProjection` with the constructor name and the name of a checked PRA theorem
@@ -143,7 +154,7 @@ of term slots of the result, and the lambda after `:=` names them. In a quotatio
 application form `(D a₁ … aₘ)` supplies the parameters in declaration order, and the slot list
 `(t₁, …, tₙ)` fills the slots: `le(x, y)`, `(diagonal p)(x)`, `(above w)(x)`. A definition
 without parameters is written without the application form, and one without slots without the
-slot list. First-order application binds tighter than PRA application: `D(…)` and `f[…]` follow
+slot list. First-order application binds tighter than PRA application: `D(…)` follows
 the name without a space. The application form without a slot list may drop its parentheses
 where the position accepts a term or formula of any precedence, as in `isTotal p ∧ q` or
 `x + num n`; with a slot list, or as an argument of another application form, it keeps them,

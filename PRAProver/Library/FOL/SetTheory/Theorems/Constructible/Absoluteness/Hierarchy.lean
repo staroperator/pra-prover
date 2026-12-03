@@ -93,13 +93,13 @@ theorem levelWitness_eq : ∀ P,
     levelWitness P = all (imp (L (Term.var language 0))
       (existsInClass (L (Term.var language 0)) (existsInClass (L (Term.var language 0))
         (conj (subst (levelContextSubst 3) language P)
-          (rel language 0 (pair (Term.var language 2) (Term.var language 0))))))) :=
+          (rel language language.mem (pair (Term.var language 2) (Term.var language 0))))))) :=
   fun P => rfl
 
 theorem levelWitness_constructibleLevelInL :
     levelWitness constructibleLevelInL = relativize (L (Term.var language 0)) vEqualsL := by
   let C := L (Term.var language 0)
-  let member := rel language 0 (pair (Term.var language 2) (Term.var language 0))
+  let member := rel language language.mem (pair (Term.var language 2) (Term.var language 0))
   let sentence := fun P => all (imp C (existsInClass C (existsInClass C (conj P member))))
   have hL : levelWitness constructibleLevelInL = all (imp C levelWitnessInL) :=
     eq_trans (levelWitness_eq constructibleLevelInL)

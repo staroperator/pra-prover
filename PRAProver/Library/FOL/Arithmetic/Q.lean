@@ -449,7 +449,7 @@ fol_theorem eqNumDisj_congr (n : Nat) : Q ⊢ free y x |
       prw [he, hx]
 
 fol_theorem eqNumDisj_succ_iff (n : Nat) : Q ⊢ free x |
-    ${eqNumDisj (S n) (FOL.Term.app language 0 x)} ↔
+    ${eqNumDisj (S n) (FOL.Term.app language language.succ x)} ↔
     ${eqNumDisj n x} := by
   sigma_induction n with
   | zero =>

@@ -23,28 +23,28 @@ open Primrec.Computation
 
 def EvaluationProofOf (e x y p : Nat) : QFProp :=
   IsProofOf language isAxiom
-    (Formula.equal language fol_term[PRA | eval[e](${num x})] (num y)) p
+    (Formula.equal language fol_term[PRA | (eval e)(${num x})] (num y)) p
 
 theorem eval_zero_num (x : Nat) :
-    (PRA ⊢ eval[Primrec.Code.zero](${num x}) = ${num 0}) := by
+    (PRA ⊢ (eval Primrec.Code.zero)(${num x}) = ${num 0}) := by
   rw [num_zero]
   exact FOL.PRA.eval_zero' (num x)
 
 theorem eval_succ_num (x : Nat) :
-    (PRA ⊢ eval[Primrec.Code.succ](${num x}) = ${num (S x)}) := by
+    (PRA ⊢ (eval Primrec.Code.succ)(${num x}) = ${num (S x)}) := by
   rw [num_succ]
   exact FOL.PRA.eval_succ' (num x)
 
 extract_witness pair_num
 
 theorem eval_pair_num (e a b : Nat) :
-    (PRA ⊢ eval[e](pair(${num a}, ${num b})) = eval[e](${num (pair a b)})) :=
+    (PRA ⊢ (eval e)(pair(${num a}, ${num b})) = (eval e)(${num (pair a b)})) :=
   Evaluation.congr_eval e _ _ (pair_num a b)
 
 extract_witness eval_pair_num
 
 theorem eval_left_num (x : Nat) :
-    (PRA ⊢ eval[Primrec.Code.left](${num x}) = ${num (unpairLeft x)}) := by
+    (PRA ⊢ (eval Primrec.Code.left)(${num x}) = ${num (unpairLeft x)}) := by
   let a := unpairLeft x
   let b := unpairRight x
   have h := eval_pair_num Primrec.Code.left a b
@@ -53,7 +53,7 @@ theorem eval_left_num (x : Nat) :
     (Evaluation.symm _ _ h) (FOL.PRA.eval_left' (num a) (num b))
 
 theorem eval_right_num (x : Nat) :
-    (PRA ⊢ eval[Primrec.Code.right](${num x}) = ${num (unpairRight x)}) := by
+    (PRA ⊢ (eval Primrec.Code.right)(${num x}) = ${num (unpairRight x)}) := by
   let a := unpairLeft x
   let b := unpairRight x
   have h := eval_pair_num Primrec.Code.right a b
@@ -63,10 +63,10 @@ theorem eval_right_num (x : Nat) :
 
 theorem eval_pair_code_num (f g x u v a b : Nat) :
     EvaluationProofOf f x u a → EvaluationProofOf g x v b →
-    (PRA ⊢ eval[Primrec.Code.pair f g](${num x}) = ${num (pair u v)}) := by
+    (PRA ⊢ (eval (Primrec.Code.pair f g))(${num x}) = ${num (pair u v)}) := by
   intro ha hb
-  let l := fol_term[PRA | eval[f](${num x})]
-  let r := fol_term[PRA | eval[g](${num x})]
+  let l := fol_term[PRA | (eval f)(${num x})]
+  let r := fol_term[PRA | (eval g)(${num x})]
   have h₁ : (PRA ⊢ ${l} = ${num u}) := ⟨a, ha⟩
   have h₂ : (PRA ⊢ ${r} = ${num v}) := ⟨b, hb⟩
   have h := Evaluation.congr_pair l r (num u) (num v) h₁ h₂
@@ -75,35 +75,35 @@ theorem eval_pair_code_num (f g x u v a b : Nat) :
 
 theorem eval_comp_num (f g x u y a b : Nat) :
     EvaluationProofOf g x u a → EvaluationProofOf f u y b →
-    (PRA ⊢ eval[Primrec.Code.comp f g](${num x}) = ${num y}) := by
+    (PRA ⊢ (eval (Primrec.Code.comp f g))(${num x}) = ${num y}) := by
   intro ha hb
-  let r := fol_term[PRA | eval[g](${num x})]
+  let r := fol_term[PRA | (eval g)(${num x})]
   have h₁ : (PRA ⊢ ${r} = ${num u}) := ⟨a, ha⟩
-  have h₂ : (PRA ⊢ eval[f](${num u}) = ${num y}) := ⟨b, hb⟩
+  have h₂ : (PRA ⊢ (eval f)(${num u}) = ${num y}) := ⟨b, hb⟩
   exact Evaluation.trans _ _ _ (FOL.PRA.eval_comp' f g (num x))
     (Evaluation.trans _ _ _ (Evaluation.congr_eval f r (num u) h₁) h₂)
 
 theorem eval_rec_zero_num (f g x y a : Nat) :
     EvaluationProofOf f x y a →
-    (PRA ⊢ eval[Primrec.Code.rec f g](${num (pair x 0)}) = ${num y}) := by
+    (PRA ⊢ (eval (Primrec.Code.rec f g))(${num (pair x 0)}) = ${num y}) := by
   intro ha
   have h := Evaluation.symm _ _ (eval_pair_num (Primrec.Code.rec f g) x 0)
   rw [num_zero] at h
-  have base : (PRA ⊢ eval[f](${num x}) = ${num y}) := ⟨a, ha⟩
+  have base : (PRA ⊢ (eval f)(${num x}) = ${num y}) := ⟨a, ha⟩
   exact Evaluation.trans _ _ _ h (Evaluation.trans _ _ _ (FOL.PRA.eval_rec_zero' f g (num x)) base)
 
 theorem eval_rec_succ_num (f g x n u y a b : Nat) :
     EvaluationProofOf (Primrec.Code.rec f g) (pair x n) u a →
     EvaluationProofOf g (pair x (pair n u)) y b →
-    (PRA ⊢ eval[Primrec.Code.rec f g](${num (pair x (S n))}) = ${num y}) := by
+    (PRA ⊢ (eval (Primrec.Code.rec f g))(${num (pair x (S n))}) = ${num y}) := by
   intro ha hb
   let e := Primrec.Code.rec f g
   let xn := num x
   let nn := num n
-  let prev := fol_term[PRA | eval[e](pair(${xn}, ${nn}))]
+  let prev := fol_term[PRA | (eval e)(pair(${xn}, ${nn}))]
   have hi := Evaluation.symm _ _ (eval_pair_num e x (S n))
   rw [num_succ n] at hi
-  have hp : (PRA ⊢ eval[e](${num (pair x n)}) = ${num u}) := ⟨a, ha⟩
+  have hp : (PRA ⊢ (eval e)(${num (pair x n)}) = ${num u}) := ⟨a, ha⟩
   have hv : (PRA ⊢ ${prev} = ${num u}) := Evaluation.trans _ _ _ (eval_pair_num e x n) hp
   have hright : (PRA ⊢ pair(${nn}, ${prev}) = ${num (pair n u)}) :=
     Evaluation.trans _ _ _ (Evaluation.congr_pair nn prev nn (num u) (Evaluation.refl nn) hv)
@@ -111,7 +111,7 @@ theorem eval_rec_succ_num (f g x n u y a b : Nat) :
   have harg : (PRA ⊢ pair(${xn}, pair(${nn}, ${prev})) = ${num (pair x (pair n u))}) :=
     Evaluation.trans _ _ _ (Evaluation.congr_pair xn _ xn _ (Evaluation.refl xn) hright)
       (pair_num x (pair n u))
-  have hs : (PRA ⊢ eval[g](${num (pair x (pair n u))}) = ${num y}) :=
+  have hs : (PRA ⊢ (eval g)(${num (pair x (pair n u))}) = ${num y}) :=
     ⟨b, hb⟩
   exact Evaluation.trans _ _ _ hi (Evaluation.trans _ _ _ (FOL.PRA.eval_rec_succ' f g xn nn)
     (Evaluation.trans _ _ _ (Evaluation.congr_eval g _ _ harg) hs))
@@ -149,7 +149,7 @@ def TreeProofOf (t p : Nat) : QFProp :=
 def isTreeProofOf (t p : Nat) : Nat :=
   bimp (eqb (isValid t) 1) (band (eqb (FOL.isProof language isAxiom p) 1)
     (eqb (FOL.Proof.conclusion p)
-      (Formula.equal language fol_term[PRA | eval[program t](${num (input t)})]
+      (Formula.equal language fol_term[PRA | (eval (program t))(${num (input t)})]
         (num (output t)))))
 
 theorem isTreeProofOf_iff : ∀ t p,
@@ -158,7 +158,7 @@ theorem isTreeProofOf_iff : ∀ t p,
   let v := eqb (isValid t) 1
   let a := eqb (FOL.isProof language isAxiom p) 1
   let b := eqb (FOL.Proof.conclusion p)
-    (Formula.equal language fol_term[PRA | eval[program t](${num (input t)})] (num (output t)))
+    (Formula.equal language fol_term[PRA | (eval (program t))(${num (input t)})] (num (output t)))
   let c := bimp v (band a b)
   have checked : ¬ band a b = 0 ↔ EvaluationProofOf (program t) (input t) (output t) p := by
     apply iff_trans (and_symm (bool_eq_one (band a b) (band_bool a b)))
@@ -258,9 +258,9 @@ theorem evaluationProofStep_correct : ∀ t history,
         exact checked
 
 /-- For a primitive recursive program `e`, if `e` evaluates `x` to `y`, then PRA proves
-`eval[e](num x) = num y`. -/
+`(eval e)(num x) = num y`. -/
 theorem eval_num_of_evaluates : ∀ e x y t, Primrec.Computation.Evaluates e x y t →
-    (PRA ⊢ eval[e](${num x}) = ${num y}) := by
+    (PRA ⊢ (eval e)(${num x}) = ${num y}) := by
   intro e x y t h
   let proof := covrec evaluationProofStep
   have valid : ∀ u, TreeProofOf u (proof u) :=

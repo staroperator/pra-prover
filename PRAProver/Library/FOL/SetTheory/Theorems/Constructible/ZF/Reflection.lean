@@ -1258,12 +1258,12 @@ theorem bound_unorderedPair_var_le : ∀ x y p n, x < n → y < n → p < n →
       (Term.var language p)) ≤ n := by
   intro x y p n hx hy hp
   let v := Term.var language
-  let A := rel language 0 (pair (v 0) (v (S p)))
+  let A := rel language language.mem (pair (v 0) (v (S p)))
   let B := disj (equal language (v 0) (v (S x))) (equal language (v 0) (v (S y)))
   have hz : 1 ≤ S n := and_right (succ_le_succ 0 n) (zero_le n)
   have ha : bound language A ≤ S n := by
-    change bound language (rel language 0 (pair (v 0) (v (S p)))) ≤ S n
-    rw [bound_rel language 0 _ isRelation_mem, mem_arity,
+    change bound language (rel language language.mem (pair (v 0) (v (S p)))) ≤ S n
+    rw [bound_rel language language.mem _ isRelation_mem, mem_arity,
       Tuple.map_two (Term.bound language), Tuple.max_two, Term.bound_var language 0,
       Term.bound_var language (S p)]
     exact max_le _ _ _ hz (and_right (succ_le_succ (S p) n) hp)
@@ -1683,7 +1683,8 @@ theorem coordinateTestCode_eq (P Q : Nat) : ∀ j,
 
 theorem coordinateTestCode_mem (P Q : Nat) : ∀ j,
     memPackedCoordinates P Q (Term.var language j) =
-      coordinateTestCode P Q (rel language 0 (pair (Term.var language 1) (Term.var language 0)))
+      coordinateTestCode P Q (rel language language.mem (pair (Term.var language 1)
+        (Term.var language 0)))
         (Term.var language (j + 2)) := by
   intro j
   rw [memPackedCoordinates, Term.shift_var language 2 j]
@@ -1695,8 +1696,9 @@ theorem bound_eq_atom :
   exact max_le _ _ _ (le_refl 2) rfl
 
 theorem bound_mem_atom :
-    bound language (rel language 0 (pair (Term.var language 1) (Term.var language 0))) ≤ 2 := by
-  rw [bound_rel language 0 _ isRelation_mem, mem_arity,
+    bound language (rel language language.mem (pair (Term.var language 1)
+      (Term.var language 0))) ≤ 2 := by
+  rw [bound_rel language language.mem _ isRelation_mem, mem_arity,
     Tuple.map_two (Term.bound language), Tuple.max_two, Term.bound_var language 1,
     Term.bound_var language 0]
   exact max_le _ _ _ (le_refl 2) rfl
@@ -1784,7 +1786,7 @@ theorem memPackedIndexedAgreement_eq : ∀ i j,
   intro i j
   let v := Term.var language
   let F := consSubst (v 2) (shiftSubst language 0)
-  let E := rel language 0 (pair (v 1) (v 0))
+  let E := rel language language.mem (pair (v 1) (v 0))
   let left := subst F language (memPacked i j)
   let P := subst (consSubst (v 0) (consSubst (v 1) (shiftSubst language 5))) language
     (packedCoordinate i)
@@ -2097,8 +2099,8 @@ theorem formulaDescription_mem : ∀ i j,
   intro i j
   let t := Term.var language i
   let u := Term.var language j
-  change formulaDescription (rel language 0 (pair t u)) = _
-  rw [formulaDescription, Formula.rec_rel _ _ _ _ language _ 0 (pair t u) isRelation_mem,
+  change formulaDescription (rel language language.mem (pair t u)) = _
+  rw [formulaDescription, Formula.rec_rel _ _ _ _ language _ language.mem (pair t u) isRelation_mem,
     unpairLeft_pair t u, unpairRight_pair t u, Term.arg_var language i, Term.arg_var language j]
 
 theorem formulaDescription_imp : ∀ A B, formulaDescription (imp A B) =

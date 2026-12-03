@@ -9,7 +9,7 @@ public import PRAProver.Library.FOL.DSL.Tactic
 The proof calculus supplies equality. The notation x ∈ y abbreviates mem(x, y).
 
 - `not_isConstant` and `not_isFunction` exclude constant and function symbols.
-- `eq_zero_of_isRelation` identifies membership as the only relation symbol.
+- `eq_mem_of_isRelation` identifies membership as the only relation symbol.
 - `var_eq_index` identifies each variable code with its de Bruijn index.
 - `bound_subst_var_zero_le` bounds a formula after replacing all free variables by variable zero.
 - `subst_agree_below` shows that substitutions agreeing below a formula's free-variable bound
@@ -53,7 +53,7 @@ theorem not_isFunction : ∀ j, ¬ Language.IsFunction language j := by
   rw [Language.IsFunction, functionCount_language, functionFamilyCount_language] at h
   exact not_lt_zero _ h
 
-theorem eq_zero_of_isRelation : ∀ j, Language.IsRelation language j → j = 0 := by
+theorem eq_mem_of_isRelation : ∀ j, Language.IsRelation language j → j = language.mem := by
   intro j h
   by_cases small : j < 1
   · exact le_zero j (and_left (lt_succ j 0) small)
@@ -111,10 +111,11 @@ theorem bound_subst_var_zero_le : ∀ A,
       rw [Formula.substWithDepth_equal g, Formula.bound_equal language]
       exact max_le _ _ _ (termBound d t) (termBound d u)
     · intro j xs d hj
-      have hj0 := eq_zero_of_isRelation j hj
-      rw [hj0, ← pair_unpair xs, Formula.substWithDepth_rel g language 0 _ d isRelation_mem,
+      have hj0 := eq_mem_of_isRelation j hj
+      rw [hj0, ← pair_unpair xs,
+        Formula.substWithDepth_rel g language language.mem _ d isRelation_mem,
         mem_arity, Tuple.map_two (Term.subst (g d) language),
-        Formula.bound_rel language 0 _ isRelation_mem, mem_arity,
+        Formula.bound_rel language language.mem _ isRelation_mem, mem_arity,
         Tuple.map_two (Term.bound language), Tuple.max_two]
       exact max_le _ _ _ (termBound d (unpairLeft xs)) (termBound d (unpairRight xs))
     · intro A B d hA hB
@@ -192,12 +193,13 @@ theorem subst_agree_below (f g : Nat → Nat) : ∀ k,
         termAgree t d (le_trans _ _ _ (le_max_left _ _) h),
         termAgree u d (le_trans _ _ _ (le_max_right _ _) h)]
     · intro j xs d hj h
-      have hj0 := eq_zero_of_isRelation j hj
+      have hj0 := eq_mem_of_isRelation j hj
       rw [hj0, ← pair_unpair xs] at h
-      rw [Formula.bound_rel language 0 _ isRelation_mem, mem_arity,
+      rw [Formula.bound_rel language language.mem _ isRelation_mem, mem_arity,
         Tuple.map_two (Term.bound language), Tuple.max_two] at h
-      rw [hj0, ← pair_unpair xs, Formula.substWithDepth_rel F language 0 _ d isRelation_mem,
-        Formula.substWithDepth_rel G language 0 _ d isRelation_mem, mem_arity,
+      rw [hj0, ← pair_unpair xs,
+        Formula.substWithDepth_rel F language language.mem _ d isRelation_mem,
+        Formula.substWithDepth_rel G language language.mem _ d isRelation_mem, mem_arity,
         Tuple.map_two (Term.subst (F d) language), Tuple.map_two (Term.subst (G d) language),
         termAgree (unpairLeft xs) d (le_trans _ _ _ (le_max_left _ _) h),
         termAgree (unpairRight xs) d (le_trans _ _ _ (le_max_right _ _) h)]

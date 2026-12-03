@@ -18,12 +18,12 @@ namespace FOL.PRA
 derive_fol_pra (public := true) FOL.IsProofOf.mp as proofOf_mp
 
 theorem pr_mp (L T : Nat) : PRA ⊢ ∀ a b,
-    (pr L T (eval[Formula.imp.code](pair(a, b)))) →
+    (pr L T ((eval Formula.imp.code)(pair(a, b)))) →
     (pr L T a) → (pr L T b) := by
   pintro a b hab ha
   pcases hab with ⟨p, hp, ep⟩
   pcases ha with ⟨q, hq, eq⟩
-  papply (pr_of_proofOf L T)[b, eval[Proof.mp.code](pair(b, pair(p, q)))]
+  papply (pr_of_proofOf L T)[b, (eval Proof.mp.code)(pair(b, pair(p, q)))]
   papply (proofOf_mp L T)[a, b, p, q]
   · pconstructor
     · pexact hp
@@ -43,7 +43,7 @@ theorem pr_mp_num (L T : Nat) : ∀ a b,
   rw [unpairLeft_pair, unpairRight_pair] at computation
   have result := eval_num_of_evaluates Formula.imp.code (pair a b) (Formula.imp a b)
     (Formula.imp.trace (pair a b)) computation
-  have computes : (PRA ⊢ eval[Formula.imp.code](pair(${num a}, ${num b})) =
+  have computes : (PRA ⊢ (eval Formula.imp.code)(pair(${num a}, ${num b})) =
       ${num (Formula.imp a b)}) :=
     Evaluation.trans _ _ _ (Evaluation.congr_eval _ _ _ (pair_num a b)) result
   pintro hab ha

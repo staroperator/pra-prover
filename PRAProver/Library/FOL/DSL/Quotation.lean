@@ -302,16 +302,15 @@ partial def TermView.encode (L : Term) (bound fvars : List Name) : TermView → 
     if let some i := fvars.idxOf? n then
       return applyDefinition `FOL.Term.var [L, numeral (bound.length + i)]
     throwError "unbound first-order variable `{n}`"
-  | .constant i => pure (applyDefinition `FOL.Term.const [L, numeral i])
-  | .indexedConst i k => pure (applyDefinition `FOL.Term.const
-      [L, applyDefinition `FOL.Language.constantFamilyMember [L, numeral i, k]])
+  | .constant i => return applyDefinition `FOL.Term.const [L, ← symbolTerm L .constant i]
+  | .indexedConst i k =>
+    return applyDefinition `FOL.Term.const [L, ← memberTerm L .constant i k]
   | .app i args => do
     return applyDefinition `FOL.Term.app
-      [L, numeral i, tupleCode (← args.mapM (encode L bound fvars))]
+      [L, ← symbolTerm L .function i, tupleCode (← args.mapM (encode L bound fvars))]
   | .indexedApp i k args => do
     return applyDefinition `FOL.Term.app
-      [L, applyDefinition `FOL.Language.functionFamilyMember [L, numeral i, k],
-       tupleCode (← args.mapM (encode L bound fvars))]
+      [L, ← memberTerm L .function i k, tupleCode (← args.mapM (encode L bound fvars))]
 
 def FormulaView.encode (L : Term) (bound fvars : List Name) : FormulaView → CommandElabM Term
   | .code _ value args => do
@@ -328,10 +327,10 @@ def FormulaView.encode (L : Term) (bound fvars : List Name) : FormulaView → Co
       [L, ← a.encode L bound fvars, ← b.encode L bound fvars]
   | .relation i args => do
     return applyDefinition `FOL.Formula.rel
-      [L, numeral i, tupleCode (← args.mapM (TermView.encode L bound fvars))]
+      [L, ← symbolTerm L .relation i, tupleCode (← args.mapM (TermView.encode L bound fvars))]
   | .indexedRelation i k args => do
     return applyDefinition `FOL.Formula.rel
-      [L, applyDefinition `FOL.Language.relationFamilyMember [L, numeral i, k],
+      [L, ← memberTerm L .relation i k,
        tupleCode (← args.mapM (TermView.encode L bound fvars))]
   | .imp a b => do
     return applyDefinition `FOL.Formula.imp [← a.encode L bound fvars, ← b.encode L bound fvars]
@@ -358,8 +357,6 @@ partial def formulaAsTerm (s : TSyntax `folFormula) : CommandElabM (TSyntax `fol
   | `(folFormula| ($a:folFormula)) => return ← `(folTerm| ($(← formulaAsTerm a)))
   | `(folFormula| $n:ident) => `(folTerm| $n:ident)
   | `(folFormula| $n:ident($args:folTerm,*)) => `(folTerm| $n:ident($args,*))
-  | `(folFormula| $n:ident[$indices:praExpr,*]($args:folTerm,*)) =>
-    `(folTerm| $n:ident[$indices,*]($args,*))
   | _ => throwErrorAt s "expected a term argument"
 
 /-- The readings of an argument: both when the first-order and the PRA grammar accept its text,
@@ -430,6 +427,14 @@ private def TemplateContext.member (ctx : TemplateContext) (indices : Array (TSy
     return value.instantiate slots
   return tupleCode values
 
+/-- The family indices written as arguments of the application form: each must have a PRA
+reading. -/
+private def familyIndices (args : Array Syntax) : CommandElabM (Array (TSyntax `praExpr)) :=
+  args.mapM fun arg => do
+    let some reading := (argumentReadings ⟨arg⟩).find? (·.isOfKind ``praArg) |
+      throwErrorAt arg "expected a numerical PRA expression as a family index"
+    return ⟨reading[0]⟩
+
 /-- Read the ordinary term arguments and result slots of a definition in an axiom template. -/
 private def templateApplication (ctx : TemplateContext) (s : Syntax) :
     CommandElabM (DefinitionInfo × List (TSyntax `folTerm) × List (TSyntax `folTerm)) := do
@@ -451,6 +456,16 @@ private partial def TemplateContext.term (ctx : TemplateContext) (L : LanguageIn
   if let some expanded ← Lean.Elab.liftMacroM (expandMacro? s.raw) then
     return ← ctx.term L vars ⟨expanded⟩
   if s.raw.isOfKind ``termApplication || s.raw.isOfKind ``termApplicationSlots then
+    let head := s.raw[1].getId.eraseMacroScopes
+    if (L.constantFamilies ++ L.functionFamilies).any (·.name == head) then
+      let indices ← familyIndices s.raw[2].getArgs
+      if s.raw.isOfKind ``termApplication then
+        let family ← familyIndex L.constantFamilies head indices.size 0
+        return .indexedConst family (← ctx.member indices)
+      let args := s.raw[5].getSepArgs.toList
+      let family ← familyIndex L.functionFamilies head indices.size args.length
+      return .indexedApp family (← ctx.member indices)
+        (← args.mapM (fun t => ctx.term L vars ⟨t⟩))
     let (d, slots, actuals) ← templateApplication ctx s
     let .inl t ← abbreviation L ctx d (← slots.mapM (ctx.term L vars))
       (← actuals.mapM (ctx.term L vars)) | throwError "expected a term definition"
@@ -459,16 +474,6 @@ private partial def TemplateContext.term (ctx : TemplateContext) (L : LanguageIn
     throwError "axiom templates do not support PRA splices or parameterized FOL definitions"
   match s with
   | `(folTerm| ($t:folTerm)) => ctx.term L vars t
-  | `(folTerm| $n:ident[$indices:praExpr,*]) => do
-    let i ← withRef n <|
-      familyIndex L.constantFamilies n.getId.eraseMacroScopes indices.getElems.size 0
-    return .indexedConst i (← ctx.member indices.getElems)
-  | `(folTerm| $n:ident[$indices:praExpr,*]($args:folTerm,*)) => do
-    let i ← withRef n <|
-      familyIndex L.functionFamilies n.getId.eraseMacroScopes indices.getElems.size
-        args.getElems.size
-    return .indexedApp i (← ctx.member indices.getElems)
-      (← args.getElems.toList.mapM (fun t => ctx.term L vars t))
   | `(folTerm| $n:ident($args:folTerm,*)) =>
     let values ← args.getElems.toList.mapM (fun t => ctx.term L vars t)
     if let some i := ctx.parameters.findIdx? (·.name == n.getId.eraseMacroScopes) then
@@ -478,6 +483,9 @@ private partial def TemplateContext.term (ctx : TemplateContext) (L : LanguageIn
       return .parameter i values
     if values.isEmpty then
       if let some i := L.constants.toList.idxOf? n.getId.eraseMacroScopes then return .constant i
+    -- A name that the language declares denotes its symbol.
+    if L.hasTermSymbol n.getId.eraseMacroScopes then
+      return .app (← functionIndex L n.getId.eraseMacroScopes values.length) values
     if let some d ← findDefinition n.getId.eraseMacroScopes then
       let .inl t ← abbreviation L ctx d values | throwError "expected a term definition"
       return t
@@ -508,9 +516,11 @@ private def TemplateContext.relation (ctx : TemplateContext) (L : LanguageInfo)
       throwError "formula parameter `{name.eraseMacroScopes}` expects {arity} arguments, \
         got {values.length}"
     return .parameter i values
-  if let some d ← findDefinition name then
-    let .inr a ← abbreviation L ctx d values | throwError "expected a formula definition"
-    return a
+  -- A name that the language declares denotes its symbol.
+  if !L.hasRelationSymbol name then
+    if let some d ← findDefinition name then
+      let .inr a ← abbreviation L ctx d values | throwError "expected a formula definition"
+      return a
   let some i := L.relations.toList.findIdx? (fun (m, k) => m == name && k == values.length)
     | throwError "unknown relation `{name}` of arity {values.length}"
   return .relation i values
@@ -522,6 +532,14 @@ private partial def TemplateContext.formula (ctx : TemplateContext) (L : Languag
   if let some expanded ← Lean.Elab.liftMacroM (expandMacro? s.raw) then
     return ← ctx.formula L vars ⟨expanded⟩
   if s.raw.isOfKind ``formulaApplication || s.raw.isOfKind ``formulaApplicationSlots then
+    let head := s.raw[1].getId.eraseMacroScopes
+    if L.relationFamilies.any (·.name == head) then
+      let indices ← familyIndices s.raw[2].getArgs
+      let args := if s.raw.isOfKind ``formulaApplicationSlots then s.raw[5].getSepArgs.toList
+        else []
+      let family ← familyIndex L.relationFamilies head indices.size args.length
+      return .indexedRelation family (← ctx.member indices)
+        (← args.mapM (fun t => ctx.term L vars ⟨t⟩))
     let (d, slots, actuals) ← templateApplication ctx s
     let .inr a ← abbreviation L ctx d (← slots.mapM (ctx.term L vars))
       (← actuals.mapM (ctx.term L vars)) | throwError "expected a formula definition"
@@ -558,12 +576,6 @@ private partial def TemplateContext.formula (ctx : TemplateContext) (L : Languag
     let body ← ctx.formula L env a
     let existential := s.raw[0].getAtomVal.trimAscii.toString == "∃"
     return names.toList.foldr (fun x b => if existential then .ex x b else .all x b) body
-  | `(folFormula| $n:ident[$indices:praExpr,*]($args:folTerm,*)) => do
-    let i ← withRef n <|
-      familyIndex L.relationFamilies n.getId.eraseMacroScopes indices.getElems.size
-        args.getElems.size
-    return .indexedRelation i (← ctx.member indices.getElems)
-      (← args.getElems.toList.mapM (fun t => ctx.term L vars t))
   | `(folFormula| $n:ident($args:folTerm,*)) =>
     ctx.relation L vars n.getId.eraseMacroScopes args.getElems.toList
   | `(folFormula| $n:ident) => ctx.relation L vars n.getId.eraseMacroScopes []

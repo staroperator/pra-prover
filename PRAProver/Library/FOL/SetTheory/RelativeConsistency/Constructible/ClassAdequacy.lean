@@ -261,11 +261,11 @@ theorem shiftSubst_one : ∀ i, shiftSubst language 1 i = Term.var language (S i
   rw [shiftSubst, add_succ i 0, add_zero i]
 
 theorem subst_member (f : Nat → Nat) : ∀ i j,
-    subst f language (ZF.separation.member i j) = rel language 0 (pair (f i) (f j)) := by
+    subst f language (ZF.separation.member i j) = rel language language.mem (pair (f i) (f j)) := by
   intro i j
   change substWithDepth (liftSubst f language) language
-    (rel language 0 (pair (Term.var language i) (Term.var language j))) 0 = _
-  rw [substWithDepth_rel (liftSubst f language) language 0 _ 0 isRelation_mem, mem_arity,
+    (rel language language.mem (pair (Term.var language i) (Term.var language j))) 0 = _
+  rw [substWithDepth_rel (liftSubst f language) language language.mem _ 0 isRelation_mem, mem_arity,
     Tuple.map_two (Term.subst (liftSubst f language 0) language),
     Term.subst_var (liftSubst f language 0), Term.subst_var (liftSubst f language 0),
     liftSubst_zero f language i, liftSubst_zero f language j]
@@ -624,12 +624,12 @@ theorem classAdequacy_mem : ∀ i j,
     (le_max_right (S i) (S j)) PackedCoordinates.bound_mem_atom rule
   have rhs : subst f language R = ZF.separation.member (S i) (S j) :=
     eq_trans (subst_member f 1 0)
-      (eq_congr (rel language 0)
+      (eq_congr (rel language language.mem)
         (eq_congr₂ pair (coordinateSubst_one i j) (coordinateSubst_zero i j)))
   rw [rhs] at translated
   have scope : bound language (ZF.separation.member i j) = n := by
-    change bound language (rel language 0 (pair (v i) (v j))) = n
-    rw [bound_rel language 0 _ isRelation_mem, mem_arity,
+    change bound language (rel language language.mem (pair (v i) (v j))) = n
+    rw [bound_rel language language.mem _ isRelation_mem, mem_arity,
       Tuple.map_two (Term.bound language), Tuple.max_two, Term.bound_var language i,
       Term.bound_var language j]
   rw [classAdequacy, scope, formulaDescription_mem i j, inL_atomDescription, sameP,
@@ -1387,7 +1387,7 @@ theorem classAdequacyRec_correct (zeroProof : Nat) (eqProof memProof : Nat → N
     have typed := memCorrect (unpairLeft ts) (unpairRight ts)
     rw [ZF.separation.member, var_eq_index (unpairLeft ts), var_eq_index (unpairRight ts),
       pair_unpair ts] at typed
-    rw [eq_zero_of_isRelation j hj]
+    rw [eq_mem_of_isRelation j hj]
     exact typed
   · intro A B hA hB
     rw [classAdequacyRec, Formula.rec_imp _ _ _ _ language _ A B, classProofImp,

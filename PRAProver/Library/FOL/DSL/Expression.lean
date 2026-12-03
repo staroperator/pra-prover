@@ -42,6 +42,12 @@ private def numberExpression (n : Nat) : CommandElabM (TSyntax `praExpr) :=
 private def languageExpression (L : LanguageInfo) : CommandElabM (TSyntax `praExpr) :=
   expressionCall (L.name ++ `language) []
 
+/-- The number of a symbol, written as the definition that `fol_language` creates for it. For a
+family, `indices` select the member. -/
+private def symbolExpression (L : LanguageInfo) (symbol : Name)
+    (indices : List (TSyntax `praExpr) := []) : CommandElabM (TSyntax `praExpr) :=
+  expressionCall (L.symbolName symbol) indices
+
 private def tupleExpression (xs : List (TSyntax `praExpr)) :
     CommandElabM (TSyntax `praExpr) := do
   match xs with
@@ -237,22 +243,6 @@ partial def termExpression (L : LanguageInfo) (bound : List Name) (s : Syntax)
   let stx : TSyntax `folTerm := ⟨s⟩
   match stx with
   | `(folTerm| ($t:folTerm)) => termExpression L bound t parameters ambient
-  | `(folTerm| $n:ident[$indices:praExpr,*]) => do
-    let i ← withRef n <|
-      familyIndex L.constantFamilies n.getId.eraseMacroScopes indices.getElems.size 0
-    let symbol ← expressionCall `FOL.Language.constantFamilyMember
-      [language, ← numberExpression i, ← tupleExpression indices.getElems.toList]
-    expressionCall `FOL.Term.const [language, symbol]
-  | `(folTerm| $n:ident[$indices:praExpr,*]($args:folTerm,*)) => do
-    let index ← withRef n <|
-      familyIndex L.functionFamilies n.getId.eraseMacroScopes indices.getElems.size
-        args.getElems.size
-    let language ← languageExpression L
-    let symbol ← expressionCall `FOL.Language.functionFamilyMember
-      [language, ← numberExpression index, ← tupleExpression indices.getElems.toList]
-    let values ← args.getElems.toList.mapM
-      (fun t => termExpression L bound t.raw parameters ambient)
-    expressionCall `FOL.Term.app [language, symbol, ← tupleExpression values]
   | `(folTerm| $n:ident($args:folTerm,*)) =>
     functionApplication L bound n.getId.eraseMacroScopes args.getElems #[] parameters ambient
   | `(folTerm| $n:ident) =>
@@ -261,8 +251,9 @@ partial def termExpression (L : LanguageInfo) (bound : List Name) (s : Syntax)
     if let some p := parameters.find? (·.name == n.getId.eraseMacroScopes) then
       unless !p.isFormula && p.arity == 0 do throwError "expected a term of arity zero"
       return ← shiftExpression L (bound.length + ambient) (← `(praExpr| $n:ident))
-    if let some i := L.constants.toList.idxOf? n.getId.eraseMacroScopes then
-      return ← expressionCall `FOL.Term.const [language, ← numberExpression i]
+    if L.constants.contains n.getId.eraseMacroScopes then
+      return ← expressionCall `FOL.Term.const
+        [language, ← symbolExpression L n.getId.eraseMacroScopes]
     if let some d ← findDefinition n.getId.eraseMacroScopes then
       return ← definitionApplication L bound d #[] #[] false parameters ambient
     if (activeDataParameters.getState (← getEnv)).contains n.getId.eraseMacroScopes then
@@ -282,16 +273,30 @@ private partial def functionApplication (L : LanguageInfo) (bound : List Name) (
     let values ← args.toList.mapM (fun t => termExpression L bound t.raw parameters ambient)
     return ← applySyntax L false (← `(praExpr| $(mkIdent name):ident)) values
       (bound.length + ambient)
-  if args.isEmpty && actuals.isEmpty then
-    if let some i := L.constants.toList.idxOf? name then
-      return ← expressionCall `FOL.Term.const [← languageExpression L, ← numberExpression i]
+  -- A name that the language declares denotes its symbol. Other names are looked up as
+  -- first-order definitions in the PRA scope.
+  if L.hasTermSymbol name then
+    let language ← languageExpression L
+    if actuals.isEmpty then
+      if args.isEmpty && L.constants.contains name then
+        return ← expressionCall `FOL.Term.const [language, ← symbolExpression L name]
+      discard <| functionIndex L name args.size
+      let values ← args.toList.mapM (fun t => termExpression L bound t.raw parameters ambient)
+      return ← expressionCall `FOL.Term.app
+        [language, ← symbolExpression L name, ← tupleExpression values]
+    -- The application form on a symbol family selects a member: `(d k)` and `(f k)(t₁, …, tₙ)`.
+    unless (L.constantFamilies ++ L.functionFamilies).any (·.name == name) do
+      throwError "the symbol `{name}` has no PRA parameters"
+    let symbol ← symbolExpression L name (← actuals.toList.mapM argumentAsPra)
+    if args.isEmpty then
+      discard <| familyIndex L.constantFamilies name actuals.size 0
+      return ← expressionCall `FOL.Term.const [language, symbol]
+    discard <| familyIndex L.functionFamilies name actuals.size args.size
+    let values ← args.toList.mapM (fun t => termExpression L bound t.raw parameters ambient)
+    return ← expressionCall `FOL.Term.app [language, symbol, ← tupleExpression values]
   if let some d ← findDefinition name then
     return ← definitionApplication L bound d args actuals false parameters ambient
-  unless actuals.isEmpty do throwError "a language symbol has no PRA parameters"
-  let index ← functionIndex L name args.size
-  let values ← args.toList.mapM (fun t => termExpression L bound t.raw parameters ambient)
-  expressionCall `FOL.Term.app
-    [← languageExpression L, ← numberExpression index, ← tupleExpression values]
+  throwError "unknown function or term definition `{name}` in `{L.name}`"
 
 /-- Read the arguments of the application form against the explicit parameters of `head`. The
 values of the explicit parameters are returned in order, with the named arguments for implicit
@@ -448,16 +453,6 @@ partial def formulaExpression (L : LanguageInfo) (bound : List Name) (s : Syntax
       `FOL.Formula.ex else `FOL.Formula.all
     for _ in xs do body ← expressionCall constructorName [body]
     return body
-  | `(folFormula| $n:ident[$indices:praExpr,*]($args:folTerm,*)) => do
-    let index ← withRef n <|
-      familyIndex L.relationFamilies n.getId.eraseMacroScopes indices.getElems.size
-        args.getElems.size
-    let language ← languageExpression L
-    let symbol ← expressionCall `FOL.Language.relationFamilyMember
-      [language, ← numberExpression index, ← tupleExpression indices.getElems.toList]
-    let values ← args.getElems.toList.mapM
-      (fun t => termExpression L bound t.raw parameters ambient)
-    expressionCall `FOL.Formula.rel [language, symbol, ← tupleExpression values]
   | `(folFormula| $n:ident($args:folTerm,*)) =>
     relationApplication L bound n.getId.eraseMacroScopes args.getElems #[] parameters ambient
   | `(folFormula| $n:ident) =>
@@ -476,14 +471,23 @@ private partial def relationApplication (L : LanguageInfo) (bound : List Name) (
     let values ← args.toList.mapM (fun t => termExpression L bound t.raw parameters ambient)
     return ← applySyntax L true (← `(praExpr| $(mkIdent name):ident)) values
       (bound.length + ambient)
+  -- A name that the language declares denotes its symbol. Other names are looked up as
+  -- first-order definitions in the PRA scope.
+  if L.hasRelationSymbol name then
+    let language ← languageExpression L
+    let values ← args.toList.mapM (fun t => termExpression L bound t.raw parameters ambient)
+    if actuals.isEmpty then
+      unless L.relations.any (fun (n, k) => n == name && k == args.size) do
+        throwError "unknown relation `{name}` of arity {args.size} in `{L.name}`"
+      return ← expressionCall `FOL.Formula.rel
+        [language, ← symbolExpression L name, ← tupleExpression values]
+    -- The application form on a relation family selects a member: `(R k)(t₁, …, tₙ)`.
+    let symbol ← symbolExpression L name (← actuals.toList.mapM argumentAsPra)
+    discard <| familyIndex L.relationFamilies name actuals.size args.size
+    return ← expressionCall `FOL.Formula.rel [language, symbol, ← tupleExpression values]
   if let some d ← findDefinition name then
     return ← definitionApplication L bound d args actuals true parameters ambient
-  unless actuals.isEmpty do throwError "a language symbol has no PRA parameters"
-  let some index := L.relations.toList.findIdx? (fun (n, k) => n == name && k == args.size) |
-    throwError "unknown relation or formula definition `{name}`"
-  expressionCall `FOL.Formula.rel [← languageExpression L, ← numberExpression index,
-    ← tupleExpression
-      (← args.toList.mapM (fun t => termExpression L bound t.raw parameters ambient))]
+  throwError "unknown relation or formula definition `{name}`"
 
 /-- Expand the application form `(head a₁ … aₘ)` of a theorem, a local PRA proof, or another
 PRA declaration to a PRA application. The arguments are read by the kinds of the parameters of

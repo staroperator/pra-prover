@@ -275,7 +275,7 @@ theorem finiteRecursion_terms : ∀ step stepInL b n y,
   let b3 := Term.shift language 3 b
   let n3 := Term.shift language 3 n
   let y3 := Term.shift language 3 y
-  let m := rel language 0 (pair (v 2) (v 5))
+  let m := rel language language.mem (pair (v 2) (v 5))
   let v20 := valueAt (v 4) (v 2) (v 0)
   let v20L := valueAtInL (v 4) (v 2) (v 0)
   let v31 := valueAt (v 4) (v 3) (v 1)

@@ -440,6 +440,7 @@ mutual
     return .impElim (← projectTheorem false `ltb_eq_one [a, b]) h
 
   partial def constantProof (L j : Term) : CalculationM Proof := do
+    let j ← openSymbol j
     let count := applyDefinition `FOL.Language.constantFamilyCount [L]
     if let some (Nat.succ _) := numeralValue? (← calculate count).value then
       let h ← lessProof (numeral 0) count
@@ -449,6 +450,7 @@ mutual
 
   /-- Prove that an ordinary symbol or a family member belongs to the given language. -/
   partial def symbolProof (L j : Term) (isRelation : Bool := false) : CalculationM Proof := do
+    let j ← openSymbol j
     let language := `FOL.Language
     let kind := if isRelation then "relation" else "function"
     let predicate := if isRelation then "isRelation" else "isFunction"
@@ -494,9 +496,14 @@ mutual
           let branch := if n == 0 then applyTheorem `ite_zero [yes, no]
             else applyTheorem `ite_succ [numeral (n - 1), yes, no]
           return ← follow input result (mkEqTrans input mid result hp branch)
+    -- A reference to a symbol in a term or formula code is kept; only its family indices are
+    -- calculated.
+    let hasSymbol := match head with
+      | .definition name [] => [`FOL.Term.const, `FOL.Term.app, `FOL.Formula.rel].contains name
+      | _ => false
     let mut changed : Array (Nat × Calculation) := #[]
     for (a, i) in args.zipIdx do
-      let ra ← calculate a
+      let ra ← if hasSymbol && i == 1 then calculateSymbol a else calculate a
       if a != ra.value then changed := changed.push (i, ra)
     -- One congruence step replaces up to three arguments by their calculated values.
     let mut current := input
@@ -523,6 +530,25 @@ mutual
       values := next
     let tail ← calculateHead current
     return ⟨tail.value, joinEqualities input current tail.value proof tail.proof⟩
+
+  /-- Calculate the symbol position of a term or formula code. A reference to the definition of
+  a symbol stays, with the indices of a family calculated; any other expression is calculated
+  as usual. -/
+  private partial def calculateSymbol (t : Term) : CalculationM Calculation := do
+    if (← openSymbol t) == t then return ← calculate t
+    let .definition name indices := t | return ⟨t, .forallElim .eqRefl t⟩
+    let mut current := indices
+    let mut proof := Proof.forallElim .eqRefl t
+    for (index, i) in indices.zipIdx do
+      let r ← calculate index
+      if r.value == index then continue
+      let hole := Term.definition name
+        ((current.take i).map (·.shift) ++ [.bvar 0] ++ (current.drop (i + 1)).map (·.shift))
+      let next := current.set i r.value
+      proof := joinEqualities t (.definition name current) (.definition name next) proof
+        (mkEqCongr (.lam `x hole) index r.value r.proof)
+      current := next
+    return ⟨.definition name current, proof⟩
 
   /-- Calculate the arguments of a definition that stays closed. -/
   private partial def calculateDefinition (t : Term) (d : DefinitionInfo)
@@ -553,6 +579,9 @@ mutual
       applyTheorem theoremName [] (f :: values)⟩
 
   private partial def calculateHead (t : Term) : CalculationM Calculation := do
+    -- Outside a term or formula code, a symbol stands for its number.
+    let symbol ← openSymbol t
+    if symbol != t then return ← follow t symbol (.forallElim .eqRefl t)
     let opened := (← get).opened
     unless opened.isEmpty do
       if let (.definition name _, _) := getAppFnArgs t then

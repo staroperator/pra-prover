@@ -509,11 +509,12 @@ namespace OrdinalNumerals
 
 open Formula PackedCoordinates
 
-def memberVar (i j : Nat) : Nat := rel language 0 (pair (Term.var language i) (Term.var language j))
+def memberVar (i j : Nat) : Nat := rel language language.mem (pair (Term.var language i)
+  (Term.var language j))
 
 theorem bound_memberVar : ∀ i j k, i < k → j < k → bound language (memberVar i j) ≤ k := by
   intro i j k hi hj
-  rw [memberVar, bound_rel language 0 _ isRelation_mem, mem_arity,
+  rw [memberVar, bound_rel language language.mem _ isRelation_mem, mem_arity,
     Tuple.map_two (Term.bound language), Tuple.max_two, Term.bound_var language i,
     Term.bound_var language j]
   exact max_le _ _ _ hi hj

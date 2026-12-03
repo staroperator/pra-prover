@@ -6,7 +6,7 @@ public import PRAProver.Library.FOL.DSL.Tactic
 /-!
 # The first-order theory of PRA
 
-- `FOL.PRA.language` has zero, successor, Cantor pairing, and one unary function `eval[e]` for
+- `FOL.PRA.language` has zero, successor, Cantor pairing, and one unary function `(eval e)` for
   each program code `e`.
 - `FOL.PRA.isAxiom` checks the successor and pairing laws, the program equations, and induction
   with quantifier-free bodies.
@@ -25,7 +25,7 @@ pra
 namespace FOL
 
 /-- The first-order language of primitive recursive arithmetic, with the constant `zero`, successor
-`succ`, Cantor pairing function `pair`, and a unary evaluation symbol `eval[e]` for each program
+`succ`, Cantor pairing function `pair`, and a unary evaluation symbol `(eval e)` for each program
 code `e` of a primitive recursive function. -/
 fol_language PRA where
   constant zero
@@ -50,39 +50,39 @@ fol_theory PRA over PRA where
   (`∀ x y, pair(succ(x), y) = succ(pair(x, succ(y)))`). -/
   axiom pair_succ := ∀ x y, pair(succ(x), y) = succ(pair(x, succ(y)))
   /-- Every number `x` equals the pair of its left and right projections
-  (`∀ x, pair(eval[Primrec.Code.left](x), eval[Primrec.Code.right](x)) = x`). -/
+  (`∀ x, pair((eval Primrec.Code.left)(x), (eval Primrec.Code.right)(x)) = x`). -/
   axiom pair_eval_left_right :=
-    ∀ x, pair(eval[Primrec.Code.left](x), eval[Primrec.Code.right](x)) = x
+    ∀ x, pair((eval Primrec.Code.left)(x), (eval Primrec.Code.right)(x)) = x
   /-- Defining equation for the constant zero program
-  (`∀ x, eval[Primrec.Code.zero](x) = zero`). -/
-  axiom eval_zero := ∀ x, eval[Primrec.Code.zero](x) = zero
+  (`∀ x, (eval Primrec.Code.zero)(x) = zero`). -/
+  axiom eval_zero := ∀ x, (eval Primrec.Code.zero)(x) = zero
   /-- Defining equation for the successor program
-  (`∀ x, eval[Primrec.Code.succ](x) = succ(x)`). -/
-  axiom eval_succ := ∀ x, eval[Primrec.Code.succ](x) = succ(x)
+  (`∀ x, (eval Primrec.Code.succ)(x) = succ(x)`). -/
+  axiom eval_succ := ∀ x, (eval Primrec.Code.succ)(x) = succ(x)
   /-- Defining equation for the left projection program
-  (`∀ x y, eval[Primrec.Code.left](pair(x, y)) = x`). -/
-  axiom eval_left := ∀ x y, eval[Primrec.Code.left](pair(x, y)) = x
+  (`∀ x y, (eval Primrec.Code.left)(pair(x, y)) = x`). -/
+  axiom eval_left := ∀ x y, (eval Primrec.Code.left)(pair(x, y)) = x
   /-- Defining equation for the right projection program
-  (`∀ x y, eval[Primrec.Code.right](pair(x, y)) = y`). -/
-  axiom eval_right := ∀ x y, eval[Primrec.Code.right](pair(x, y)) = y
+  (`∀ x y, (eval Primrec.Code.right)(pair(x, y)) = y`). -/
+  axiom eval_right := ∀ x y, (eval Primrec.Code.right)(pair(x, y)) = y
   /-- Defining equation schema for paired programs
-  (`∀ x, eval[Primrec.Code.pair f g](x) = pair(eval[f](x), eval[g](x))`). -/
+  (`∀ x, (eval (Primrec.Code.pair f g))(x) = pair((eval f)(x), (eval g)(x))`). -/
   axiom eval_pair (f g : Nat) :=
-    ∀ x, eval[Primrec.Code.pair f g](x) = pair(eval[f](x), eval[g](x))
+    ∀ x, (eval (Primrec.Code.pair f g))(x) = pair((eval f)(x), (eval g)(x))
   /-- Defining equation schema for composed programs
-  (`∀ x, eval[Primrec.Code.comp f g](x) = eval[f](eval[g](x))`). -/
+  (`∀ x, (eval (Primrec.Code.comp f g))(x) = (eval f)((eval g)(x))`). -/
   axiom eval_comp (f g : Nat) :=
-    ∀ x, eval[Primrec.Code.comp f g](x) = eval[f](eval[g](x))
+    ∀ x, (eval (Primrec.Code.comp f g))(x) = (eval f)((eval g)(x))
   /-- Defining equation schema for primitive recursion at `zero`
-  (`∀ x, eval[Primrec.Code.rec f g](pair(x, zero)) = eval[f](x)`). -/
+  (`∀ x, (eval (Primrec.Code.rec f g))(pair(x, zero)) = (eval f)(x)`). -/
   axiom eval_rec_zero (f g : Nat) :=
-    ∀ x, eval[Primrec.Code.rec f g](pair(x, zero)) = eval[f](x)
+    ∀ x, (eval (Primrec.Code.rec f g))(pair(x, zero)) = (eval f)(x)
   /-- Defining equation schema for primitive recursion at `succ(n)`:
-  `∀ x n, eval[Primrec.Code.rec f g](pair(x, succ(n))) =`
-  `eval[g](pair(x, pair(n, eval[Primrec.Code.rec f g](pair(x, n)))))`. -/
+  `∀ x n, (eval (Primrec.Code.rec f g))(pair(x, succ(n))) =`
+  `(eval g)(pair(x, pair(n, (eval (Primrec.Code.rec f g))(pair(x, n)))))`. -/
   axiom eval_rec_succ (f g : Nat) :=
-    ∀ x n, eval[Primrec.Code.rec f g](pair(x, succ(n))) =
-      eval[g](pair(x, pair(n, eval[Primrec.Code.rec f g](pair(x, n)))))
+    ∀ x n, (eval (Primrec.Code.rec f g))(pair(x, succ(n))) =
+      (eval g)(pair(x, pair(n, (eval (Primrec.Code.rec f g))(pair(x, n)))))
   /-- Induction schema restricted to quantifier-free formulas `P`
   (`P(zero) → (∀ x, P(x) → P(succ(x))) → ∀ x, P(x)`). -/
   axiom induction (P : formula of 1) assuming Formula.isQuantifierFree PRA.language P = 1 :=
@@ -90,7 +90,9 @@ fol_theory PRA over PRA where
 
 namespace PRA
 
-derive_primrec language succ_ne_zero.formula succ_ne_zero.isAxiom succ_injective.formula
+derive_primrec language language.zero language.succ language.pair language.eval
+
+derive_primrec succ_ne_zero.formula succ_ne_zero.isAxiom succ_injective.formula
 
 derive_primrec succ_injective.isAxiom pair_zero_zero.formula pair_zero_zero.isAxiom
 
@@ -121,38 +123,38 @@ fol_theorem pair_succ' (x y : Nat) : PRA ⊢
   pexact PRA.pair_succ[${x}, ${y}]
 
 fol_theorem pair_eval_left_right' (t : Nat) : PRA ⊢
-    pair(eval[Primrec.Code.left](${t}), eval[Primrec.Code.right](${t})) = ${t} := by
+    pair((eval Primrec.Code.left)(${t}), (eval Primrec.Code.right)(${t})) = ${t} := by
   pexact PRA.pair_eval_left_right[${t}]
 
-fol_theorem eval_zero' (x : Nat) : PRA ⊢ eval[Primrec.Code.zero](${x}) = zero := by
+fol_theorem eval_zero' (x : Nat) : PRA ⊢ (eval Primrec.Code.zero)(${x}) = zero := by
   pexact PRA.eval_zero[${x}]
 
-fol_theorem eval_succ' (x : Nat) : PRA ⊢ eval[Primrec.Code.succ](${x}) = succ(${x}) := by
+fol_theorem eval_succ' (x : Nat) : PRA ⊢ (eval Primrec.Code.succ)(${x}) = succ(${x}) := by
   pexact PRA.eval_succ[${x}]
 
 fol_theorem eval_left' (x y : Nat) : PRA ⊢
-    eval[Primrec.Code.left](pair(${x}, ${y})) = ${x} := by
+    (eval Primrec.Code.left)(pair(${x}, ${y})) = ${x} := by
   pexact PRA.eval_left[${x}, ${y}]
 
 fol_theorem eval_right' (x y : Nat) : PRA ⊢
-    eval[Primrec.Code.right](pair(${x}, ${y})) = ${y} := by
+    (eval Primrec.Code.right)(pair(${x}, ${y})) = ${y} := by
   pexact PRA.eval_right[${x}, ${y}]
 
 fol_theorem eval_pair' (f g x : Nat) : PRA ⊢
-    eval[Primrec.Code.pair f g](${x}) = pair(eval[f](${x}), eval[g](${x})) := by
+    (eval (Primrec.Code.pair f g))(${x}) = pair((eval f)(${x}), (eval g)(${x})) := by
   pexact (PRA.eval_pair f g)[${x}]
 
 fol_theorem eval_comp' (f g x : Nat) : PRA ⊢
-    eval[Primrec.Code.comp f g](${x}) = eval[f](eval[g](${x})) := by
+    (eval (Primrec.Code.comp f g))(${x}) = (eval f)((eval g)(${x})) := by
   pexact (PRA.eval_comp f g)[${x}]
 
 fol_theorem eval_rec_zero' (f g x : Nat) : PRA ⊢
-    eval[Primrec.Code.rec f g](pair(${x}, zero)) = eval[f](${x}) := by
+    (eval (Primrec.Code.rec f g))(pair(${x}, zero)) = (eval f)(${x}) := by
   pexact (PRA.eval_rec_zero f g)[${x}]
 
 fol_theorem eval_rec_succ' (f g x n : Nat) : PRA ⊢
-    eval[Primrec.Code.rec f g](pair(${x}, succ(${n}))) =
-      eval[g](pair(${x}, pair(${n}, eval[Primrec.Code.rec f g](pair(${x}, ${n}))))) := by
+    (eval (Primrec.Code.rec f g))(pair(${x}, succ(${n}))) =
+      (eval g)(pair(${x}, pair(${n}, (eval (Primrec.Code.rec f g))(pair(${x}, ${n}))))) := by
   pexact (PRA.eval_rec_succ f g)[${x}, ${n}]
 
 end PRA

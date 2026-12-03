@@ -82,9 +82,10 @@ open FOL
 
 /-- Use the first-order induction axiom with given codes for its base and successor instances. -/
 theorem induction_instances : ∀ p base step, Formula.isQuantifierFree language p = 1 →
-    Formula.subst (consSubst (Term.const language 0) (shiftSubst language 0)) language p = base →
-    Formula.subst (consSubst (Term.app language 0 (Term.var language 0)) (shiftSubst language 1))
-      language p = step →
+    Formula.subst (consSubst (Term.const language language.zero) (shiftSubst language 0))
+      language p = base →
+    Formula.subst (consSubst (Term.app language language.succ (Term.var language 0))
+      (shiftSubst language 1)) language p = step →
     Provable language isAxiom (Formula.imp base
       (Formula.imp (Formula.all (Formula.imp p step)) (Formula.all p))) := by
   intro p base step qf hb hs
@@ -115,8 +116,9 @@ variable, which depends on the current quantifier depth. -/
 private partial def mapTerm (f : Term) (variableAt : Nat → CommandElabM Result) (t : Term) :
     CommandElabM Result := do
   match getAppFnArgs t with
-  | (.definition `FOL.Term.const [], [_, .zero]) =>
-    return (t, applyTheorem `FOL.Term.subst_const [language, .zero] [f]
+  | (.definition `FOL.Term.const [], [_, .definition `FOL.PRA.language.zero []]) =>
+    return (t, applyTheorem `FOL.Term.subst_const
+      [language, .definition `FOL.PRA.language.zero []] [f]
       [applyTheorem `FOL.PRA.isConstant_zero])
   | (.definition `FOL.PRA.num [], [n]) => return (t, applyTheorem `FOL.PRA.subst_num [n] [f])
   | (.definition `FOL.Term.var [], [_, i]) =>
@@ -126,7 +128,7 @@ private partial def mapTerm (f : Term) (variableAt : Nat → CommandElabM Result
       (applyTheorem `FOL.Term.subst_var [language, i] [f]) h)
   | (.definition `FOL.Term.app [], [_, j, arg]) =>
     let app x := applyDefinition `FOL.Term.app [language, j, x]
-    if j == numeral 1 then
+    if j == .definition `FOL.PRA.language.pair [] then
       let (.definition `pair [], [x, y]) := getAppFnArgs arg | throwError "expected pair arguments"
       let (u, hu) ← mapTerm f variableAt x
       let (v, hv) ← mapTerm f variableAt y
@@ -134,10 +136,10 @@ private partial def mapTerm (f : Term) (variableAt : Nat → CommandElabM Result
         `FOL.Term.subst_app_two_eq [language, j, x, y, u, v] [f]
         [applyTheorem `FOL.PRA.isFunction_pair,
           applyTheorem `FOL.PRA.pair_arity, hu, hv])
-    let (hj, ha) ← if j == numeral 0 then
+    let (hj, ha) ← if j == .definition `FOL.PRA.language.succ [] then
         pure (applyTheorem `FOL.PRA.isFunction_succ, applyTheorem `FOL.PRA.succ_arity)
       else do
-        let (.definition `FOL.Language.functionFamilyMember [], [_, .zero, e]) := getAppFnArgs j
+        let .definition `FOL.PRA.language.eval [e] := j
           | throwError "expected a first-order PRA program symbol"
         pure (applyTheorem `FOL.PRA.isFunction_eval [e],
           applyTheorem `FOL.PRA.eval_arity [e])

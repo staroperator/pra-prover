@@ -41,7 +41,7 @@ namespace OrdinalRelativization
 open Formula
 
 def membership : Nat → Nat → Nat := fun i j =>
-  rel language 0 (pair (Term.var language i) (Term.var language j))
+  rel language language.mem (pair (Term.var language i) (Term.var language j))
 
 def transitiveFormula (C : Nat) : Nat → Nat := fun n =>
   all (imp C (all (imp C (imp (membership 1 (n + 2))
@@ -53,7 +53,7 @@ theorem relativize_membership (C : Nat) : ∀ i j,
   have index : 0 < Language.relationCount language := by
     rw [relationCount_language]
     exact lt_succ_self 0
-  exact relativize_rel C 0 _ index
+  exact relativize_rel C language.mem _ index
 
 theorem relativize_transitive_at_var (C : Nat) : ∀ n,
     relativize C (transitive (Term.var language n)) = transitiveFormula C n := by

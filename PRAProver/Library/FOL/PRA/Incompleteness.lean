@@ -17,7 +17,7 @@ pra
 namespace FOL.PRA
 
 fol_def diagonalStep over PRA (p : formula of 1) : Nat → formula :=
-  fun e => p(eval[e](${num e}))
+  fun e => p((eval e)(${num e}))
 
 derive_primrec diagonalStep
 

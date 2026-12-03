@@ -51,8 +51,8 @@ def template : Nat → Nat → Nat → Nat := fun inOutput inDomain p =>
 In `p`, slot 0 is `x`, slot 1 is `a`, and later slots are parameters. In the instance,
 the slot for `b` is inserted between `x` and `a`, keeping `b` fresh for `p`. -/
 fol_def formula over SetTheory (p : Nat) : formula :=
-  ${template (Formula.rel language 0 (pair (Term.var language 0) (Term.var language 1)))
-    (Formula.rel language 0 (pair (Term.var language 0) (Term.var language 2)))
+  ${template (Formula.rel language language.mem (pair (Term.var language 0) (Term.var language 1)))
+    (Formula.rel language language.mem (pair (Term.var language 0) (Term.var language 2)))
     (Formula.subst (insertOutput language) language p)}
 
 def impLeft : Nat → Nat → Nat := fun L A => unpairLeft (Formula.arg L A)
@@ -156,8 +156,8 @@ theorem recoverPredicate_template : ∀ L b a p, recoverPredicate L (template b 
   exact recoverMatrixPredicate_matrix L b a p
 
 theorem formula_eq : ∀ p, Separation.formula p =
-    template (Formula.rel language 0 (pair (Term.var language 0) (Term.var language 1)))
-      (Formula.rel language 0 (pair (Term.var language 0) (Term.var language 2)))
+    template (Formula.rel language language.mem (pair (Term.var language 0) (Term.var language 1)))
+      (Formula.rel language language.mem (pair (Term.var language 0) (Term.var language 2)))
       (Formula.subst (insertOutput language) language p) := fun p => rfl
 
 theorem recover_eq : ∀ A, recover A =
@@ -453,7 +453,7 @@ theorem subst_identitySubst : ∀ q, subst identitySubst language q = q := by
     (subst_id language q)
 
 def member (i j : Nat) : Nat :=
-  rel language 0 (pair (Term.var language i) (Term.var language j))
+  rel language language.mem (pair (Term.var language i) (Term.var language j))
 
 def iffCode (A B : Nat) : Nat := conj (imp A B) (imp B A)
 

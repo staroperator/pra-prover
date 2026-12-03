@@ -93,6 +93,7 @@ partial def readTerm (L : LanguageInfo) (bound free : List Name) (input : Term)
     if let some index := numeralValue? i then
       return .var ((bound ++ free)[index]?.getD (positionName (index - bound.length)))
   | .definition `FOL.Term.const _, [_, i] =>
+    let i ← openSymbol i
     if let (.definition `FOL.Language.constantFamilyMember _, [_, b, k]) := getAppFnArgs i then
       let some index := numeralValue? b | throwError "expected a literal family number"
       return .indexedConst index k
@@ -102,6 +103,7 @@ partial def readTerm (L : LanguageInfo) (bound free : List Name) (input : Term)
         let q := index - L.constants.size
         return .indexedConst (q % L.constantFamilies.size) (numeral (q / L.constantFamilies.size))
   | .definition `FOL.Term.app _, [_, i, values] =>
+    let i ← openSymbol i
     if let (.definition `FOL.Language.functionFamilyMember _, [_, b, k]) := getAppFnArgs i then
       let some index := numeralValue? b | throwError "expected a literal family number"
       let some family := L.functionFamilies[index]? | throwError "invalid family number"
@@ -153,6 +155,7 @@ partial def readFormula (L : LanguageInfo) (bound free : List Name) (input : Ter
   | .definition `FOL.Formula.equal _, [_, a, b] =>
     return .equal (← readTerm L bound free a) (← readTerm L bound free b)
   | .definition `FOL.Formula.rel _, [_, i, values] =>
+    let i ← openSymbol i
     if let (.definition `FOL.Language.relationFamilyMember _, [_, b, k]) := getAppFnArgs i then
       let some index := numeralValue? b | throwError "expected a literal family number"
       let some family := L.relationFamilies[index]? | throwError "invalid family number"

@@ -51,68 +51,69 @@ theorem trans : ∀ a b c,
 theorem congr_succ : ∀ x y, (PRA ⊢ ${x} = y) →
     (PRA ⊢ succ(${x}) = succ(${y})) := by
   intro x y h
-  have p := FOL.Provable.functionCongruence language isAxiom 0 x y FOL.PRA.isFunction_succ
+  have p := FOL.Provable.functionCongruence language isAxiom language.succ x y
+    FOL.PRA.isFunction_succ
   rw [FOL.PRA.succ_arity, Formula.equalPremises_one] at p
   exact FOL.Provable.mp language isAxiom _ _ p h
 
 theorem congr_pair : ∀ x y u v, (PRA ⊢ ${x} = u) → (PRA ⊢ ${y} = v) →
     (PRA ⊢ pair(${x}, ${y}) = pair(${u}, ${v})) := by
   intro x y u v h₁ h₂
-  have p := FOL.Provable.functionCongruence language isAxiom 1 (pair x y) (pair u v)
+  have p := FOL.Provable.functionCongruence language isAxiom language.pair (pair x y) (pair u v)
     FOL.PRA.isFunction_pair
   rw [FOL.PRA.pair_arity, Formula.equalPremises_two] at p
   exact FOL.Provable.mp language isAxiom _ _ (FOL.Provable.mp language isAxiom _ _ p h₁) h₂
 
 theorem congr_eval : ∀ e x y, (PRA ⊢ ${x} = y) →
-    (PRA ⊢ eval[e](${x}) = eval[e](${y})) := by
+    (PRA ⊢ (eval e)(${x}) = (eval e)(${y})) := by
   intro e x y h
   have p := FOL.Provable.functionCongruence language isAxiom
-    (Language.functionFamilyMember language 0 e) x y (FOL.PRA.isFunction_eval e)
+    (language.eval e) x y (FOL.PRA.isFunction_eval e)
   rw [FOL.PRA.eval_arity, Formula.equalPremises_one] at p
   exact FOL.Provable.mp language isAxiom _ _ p h
 
 theorem eval_comp_of_values (f g x y z : Nat) :
-    (PRA ⊢ eval[g](${x}) = y) → (PRA ⊢ eval[f](${y}) = z) →
-    (PRA ⊢ eval[Primrec.Code.comp f g](${x}) = z) := by
+    (PRA ⊢ (eval g)(${x}) = y) → (PRA ⊢ (eval f)(${y}) = z) →
+    (PRA ⊢ (eval (Primrec.Code.comp f g))(${x}) = z) := by
   intro inner outer
   exact trans _ _ _ (FOL.PRA.eval_comp' f g x)
     (trans _ _ _ (congr_eval f _ _ inner) outer)
 
 theorem eval_pair_of_values (f g x y z : Nat) :
-    (PRA ⊢ eval[f](${x}) = y) → (PRA ⊢ eval[g](${x}) = z) →
-    (PRA ⊢ eval[Primrec.Code.pair f g](${x}) = pair(${y}, ${z})) := by
+    (PRA ⊢ (eval f)(${x}) = y) → (PRA ⊢ (eval g)(${x}) = z) →
+    (PRA ⊢ (eval (Primrec.Code.pair f g))(${x}) = pair(${y}, ${z})) := by
   intro left right
   exact trans _ _ _ (FOL.PRA.eval_pair' f g x) (congr_pair _ _ _ _ left right)
 
 theorem constant_value_zero : ∀ x,
-    (PRA ⊢ eval[Primrec.Code.const 0](${x}) = ${num 0}) := by
+    (PRA ⊢ (eval (Primrec.Code.const 0))(${x}) = ${num 0}) := by
   intro x
   rw [_root_.FOL.PRA.num_zero]
   exact FOL.PRA.eval_zero' x
 
 theorem constant_value_step : ∀ n x,
-    (PRA ⊢ eval[Primrec.Code.const n](${x}) = ${num n}) →
-      (PRA ⊢ eval[Primrec.Code.const (S n)](${x}) = ${num (S n)}) := by
+    (PRA ⊢ (eval (Primrec.Code.const n))(${x}) = ${num n}) →
+      (PRA ⊢ (eval (Primrec.Code.const (S n)))(${x}) = ${num (S n)}) := by
   intro n x h
-  have succValue : (PRA ⊢ eval[Primrec.Code.const (S n)](${x}) =
-      succ(eval[Primrec.Code.const n](${x}))) :=
+  have succValue : (PRA ⊢ (eval (Primrec.Code.const (S n)))(${x}) =
+      succ((eval (Primrec.Code.const n))(${x}))) :=
     trans _ _ _
       (FOL.PRA.eval_comp' Primrec.Code.succ (Primrec.Code.const n) x)
-      (FOL.PRA.eval_succ' fol_term[PRA | eval[Primrec.Code.const n](${x})])
+      (FOL.PRA.eval_succ' fol_term[PRA | (eval (Primrec.Code.const n))(${x})])
   rw [_root_.FOL.PRA.num_succ]
-  exact trans _ fol_term[PRA | succ(eval[Primrec.Code.const n](${x}))] _
+  exact trans _ fol_term[PRA | succ((eval (Primrec.Code.const n))(${x}))] _
     succValue (congr_succ _ _ h)
 
 extract_witness constant_value_zero constant_value_step
 
 /-- Construct a proof that the constant program returns `num n` for its value `n`. -/
 theorem constant_value : ∀ n x,
-    (PRA ⊢ eval[Primrec.Code.const n](${x}) = ${num n}) := by
+    (PRA ⊢ (eval (Primrec.Code.const n))(${x}) = ${num n}) := by
   intro n x
   let proof := fun i =>
     primrec (constant_value_zero.witness x) (fun k p => constant_value_step.witness k x p) i
   have checked : IsProofOf language isAxiom
-      (Formula.equal language fol_term[PRA | eval[Primrec.Code.const n](${x})] (num n))
+      (Formula.equal language fol_term[PRA | (eval (Primrec.Code.const n))(${x})] (num n))
       (proof n) := by
     induction n with k ih
     · exact constant_value_zero.witness_correct x
@@ -122,7 +123,7 @@ theorem constant_value : ∀ n x,
 
 /-- Evaluate a program with its left input fixed to `num a`. -/
 theorem eval_fixLeft (f a x : Nat) :
-    (PRA ⊢ eval[Primrec.Code.fixLeft f a](${x}) = eval[f](pair(${num a}, ${x}))) := by
+    (PRA ⊢ (eval (Primrec.Code.fixLeft f a))(${x}) = (eval f)(pair(${num a}, ${x}))) := by
   let c := Primrec.Code.const a
   let i := Primrec.Code.id
   have args := FOL.PRA.eval_pair' c i x
@@ -243,15 +244,24 @@ private def language : Term := applyDefinition `FOL.PRA.language
 private def appTerm (symbol args : Term) : Term :=
   applyDefinition `FOL.Term.app [language, symbol, args]
 
-def zeroTerm : Term := applyDefinition `FOL.Term.const [language, numeral 0]
+/-- The definitions that `fol_language PRA` creates for the numbers of its symbols. -/
+def zeroSymbol : Term := .definition `FOL.PRA.language.zero []
 
-def succTerm (a : Term) : Term := appTerm (numeral 0) a
+def succSymbol : Term := .definition `FOL.PRA.language.succ []
 
-def mkPair (a b : Term) : Term := appTerm (numeral 1) (applyDefinition `pair [a, b])
+def pairSymbol : Term := .definition `FOL.PRA.language.pair []
 
-/-- Build the expression for the quoted first-order term `eval[e](x)`. -/
-def evalTerm (e x : Term) : Term :=
-  appTerm (applyDefinition `FOL.Language.functionFamilyMember [language, numeral 0, e]) x
+/-- The number of the evaluation symbol of program `e`. -/
+def evalSymbol (e : Term) : Term := .definition `FOL.PRA.language.eval [e]
+
+def zeroTerm : Term := applyDefinition `FOL.Term.const [language, zeroSymbol]
+
+def succTerm (a : Term) : Term := appTerm succSymbol a
+
+def mkPair (a b : Term) : Term := appTerm pairSymbol (applyDefinition `pair [a, b])
+
+/-- Build the expression for the quoted first-order term `(eval e)(x)`. -/
+def evalTerm (e x : Term) : Term := appTerm (evalSymbol e) x
 
 /-- An equality of quoted terms. When the endpoints are definitionally equal, the proof can
 be supplied by reflexivity. -/
@@ -333,16 +343,22 @@ private partial def sameCode (env : Core.Environment) (a b : Term) : Bool :=
       xs.length == ys.length && (xs.zip ys).all (fun (p, q) => sameCode env p q)
     else xs == ys
 
+/-- The argument of a quoted successor term. -/
+private def succArg? (t : Term) : Option Term :=
+  match ast t with
+  | (`FOL.Term.app, [_, .definition `FOL.PRA.language.succ [], x]) => some x
+  | _ => none
+
 private def pairArgs (t : Term) : Option (Term × Term) := do
   let (`FOL.Term.app, [L, symbol, args]) := ast t | none
-  unless L == language && symbol == numeral 1 do none
+  unless L == language && symbol == pairSymbol do none
   let (`pair, [a, b]) := ast args | none
   some (a, b)
 
 private def programArgs (t : Term) : Option (Term × Term) := do
   let (`FOL.Term.app, [L, symbol, x]) := ast t | none
-  let (`FOL.Language.functionFamilyMember, [l, family, e]) := ast symbol | none
-  guard (L == language && l == L && family == numeral 0)
+  let .definition `FOL.PRA.language.eval [e] := symbol | none
+  guard (L == language)
   return (e, x)
 
 private def numTerm (n : Term) : Term := applyDefinition `FOL.PRA.num [n]
@@ -357,7 +373,7 @@ private partial def fixedNum (t : Term) :
     let h := numEquation `FOL.PRA.Evaluation.num_zero [] (numTerm .zero) t
     return (.zero, ⟨t, h.lhs,
       some (applyTheorem `FOL.PRA.Evaluation.symm [h.lhs, t] [] [h.proof])⟩)
-  if let (`FOL.Term.app, [L, .zero, x]) := ast t then
+  if let (`FOL.Term.app, [L, .definition `FOL.PRA.language.succ [], x]) := ast t then
     guard (L == language)
     let (value, inner) ← fixedNum x
     let h := succEq inner
@@ -431,7 +447,7 @@ partial def specializeTerm (env : Core.Environment) (t : Term) : Equation :=
     h.thenEq ((specializeCall env code input.rhs).getD (unchanged h.rhs))
   else if let some (a, b) := pairArgs t then
     pairEq (specializeTerm env a) (specializeTerm env b)
-  else if let (`FOL.Term.app, [L, .zero, a]) := ast t then
+  else if let (`FOL.Term.app, [L, .definition `FOL.PRA.language.succ [], a]) := ast t then
     if L == language then succEq (specializeTerm env a) else unchanged t
   else unchanged t
 
@@ -453,7 +469,7 @@ private partial def closedTuple (t : Term) : Bool := Id.run do
   if t == zeroTerm then return true
   if let some (a, b) := pairArgs t then return closedTuple a && closedTuple b
   if let (`FOL.Term.app, [_, symbol, x]) := ast t then
-    return symbol == numeral 0 && closedTuple x
+    return symbol == succSymbol && closedTuple x
   return false
 
 -- A step receives the fixed input on the left, and the index and preceding
@@ -516,7 +532,7 @@ private partial def compute (env : Core.Environment) (keep : Term → Term → B
       let h := equation `eval_rec_zero [f, g, a] lhs (evalTerm f a)
       return h.thenEq (← compute env keep f a)
     let (`FOL.Term.app, [L, symbol, i]) := ast n | return unchanged lhs
-    unless L == language && symbol == numeral 0 do return unchanged lhs
+    unless L == language && symbol == succSymbol do return unchanged lhs
     let previous ← if usesAccumulator env g then compute env keep code (mkPair a i)
       else pure (unchanged (evalTerm code (mkPair a i)))
     let stepArg := pairEq (unchanged a) (pairEq (unchanged i) previous)
@@ -546,11 +562,10 @@ private partial def normalize (env : Core.Environment) (keep : Term → Term →
   match ast t with
   | (`FOL.Term.app, [L, symbol, x]) =>
     unless L == language do return unchanged t
-    if symbol == numeral 0 then return succEq (← normalize env keep x)
+    if symbol == succSymbol then return succEq (← normalize env keep x)
     if let some (a, b) := pairArgs t then
       return pairEq (← normalize env keep a) (← normalize env keep b)
-    let (`FOL.Language.functionFamilyMember, [l, family, e]) := ast symbol | return unchanged t
-    unless l == L && family == numeral 0 do return unchanged t
+    let .definition `FOL.PRA.language.eval [e] := symbol | return unchanged t
     let head := (codeView env e).1
     if head == `Primrec.Code.zero || head == `Primrec.Code.const ||
         ((head == `Primrec.Code.left || head == `Primrec.Code.right) && (pairArgs x).isSome) then
@@ -567,7 +582,7 @@ private partial def groundTerm (t : Term) : Bool := Id.run do
   if t == zeroTerm then return true
   if let some (a, b) := pairArgs t then return groundTerm a && groundTerm b
   if let some (_, a) := programArgs t then return groundTerm a
-  if let (`FOL.Term.app, [_, symbol, a]) := ast t then return symbol == numeral 0 && groundTerm a
+  if let (`FOL.Term.app, [_, symbol, a]) := ast t then return symbol == succSymbol && groundTerm a
   return false
 
 private partial def selectBranch (env : Core.Environment) (t : Term) : CommandElabM Equation := do
@@ -649,7 +664,7 @@ private partial def shiftTerm (amount : Nat) (term : Term) : Option Term := do
     return mkPair (← shiftTerm amount a) (← shiftTerm amount b)
   match ast term with
   | (`FOL.Term.app, [L, symbol, arg]) =>
-    guard (L == language && symbol == numeral 0)
+    guard (L == language && symbol == succSymbol)
     return succTerm (← shiftTerm amount arg)
   | (`FOL.Term.var, [L, index]) =>
     guard (L == language)
@@ -783,7 +798,7 @@ private partial def headEquation (env : Core.Environment) (t : Term) : Option Eq
   | (`Primrec.Code.rec, [f, g]) =>
     let some (a, n) := pairArgs x | return stepInput (← headEquation env x)
     if n == zeroTerm then return equation `eval_rec_zero [f, g, a] t (evalTerm f a)
-    if let (`FOL.Term.app, [_, .zero, i]) := ast n then
+    if let (`FOL.Term.app, [_, .definition `FOL.PRA.language.succ [], i]) := ast n then
       let previous := evalTerm e (mkPair a i)
       return equation `eval_rec_succ [f, g, a, i] t (evalTerm g (mkPair a (mkPair i previous)))
     return stepInput (pairEq (unchanged a) (← headEquation env n))
@@ -807,8 +822,8 @@ private partial def reduceTo (env : Core.Environment) (a b : Term) :
       let some hx ← child x u | return none
       let some hy ← child y v | return none
       return some (pairEq hx hy)
-  if let (`FOL.Term.app, [_, .zero, x]) := ast a then
-    if let (`FOL.Term.app, [_, .zero, y]) := ast b then
+  if let (`FOL.Term.app, [_, .definition `FOL.PRA.language.succ [], x]) := ast a then
+    if let (`FOL.Term.app, [_, .definition `FOL.PRA.language.succ [], y]) := ast b then
       return (← child x y).map succEq
   if let some (e, x) := programArgs a then
     if let some (f, y) := programArgs b then
@@ -855,8 +870,8 @@ private partial def meetHeads (env : Core.Environment) (a b : Term) :
       let some hx ← meetHeads env x u | return none
       let some hy ← meetHeads env y v | return none
       return some (pairEq hx hy)
-  if let (`FOL.Term.app, [_, .zero, x]) := ast a then
-    if let (`FOL.Term.app, [_, .zero, y]) := ast b then
+  if let (`FOL.Term.app, [_, .definition `FOL.PRA.language.succ [], x]) := ast a then
+    if let (`FOL.Term.app, [_, .definition `FOL.PRA.language.succ [], y]) := ast b then
       return (← meetHeads env x y).map succEq
   if (programArgs a).isSome && (programArgs b).isSome then
     let lhsSteps := compositionHeads env a
@@ -974,7 +989,7 @@ private partial def compareFrames (env : Core.Environment) (fuel : Nat) (a b : T
     let some lhsEq ← compare u x | return none
     let some rhsEq ← compare v y | return none
     return some (pairEq lhsEq rhsEq)
-  if let ((`FOL.Term.app, [_, .zero, u]), (`FOL.Term.app, [_, .zero, v])) := (ast a, ast b) then
+  if let (some u, some v) := (succArg? a, succArg? b) then
     return (← compare u v).map succEq
   let (some (f, x), some (g, y)) := (programArgs a, programArgs b) | return none
   if f == g then
@@ -1009,7 +1024,7 @@ private partial def compareApplications (env : Core.Environment) (a b : Term) :
         if let some rhsApp ← compareApplications env y v then return some (pairEq lhsApp rhsApp)
   if let (`FOL.Term.app, [_, f, x]) := ast a then
     if let (`FOL.Term.app, [_, g, y]) := ast b then
-      if f == g && f == numeral 0 then
+      if f == g && f == succSymbol then
         if let some child ← compareApplications env x y then return some (succEq child)
   let lhsApp := programArgs a
   let rhsApp := programArgs b
@@ -1096,7 +1111,7 @@ partial def sourceApplication (env : Core.Environment) (x y : Term)
     return { programEq p h with rhs := y }
   if let (some (a, b), some (c, d)) := (pairArgs x, pairArgs y) then
     return pairEq (← sourceApplication env a c args) (← sourceApplication env b d args)
-  if let ((`FOL.Term.app, [_, .zero, a]), (`FOL.Term.app, [_, .zero, b])) := (ast x, ast y) then
+  if let (some a, some b) := (succArg? x, succArg? y) then
     return succEq (← sourceApplication env a b args)
   none
 
@@ -1144,7 +1159,7 @@ private partial def routeTerm (env : Core.Environment) (stop : Term → Term →
     let arg ← routeTerm env stop x
     let run ← routeProgram env stop e arg.rhs
     return (programEq e arg).thenEq run
-  if let (`FOL.Term.app, [_, .zero, a]) := ast t then return succEq (← routeTerm env stop a)
+  if let some a := succArg? t then return succEq (← routeTerm env stop a)
   return unchanged t
 
 /-- A source function comparison, interpreted at the actual captures and ordinary input. -/
@@ -1197,7 +1212,7 @@ private partial def substitutionEquation (env : Core.Environment) (x y : Term)
   let r ← route stopRight y
   if l.rhs != x || r.rhs != y then
     return ⟨x, y, some (join (l.thenEq (← compare l.rhs r.rhs)) r)⟩
-  if let ((`FOL.Term.app, [_, .zero, a]), (`FOL.Term.app, [_, .zero, b])) := (ast x, ast y) then
+  if let (some a, some b) := (succArg? x, succArg? y) then
     return succEq (← compare a b)
   let (some (f, u), some (g, v)) := (programArgs x, programArgs y) |
     throwError "different terms {repr x} and {repr y}"
@@ -1359,7 +1374,7 @@ private partial def evaluationSubterms (term : Term) : List Term :=
     term :: evaluationSubterms input
   else if let some (a, b) := pairArgs term then
     evaluationSubterms a ++ evaluationSubterms b
-  else if let (`FOL.Term.app, [_, .zero, arg]) := ast term then
+  else if let (`FOL.Term.app, [_, .definition `FOL.PRA.language.succ [], arg]) := ast term then
     evaluationSubterms arg
   else []
 
@@ -1374,7 +1389,7 @@ private partial def abstractInput (input term : Term) : Option (Term × Bool) :=
     let (a, lhs) ← abstractInput input a
     let (b, rhs) ← abstractInput input b
     return (mkPair a b, lhs || rhs)
-  if let (`FOL.Term.app, [_, .zero, arg]) := ast term then
+  if let (`FOL.Term.app, [_, .definition `FOL.PRA.language.succ [], arg]) := ast term then
     let (arg, found) ← abstractInput input arg
     return (succTerm arg, found)
   return (← shiftTerm 1 term, false)

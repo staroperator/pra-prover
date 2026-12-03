@@ -11,9 +11,10 @@ their own binder and symbol syntax. These parsers only provide frontend input; e
 ordinary numerical PRA definitions and proofs.
 
 First-order application binds tighter than PRA application. `D(t₁, …, tₖ)` fills the term slots
-of `D` and `f[k]` selects a family member; the parentheses and brackets follow the name without a
-space. `(D a₁ … aₘ)` applies `D` to its PRA parameters, and `(D a₁ … aₘ)(t₁, …, tₖ)` then
-fills its slots. Spaces never apply a first-order value to a term.
+of `D`; the parentheses follow the name without a space. `(D a₁ … aₘ)` applies `D` to its PRA
+parameters, and `(D a₁ … aₘ)(t₁, …, tₖ)` then fills its slots. A member of a symbol family is
+written the same way: `(f k)(t₁, …, tₙ)` applies member `k` of the family `f`, and `(d k)` is
+member `k` of a constant family. Spaces never apply a first-order value to a term.
 -/
 
 public meta section
@@ -45,8 +46,6 @@ syntax:max ident : folTerm
 syntax:max (name := termSplice) (priority := high) "$" "{" praExpr "}" : folTerm
 syntax:max (priority := high) "(" folTerm ")" : folTerm
 syntax:max (priority := high) ident noWs "(" folTerm,* ")" : folTerm
-syntax:max (priority := high) ident noWs "[" praExpr,+ "]" : folTerm
-syntax:max (priority := high) ident noWs "[" praExpr,+ "]" noWs "(" folTerm,* ")" : folTerm
 syntax:max (name := termApplication) "(" ident (ppSpace folArg)+ ")" : folTerm
 syntax:max (name := termApplicationSlots)
   "(" ident (ppSpace folArg)+ ")" noWs "(" folTerm,* ")" : folTerm
@@ -63,7 +62,6 @@ syntax:max (name := formulaSpliceApplication) (priority := high)
 syntax:max ident : folFormula
 syntax:max (priority := high) "(" folFormula ")" : folFormula
 syntax:max (priority := high) ident noWs "(" folTerm,* ")" : folFormula
-syntax:max (priority := high) ident noWs "[" praExpr,+ "]" noWs "(" folTerm,* ")" : folFormula
 syntax:max (name := formulaApplication) "(" ident (ppSpace folArg)+ ")" : folFormula
 syntax:max (name := formulaApplicationSlots)
   "(" ident (ppSpace folArg)+ ")" noWs "(" folTerm,* ")" : folFormula

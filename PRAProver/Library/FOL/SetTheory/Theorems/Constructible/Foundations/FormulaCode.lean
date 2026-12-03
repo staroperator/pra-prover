@@ -34,7 +34,7 @@ theorem equal_code : ∀ i j, Formula.equal language i j = 6 * pair i j + 1 := b
     ← mul_assoc 3 2 (pair i j)]
   rfl
 
-theorem mem_code : ∀ i j, Formula.rel language 0 (pair i j) = 6 * pair i j + 4 := by
+theorem mem_code : ∀ i j, Formula.rel language language.mem (pair i j) = 6 * pair i j + 4 := by
   intro i j
   rw [Formula.rel, relationCount_language, relationFamilyCount_language]
   change S (3 * (2 * pair i j + 1)) = 6 * pair i j + 4
@@ -47,7 +47,8 @@ theorem all_code : ∀ p, Formula.all p = 3 * p + 3 := fun p => rfl
 
 /-- The left variable index comes first, as shown for the index pairs (0, 1) and (1, 0). -/
 theorem mem_codes_zero_one :
-    Formula.rel language 0 (pair 0 1) = 10 ∧ Formula.rel language 0 (pair 1 0) = 16 := by
+    Formula.rel language language.mem (pair 0 1) = 10 ∧ Formula.rel language language.mem
+      (pair 1 0) = 16 := by
   constructor
   · rw [mem_code]
     rfl

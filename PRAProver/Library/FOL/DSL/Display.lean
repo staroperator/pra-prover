@@ -81,6 +81,17 @@ private def argumentSyntax (value : TSyntax `praExpr) : CommandElabM (TSyntax `f
   | `(praExpr| $n:num) => `(folArg| $n:num)
   | _ => `(folArg| $(← `(folFormula| ${$value:praExpr})):folFormula)
 
+/-- Print a member of a symbol family in the application form: `(d k)` for a constant family
+and `(f k)(t₁, …, tₙ)` for a function or relation family. -/
+private def familySyntax (isFormula : Bool) (name : Name) (indices : Array (TSyntax `praExpr))
+    (slots : Option (Array (TSyntax `folTerm))) : CommandElabM Syntax := do
+  let actuals ← indices.mapM fun index => return (← argumentSyntax index).raw
+  let application := #[mkAtom "(", mkIdent name, mkNullNode actuals, mkAtom ")"]
+  let some slots := slots |
+    return .node .none (if isFormula then ``formulaApplication else ``termApplication) application
+  return .node .none (if isFormula then ``formulaApplicationSlots else ``termApplicationSlots)
+    (application ++ #[mkAtom "(", Syntax.mkSep (slots.map (·.raw)) (mkAtom ","), mkAtom ")"])
+
 /-- Print a folded definition with its ordinary arguments after the name and its result slots
 in a comma-separated list. Parenthesize the ordinary application before slots or where the
 surrounding syntax requires an atomic argument. -/
@@ -154,12 +165,12 @@ partial def termSyntax (L : LanguageInfo) (names : Names) (rename : Name → Nam
   | .indexedConst i k =>
     let some family := L.constantFamilies[i]? | throwError "invalid constant family number"
     let indices ← (← tupleEntries family.indexArity k).toArray.mapM (delabTerm names)
-    `(folTerm| $(mkIdent family.name):ident[$indices,*])
+    return ⟨← familySyntax false family.name indices none⟩
   | .indexedApp i k args =>
     let some family := L.functionFamilies[i]? | throwError "invalid family number"
     let args ← args.toArray.mapM (termSyntax L names rename ·)
     let indices ← (← tupleEntries family.indexArity k).toArray.mapM (delabTerm names)
-    `(folTerm| $(mkIdent family.name):ident[$indices,*]($args,*))
+    return ⟨← familySyntax false family.name indices (some args)⟩
   | .code _ value arguments => do
     if let some shown ← namedDefinitionSyntax L names false value arguments level
         (fun t prec => termSyntax L names rename t prec) then return ⟨shown⟩
@@ -225,7 +236,7 @@ partial def formulaSyntax (L : LanguageInfo) (names : Names) (rename : Name → 
     let some family := L.relationFamilies[i]? | throwError "invalid family number"
     let args ← args.toArray.mapM term
     let indices ← (← tupleEntries family.indexArity k).toArray.mapM (delabTerm names)
-    `(folFormula| $(mkIdent family.name):ident[$indices,*]($args,*))
+    return ⟨← familySyntax true family.name indices (some args)⟩
   | .parameter i args =>
     let args ← args.toArray.mapM term
     `(folFormula| $(mkIdent (Name.num `parameter i)):ident($args,*))

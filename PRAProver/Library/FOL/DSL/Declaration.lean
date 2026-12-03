@@ -13,6 +13,8 @@ The mathematical language is an ordinary numerical PRA definition.
 - `findLanguage` resolves a language name in the current namespace.
 - `languageTerm` refers to its numerical PRA definition.
 - `LanguageInfo.symbolTheorem` names the theorems that `fol_language` proves about a symbol.
+- `symbolTerm` and `memberTerm` refer to the PRA definition that `fol_language` creates for
+  the number of a symbol, and `openSymbol` replaces such a reference by the number.
 -/
 
 public meta section
@@ -33,7 +35,16 @@ structure FamilyInfo where
   name : Name
   arity : Nat
   indexArity : Nat
+  /-- The names of the index parameters, in declaration order. -/
+  indexNames : List Name := []
   deriving Inhabited
+
+/-- The three kinds of symbols of a language. -/
+inductive SymbolKind where
+  | constant
+  | function
+  | relation
+  deriving BEq, Inhabited, Repr
 
 structure LanguageInfo where
   name : Name
@@ -64,8 +75,92 @@ def familyIndex (families : Array FamilyInfo) (name : Name) (indices arity : Nat
 
 def languageTerm (L : LanguageInfo) : Term := applyDefinition (L.name ++ `language)
 
+/-- The name of the PRA definition that holds the number of `symbol`: `SetTheory.language.mem`
+for the relation `mem` of `SetTheory`. The definitions of a language's symbols live under the
+name of its numerical definition, where they cannot shadow a PRA function of the same name. -/
+def LanguageInfo.symbolName (L : LanguageInfo) (symbol : Name) : Name :=
+  L.name ++ `language ++ symbol
+
+/-- The library function that computes the number of a family member. -/
+def SymbolKind.memberFunction : SymbolKind → Name
+  | .constant => `FOL.Language.constantFamilyMember
+  | .function => `FOL.Language.functionFamilyMember
+  | .relation => `FOL.Language.relationFamilyMember
+
+/-- The name of ordinary symbol `i` of the given kind. -/
+def LanguageInfo.symbol? (L : LanguageInfo) (kind : SymbolKind) (i : Nat) : Option Name :=
+  match kind with
+  | .constant => L.constants[i]?
+  | .function => L.functions[i]?.map (·.1)
+  | .relation => L.relations[i]?.map (·.1)
+
+def LanguageInfo.families (L : LanguageInfo) : SymbolKind → Array FamilyInfo
+  | .constant => L.constantFamilies
+  | .function => L.functionFamilies
+  | .relation => L.relationFamilies
+
+/-- Whether the language declares `name` as a constant, a function, or a family of either. In
+first-order syntax over the language, such a name denotes the symbol. -/
+def LanguageInfo.hasTermSymbol (L : LanguageInfo) (name : Name) : Bool :=
+  L.constants.contains name || L.functions.any (·.1 == name) ||
+    L.constantFamilies.any (·.name == name) || L.functionFamilies.any (·.name == name)
+
+/-- Whether the language declares `name` as a relation or a relation family. -/
+def LanguageInfo.hasRelationSymbol (L : LanguageInfo) (name : Name) : Bool :=
+  L.relations.any (·.1 == name) || L.relationFamilies.any (·.name == name)
+
+/-- The number of ordinary symbol `i`, written as the PRA definition that `fol_language`
+creates for the symbol: `SetTheory.language.mem` for the relation `mem` of `SetTheory`. -/
+def LanguageInfo.symbolTerm (L : LanguageInfo) (kind : SymbolKind) (i : Nat) : Term :=
+  match L.symbol? kind i with
+  | some name => .definition (L.symbolName name) []
+  | none => numeral i
+
+/-- Split a tuple of `n` components that is written with `pair`. -/
+private def tupleParts? : Nat → Term → Option (List Term)
+  | 0, _ => some []
+  | 1, t => some [t]
+  | n + 2, t =>
+    match getAppFnArgs t with
+    | (.definition `pair [], [a, rest]) => (tupleParts? (n + 1) rest).map (a :: ·)
+    | _ => none
+
+/-- The number of member `member` of family `i`, written as an application of the PRA
+definition that `fol_language` creates for the family: `PRA.language.eval e`. A family with several
+indices takes them as separate arguments; when the packed member is not written with `pair`,
+the library function is applied to it directly. -/
+def LanguageInfo.memberTerm (L : LanguageInfo) (kind : SymbolKind) (i : Nat) (member : Term) :
+    Term :=
+  let direct := applyDefinition kind.memberFunction [languageTerm L, numeral i, member]
+  match (L.families kind)[i]? with
+  | some family =>
+    match tupleParts? family.indexArity member with
+    | some indices => .definition (L.symbolName family.name) indices
+    | none => direct
+  | none => direct
+
+/-- Replace a reference to a symbol's definition by the number it stands for: the literal number
+of an ordinary symbol, or the library function applied to the family number and the packed
+indices. Other terms are returned unchanged. -/
+def LanguageInfo.openSymbol? (L : LanguageInfo) (t : Term) : Option Term := do
+  let .definition name indices := t | none
+  guard (name.getPrefix == L.name ++ `language && !name.isAnonymous)
+  let symbol := name.componentsRev.head!
+  let symbol := Name.mkSimple symbol.toString
+  for kind in [SymbolKind.constant, .function, .relation] do
+    if indices.isEmpty then
+      let names : Array Name := match kind with
+        | .constant => L.constants
+        | .function => L.functions.map (·.1)
+        | .relation => L.relations.map (·.1)
+      if let some i := names.idxOf? symbol then return numeral i
+    if let some i := (L.families kind).findIdx? (·.name == symbol) then
+      if (L.families kind)[i]!.indexArity == indices.length then
+        return applyDefinition kind.memberFunction [languageTerm L, numeral i, tupleCode indices]
+  none
+
 /-- The theorems that `fol_language` proves about a symbol or family live next to the
-language, named `isConstant_c`, `isFunction_f`, `isRelation_R`, `f_arity`, and `f_lt`. -/
+language, named `isConstant_c`, `isFunction_f`, `isRelation_R`, and `f_arity`. -/
 def LanguageInfo.symbolTheorem (L : LanguageInfo) (label : String) (symbol : Name)
     (tail : String := "") : Name :=
   L.name ++ Name.mkSimple (label ++ symbol.toString ++ tail)
@@ -78,5 +173,38 @@ def findLanguage (name : Name) : CommandElabM LanguageInfo := do
   match entries.find? (fun L => resolved.any (·.name == L.name ++ `language)) with
   | some L => pure L
   | none => throwError "unknown first-order language `{name}`"
+
+/-- A proof that family number `i` of the given kind is below the number of such families of
+the language, from the count theorem that `fol_language` proves. -/
+def LanguageInfo.familyBound (L : LanguageInfo) (kind : SymbolKind) (i : Nat) : Proof :=
+  let (countName, countTheorem) := match kind with
+    | .constant => (`FOL.Language.constantFamilyCount, `constantFamilyCount_language)
+    | .function => (`FOL.Language.functionFamilyCount, `functionFamilyCount_language)
+    | .relation => (`FOL.Language.relationFamilyCount, `relationFamilyCount_language)
+  let count := applyDefinition countName [languageTerm L]
+  let size := numeral (L.families kind).size
+  let motive := Predicate.lam `n (.app (.app (.definition `LT [] []) (numeral i)) (.bvar 0))
+  let transport := Proof.forallElim (Proof.forallElim (.eqSubst motive) size) count
+  .impElim (.impElim transport (mkEqSymm count size (applyTheorem (L.name ++ countTheorem))))
+    (.forallElim .eqRefl .zero)
+
+/-- The language whose numerical definition is `L`. -/
+def languageOfTerm? (L : Term) : CommandElabM (Option LanguageInfo) := do
+  let .definition name [] := L | return none
+  return (languages.getState (← getEnv)).find? (·.name ++ `language == name)
+
+/-- `LanguageInfo.symbolTerm` for the language whose numerical definition is `L`. -/
+def symbolTerm (L : Term) (kind : SymbolKind) (i : Nat) : CommandElabM Term := do
+  return ((← languageOfTerm? L).map (·.symbolTerm kind i)).getD (numeral i)
+
+/-- `LanguageInfo.memberTerm` for the language whose numerical definition is `L`. -/
+def memberTerm (L : Term) (kind : SymbolKind) (i : Nat) (member : Term) : CommandElabM Term := do
+  return ((← languageOfTerm? L).map (·.memberTerm kind i member)).getD
+    (applyDefinition kind.memberFunction [L, numeral i, member])
+
+/-- Replace a reference to the definition of a symbol of any declared language by its number. -/
+def openSymbol (t : Term) : CommandElabM Term := do
+  let .definition .. := t | return t
+  return ((languages.getState (← getEnv)).findSome? (·.openSymbol? t)).getD t
 
 end PRAProver.Library.FOL.DSL

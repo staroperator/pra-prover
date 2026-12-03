@@ -19,7 +19,7 @@ An extension tests the parent's membership function together with its new axioms
   proves the symbol counts, memberships, and arities of the language: `constants_language`,
   `functionCount_language`, `relationCount_language`, the three family counts,
   `isConstant_c`, `isFunction_f` with `f_arity`, `isRelation_R` with `R_arity`, and for a
-  family `F` the bound `F_lt` with `isFunction_F` and `F_arity` quantified over the member.
+  family `F`, `isFunction_F` and `F_arity` quantified over the member.
 - `declareTheory` elaborates axioms and formula schemas into a numerical membership test, and
   proves each axiom `ax` of the theory as the theorem `T.ax : ∀ ps, r → T ⊢ A`, where `ps` are
   the parameters of the axiom and `r` its restriction. Tactics apply axioms through these
@@ -108,8 +108,9 @@ private def registerSubtheory (id : Ident) : CommandElabM Unit := do
     throwErrorAt id "expected an unconditional subtheory theorem between two named theories"
   modifyEnv (subtheoryRules.addEntry · ⟨S.name, T.name, thm.name⟩)
 
-private def familyIndexArity (indices : Array (TSyntax ``folFamilyIndex)) :
-    CommandElabM Nat := do
+/-- The names of the index parameters of a family, in declaration order. -/
+private def familyIndexNames (indices : Array (TSyntax ``folFamilyIndex)) :
+    CommandElabM (List Name) := do
   let mut seen : List Name := []
   for index in indices do
     let `(folFamilyIndex| ($ns:ident* : Nat)) := index | throwUnsupportedSyntax
@@ -117,7 +118,7 @@ private def familyIndexArity (indices : Array (TSyntax ``folFamilyIndex)) :
       let name := n.getId.eraseMacroScopes
       if seen.contains name then throwErrorAt n "duplicate index parameter `{name}`"
       seen := name :: seen
-  return seen.length
+  return seen.reverse
 
 private partial def sequenceLength (xs : Term) : Nat × Proof :=
   match getAppFnArgs xs with
@@ -189,16 +190,18 @@ private def publishLanguageTheorems (L : LanguageInfo) (fields : List Term) (sou
   for (name, i) in L.constants.toList.zipIdx do
     let lt := ltOfCount i constants L.constants.size constantsEq
     publish (Name.mkSimple ("isConstant_" ++ name.toString))
-      (symbolPredicate `FOL.Language.IsConstant language (numeral i))
+      (symbolPredicate `FOL.Language.IsConstant language (L.symbolTerm .constant i))
       (applyTheorem `FOL.Language.isConstant_of_lt [language, numeral i] [] [lt])
-  let symbols (entries : Array (Name × Nat)) (sequence : Term) (countTerm : Name)
+  let symbols (kind : SymbolKind) (entries : Array (Name × Nat)) (sequence : Term)
+      (countTerm : Name)
       (countEq : Proof) (membership arityDef symbolArity membershipOfLt arityOfLt
         projection projectionEq : Name) (label : String) : CommandElabM Unit := do
     let total := applyDefinition countTerm [language]
     for ((name, arity), i) in entries.toList.zipIdx do
       let lt := ltOfCount i total entries.size countEq
+      -- The statements name the symbol; the proofs are about its number, which is its value.
       publish (Name.mkSimple (label ++ name.toString))
-        (symbolPredicate membership language (numeral i))
+        (symbolPredicate membership language (L.symbolTerm kind i))
         (applyTheorem membershipOfLt [language, numeral i] [] [lt])
       -- `symbolArity L i = arityDef L i = S (get sequence i) = arity`.
       let entry := applyDefinition `Sequence.get [applyDefinition projection [language], numeral i]
@@ -209,40 +212,40 @@ private def publishLanguageTheorems (L : LanguageInfo) (fields : List Term) (sou
         (sequenceGet sequence i (numeral (arity - 1)))
       let arityProof := mkEqCongr .succ entry (numeral (arity - 1)) getProof
       publish (Name.mkSimple (name.toString ++ "_arity"))
-        (.equal (applyDefinition symbolArity [language, numeral i]) (numeral arity))
+        (.equal (applyDefinition symbolArity [language, L.symbolTerm kind i]) (numeral arity))
         (mkEqTrans (applyDefinition symbolArity [language, numeral i])
           (applyDefinition arityDef [language, numeral i]) (numeral arity)
           (applyTheorem arityOfLt [language, numeral i] [] [lt]) arityProof)
-  symbols L.functions fields[1]! `FOL.Language.functionCount
+  symbols .function L.functions fields[1]! `FOL.Language.functionCount
     functionCountEq `FOL.Language.IsFunction `FOL.Language.functionArity
     `FOL.Language.functionSymbolArity `FOL.Language.isFunction_of_lt
     `FOL.Language.functionSymbolArity_of_lt `FOL.Language.functions `FOL.Language.functions_make
     "isFunction_"
-  symbols L.relations fields[2]! `FOL.Language.relationCount
+  symbols .relation L.relations fields[2]! `FOL.Language.relationCount
     relationCountEq `FOL.Language.IsRelation `FOL.Language.relationArity
     `FOL.Language.relationSymbolArity `FOL.Language.isRelation_of_lt
     `FOL.Language.relationSymbolArity_of_lt `FOL.Language.relations `FOL.Language.relations_make
     "isRelation_"
-  -- Families: a bound on the family number, membership and arity of every member.
+  -- Families: membership and arity of every member.
   for (family, i) in L.constantFamilies.toList.zipIdx do
-    let lt := ltOfCount i constantFamilyCount L.constantFamilies.size constantFamilyCountEq
-    publish (Name.mkSimple (family.name.toString ++ "_lt"))
-      (ltPredicate (numeral i) constantFamilyCount) lt
     let pos := ltOfCount 0 constantFamilyCount L.constantFamilies.size constantFamilyCountEq
     let member := applyDefinition `FOL.Language.constantFamilyMember [language, numeral i, .bvar 0]
-    let motive := Predicate.lam `k (symbolPredicate `FOL.Language.IsConstant language member)
+    let motive := Predicate.lam `k (symbolPredicate `FOL.Language.IsConstant language
+      (L.memberTerm .constant i (.bvar 0)))
     publish (Name.mkSimple ("isConstant_" ++ family.name.toString)) (.all motive)
       (.forallIntro `k motive (applyTheorem `FOL.Language.isConstant_of_constantFamilyCount_pos
         [language, member] [] [pos]))
-  let families (entries : Array FamilyInfo) (sequence : Term) (countTerm : Name)
+  let families (kind : SymbolKind) (entries : Array FamilyInfo) (sequence : Term)
+      (countTerm : Name)
       (countEq : Proof) (memberDef membership familyArity symbolArity membershipOfMember
         arityOfMember projection projectionEq : Name) (label : String) : CommandElabM Unit := do
     let total := applyDefinition countTerm [language]
     for (family, i) in entries.toList.zipIdx do
       let lt := ltOfCount i total entries.size countEq
-      publish (Name.mkSimple (family.name.toString ++ "_lt")) (ltPredicate (numeral i) total) lt
       let member := applyDefinition memberDef [language, numeral i, .bvar 0]
-      let motive := Predicate.lam `k (symbolPredicate membership language member)
+      -- With one index the statements name the member; several indices stay packed in `k`.
+      let named := L.memberTerm kind i (.bvar 0)
+      let motive := Predicate.lam `k (symbolPredicate membership language named)
       publish (Name.mkSimple (label ++ family.name.toString)) (.all motive)
         (.forallIntro `k motive
           (applyTheorem membershipOfMember [language, numeral i, .bvar 0] [] [lt]))
@@ -254,52 +257,80 @@ private def publishLanguageTheorems (L : LanguageInfo) (fields : List Term) (sou
         (sequenceGet sequence i (numeral (family.arity - 1)))
       let arityProof := mkEqCongr .succ entry (numeral (family.arity - 1)) getProof
       let arityMotive := Predicate.lam `k
-        (.equal (applyDefinition symbolArity [language, member]) (numeral family.arity))
+        (.equal (applyDefinition symbolArity [language, named]) (numeral family.arity))
       publish (Name.mkSimple (family.name.toString ++ "_arity")) (.all arityMotive)
         (.forallIntro `k arityMotive
           (mkEqTrans (applyDefinition symbolArity [language, member])
             (applyDefinition familyArity [language, numeral i]) (numeral family.arity)
             (applyTheorem arityOfMember [language, numeral i, .bvar 0] [] [lt]) arityProof))
-  families L.functionFamilies fields[4]! `FOL.Language.functionFamilyCount functionFamilyCountEq
+  families .function L.functionFamilies fields[4]! `FOL.Language.functionFamilyCount
+    functionFamilyCountEq
     `FOL.Language.functionFamilyMember `FOL.Language.IsFunction `FOL.Language.functionFamilyArity
     `FOL.Language.functionSymbolArity `FOL.Language.isFunction_familyMember
     `FOL.Language.functionSymbolArity_familyMember `FOL.Language.functionFamilies
     `FOL.Language.functionFamilies_make "isFunction_"
-  families L.relationFamilies fields[5]! `FOL.Language.relationFamilyCount relationFamilyCountEq
+  families .relation L.relationFamilies fields[5]! `FOL.Language.relationFamilyCount
+    relationFamilyCountEq
     `FOL.Language.relationFamilyMember `FOL.Language.IsRelation `FOL.Language.relationFamilyArity
     `FOL.Language.relationSymbolArity `FOL.Language.isRelation_familyMember
     `FOL.Language.relationSymbolArity_familyMember `FOL.Language.relationFamilies
     `FOL.Language.relationFamilies_make "isRelation_"
+
+/-- Define the number of every symbol of the language under the symbol's name: a constant
+`L.language.c`, `L.language.f`, or `L.language.R` for an ordinary symbol, and a function of the
+indices for a family, which returns the number of the member. Terms and formulas refer to a
+symbol through its definition, so their codes show the name of the symbol. -/
+private def publishSymbolDefinitions (L : LanguageInfo) (source : Syntax) : CommandElabM Unit := do
+  let language := languageTerm L
+  for (kind, label) in [(SymbolKind.constant, "constant"), (.function, "function"),
+      (.relation, "relation")] do
+    let names : Array Name := match kind with
+      | .constant => L.constants
+      | .function => L.functions.map (·.1)
+      | .relation => L.relations.map (·.1)
+    for (name, i) in names.toList.zipIdx do
+      publishChecked (.function ⟨L.symbolName name, [], 0, numeral i⟩) source
+        (some s!"The number of the {label} symbol `{name}` in `{L.name}.language`.")
+    for (family, i) in (L.families kind).toList.zipIdx do
+      let parameters := family.indexNames.map fun index =>
+        (⟨0, ⟨index, false⟩⟩ : Core.FunctionParameter)
+      let indices := (List.range family.indexArity).map Term.parameter
+      publishChecked (.function ⟨L.symbolName family.name, parameters, 0,
+        applyDefinition kind.memberFunction [language, numeral i, tupleCode indices]⟩) source
+        (some s!"The number of a member of the {label} family `{family.name}` in \
+          `{L.name}.language`, selected by its indices.")
 
 def declareLanguage (name : Name) (entries : Array Syntax) (source : Syntax)
     (doc? : Option String := none) : CommandElabM Unit := do
   let mut L : LanguageInfo := { name := (← getCurrNamespace) ++ name }
   let mut used : List Name := []
   for s in entries do
-    let (n, k, isRelation, indexArity) ← match s with
-      | `(folSymbol| constant $n:ident) => pure (n.getId.eraseMacroScopes, 0, false, 0)
+    let (n, k, isRelation, indexNames) ← match s with
+      | `(folSymbol| constant $n:ident) => pure (n.getId.eraseMacroScopes, 0, false, [])
       | `(folSymbol| function $n:ident of $k:num) =>
-        pure (n.getId.eraseMacroScopes, k.getNat, false, 0)
+        pure (n.getId.eraseMacroScopes, k.getNat, false, [])
       | `(folSymbol| relation $n:ident of $k:num) =>
-        pure (n.getId.eraseMacroScopes, k.getNat, true, 0)
+        pure (n.getId.eraseMacroScopes, k.getNat, true, [])
       | `(folSymbol| $n:ident $indices:folFamilyIndex* : constant) =>
-        pure (n.getId.eraseMacroScopes, 0, false, ← familyIndexArity indices)
+        pure (n.getId.eraseMacroScopes, 0, false, ← familyIndexNames indices)
       | `(folSymbol| $n:ident $indices:folFamilyIndex* : function of $k:num) =>
         if k.getNat == 0 then throwErrorAt s "function families must have positive arity"
-        pure (n.getId.eraseMacroScopes, k.getNat, false, ← familyIndexArity indices)
+        pure (n.getId.eraseMacroScopes, k.getNat, false, ← familyIndexNames indices)
       | `(folSymbol| $n:ident $indices:folFamilyIndex* : relation of $k:num) =>
-        pure (n.getId.eraseMacroScopes, k.getNat, true, ← familyIndexArity indices)
+        pure (n.getId.eraseMacroScopes, k.getNat, true, ← familyIndexNames indices)
       | _ => throwError "unexpected symbol syntax {repr s}"
+    let indexArity := indexNames.length
     if used.contains n then throwErrorAt s "duplicate symbol `{n}`"
     used := n :: used
     if isRelation then
       if k == 0 then throwErrorAt s "relation symbols must have positive arity"
       if indexArity == 0 then L := { L with relations := L.relations.push (n, k) }
-      else L := { L with relationFamilies := L.relationFamilies.push ⟨n, k, indexArity⟩ }
+      else
+        L := { L with relationFamilies := L.relationFamilies.push ⟨n, k, indexArity, indexNames⟩ }
     else if indexArity != 0 && k == 0 then
-      L := { L with constantFamilies := L.constantFamilies.push ⟨n, 0, indexArity⟩ }
+      L := { L with constantFamilies := L.constantFamilies.push ⟨n, 0, indexArity, indexNames⟩ }
     else if indexArity != 0 then
-      L := { L with functionFamilies := L.functionFamilies.push ⟨n, k, indexArity⟩ }
+      L := { L with functionFamilies := L.functionFamilies.push ⟨n, k, indexArity, indexNames⟩ }
     else if k == 0 then L := { L with constants := L.constants.push n }
     else L := { L with functions := L.functions.push (n, k) }
   let fields := [numeral L.constants.size,
@@ -310,6 +341,7 @@ def declareLanguage (name : Name) (entries : Array Syntax) (source : Syntax)
     sequenceCode (L.relationFamilies.toList.map (fun f => numeral (f.arity - 1)))]
   publishChecked (.function ⟨L.name ++ `language, [], 0,
     applyDefinition `FOL.Language.make fields⟩) source doc?
+  publishSymbolDefinitions L source
   publishLanguageTheorems L fields source
   modifyEnv (languages.addEntry · L)
 

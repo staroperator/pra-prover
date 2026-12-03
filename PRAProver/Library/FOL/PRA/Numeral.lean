@@ -16,7 +16,7 @@ namespace FOL.PRA
 
 /-- The numeral for `n` consists of `n` successors of zero. -/
 fol_def num over PRA : Nat → term := fun n =>
-  ${primrec (Term.const language 0) (fun _ t => Term.app language 0 t) n}
+  ${primrec (Term.const language language.zero) (fun _ t => Term.app language language.succ t) n}
 
 derive_primrec num
 
@@ -31,8 +31,9 @@ theorem subst_num (f : Nat → Nat) : ∀ n,
   intro n
   induction n with k ih
   · rw [num_zero]
-    exact Term.subst_const f language 0 isConstant_zero
-  · rw [num_succ, Term.subst_app_one f language 0 (num k) isFunction_succ succ_arity, ih]
+    exact Term.subst_const f language language.zero isConstant_zero
+  · rw [num_succ, Term.subst_app_one f language language.succ (num k) isFunction_succ succ_arity,
+      ih]
 
 end FOL.PRA
 

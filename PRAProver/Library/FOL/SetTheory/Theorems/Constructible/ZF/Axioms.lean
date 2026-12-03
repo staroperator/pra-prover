@@ -79,13 +79,13 @@ def levelWitnessInL : Nat :=
   let C := L (Term.var language 0);
   existsInClass C (existsInClass C
     (conj (relativize C (constructibleLevel (Term.var language 1) (Term.var language 0)))
-      (rel language 0 (pair (Term.var language 2) (Term.var language 0)))))
+      (rel language language.mem (pair (Term.var language 2) (Term.var language 0)))))
 
 theorem relativize_L :
     relativize (L (Term.var language 0)) (L (Term.var language 0)) = levelWitnessInL := by
   let C := L (Term.var language 0)
   let A := constructibleLevel (Term.var language 1) (Term.var language 0)
-  let B := rel language 0 (pair (Term.var language 2) (Term.var language 0))
+  let B := rel language language.mem (pair (Term.var language 2) (Term.var language 0))
   have body : L (Term.var language 0) = ex (ex (conj A B)) := by
     rw [L, Term.shift_var, zero_add]
   have relationZero : 0 < Language.relationCount language := by
@@ -93,7 +93,8 @@ theorem relativize_L :
     exact lt_succ_self 0
   have rewritten : relativize C (ex (ex (conj A B))) = levelWitnessInL := by
     rw [relativize_ex C (ex (conj A B)), relativize_ex C (conj A B), relativize_conj C A B]
-    rw [relativize_rel C 0 (pair (Term.var language 2) (Term.var language 0)) relationZero]
+    rw [relativize_rel C language.mem (pair (Term.var language 2)
+      (Term.var language 0)) relationZero]
     rfl
   exact eq_trans (eq_congr (relativize C) body) rewritten
 
@@ -131,8 +132,8 @@ theorem ZF.relativize_extensionality :
     Provable language ZF.isAxiom
       (relativize (L (Term.var language 0)) ZF.extensionality.formula) := by
   let C := L (Term.var language 0)
-  let M := rel language 0 (pair (Term.var language 0) (Term.var language 2))
-  let N := rel language 0 (pair (Term.var language 0) (Term.var language 1))
+  let M := rel language language.mem (pair (Term.var language 0) (Term.var language 2))
+  let N := rel language language.mem (pair (Term.var language 0) (Term.var language 1))
   let same := conj (imp M N) (imp N M)
   let eq := equal language (Term.var language 1) (Term.var language 0)
   have code : ZF.extensionality.formula = all (all (imp (all same) eq)) := rfl
@@ -140,9 +141,9 @@ theorem ZF.relativize_extensionality :
     rw [relationCount_language]
     exact lt_succ_self 0
   have mem1 : relativize C M = M :=
-    relativize_rel C 0 (pair (Term.var language 0) (Term.var language 2)) index
+    relativize_rel C language.mem (pair (Term.var language 0) (Term.var language 2)) index
   have mem2 : relativize C N = N :=
-    relativize_rel C 0 (pair (Term.var language 0) (Term.var language 1)) index
+    relativize_rel C language.mem (pair (Term.var language 0) (Term.var language 1)) index
   rw [code, relativize_all_all C, relativize_imp C (all same) eq, relativize_all C same]
   rw [relativize_conj C (imp M N) (imp N M), relativize_imp C M N, relativize_imp C N M,
     mem1, mem2, relativize_equal C]
@@ -198,17 +199,17 @@ theorem ZF.relativize_foundation :
     Provable language ZF.isAxiom (relativize (L (Term.var language 0))
       ZF.foundation.formula) := by
   let C := L (Term.var language 0)
-  let M := rel language 0 (pair (Term.var language 0) (Term.var language 1))
-  let N := rel language 0 (pair (Term.var language 0) (Term.var language 2))
+  let M := rel language language.mem (pair (Term.var language 0) (Term.var language 1))
+  let N := rel language language.mem (pair (Term.var language 0) (Term.var language 2))
   let body := conj M (all (imp M (neg N)))
   have code : ZF.foundation.formula = all (imp (ex M) (ex body)) := rfl
   have index : 0 < Language.relationCount language := by
     rw [relationCount_language]
     exact lt_succ_self 0
   have mem1 : relativize C M = M :=
-    relativize_rel C 0 (pair (Term.var language 0) (Term.var language 1)) index
+    relativize_rel C language.mem (pair (Term.var language 0) (Term.var language 1)) index
   have mem2 : relativize C N = N :=
-    relativize_rel C 0 (pair (Term.var language 0) (Term.var language 2)) index
+    relativize_rel C language.mem (pair (Term.var language 0) (Term.var language 2)) index
   rw [code, relativize_all C, relativize_imp C (ex M) (ex body)]
   rw [relativize_ex C M, relativize_ex C body]
   rw [relativize_conj C M (all (imp M (neg N))), relativize_all C (imp M (neg N))]
@@ -230,7 +231,7 @@ theorem ZF.relativize_emptySet :
     Provable language ZF.isAxiom (relativize (L (Term.var language 0))
       ZF.emptySet.formula) := by
   let C := L (Term.var language 0)
-  let M := rel language 0 (pair (Term.var language 0) (Term.var language 1))
+  let M := rel language language.mem (pair (Term.var language 0) (Term.var language 1))
   let translated := neg (all (imp C (neg (all (imp C (neg M))))))
   have code : ZF.emptySet.formula = ex (empty (Term.var language 0)) := rfl
   have emptyEq : empty (Term.var language 0) = all (neg M) := by
@@ -241,7 +242,7 @@ theorem ZF.relativize_emptySet :
     exact lt_succ_self 0
   have computed : relativize C ZF.emptySet.formula = translated := by
     rw [code, emptyEq, relativize_ex C, relativize_all C, relativize_neg C,
-      relativize_rel C 0 (pair (Term.var language 0) (Term.var language 1)) index]
+      relativize_rel C language.mem (pair (Term.var language 0) (Term.var language 1)) index]
     rfl
   rw [computed]
   exact ZF.emptySet_in_L
@@ -282,7 +283,7 @@ theorem ZF.relativize_pairing_of_closed :
       (relativize (L (Term.var language 0)) ZF.pairing.formula) := by
   intro closed
   let C := L (Term.var language 0)
-  let member := rel language 0 (pair (Term.var language 0) (Term.var language 1))
+  let member := rel language language.mem (pair (Term.var language 0) (Term.var language 1))
   let eqX := equal language (Term.var language 0) (Term.var language 3)
   let eqY := equal language (Term.var language 0) (Term.var language 2)
   let either := disj eqX eqY
@@ -298,7 +299,7 @@ theorem ZF.relativize_pairing_of_closed :
   have index : 0 < Language.relationCount language := by
     rw [relationCount_language]
     exact lt_succ_self 0
-  have memEq : relativize C member = member := relativize_rel C 0 _ index
+  have memEq : relativize C member = member := relativize_rel C language.mem _ index
   have disjEq : relativize C either = either := by
     rw [disj, relativize_imp C (neg eqX) eqY, relativize_neg C eqX,
       relativize_equal C (Term.var language 0) (Term.var language 3),
@@ -382,9 +383,9 @@ theorem ZF.relativize_unionSet_of_closed : Provable language ZF.isAxiom unionClo
   let target := relativize (L (Term.var language 0)) ZF.unionSet.formula
   have step : Provable language ZF.isAxiom (imp unionClosedInL target) := by
     let C := L (Term.var language 0)
-    let M := rel language 0 (pair (Term.var language 0) (Term.var language 1))
-    let N := rel language 0 (pair (Term.var language 0) (Term.var language 3))
-    let O := rel language 0 (pair (Term.var language 1) (Term.var language 0))
+    let M := rel language language.mem (pair (Term.var language 0) (Term.var language 1))
+    let N := rel language language.mem (pair (Term.var language 0) (Term.var language 3))
+    let O := rel language language.mem (pair (Term.var language 1) (Term.var language 0))
     let witness := ex (conj N O)
     let body := all (conj (imp M witness) (imp witness M))
     have code : target =
@@ -397,9 +398,9 @@ theorem ZF.relativize_unionSet_of_closed : Provable language ZF.isAxiom unionClo
     have index : 0 < Language.relationCount language := by
       rw [relationCount_language]
       exact lt_succ_self 0
-    have memM : relativize C M = M := relativize_rel C 0 _ index
-    have memN : relativize C N = N := relativize_rel C 0 _ index
-    have memO : relativize C O = O := relativize_rel C 0 _ index
+    have memM : relativize C M = M := relativize_rel C language.mem _ index
+    have memN : relativize C N = N := relativize_rel C language.mem _ index
+    have memO : relativize C O = O := relativize_rel C language.mem _ index
     have witnessCode : relativize C witness = existsInClass C (conj N O) := by
       rw [witnessEq, relativize_ex C, relativize_conj C, memN, memO]
     rw [code, unionEq, relativize_all C, relativize_ex C, bodyEq, relativize_all C,
@@ -474,7 +475,8 @@ theorem ZF.relativize_infinity_of_inductiveSet :
       (relativize (L (Term.var language 0)) ZF.infinity.formula) := by
   intro witness
   let C := L (Term.var language 0)
-  let member := fun i j => rel language 0 (pair (Term.var language i) (Term.var language j))
+  let member := fun i j => rel language language.mem (pair (Term.var language i)
+    (Term.var language j))
   let eqX := equal language (Term.var language 0) (Term.var language 2)
   let either := disj (member 0 2) eqX
   let hasEmpty := ex (conj (member 0 1) (empty (Term.var language 0)))
@@ -489,9 +491,9 @@ theorem ZF.relativize_infinity_of_inductiveSet :
     rw [relationCount_language]
     exact lt_succ_self 0
   have mem01 : relativize C (member 0 1) = member 0 1 :=
-    relativize_rel C 0 (pair (Term.var language 0) (Term.var language 1)) index
+    relativize_rel C language.mem (pair (Term.var language 0) (Term.var language 1)) index
   have mem02 : relativize C (member 0 2) = member 0 2 :=
-    relativize_rel C 0 (pair (Term.var language 0) (Term.var language 2)) index
+    relativize_rel C language.mem (pair (Term.var language 0) (Term.var language 2)) index
   have eitherEq : relativize C either = either := by
     rw [disj, relativize_imp C (neg (member 0 2)) eqX, relativize_neg C, mem02]
     exact eq_congr (imp (neg (member 0 2)))
@@ -746,7 +748,8 @@ fol_theorem ZF.powerSet_in_L : ZF ⊢ ∀ a, L(a) → ¬ ∀ d, L(d) →
 theorem ZF.relativize_powerSet : Provable language ZF.isAxiom
     (relativize (L (Term.var language 0)) ZF.powerSet.formula) := by
   let C := L (Term.var language 0)
-  let member := fun i j => rel language 0 (pair (Term.var language i) (Term.var language j))
+  let member := fun i j => rel language language.mem (pair (Term.var language i)
+    (Term.var language j))
   let sub := all (imp (member 0 1) (member 0 3))
   let body := conj (imp (member 0 1) sub) (imp sub (member 0 1))
   have code : ZF.powerSet.formula =
@@ -765,8 +768,8 @@ theorem ZF.relativize_powerSet : Provable language ZF.isAxiom
   have index : 0 < Language.relationCount language := by
     rw [relationCount_language]
     exact lt_succ_self 0
-  have mem01 : relativize C (member 0 1) = member 0 1 := relativize_rel C 0 _ index
-  have mem03 : relativize C (member 0 3) = member 0 3 := relativize_rel C 0 _ index
+  have mem01 : relativize C (member 0 1) = member 0 1 := relativize_rel C language.mem _ index
+  have mem03 : relativize C (member 0 3) = member 0 3 := relativize_rel C language.mem _ index
   have subsetEq : sub = all (imp (member 0 1) (member 0 3)) := rfl
   have subsetCode : relativize C sub = all (imp C (imp (member 0 1) (member 0 3))) := by
     rw [subsetEq, relativize_all C, relativize_imp C, mem01, mem03]

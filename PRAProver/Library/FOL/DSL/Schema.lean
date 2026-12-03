@@ -125,16 +125,15 @@ private partial def encodeTemplateTerm (L : Term) (actuals : Array Term) (bound 
       [SubstitutionView.encode L ⟨terms.reverse, bound.length⟩]
   | .app i args => do
     return applyDefinition `FOL.Term.app
-      [L, numeral i, tupleCode (← args.mapM (encodeTemplateTerm L actuals bound))]
+      [L, ← symbolTerm L .function i,
+       tupleCode (← args.mapM (encodeTemplateTerm L actuals bound))]
   | .indexedApp i k args => do
     return applyDefinition `FOL.Term.app
-      [L, applyDefinition `FOL.Language.functionFamilyMember [L, numeral i,
-        k.instantiate actuals.toList],
+      [L, ← memberTerm L .function i (k.instantiate actuals.toList),
        tupleCode (← args.mapM (encodeTemplateTerm L actuals bound))]
   | .indexedConst i k =>
     return applyDefinition `FOL.Term.const
-      [L, applyDefinition `FOL.Language.constantFamilyMember [L, numeral i,
-        k.instantiate actuals.toList]]
+      [L, ← memberTerm L .constant i (k.instantiate actuals.toList)]
   | t => t.encode L bound []
 
 /-- Encode a template whose parameters take the codes `actuals`. -/
@@ -157,11 +156,11 @@ def encodeTemplate (L : Term) (actuals : Array Term) (bound : List Name) :
       [L, ← encodeTemplateTerm L actuals bound t, ← encodeTemplateTerm L actuals bound u]
   | .relation i args => do
     return applyDefinition `FOL.Formula.rel
-      [L, numeral i, tupleCode (← args.mapM (encodeTemplateTerm L actuals bound))]
+      [L, ← symbolTerm L .relation i,
+       tupleCode (← args.mapM (encodeTemplateTerm L actuals bound))]
   | .indexedRelation i k args => do
     return applyDefinition `FOL.Formula.rel
-      [L, applyDefinition `FOL.Language.relationFamilyMember [L, numeral i,
-        k.instantiate actuals.toList],
+      [L, ← memberTerm L .relation i (k.instantiate actuals.toList),
        tupleCode (← args.mapM (encodeTemplateTerm L actuals bound))]
   | a => a.encode L bound []
 
@@ -326,8 +325,11 @@ private def RecoveryContext.member (ctx : RecoveryContext) (kind : FamilyKind) (
   let prefixCount := applyDefinition prefixCount [L]
   let familyCount := applyDefinition familyCount [L]
   let arguments := tupleCode (← args.mapM ctx.term)
-  let some info := families[i]? | throwError "invalid family number"
-  let bound := applyTheorem (language.symbolTheorem "" info.name "_lt")
+  unless i < families.size do throwError "invalid family number"
+  let bound := language.familyBound (match kind with
+    | .constant => .constant
+    | .function => .function
+    | .relation => .relation) i
   let step := match kind with
     | .constant =>
       ⟨applyDefinition `FOL.Term.constantIndex [L], j,

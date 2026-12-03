@@ -27,17 +27,15 @@ def SchemaArg.variables : SchemaArg → List Name
   | .formula A bs => A.variables.filter (!bs.contains ·)
   | .term t => t.variables
   | .tuple ts => ts.flatMap TermView.variables
-  | .number _ | .member .. => []
+  | .number _ | .symbol .. | .member .. => []
 
 def SchemaArg.encode (L : Term) (bound fvars : List Name) : SchemaArg → CommandElabM Term
   | .formula A bs => A.encode L (bs ++ bound) fvars
   | .term t => t.encode L bound fvars
   | .tuple ts => return tupleCode (← ts.mapM (TermView.encode L bound fvars))
   | .number n => pure (numeral n)
-  | .member b k isRelation =>
-    let member := if isRelation then `FOL.Language.relationFamilyMember
-      else `FOL.Language.functionFamilyMember
-    pure (applyDefinition member [L, numeral b, k])
+  | .symbol i isRelation => symbolTerm L (if isRelation then .relation else .function) i
+  | .member b k isRelation => memberTerm L (if isRelation then .relation else .function) b k
 
 private partial def schedule (nodes : Array Node) (root : Nat) (positions : List Name) :
     StateM (Array (Node × List Name) × Std.HashMap (Nat × List Name) Nat) Nat := do
