@@ -46,11 +46,11 @@ theorem allBelow_succ_iff (f : Nat → Nat) :
   intro n
   constructor
   · intro h
-    rcases and_left (band_eq_one (allBelow f n) (f n)) h with (hp, hn)
-    exact (and_right (bool_eq_one (allBelow f n) (allBelow_bool f n)) hp, hn)
-  · rintro (hp, hn)
+    rcases and_left (band_eq_one (allBelow f n) (f n)) h with ⟨hp, hn⟩
+    exact ⟨and_right (bool_eq_one (allBelow f n) (allBelow_bool f n)) hp, hn⟩
+  · rintro ⟨hp, hn⟩
     exact and_right (band_eq_one (allBelow f n) (f n))
-      (and_left (bool_eq_one (allBelow f n) (allBelow_bool f n)) hp, hn)
+      ⟨and_left (bool_eq_one (allBelow f n) (allBelow_bool f n)) hp, hn⟩
 
 theorem allBelow_elim (f : Nat → Nat) :
     ∀ i n, allBelow f n = 1 → i < n → ¬ f i = 0 := by
@@ -58,7 +58,7 @@ theorem allBelow_elim (f : Nat → Nat) :
   induction n with k ih
   · intro _ h; exact false_elim (not_lt_zero i h)
   · intro h hi
-    rcases and_left (allBelow_succ_iff f k) h with (hp, hk)
+    rcases and_left (allBelow_succ_iff f k) h with ⟨hp, hk⟩
     rcases and_left (lt_succ_iff i k) hi with hlt | he
     · exact ih hp hlt
     · rw [he]; exact hk
@@ -79,7 +79,7 @@ theorem allBelow_intro (f : Nat → Nat) :
 
 theorem allBelow_eq_one (f : Nat → Nat) :
     ∀ n, allBelow f n = 1 ↔ ∀ i, i < n → ¬ f i = 0 :=
-  fun n => (fun h i hi => allBelow_elim f i n h hi, allBelow_intro f n)
+  fun n => ⟨fun h i hi => allBelow_elim f i n h hi, allBelow_intro f n⟩
 
 theorem allBelow_prefix (f : Nat → Nat) :
     ∀ m n, m ≤ n → allBelow f n = 1 → allBelow f m = 1 := by
@@ -97,7 +97,7 @@ theorem strong_induction (f : Nat → Nat) :
     intro k
     induction k with j ih
     · rfl
-    · exact and_right (allBelow_succ_iff f j) (ih, step j ih)
+    · exact and_right (allBelow_succ_iff f j) ⟨ih, step j ih⟩
   exact step n (checkedPrefix n)
 
 /-- Strong induction for a predicate `P : Nat → Prop` represented by a numerical test `f` with
@@ -226,8 +226,8 @@ theorem findBelow_lt_iff (f : Nat → Nat) :
   intro n
   constructor
   · intro h
-    exact (findBelow f n, h, findBelow_spec f n h)
-  · rintro (i, hi, hf)
+    exact ⟨findBelow f n, h, findBelow_spec f n h⟩
+  · rintro ⟨i, hi, hf⟩
     exact lt_of_le_of_lt (findBelow f n) i n (findBelow_le_of_witness f i n hf) hi
 
 /-- `findBelow f n = n` holds iff `f i = 0` for all `i < n`. -/
@@ -272,8 +272,8 @@ theorem anyBelow_eq_one (f : Nat → Nat) :
     apply and_right (anyBelow_eq_zero f n)
     intro i hi
     by_contra hf
-    exact hn (i, hi, hf)
-  · rintro (i, hi, hf)
+    exact hn ⟨i, hi, hf⟩
+  · rintro ⟨i, hi, hf⟩
     apply and_right (bool_eq_one _ (anyBelow_bool f n))
     intro h
     exact hf (and_left (anyBelow_eq_zero f n) h i hi)
@@ -287,8 +287,8 @@ theorem allBelow_eq_zero (f : Nat → Nat) :
     apply and_left (bool_eq_zero _ (allBelow_bool f n)) h
     apply allBelow_intro f n
     intro i hi hf
-    exact hn (i, hi, hf)
-  · rintro (i, hi, hf)
+    exact hn ⟨i, hi, hf⟩
+  · rintro ⟨i, hi, hf⟩
     apply and_right (bool_eq_zero _ (allBelow_bool f n))
     intro h
     exact allBelow_elim f i n h hi hf
@@ -297,10 +297,10 @@ theorem findBelow_bnot_spec_of_allBelow_eq_zero (f : Nat → Nat) :
     ∀ n, allBelow f n = 0 → findBelow (fun i => bnot (f i)) n < n ∧
       f (findBelow (fun i => bnot (f i)) n) = 0 := by
   intro n h
-  rcases and_left (allBelow_eq_zero f n) h with (i, hi, hf)
+  rcases and_left (allBelow_eq_zero f n) h with ⟨i, hi, hf⟩
   have hn : ¬ bnot (f i) = 0 := by
     rw [hf]; exact succ_ne_zero 0
-  have hlt := and_right (findBelow_lt_iff (fun j => bnot (f j)) n) (i, hi, hn)
+  have hlt := and_right (findBelow_lt_iff (fun j => bnot (f j)) n) ⟨i, hi, hn⟩
   constructor
   · exact hlt
   · apply and_left (bnot_eq_one _)
@@ -396,7 +396,7 @@ theorem allBelow_add_iff (f : Nat → Nat) : ∀ m n,
     · apply allBelow_intro (fun i => f (m + i)) n
       intro i hi
       exact allBelow_elim f (m + i) (m + n) h (add_lt_add_left i n m hi)
-  · rintro (hm, hn)
+  · rintro ⟨hm, hn⟩
     apply allBelow_intro f (m + n)
     intro i hi
     by_cases him : i < m

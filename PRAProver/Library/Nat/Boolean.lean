@@ -201,7 +201,7 @@ theorem band_eq_one : ∀ a b, band a b = 1 ↔ ¬ a = 0 ∧ ¬ b = 0 := by
     · exact ha
     · rw [band_of_ne_zero a b ha] at h
       exact and_left (isPos_eq_one b) h
-  · rintro (ha, hb)
+  · rintro ⟨ha, hb⟩
     rw [band_of_ne_zero a b ha]
     exact and_right (isPos_eq_one b) hb
 
@@ -249,8 +249,8 @@ theorem bor_eq_one_of_bool : ∀ a b, IsBool a → IsBool b →
     (bor a b = 1 ↔ a = 1 ∨ b = 1) := by
   intro a b ha hb
   exact iff_trans (bor_eq_one a b)
-    (or_congr (and_right (bool_eq_one a ha), and_left (bool_eq_one a ha))
-      (and_right (bool_eq_one b hb), and_left (bool_eq_one b hb)))
+    (or_congr ⟨and_right (bool_eq_one a ha), and_left (bool_eq_one a ha)⟩
+      ⟨and_right (bool_eq_one b hb), and_left (bool_eq_one b hb)⟩)
 
 theorem bor_eq_one_of_left_eq_one : ∀ a b, a = 1 → bor a b = 1 := by
   intro a b h
@@ -276,7 +276,7 @@ theorem bor_eq_zero : ∀ a b, bor a b = 0 ↔ a = 0 ∧ b = 0 := by
     · exact ha
     · rw [ha, bor_zero] at h
       exact and_left (isPos_eq_zero b) h
-  · rintro (ha, hb)
+  · rintro ⟨ha, hb⟩
     rw [ha, hb, bor_zero, isPos_zero]
 
 theorem bimp_zero : ∀ b, bimp 0 b = 1 := fun b => rfl
@@ -314,7 +314,7 @@ theorem bimp_eq_zero : ∀ a b, bimp a b = 0 ↔ ¬ a = 0 ∧ b = 0 := by
     · exact ha
     · rw [bimp_of_ne_zero a b ha] at h
       exact and_left (isPos_eq_zero b) h
-  · rintro (ha, hb)
+  · rintro ⟨ha, hb⟩
     rw [bimp_of_ne_zero a b ha, hb, isPos_zero]
 
 /-- Return `1` when `a ≤ b` and `0` otherwise. -/
@@ -348,11 +348,11 @@ theorem band_eq_one_of_bool : ∀ a b, IsBool a → IsBool b →
   intro a b ha hb
   constructor
   · intro h
-    rcases and_left (band_eq_one a b) h with (h₁, h₂)
-    exact (and_right (bool_eq_one a ha) h₁, and_right (bool_eq_one b hb) h₂)
-  · rintro (h₁, h₂)
+    rcases and_left (band_eq_one a b) h with ⟨h₁, h₂⟩
+    exact ⟨and_right (bool_eq_one a ha) h₁, and_right (bool_eq_one b hb) h₂⟩
+  · rintro ⟨h₁, h₂⟩
     exact and_right (band_eq_one a b)
-      (and_left (bool_eq_one a ha) h₁, and_left (bool_eq_one b hb) h₂)
+      ⟨and_left (bool_eq_one a ha) h₁, and_left (bool_eq_one b hb) h₂⟩
 
 /-- Return `1` when `a = b` and `0` otherwise. -/
 def eqb : Nat → Nat → Nat := fun a b => band (leb a b) (leb b a)
@@ -364,7 +364,7 @@ theorem eqb_eq_one : ∀ a b, eqb a b = 1 ↔ a = b := by
   constructor
   · intro h
     rcases and_left (band_eq_one_of_bool (leb a b) (leb b a)
-      (leb_bool a b) (leb_bool b a)) h with (hab, hba)
+      (leb_bool a b) (leb_bool b a)) h with ⟨hab, hba⟩
     exact le_antisymm a b (and_left (leb_eq_one a b) hab) (and_left (leb_eq_one b a) hba)
   · intro h
     apply and_right (band_eq_one_of_bool (leb a b) (leb b a) (leb_bool a b) (leb_bool b a))

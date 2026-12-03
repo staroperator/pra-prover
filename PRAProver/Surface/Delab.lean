@@ -452,8 +452,8 @@ partial def delabProof (names : Names) (p : Proof) (context : Core.Context := {}
     | .impElim f a => do
       applyExpr (← delabProof names f context) (← delabProof names a context true)
     | .andIntro a b => do
-      `(praExpr| ($(← delabProof names a context hasExpected),
-        $(← delabProof names b context hasExpected)))
+      `(praExpr| ⟨$(← delabProof names a context hasExpected),
+        $(← delabProof names b context hasExpected)⟩)
     | .andLeft a b =>
       applyParameters names `and_left [] (← [a, b].mapM (delabPredicate names))
     | .andRight a b =>
@@ -472,7 +472,7 @@ partial def delabProof (names : Names) (p : Proof) (context : Core.Context := {}
         (← delabProof (names.pushLocal x) p (context.pushLocal 0) hasExpected)
     | .forallElim p n => do applyExpr (← delabProof names p context) (← delabTerm names n)
     | .existsIntro _ n p => do
-      finish (← `(praExpr| ($(← delabTerm names n), $(← delabProof names p context true)))) true
+      finish (← `(praExpr| ⟨$(← delabTerm names n), $(← delabProof names p context true)⟩)) true
     | .existsElim motive target =>
       applyParameters names `exists_elim []
         (← [motive, target].mapM (delabPredicate names))

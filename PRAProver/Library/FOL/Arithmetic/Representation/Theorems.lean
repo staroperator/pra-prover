@@ -128,12 +128,12 @@ theorem proofCheck_iff (axioms : Nat → Nat) :
   constructor
   · intro h
     have hb : band a b = 1 := and_right (bool_eq_one (band a b) (band_bool a b)) h
-    rcases and_left (band_eq_one a b) hb with (ha, hb)
-    exact (and_left (eqb_ne_zero _ _) ha, and_left (eqb_ne_zero _ _) hb)
-  · rintro (ha, hb)
+    rcases and_left (band_eq_one a b) hb with ⟨ha, hb⟩
+    exact ⟨and_left (eqb_ne_zero _ _) ha, and_left (eqb_ne_zero _ _) hb⟩
+  · rintro ⟨ha, hb⟩
     apply and_left (bool_eq_one (band a b) (band_bool a b))
     apply and_right (band_eq_one a b)
-    exact (and_right (eqb_ne_zero _ _) ha, and_right (eqb_ne_zero _ _) hb)
+    exact ⟨and_right (eqb_ne_zero _ _) ha, and_right (eqb_ne_zero _ _) hb⟩
 
 end Arithmetic
 
@@ -208,8 +208,8 @@ theorem representsAt_rep_pair_of_isProofOf (f g x u v y a b : Nat) :
     isAxiom (representsAt (rep g) x v) b →
     (Q ⊢ ${representsAt (rep (Primrec.Code.pair f g)) x y}) := by
   intro hy ha hb
-  have leftResult : Q ⊢ ${representsAt (rep f) x u} := (a, ha)
-  have rightResult : Q ⊢ ${representsAt (rep g) x v} := (b, hb)
+  have leftResult : Q ⊢ ${representsAt (rep f) x u} := ⟨a, ha⟩
+  have rightResult : Q ⊢ ${representsAt (rep g) x v} := ⟨b, hb⟩
   rw [representsAt] at leftResult
   rw [representsAt] at rightResult
   rw [hy, rep_pair, representsAt]
@@ -222,8 +222,8 @@ theorem representsAt_rep_comp_of_isProofOf (f g x u y a b : Nat) :
     (representsAt (rep f) u y) b → (Q ⊢ ${representsAt (rep (Primrec.Code.comp f g)) x y}) :=
     by
   intro ha hb
-  have inner : Q ⊢ ${representsAt (rep g) x u} := (a, ha)
-  have outer : Q ⊢ ${representsAt (rep f) u y} := (b, hb)
+  have inner : Q ⊢ ${representsAt (rep g) x u} := ⟨a, ha⟩
+  have outer : Q ⊢ ${representsAt (rep f) u y} := ⟨b, hb⟩
   rw [representsAt] at inner
   rw [representsAt] at outer
   rw [rep_comp, representsAt]
@@ -235,7 +235,7 @@ theorem stepRepresentsAt_of_isProofOf (q x i u v proof : Nat) :
     IsProofOf language isAxiom (representsAt q (pair x (pair i u)) v) proof →
     (Q ⊢ ${stepRepresentsAt (recStepFormula q) x i u v}) := by
   intro h
-  have step : Q ⊢ ${representsAt q (pair x (pair i u)) v} := (proof, h)
+  have step : Q ⊢ ${representsAt q (pair x (pair i u)) v} := ⟨proof, h⟩
   rw [representsAt] at step
   rw [stepRepresentsAt, recStepFormula]
   papply recStepGraph_num_iff ${q} x i u v
@@ -256,8 +256,8 @@ theorem representsAt_rep_rec_of_isProofOf (f g x n y t history : Nat) :
   let proofs := fun i => stepRepresentsAt_of_isProofOf.witness (rep g) x i (values i) (values (S i))
     (Sequence.rget history (Primrec.Computation.recStepTrace t n i))
   have baseEvaluation := Primrec.Computation.recBaseTrace_evaluates f g x n y t ht
-  rcases baseEvaluation with (hb, lessBase)
-  rcases hb with (validBase, programBase, inputBase, outputBase)
+  rcases baseEvaluation with ⟨hb, lessBase⟩
+  rcases hb with ⟨validBase, programBase, inputBase, outputBase⟩
   have baseChecked := earlier base lessBase validBase
   rw [programBase, inputBase, outputBase] at baseChecked
   have stepChecked : ∀ i, i < n → IsProofOf language isAxiom
@@ -265,8 +265,8 @@ theorem representsAt_rep_rec_of_isProofOf (f g x n y t history : Nat) :
     intro i hi
     let step := Primrec.Computation.recStepTrace t n i
     have stepEvaluation := Primrec.Computation.recStepTrace_evaluates f g x n y t i ht hi
-    rcases stepEvaluation with (hs, lessStep)
-    rcases hs with (validStep, programStep, inputStep, outputStep)
+    rcases stepEvaluation with ⟨hs, lessStep⟩
+    rcases hs with ⟨validStep, programStep, inputStep, outputStep⟩
     have checked := earlier step lessStep validStep
     rw [programStep, inputStep, outputStep] at checked
     exact stepRepresentsAt_of_isProofOf.witness_correct (rep g) x i (values i) (values (S i))
@@ -321,7 +321,7 @@ theorem representationProofStep_isProofOf :
     (representationProofStep t xs) := by
   intro t xs hlen ih hv
   have evaluation : Primrec.Computation.Evaluates (Primrec.Computation.program t)
-      (Primrec.Computation.input t) (Primrec.Computation.output t) t := (hv, rfl, rfl, rfl)
+      (Primrec.Computation.input t) (Primrec.Computation.output t) t := ⟨hv, rfl, rfl, rfl⟩
   have nonzero := Primrec.Computation.ne_zero_of_isValid t hv
   have leftLess := Primrec.Computation.childLeft_lt t nonzero
   have rightLess := Primrec.Computation.childRight_lt t nonzero
@@ -347,14 +347,14 @@ theorem representationProofStep_isProofOf :
     exact representsAt_rep_right.witness_correct (Primrec.Computation.input t)
         (Primrec.Computation.output t)
       t evaluation
-  · rcases rest with (f, g, cases)
+  · rcases rest with ⟨f, g, cases⟩
     rcases cases with hp | hc | hr
     · rw [hp] at evaluation
       have branches := Primrec.Computation.evaluates_pair_elim f g
         (Primrec.Computation.input t) (Primrec.Computation.output t) t evaluation
-      rcases branches with (leftEvaluation, rightEvaluation, outputPair)
-      rcases leftEvaluation with (leftValid, leftProgram, leftInput, leftOutput)
-      rcases rightEvaluation with (rightValid, rightProgram, rightInput, rightOutput)
+      rcases branches with ⟨leftEvaluation, rightEvaluation, outputPair⟩
+      rcases leftEvaluation with ⟨leftValid, leftProgram, leftInput, leftOutput⟩
+      rcases rightEvaluation with ⟨rightValid, rightProgram, rightInput, rightOutput⟩
       have leftProof := ih (Primrec.Computation.childLeft t) leftLess leftValid
       have rightProof := ih (Primrec.Computation.childRight t) rightLess rightValid
       rw [leftProgram, leftInput] at leftProof
@@ -369,9 +369,9 @@ theorem representationProofStep_isProofOf :
     · rw [hc] at evaluation
       have branches := Primrec.Computation.evaluates_comp_elim f g
         (Primrec.Computation.input t) (Primrec.Computation.output t) t evaluation
-      rcases branches with (leftEvaluation, rightEvaluation)
-      rcases leftEvaluation with (leftValid, leftProgram, leftInput, leftOutput)
-      rcases rightEvaluation with (rightValid, rightProgram, rightInput, rightOutput)
+      rcases branches with ⟨leftEvaluation, rightEvaluation⟩
+      rcases leftEvaluation with ⟨leftValid, leftProgram, leftInput, leftOutput⟩
+      rcases rightEvaluation with ⟨rightValid, rightProgram, rightInput, rightOutput⟩
       have leftProof := ih (Primrec.Computation.childLeft t) leftLess leftValid
       have rightProof := ih (Primrec.Computation.childRight t) rightLess rightValid
       rw [leftProgram, leftInput] at leftProof
@@ -417,10 +417,10 @@ numeral produced by a checked computation of that program. -/
 theorem rep_num_iff (e n m : Nat) :
     Primrec.Evaluates e n m →
     (Q ⊢ ∀ y, ${rep e}[${num n}, y] ↔ y = ${num m}) := by
-  rintro (t, valid, program, input, output)
+  rintro ⟨t, valid, program, input, output⟩
   have checked := representationProof_isProofOf t valid
   rw [program, input, output] at checked
-  have represented : Q ⊢ ${representsAt (rep e) n m} := (representationProof t, checked)
+  have represented : Q ⊢ ${representsAt (rep e) n m} := ⟨representationProof t, checked⟩
   rw [representsAt] at represented
   pexact represented
 
@@ -474,8 +474,8 @@ theorem isTotal_rep_pair_of_isProofOf (f g a b : Nat) :
     IsProofOf language isAxiom (isTotal (rep f)) a → IsProofOf language isAxiom
     (isTotal (rep g)) b → (PA ⊢ ${isTotal (rep (Primrec.Code.pair f g))}) := by
   intro ha hb
-  have hf : PA ⊢ ${isTotal (rep f)} := (a, ha)
-  have hg : PA ⊢ ${isTotal (rep g)} := (b, hb)
+  have hf : PA ⊢ ${isTotal (rep f)} := ⟨a, ha⟩
+  have hg : PA ⊢ ${isTotal (rep g)} := ⟨b, hb⟩
   rw [isTotal] at hf
   rw [isTotal] at hg
   rw [rep_pair, isTotal]
@@ -487,8 +487,8 @@ theorem isUnique_rep_pair_of_isProofOf (f g a b : Nat) :
     IsProofOf language isAxiom (isUnique (rep f)) a → IsProofOf language isAxiom
     (isUnique (rep g)) b → (PA ⊢ ${isUnique (rep (Primrec.Code.pair f g))}) := by
   intro ha hb
-  have hf : PA ⊢ ${isUnique (rep f)} := (a, ha)
-  have hg : PA ⊢ ${isUnique (rep g)} := (b, hb)
+  have hf : PA ⊢ ${isUnique (rep f)} := ⟨a, ha⟩
+  have hg : PA ⊢ ${isUnique (rep g)} := ⟨b, hb⟩
   rw [isUnique] at hf
   rw [isUnique] at hg
   rw [rep_pair, isUnique]
@@ -500,8 +500,8 @@ theorem isTotal_rep_comp_of_isProofOf (f g a b : Nat) :
     IsProofOf language isAxiom (isTotal (rep f)) a → IsProofOf language isAxiom
     (isTotal (rep g)) b → (PA ⊢ ${isTotal (rep (Primrec.Code.comp f g))}) := by
   intro ha hb
-  have hf : PA ⊢ ${isTotal (rep f)} := (a, ha)
-  have hg : PA ⊢ ${isTotal (rep g)} := (b, hb)
+  have hf : PA ⊢ ${isTotal (rep f)} := ⟨a, ha⟩
+  have hg : PA ⊢ ${isTotal (rep g)} := ⟨b, hb⟩
   rw [isTotal] at hf
   rw [isTotal] at hg
   rw [rep_comp, isTotal]
@@ -513,8 +513,8 @@ theorem isUnique_rep_comp_of_isProofOf (f g a b : Nat) :
     IsProofOf language isAxiom (isUnique (rep f)) a → IsProofOf language isAxiom
     (isUnique (rep g)) b → (PA ⊢ ${isUnique (rep (Primrec.Code.comp f g))}) := by
   intro ha hb
-  have hf : PA ⊢ ${isUnique (rep f)} := (a, ha)
-  have hg : PA ⊢ ${isUnique (rep g)} := (b, hb)
+  have hf : PA ⊢ ${isUnique (rep f)} := ⟨a, ha⟩
+  have hg : PA ⊢ ${isUnique (rep g)} := ⟨b, hb⟩
   rw [isUnique] at hf
   rw [isUnique] at hg
   rw [rep_comp, isUnique]
@@ -549,14 +549,14 @@ theorem isTotal_rep_rec_of_isProofOf (f g a b : Nat) :
     (isTotal (rep g)) b → (PA ⊢ ${isTotal (rep (Primrec.Code.rec f g))}) := by
   intro ha hb
   rw [rep_rec]
-  exact isTotal_leastRecursionGraph (rep f) (rep g) (a, ha) (b, hb)
+  exact isTotal_leastRecursionGraph (rep f) (rep g) ⟨a, ha⟩ ⟨b, hb⟩
 
 theorem isUnique_rep_rec_of_isProofOf (f g a b : Nat) :
     IsProofOf language isAxiom (isUnique (rep f)) a → IsProofOf language isAxiom
     (isUnique (rep g)) b → (PA ⊢ ${isUnique (rep (Primrec.Code.rec f g))}) := by
   intro ha hb
   rw [rep_rec]
-  exact isUnique_leastRecursionGraph (rep f) (rep g) (a, ha) (b, hb)
+  exact isUnique_leastRecursionGraph (rep f) (rep g) ⟨a, ha⟩ ⟨b, hb⟩
 
 extract_witness isTotal_rep_zero isUnique_rep_zero isTotal_rep_succ isUnique_rep_succ
   isTotal_rep_left isUnique_rep_left isTotal_rep_right isUnique_rep_right
@@ -625,7 +625,7 @@ theorem totalProofStep_isProofOf :
     change IsProofOf language isAxiom (isTotal (rep Primrec.Code.right))
       isTotal_rep_right.witness
     exact isTotal_rep_right.witness_correct
-  · rcases rest with (f, g, cases)
+  · rcases rest with ⟨f, g, cases⟩
     rcases cases with he | he | he
     · have hfi : f < n := by
         rw [he]
@@ -698,7 +698,7 @@ theorem uniqueProofStep_isProofOf :
     change IsProofOf language isAxiom (isUnique (rep Primrec.Code.right))
       isUnique_rep_right.witness
     exact isUnique_rep_right.witness_correct
-  · rcases rest with (f, g, cases)
+  · rcases rest with ⟨f, g, cases⟩
     rcases cases with he | he | he
     · have hfi : f < n := by
         rw [he]
@@ -749,13 +749,13 @@ theorem uniqueProof_isProofOf :
 
 /-- PA proves totality of the graph constructed from any primitive-recursive program code. -/
 theorem rep_total (e : Nat) : (PA ⊢ ∀ x, ∃ y, ${rep e}[x, y]) := by
-  have represented : PA ⊢ ${isTotal (rep e)} := (totalProof e, totalProof_isProofOf e)
+  have represented : PA ⊢ ${isTotal (rep e)} := ⟨totalProof e, totalProof_isProofOf e⟩
   rw [isTotal] at represented
   pexact represented
 
 /-- PA proves uniqueness for the same graph constructed from the program code. -/
 theorem rep_unique (e : Nat) : (PA ⊢ ∀ x y z, ${rep e}[x, y] → ${rep e}[x, z] → y = z) := by
-  have represented : PA ⊢ ${isUnique (rep e)} := (uniqueProof e, uniqueProof_isProofOf e)
+  have represented : PA ⊢ ${isUnique (rep e)} := ⟨uniqueProof e, uniqueProof_isProofOf e⟩
   rw [isUnique] at represented
   pexact represented
 

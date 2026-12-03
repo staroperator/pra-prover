@@ -192,7 +192,7 @@ private partial def prepareExpansion (variables : Array Name) (stx : Syntax) :
   match stx with
   | `(praExpr| fun $_xs:praFunBinder* => $_body:praExpr)
   | `(praExpr| fun $_xs:praFunBinder* : $_type:praExpr => $_body:praExpr)
-  | `(praExpr| let ($_a:praBinder, $_bs:praBinder,*) := $_value:praExpr; $_body:praExpr)
+  | `(praExpr| let ⟨$_a:praBinder, $_bs:praBinder,*⟩ := $_value:praExpr; $_body:praExpr)
   | `(praExpr| let $_id:ident := $_value:praExpr; $_body:praExpr)
   | `(praExpr| let $_id:ident : $_type:praExpr := $_value:praExpr; $_body:praExpr)
   | `(praExpr| ∀ $_xs:praBinder*, $_body:praExpr)

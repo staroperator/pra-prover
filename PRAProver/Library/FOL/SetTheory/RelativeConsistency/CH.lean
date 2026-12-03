@@ -23,14 +23,14 @@ open SetTheory
 /-- Every theorem of ZFC + GCH is provable in ZFL. -/
 theorem subtheory_with_GCH_ZFL :
     Subtheory language (withAxiom ZFC.isAxiom GCH) ZFL.isAxiom := by
-  rcases ZFL.AC with (p, hp)
+  rcases ZFL.AC with ⟨p, hp⟩
   exact subtheory_withAxiom_of_isProofOf language isAxiom ZFL.isAxiom
     (fun A => ite (ZF.isAxiom A) (Proof.hypothesis A) p) GCH (isProofOf_axiom_ZFL p hp) ZFL.GCH
 
 /-- Every theorem of ZFC + CH is provable in ZFL. -/
 theorem subtheory_with_CH_ZFL :
     Subtheory language (withAxiom ZFC.isAxiom CH) ZFL.isAxiom := by
-  rcases ZFL.AC with (p, hp)
+  rcases ZFL.AC with ⟨p, hp⟩
   exact subtheory_withAxiom_of_isProofOf language isAxiom ZFL.isAxiom
     (fun A => ite (ZF.isAxiom A) (Proof.hypothesis A) p) CH (isProofOf_axiom_ZFL p hp) ZFL.CH
 

@@ -43,7 +43,7 @@ Failed tactic steps restore proof assignments, constraint state, diagnostics, an
 
 ```lean
 theorem and_comm : ∀ x y, x = 0 ∧ y = 0 → y = 0 ∧ x = 0 := by
-  rintro x y (hx, hy)
+  rintro x y ⟨hx, hy⟩
   constructor <;> assumption
 ```
 
@@ -63,7 +63,7 @@ predicate argument position is inferred from elaboration constraints.
 | `apply e` | Supply inferred `_` arguments and `?_` proof subgoals until the conclusion of `e` matches the goal. Prefix `@` to supply implicit universal arguments explicitly. |
 | `assumption` | Close the goal with the first matching hypothesis in the local context. |
 | `rfl` | Close an equality goal `a = b` by reflexivity when `a` and `b` are definitionally equal. |
-| `constructor` | Prove `True` with `()`, or split a conjunction `A ∧ B` into two goals `A` and `B`. |
+| `constructor` | Prove `True` with `⟨⟩`, or split a conjunction `A ∧ B` into two goals `A` and `B`. |
 | `left`, `right` | Reduce a disjunction goal `A ∨ B` to `A` or `B`. |
 | `exists t₁, t₂, ...` | Provide one or more existential witnesses in order, leaving the instantiated body as the new goal. |
 | `exfalso` | Replace the current goal target with `False`. |
@@ -84,7 +84,7 @@ theorem succ_pred : ∀ n, ¬ n = 0 → S (pred n) = n := by
 
 - An identifier `x` binds a numerical variable or proof hypothesis.
 - An underscore `_` ignores the bound value.
-- A tuple pattern `(p₁, p₂, ...)` destructures conjunctions (`∧`), equivalences (`↔`), or
+- A tuple pattern `⟨p₁, p₂, ...⟩` destructures conjunctions (`∧`), equivalences (`↔`), or
   existential pairs (`∃ x, P x`).
 - A disjunction pattern `p₁ | p₂` splits a disjunction (`∨`) into two goals. In `rintro`, wrap
   top-level disjunction patterns in parentheses, as in `rintro (hp | hq)`.
@@ -92,7 +92,7 @@ theorem succ_pred : ∀ n, ¬ n = 0 → S (pred n) = n := by
 `rcases h with p` removes the local hypothesis `h` from the resulting branches. Its name can be
 reused in the pattern. Ignored components and intermediate tuple proofs are removed as well.
 
-Patterns can nest arbitrarily, such as `rintro n ((hp, hq) | hr)` or `rcases h with (x, hx | hy)`.
+Patterns can nest arbitrarily, such as `rintro n (⟨hp, hq⟩ | hr)` or `rcases h with ⟨x, hx | hy⟩`.
 When `rintro` has patterns after a disjunction split, those remaining patterns are introduced in
 each resulting branch in depth-first, left-to-right order.
 

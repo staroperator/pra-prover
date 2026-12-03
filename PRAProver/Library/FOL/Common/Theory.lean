@@ -117,7 +117,7 @@ theorem isProof_mono (L : Nat) (T U : Nat → Nat) :
       have hb := earlier b right_lt
         (and_right (bool_eq_one _ (isProof_bool L T b)) (and_right both))
       rw [ha, hb]
-      exact and_right (band_eq_one _ _) (succ_ne_zero 0, and_right parts)
+      exact and_right (band_eq_one _ _) ⟨succ_ne_zero 0, and_right parts⟩
     rw [and_right (eqb_eq_zero (Proof.rule p) 2) h2] at hp
     rw [and_right (eqb_eq_zero (Proof.rule p) 2) h2]
     by_cases h3 : Proof.rule p = 3
@@ -131,15 +131,15 @@ theorem isProof_mono (L : Nat) (T U : Nat → Nat) :
       have ha := earlier a children_lt
         (and_right (bool_eq_one _ (isProof_bool L T a)) (and_left parts))
       rw [ha]
-      exact and_right (band_eq_one _ _) (succ_ne_zero 0, and_right parts)
+      exact and_right (band_eq_one _ _) ⟨succ_ne_zero 0, and_right parts⟩
     rw [and_right (eqb_eq_zero (Proof.rule p) 3) h3] at hp
     exact false_elim (zero_ne_succ 0 hp)
 
 theorem subtheory_of_axiom_inclusion (L : Nat) (T U : Nat → Nat) :
     (∀ A, T A = 1 → U A = 1) → Subtheory L T U := by
   intro inclusion A h
-  rcases h with (p, hp, ha)
-  exact (p, isProof_mono L T U inclusion p hp, ha)
+  rcases h with ⟨p, hp, ha⟩
+  exact ⟨p, isProof_mono L T U inclusion p hp, ha⟩
 
 /-- The axiom test for adjoining the formula with code `A` to the theory `T`. -/
 def withAxiom (T : Nat → Nat) : Nat → Nat → Nat := fun A B =>
@@ -184,15 +184,15 @@ theorem Consistent.of_subtheory (L : Nat) (T U : Nat → Nat) :
 theorem Independent.of_subtheory (L : Nat) (T U : Nat → Nat) :
     Subtheory L T U → ∀ A, Independent L U A → Independent L T A := by
   intro htu A h
-  rcases h with (positive, negative)
-  exact ((fun ht => positive (htu A ht)),
-    (fun ht => negative (htu (Formula.neg A) ht)))
+  rcases h with ⟨positive, negative⟩
+  exact ⟨(fun ht => positive (htu A ht)),
+    (fun ht => negative (htu (Formula.neg A) ht))⟩
 
 theorem Incomplete.of_subtheory (L : Nat) (T U : Nat → Nat) :
     Subtheory L T U → Incomplete L U → Incomplete L T := by
   intro htu h
-  rcases h with (A, closed, ha)
-  exact (A, closed, Independent.of_subtheory L T U htu A ha)
+  rcases h with ⟨A, closed, ha⟩
+  exact ⟨A, closed, Independent.of_subtheory L T U htu A ha⟩
 
 end FOL
 

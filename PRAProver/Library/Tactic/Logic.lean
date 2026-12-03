@@ -10,10 +10,9 @@ public import PRAProver.Library.Logic
   arguments from constraints, including constraints supplied by later proofs of those goals.
 - `intro` introduces numerical variables and implication hypotheses.
 - `rintro` introduces names and destructures nested tuple and disjunction patterns, as in
-  `rintro n (hp, hq)` or `rintro (hp | hq)`. Later patterns are introduced in every branch.
+  `rintro n ⟨hp, hq⟩` or `rintro (hp | hq)`. Later patterns are introduced in every branch.
 - `rcases h with pat` destructures a proof with the same patterns as `rintro`, including
-  `((hp, hq) | hr)` and `(n, (hp | hq))`. A local source hypothesis is removed from each branch.
-  Tuples also accept angle brackets, as in `⟨hp, hq⟩`.
+  `⟨hp, hq⟩ | hr` and `⟨n, hp | hq⟩`. A local source hypothesis is removed from each branch.
 - `constructor`, `left`, `right`, and `exists` build logical introductions.
 - `assumption`, `rfl`, and `exfalso` use hypotheses, equality reflexivity, and falsity elimination.
 - `by_contra h` applies `dne` to the goal `P`, introducing `h : ¬ P` with goal `False`.
@@ -39,7 +38,6 @@ declare_syntax_cat praCasesPattern
 syntax:max ident : praCasesPattern
 syntax:max "_" : praCasesPattern
 syntax:max "(" praCasesPattern ")" : praCasesPattern
-syntax:max "(" praCasesPattern ", " praCasesPattern,+ ")" : praCasesPattern
 syntax:max "⟨" praCasesPattern ", " praCasesPattern,+ "⟩" : praCasesPattern
 syntax:30 praCasesPattern:31 atomic(" | " praCasesPattern:30) : praCasesPattern
 syntax (name := rintroTac) "rintro" (ppSpace colGt praCasesPattern:arg)+ : praTactic
@@ -90,8 +88,6 @@ private partial def patternBinder (pat : TSyntax `praCasesPattern) :
     return (⟨binder.raw.setInfo pat.raw.getHeadInfo⟩, [])
   | `(praCasesPattern| ($p:praCasesPattern)) => patternBinder p
   | `(praCasesPattern| ⟨$p:praCasesPattern, $ps:praCasesPattern,*⟩) =>
-    patternBinder (← `(praCasesPattern| ($p:praCasesPattern, $ps:praCasesPattern,*)))
-  | `(praCasesPattern| ($p:praCasesPattern, $ps:praCasesPattern,*)) =>
     let (firstBinder, splits) ← patternBinder p
     let mut binders := #[]
     let mut splits := splits
@@ -99,7 +95,7 @@ private partial def patternBinder (pat : TSyntax `praCasesPattern) :
       let (binder, next) ← patternBinder p
       binders := binders.push binder
       splits := splits ++ next
-    let binder ← `(praFunBinder| ($firstBinder:praFunBinder, $binders:praFunBinder,*))
+    let binder ← `(praFunBinder| ⟨$firstBinder:praFunBinder, $binders:praFunBinder,*⟩)
     return (⟨binder.raw.setInfo pat.raw.getHeadInfo⟩, splits)
   | `(praCasesPattern| $a:praCasesPattern | $b:praCasesPattern) =>
     let mut name := `rintroHyp
@@ -189,13 +185,13 @@ def evalLogical : Tactic := fun stx => do
   | `(praTactic| constructor) =>
     let goal ← getGoal
     match ← headPredicate goal goal.target with
-    | .true => Tactic.refine (← `(praExpr| ()))
-    | .and .. => Tactic.refine (← `(praExpr| (?_, ?_)))
+    | .true => Tactic.refine (← `(praExpr| ⟨⟩))
+    | .and .. => Tactic.refine (← `(praExpr| ⟨?_, ?_⟩))
     | _ => throwError "constructor expects True or a conjunction; use exists for a witness"
   | `(praTactic| left) => Tactic.refine (← `(praExpr| or_left ?_))
   | `(praTactic| right) => Tactic.refine (← `(praExpr| or_right ?_))
   | `(praTactic| exists $xs:praExpr,*) =>
-    for x in xs.getElems do Tactic.refine (← `(praExpr| ($x, ?_)))
+    for x in xs.getElems do Tactic.refine (← `(praExpr| ⟨$x, ?_⟩))
   | `(praTactic| assumption) =>
     for i in [:(← getGoal).context.proofs.length] do
       if ← attempt (Tactic.close (.hyp i)) then return

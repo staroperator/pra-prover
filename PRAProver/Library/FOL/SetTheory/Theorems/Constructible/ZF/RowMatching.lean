@@ -896,7 +896,7 @@ theorem finiteOrdinalNumeral_exists : ∀ k,
       exact IsProofOf.mp language isAxiom (existsClaim (finiteOrdinalNumeral k))
         (existsClaim (finiteOrdinalNumeral (S k))) _ _ step ih
   intro k
-  exact (proof k, checked k)
+  exact ⟨proof k, checked k⟩
 
 /-- ZF proves that every set satisfying a numeral formula is a finite ordinal. -/
 theorem finiteOrdinalNumeral_finite : ∀ k,
@@ -919,7 +919,7 @@ theorem finiteOrdinalNumeral_finite : ∀ k,
       exact IsProofOf.mp language isAxiom (finiteClaim (finiteOrdinalNumeral k))
         (finiteClaim (finiteOrdinalNumeral (S k))) _ _ step ih
   intro k
-  exact (proof k, checked k)
+  exact ⟨proof k, checked k⟩
 
 end FOL.ZF
 
@@ -1072,7 +1072,7 @@ theorem rowTuple_lookup : ∀ k i, i < k → Provable language isAxiom (rowLooku
         rw [add_succ d i]
         exact IsProofOf.mp language isAxiom (rowLookup k i) (rowLookup (S k) (S i)) _ _ rule ih
     intro i
-    exact (proof i, checked i)
+    exact ⟨proof i, checked i⟩
   intro k i less
   let d := k - S i
   have sum : S (d + i) = k := by
@@ -1278,7 +1278,7 @@ theorem finiteOrdinalNumeral_mem : ∀ k i,
         rw [add_succ d i]
         exact IsProofOf.mp language isAxiom (numeralMem i k) A _ _ middle ih
     intro i
-    exact (proof i, checked i)
+    exact ⟨proof i, checked i⟩
   intro k i less
   let d := k - S i
   have sum : S (d + i) = k := by
@@ -1814,7 +1814,7 @@ theorem rowTuple_exists_succ : ∀ k, Provable language isAxiom (rowExistence k)
         (imp (rowExistence k) (rowExistence (S k))) _ _ rule (checkedFinite (S k))
       exact IsProofOf.mp language isAxiom (rowExistence k) (rowExistence (S k)) _ _ next ih
   intro k
-  exact (proof k, checked k)
+  exact ⟨proof k, checked k⟩
 
 end FOL.ZF
 

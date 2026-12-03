@@ -181,8 +181,8 @@ theorem isInstance_iff : ∀ A, isInstance A = 1 ↔ ∃ p, A = Separation.formu
   intro A
   constructor
   · intro h
-    exact (recover A, and_left (eqb_eq_one A (Separation.formula (recover A))) h)
-  · rintro (p, hp)
+    exact ⟨recover A, and_left (eqb_eq_one A (Separation.formula (recover A))) h⟩
+  · rintro ⟨p, hp⟩
     rw [hp]
     exact isInstance_of_instance p
 
@@ -217,8 +217,8 @@ theorem isInstance_iff : ∀ A, isInstance A = 1 ↔ ∃ p, A = replacement.form
   constructor
   · intro h
     rw [isInstance_eq A] at h
-    exact (recover A, and_left (eqb_eq_one A (replacement.formula (recover A))) h)
-  · rintro (p, hp)
+    exact ⟨recover A, and_left (eqb_eq_one A (replacement.formula (recover A))) h⟩
+  · rintro ⟨p, hp⟩
     rw [hp]
     exact isInstance_of_instance p
 
@@ -759,9 +759,9 @@ theorem exists_translateSingleAxiom (view : Nat → Nat) :
     ∃ ext emp pair union power inf found,
       ∀ A, isSingleAxiom A = 1 → IsProofOf language isAxiom (view A)
         (translateSingleAxiom ext emp pair union power inf found A) := by
-  rintro (ext, he) (emp, hm) (pair, hp) (union, hu) (power, hw) (inf, hi) (found, hf)
-  exact (ext, emp, pair, union, power, inf, found,
-    translateSingleAxiom_correct view ext emp pair union power inf found he hm hp hu hw hi hf)
+  rintro ⟨ext, he⟩ ⟨emp, hm⟩ ⟨pair, hp⟩ ⟨union, hu⟩ ⟨power, hw⟩ ⟨inf, hi⟩ ⟨found, hf⟩
+  exact ⟨ext, emp, pair, union, power, inf, found,
+    translateSingleAxiom_correct view ext emp pair union power inf found he hm hp hu hw hi hf⟩
 
 /-! ## Relativizing ZF derivations -/
 

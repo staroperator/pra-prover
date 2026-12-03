@@ -1509,12 +1509,12 @@ theorem isProofOf_axiom_ZFL : ∀ p, IsProofOf SetTheory.language ZFL.isAxiom Se
   · rw [ite_of_ne_zero _ _ _ parent]
     have accepted : ZFL.isAxiom A = 1 :=
       bor_of_ne_zero (ZF.isAxiom A) (bor (ZFL.constructibility.isAxiom A) 0) parent
-    exact (isProof_hypothesis SetTheory.language ZFL.isAxiom A accepted,
-      Proof.conclusion_hypothesis A)
+    exact ⟨isProof_hypothesis SetTheory.language ZFL.isAxiom A accepted,
+      Proof.conclusion_hypothesis A⟩
 
 /-- Every ZFC theorem is provable in ZF + V = L. -/
 theorem subtheory_ZFL : Subtheory SetTheory.language isAxiom ZFL.isAxiom := by
-  rcases ZFL.AC with (p, hp)
+  rcases ZFL.AC with ⟨p, hp⟩
   exact subtheory_of_isProofOf SetTheory.language isAxiom ZFL.isAxiom
     (fun A => ite (ZF.isAxiom A) (Proof.hypothesis A) p) (isProofOf_axiom_ZFL p hp)
 

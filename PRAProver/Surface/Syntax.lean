@@ -28,7 +28,7 @@ syntax "_" : praBinder
 declare_syntax_cat praFunBinder
 syntax ident : praFunBinder
 syntax "_" : praFunBinder
-syntax (name := praTupleBinder) "(" praFunBinder ", " praFunBinder,+ ")" : praFunBinder
+syntax (name := praTupleBinder) "⟨" praFunBinder ", " praFunBinder,+ "⟩" : praFunBinder
 
 declare_syntax_cat praExpr (behavior := both)
 syntax:max ident : praExpr
@@ -42,8 +42,8 @@ syntax:max (name := praHole) "_" : praExpr
 syntax:max (name := praSyntheticHole) "?" (ident <|> "_") : praExpr
 syntax:max "(" praExpr ")" : praExpr
 syntax:max "(" praExpr " : " praExpr ")" : praExpr
-syntax:max "(" praExpr ", " praExpr,+ ")" : praExpr
-syntax:max "(" ")" : praExpr
+syntax:max "⟨" praExpr ", " praExpr,+ "⟩" : praExpr
+syntax:max "⟨" "⟩" : praExpr
 syntax:lead praExpr:lead ppSpace colGt praExpr:arg : praExpr
 syntax:50 praExpr:51 " = " praExpr:51 : praExpr
 syntax:35 praExpr:36 " ∧ " praExpr:35 : praExpr
@@ -60,7 +60,7 @@ syntax:lead "∀ " "{" praBinder+ "}" ", " recoverPraExpr(praExpr) : praExpr
 syntax:lead "∀ " "{" praBinder+ " : " &"Nat" "}" ", " recoverPraExpr(praExpr) : praExpr
 syntax:lead "∃ " praBinder+ ", " recoverPraExpr(praExpr) : praExpr
 syntax:lead "let " ident " := " recoverPraExpr(praExpr) "; " recoverPraExpr(praExpr) : praExpr
-syntax:lead "let " "(" praBinder ", " praBinder,+ ")" " := "
+syntax:lead "let " "⟨" praBinder ", " praBinder,+ "⟩" " := "
   recoverPraExpr(praExpr) "; " recoverPraExpr(praExpr) : praExpr
 syntax:lead "let " ident " : " praExpr " := "
   recoverPraExpr(praExpr) "; " recoverPraExpr(praExpr) : praExpr

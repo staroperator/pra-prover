@@ -2182,9 +2182,9 @@ theorem claim_provable : ∀ A, Provable language ZF.isAxiom (claim (formulaDesc
   intro A
   have accepted : IsProofOf language ZF.isAxiom
       (claim (unpairLeft (run A))) (unpairRight (run A)) := checked A
-  exact (unpairRight (run A), eq_subst
+  exact ⟨unpairRight (run A), eq_subst
     (fun d => IsProofOf language ZF.isAxiom (claim d) (unpairRight (run A)))
-    (reflectFormula_description atomProof impProof allProof A) accepted)
+    (reflectFormula_description atomProof impProof allProof A) accepted⟩
 
 /-- At arbitrarily high levels the interpretations computed from A agree on all tuples. -/
 theorem reflectingLevels_provable : ∀ A, Provable language ZF.isAxiom

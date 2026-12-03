@@ -56,7 +56,7 @@ theorem isProofOf_instantiate_of_le (L : Nat) (T : Nat → Nat) : ∀ A t p,
   let F := Formula.imp (Formula.all A) (Formula.instantiate L A t)
   have accepted := isLogicalAxiom_of_instantiation L A t bound
   exact IsProofOf.mp L T (Formula.all A) (Formula.instantiate L A t) (Proof.axiom F) p
-    (isProof_axiom L T F accepted, Proof.conclusion_axiom F) h
+    ⟨isProof_axiom L T F accepted, Proof.conclusion_axiom F⟩ h
 
 /-! ### Instantiation of unary equations -/
 
@@ -535,8 +535,8 @@ theorem indexed_application_fields : ∀ L e t,
     rw [count]
     exact lt_succ_self 0
   have valid := Language.isFunction_familyMember L 0 e h
-  exact (Term.head_app L _ t valid, Term.arg_app L _ t valid,
-    eq_trans (Language.functionSymbolArity_familyMember L 0 e h) arity)
+  exact ⟨Term.head_app L _ t valid, Term.arg_app L _ t valid,
+    eq_trans (Language.functionSymbolArity_familyMember L 0 e h) arity⟩
 
 derive_fol_pra indexed_application_fields as indexed_application_fields_inner
 
@@ -742,7 +742,7 @@ theorem pr_evalEquationNum_of_pair (e c : Nat) : EquationProofPair e c →
       (pr language isAxiom.code (evalEquationNum(${num e}, x, y)))) := by
   intro h
   exact Provable.mp language isAxiom _ _ (pr_evalEquationNum_of_provesEval e (unpairLeft c))
-    (unpairRight c, h)
+    ⟨unpairRight c, h⟩
 
 def isEquationProofPair : Nat → Nat → Nat := fun e c =>
   let a := provesEval e (unpairLeft c);
@@ -757,7 +757,7 @@ theorem isEquationProofPair_iff : ∀ e c,
   let k := eqb (FOL.isProof language isAxiom p) 1
   let v := eqb (Proof.conclusion p) a
   have b := bool_eq_one (band k v) (band_bool k v)
-  exact iff_trans (and_right b, and_left b) (iff_trans (band_eq_one k v)
+  exact iff_trans ⟨and_right b, and_left b⟩ (iff_trans (band_eq_one k v)
     (and_congr (eqb_ne_zero (FOL.isProof language isAxiom p) 1) (eqb_ne_zero
       (Proof.conclusion p) a)))
 
@@ -973,7 +973,7 @@ theorem isProofOf_applyOne (L : Nat) (T : Nat → Nat) : ∀ A B p,
     IsProofOf L T A p → IsProofOf L T B (applyOne A B p) := by
   intro A B p h hp
   have leaf : IsProofOf L T (Formula.imp A B) (Proof.axiom (Formula.imp A B)) :=
-    (isProof_axiom L T _ h, Proof.conclusion_axiom _)
+    ⟨isProof_axiom L T _ h, Proof.conclusion_axiom _⟩
   exact IsProofOf.mp L T A B _ p leaf hp
 
 derive_fol_pra (public := true) isProofOf_applyOne as applyOne_accepted
@@ -1301,9 +1301,9 @@ end EquationCompleteness.Zero
 namespace EquationCompleteness
 
 theorem zero_pair_exists : ∃ c, EquationProofPair Primrec.Code.zero c := by
-  rcases Zero.provesEval_zero with (p, hp)
-  exact (pair Zero.zeroProofProgram p,
-    equationProofPair_pair Primrec.Code.zero Zero.zeroProofProgram p hp)
+  rcases Zero.provesEval_zero with ⟨p, hp⟩
+  exact ⟨pair Zero.zeroProofProgram p,
+    equationProofPair_pair Primrec.Code.zero Zero.zeroProofProgram p hp⟩
 
 end EquationCompleteness
 
@@ -1447,9 +1447,9 @@ end EquationCompleteness.Successor
 namespace EquationCompleteness
 
 theorem succ_pair_exists : ∃ c, EquationProofPair Primrec.Code.succ c := by
-  rcases Successor.provesEval_succ with (p, hp)
-  exact (pair Successor.succProofProgram p,
-    equationProofPair_pair Primrec.Code.succ Successor.succProofProgram p hp)
+  rcases Successor.provesEval_succ with ⟨p, hp⟩
+  exact ⟨pair Successor.succProofProgram p,
+    equationProofPair_pair Primrec.Code.succ Successor.succProofProgram p hp⟩
 
 end EquationCompleteness
 
@@ -1915,15 +1915,15 @@ theorem compose_proofs (f g a b : Nat) :
     (unpairLeft b)})) := by
   intro hf hg
   exact provesEval_comp_of_children f g (unpairLeft a) (unpairLeft b)
-    (unpairRight a, hf) (unpairRight b, hg)
+    ⟨unpairRight a, hf⟩ ⟨unpairRight b, hg⟩
 
 theorem comp_pair_exists : ∀ f g a b,
     EquationProofPair f a → EquationProofPair g b →
     ∃ c, EquationProofPair (Primrec.Code.comp f g) c := by
   intro f g a b ha hb
   let q := Composition.compProofProgram f g (unpairLeft a) (unpairLeft b)
-  rcases compose_proofs f g a b ha hb with (p, hp)
-  exact (pair q p, equationProofPair_pair (Primrec.Code.comp f g) q p hp)
+  rcases compose_proofs f g a b ha hb with ⟨p, hp⟩
+  exact ⟨pair q p, equationProofPair_pair (Primrec.Code.comp f g) q p hp⟩
 
 end EquationCompleteness
 
@@ -3627,16 +3627,16 @@ theorem left_pair_exists : ∃ c, EquationProofPair Primrec.Code.left c := by
   let p := Pair.pairProofProgram
   have proof := Provable.mp language isAxiom _ _ (Projection.provesEval_left_from_pair p)
     provesPair_of_program
-  rcases proof with (q, valid)
-  exact (pair (Projection.leftProofProgram p) q, equationProofPair_pair Primrec.Code.left _ q valid)
+  rcases proof with ⟨q, valid⟩
+  exact ⟨pair (Projection.leftProofProgram p) q, equationProofPair_pair Primrec.Code.left _ q valid⟩
 
 theorem right_pair_exists : ∃ c, EquationProofPair Primrec.Code.right c := by
   let p := Pair.pairProofProgram
   have proof := Provable.mp language isAxiom _ _ (Projection.provesEval_right_from_pair p)
     provesPair_of_program
-  rcases proof with (q, valid)
-  exact (pair (Projection.rightProofProgram p) q,
-    equationProofPair_pair Primrec.Code.right _ q valid)
+  rcases proof with ⟨q, valid⟩
+  exact ⟨pair (Projection.rightProofProgram p) q,
+    equationProofPair_pair Primrec.Code.right _ q valid⟩
 
 end EquationCompleteness
 
@@ -3941,16 +3941,16 @@ theorem pair_proofs (f g a b : Nat) : EquationProofPair f a → EquationProofPai
   let p := Pair.pairProofProgram
   have branch := Pairing.provesEval_pair p f g (unpairLeft a) (unpairLeft b)
   have withPair := Provable.mp language isAxiom _ _ branch provesPair_of_program
-  have withLeft := Provable.mp language isAxiom _ _ withPair (unpairRight a, hf)
-  exact Provable.mp language isAxiom _ _ withLeft (unpairRight b, hg)
+  have withLeft := Provable.mp language isAxiom _ _ withPair ⟨unpairRight a, hf⟩
+  exact Provable.mp language isAxiom _ _ withLeft ⟨unpairRight b, hg⟩
 
 theorem pair_pair_exists : ∀ f g a b,
     EquationProofPair f a → EquationProofPair g b →
     ∃ c, EquationProofPair (Primrec.Code.pair f g) c := by
   intro f g a b ha hb
   let k := Pairing.pairProofProgram f g (unpairLeft a) (unpairLeft b) Pair.pairProofProgram
-  rcases pair_proofs f g a b ha hb with (p, hp)
-  exact (_root_.pair k p, equationProofPair_pair (Primrec.Code.pair f g) k p hp)
+  rcases pair_proofs f g a b ha hb with ⟨p, hp⟩
+  exact ⟨_root_.pair k p, equationProofPair_pair (Primrec.Code.pair f g) k p hp⟩
 
 end EquationCompleteness
 
@@ -4720,7 +4720,7 @@ derive_fol_pra reflexivity_is_logical as reflexivity_is_logical_inner
 theorem isProofOf_equal_refl (L : Nat) (T : Nat → Nat) : ∀ t,
     IsProofOf L T (Formula.equal L t t) (Proof.axiom (Formula.equal L t t)) := by
   intro t
-  exact (isProof_axiom L T _ (reflexivity_is_logical L t), Proof.conclusion_axiom _)
+  exact ⟨isProof_axiom L T _ (reflexivity_is_logical L t), Proof.conclusion_axiom _⟩
 
 derive_fol_pra (public := true) isProofOf_equal_refl as reflexivity_proof_accepted
 
@@ -5775,16 +5775,16 @@ theorem rec_proofs (f g a b : Nat) : EquationProofPair f a → EquationProofPair
   let p := Pair.pairProofProgram
   have withPair := Recursion.provesEval_recursion_from_pair f g (unpairLeft a) (unpairLeft b) p
     provesPair_of_program
-  have withBase := Provable.mp language isAxiom _ _ withPair (unpairRight a, hf)
-  exact Provable.mp language isAxiom _ _ withBase (unpairRight b, hg)
+  have withBase := Provable.mp language isAxiom _ _ withPair ⟨unpairRight a, hf⟩
+  exact Provable.mp language isAxiom _ _ withBase ⟨unpairRight b, hg⟩
 
 theorem rec_pair_exists : ∀ f g a b,
     EquationProofPair f a → EquationProofPair g b →
     ∃ c, EquationProofPair (Primrec.Code.rec f g) c := by
   intro f g a b ha hb
   let k := Recursion.recProofProgram f g (unpairLeft a) (unpairLeft b) Pair.pairProofProgram
-  rcases rec_proofs f g a b ha hb with (p, hp)
-  exact (_root_.pair k p, equationProofPair_pair (Primrec.Code.rec f g) k p hp)
+  rcases rec_proofs f g a b ha hb with ⟨p, hp⟩
+  exact ⟨_root_.pair k p, equationProofPair_pair (Primrec.Code.rec f g) k p hp⟩
 
 /-! ### Induction on primitive recursive programs -/
 
@@ -5792,10 +5792,10 @@ extract_scoped_witness pair_pair_exists comp_pair_exists rec_pair_exists
 
 /-- Every evaluation program has a proof program and a Hilbert proof of its correctness. -/
 theorem equationProofPair_exists (f : Nat) : ∃ c, EquationProofPair f c := by
-  rcases zero_pair_exists with (z, hz)
-  rcases succ_pair_exists with (s, hs)
-  rcases left_pair_exists with (l, hl)
-  rcases right_pair_exists with (r, hr)
+  rcases zero_pair_exists with ⟨z, hz⟩
+  rcases succ_pair_exists with ⟨s, hs⟩
+  rcases left_pair_exists with ⟨l, hl⟩
+  rcases right_pair_exists with ⟨r, hr⟩
   obtain_witness
     onPair, pairing from pair_pair_exists
     onComp, composition from comp_pair_exists
@@ -5803,7 +5803,7 @@ theorem equationProofPair_exists (f : Nat) : ∃ c, EquationProofPair f c := by
   let witness := Primrec.Code.fold z s l r onPair onComp onRec
   have valid := Primrec.Code.fold_induction EquationProofPair isEquationProofPair z s l r
     onPair onComp onRec isEquationProofPair_iff hz hs hl hr pairing composition recursion
-  exact (witness f, valid f)
+  exact ⟨witness f, valid f⟩
 
 end EquationCompleteness
 
@@ -5815,7 +5815,7 @@ first-order PRA. -/
 theorem equation_complete (f : Nat) :
     (PRA ⊢ ∀ x y, eval[f](x) = y →
       (pr language isAxiom.code (evalEquationNum(${num f}, x, y)))) := by
-  rcases EquationCompleteness.equationProofPair_exists f with (c, valid)
+  rcases EquationCompleteness.equationProofPair_exists f with ⟨c, valid⟩
   exact EquationCompleteness.pr_evalEquationNum_of_pair f c valid
 
 /-! ## Transitivity of provability -/

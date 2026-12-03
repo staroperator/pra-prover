@@ -241,13 +241,13 @@ theorem le_iff_exists_add : ∀ x y, x ≤ y ↔ ∃ z, x + z = y := by
     exists y - x
     rw [add_comm]
     exact sub_add_cancel_of_le y x h
-  · rintro (z, h)
+  · rintro ⟨z, h⟩
     exact le_of_add_eq x y z h
 
 theorem le_trans : ∀ x y z, x ≤ y → y ≤ z → x ≤ z := by
   intro x y z hxy hyz
-  rcases and_left (le_iff_exists_add x y) hxy with (a, ha)
-  rcases and_left (le_iff_exists_add y z) hyz with (b, hb)
+  rcases and_left (le_iff_exists_add x y) hxy with ⟨a, ha⟩
+  rcases and_left (le_iff_exists_add y z) hyz with ⟨b, hb⟩
   apply le_of_add_eq x z (a + b)
   rw [← add_assoc, ha]
   exact hb
@@ -268,7 +268,7 @@ theorem le_succ_of_le : ∀ x y, x ≤ y → x ≤ S y :=
 
 theorem add_le_add_left : ∀ x y z, x ≤ y → z + x ≤ z + y := by
   intro x y z h
-  rcases and_left (le_iff_exists_add x y) h with (d, hd)
+  rcases and_left (le_iff_exists_add x y) h with ⟨d, hd⟩
   apply le_of_add_eq (z + x) (z + y) d
   rw [add_assoc, hd]
 
@@ -279,7 +279,7 @@ theorem add_le_add_right : ∀ x y z, x ≤ y → x + z ≤ y + z := by
 
 theorem le_of_add_le_add_left : ∀ x y z, z + x ≤ z + y → x ≤ y := by
   intro x y z h
-  rcases and_left (le_iff_exists_add (z + x) (z + y)) h with (d, hd)
+  rcases and_left (le_iff_exists_add (z + x) (z + y)) h with ⟨d, hd⟩
   apply le_of_add_eq x y d
   apply add_left_cancel z (x + d) y
   rw [← add_assoc]; exact hd
@@ -293,7 +293,7 @@ theorem le_of_add_le_add_right : ∀ x y z, x + z ≤ y + z → x ≤ y := by
 theorem monotone_of_succ (f : Nat → Nat) :
     (∀ n, f n ≤ f (S n)) → ∀ x y, x ≤ y → f x ≤ f y := by
   intro step x y h
-  rcases and_left (le_iff_exists_add x y) h with (d, hd)
+  rcases and_left (le_iff_exists_add x y) h with ⟨d, hd⟩
   have growth : ∀ k, f x ≤ f (x + k) := by
     intro k
     induction k with j ih
@@ -400,7 +400,7 @@ theorem sub_le : ∀ x y, x - y ≤ x := by
 
 theorem sub_le_sub_left : ∀ x y z, x ≤ y → z - y ≤ z - x := by
   intro x y z h
-  rcases and_left (le_iff_exists_add x y) h with (d, hd)
+  rcases and_left (le_iff_exists_add x y) h with ⟨d, hd⟩
   rw [← hd, sub_add]
   exact sub_le (z - x) d
 
@@ -515,7 +515,7 @@ theorem mul_mul_mul_comm : ∀ a b c d, a * b * (c * d) = a * c * (b * d) := by
 
 theorem mul_le_mul_left : ∀ x y z, x ≤ y → z * x ≤ z * y := by
   intro x y z h
-  rcases and_left (le_iff_exists_add x y) h with (d, hd)
+  rcases and_left (le_iff_exists_add x y) h with ⟨d, hd⟩
   apply le_of_add_eq (z * x) (z * y) (z * d)
   rw [← mul_add_left_distrib, hd]
 

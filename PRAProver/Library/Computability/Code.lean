@@ -106,7 +106,7 @@ theorem binary_injective : ∀ k l f g a b, k < 3 → l < 3 →
   rw [tag_binary k f g hk, tag_binary l a b hl] at ht
   have ha := eq_congr args he
   rw [args_binary k f g hk, args_binary l a b hl] at ha
-  exact (add_left_cancel 4 k l ht, _root_.pair_injective f g a b ha)
+  exact ⟨add_left_cancel 4 k l ht, _root_.pair_injective f g a b ha⟩
 
 theorem tag_pair : ∀ f g, tag (pair f g) = 4 := fun f g => tag_binary 0 f g rfl
 
@@ -228,7 +228,7 @@ theorem induction_of_bool (P : Nat → Prop) (test : Nat → Nat) :
     exact hl
   · rw [h]
     exact hr
-  · rcases rest with (f, g, branch)
+  · rcases rest with ⟨f, g, branch⟩
     rcases branch with h | h | h
     · rw [h] at earlier
       rw [h]

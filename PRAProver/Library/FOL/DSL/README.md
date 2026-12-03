@@ -339,9 +339,9 @@ tactic reports the required equation.
 - `⟨x, hx⟩` names an existential witness and its property.
 - `⟨ha, hb⟩` names the two parts of a conjunction or equivalence.
 - `ha | hb` names the assumption in each of two disjunction branches.
-- Patterns nest: `⟨x, (ha, hb) | hc⟩` opens an existential and then a disjunction whose first
+- Patterns nest: `⟨x, ⟨ha, hb⟩ | hc⟩` opens an existential and then a disjunction whose first
   branch contains a conjunction. A longer tuple such as `⟨x, ha, hb⟩` associates to the right.
-- `_` ignores a component. Parenthesized tuples `(x, hx)` have the same meaning as `⟨x, hx⟩`.
+- `_` ignores a component.
 
 When `e` is a local hypothesis, it is removed from the resulting branches, so its name can be
 reused in the pattern. Patterns affect only the current goal; other pending goals keep their

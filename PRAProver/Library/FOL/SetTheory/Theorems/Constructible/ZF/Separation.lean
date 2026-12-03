@@ -1079,7 +1079,7 @@ theorem rowTruth_formulaDescription : ∀ A k, bound language A ≤ k →
   intro A k h
   let run := compile f e m p a
   have valid := compile_valid f e m p a hf he hm hp ha A k
-  exact (unpairRight (run A k), and_right valid h)
+  exact ⟨unpairRight (run A k), and_right valid h⟩
 
 end FOL.ZF
 

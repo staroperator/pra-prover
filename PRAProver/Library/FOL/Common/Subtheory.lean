@@ -98,10 +98,10 @@ theorem isProof_cases (L : Nat) (T : Nat → Nat) : ∀ p, isProof L T p = 1 →
     have form : S (pair (Proof.rule p) (pair (Proof.conclusion p) (Proof.premises p))) =
         Proof.mp (Proof.conclusion p) q r := by
       rw [h2, Proof.mp, pair_unpair]
-    exact (eq_trans (eq_symm reconstruct) form,
+    exact ⟨eq_trans (eq_symm reconstruct) form,
       and_right (bool_eq_one _ (isProof_bool L T q)) (and_left both),
       and_right (bool_eq_one _ (isProof_bool L T r)) (and_right both),
-      and_left (eqb_ne_zero _ _) (and_right parts))
+      and_left (eqb_ne_zero _ _) (and_right parts)⟩
   rw [and_right (eqb_eq_zero (Proof.rule p) 2) h2] at hp
   by_cases h3 : Proof.rule p = 3
   · rw [h3] at hp
@@ -118,8 +118,8 @@ theorem isProof_cases (L : Nat) (T : Nat → Nat) : ∀ p, isProof L T p = 1 →
         Proof.gen (Proof.conclusion q) q := by
       rw [h3, he]
       rfl
-    exact (eq_trans (eq_symm reconstruct) form,
-      and_right (bool_eq_one _ (isProof_bool L T q)) (and_left parts))
+    exact ⟨eq_trans (eq_symm reconstruct) form,
+      and_right (bool_eq_one _ (isProof_bool L T q)) (and_left parts)⟩
   rw [and_right (eqb_eq_zero (Proof.rule p) 3) h3] at hp
   exact false_elim (zero_ne_succ 0 hp)
 
@@ -180,13 +180,13 @@ theorem isProofOf_replace (L : Nat) (T U proof : Nat → Nat) :
     have valid := and_right (bool_eq_one _ (isProof_bool L T p)) hv
     have result : IsProofOf L U (Proof.conclusion p) (Proof.replace proof p) := by
       rcases isProof_cases L T p valid with ha | hh | hm | hg
-      · rcases ha with (A, hpe, hax)
+      · rcases ha with ⟨A, hpe, hax⟩
         rw [hpe, Proof.replace_axiom proof A, Proof.conclusion_axiom A]
-        exact (isProof_axiom L U A hax, Proof.conclusion_axiom A)
-      · rcases hh with (A, hpe, ht)
+        exact ⟨isProof_axiom L U A hax, Proof.conclusion_axiom A⟩
+      · rcases hh with ⟨A, hpe, ht⟩
         rw [hpe, Proof.replace_hypothesis proof A, Proof.conclusion_hypothesis A]
         exact supplied A ht
-      · rcases hm with (A, q, r, hpe, hq, hr, hc)
+      · rcases hm with ⟨A, q, r, hpe, hq, hr, hc⟩
         have hql : q < p := by
           rw [hpe]
           exact Proof.left_lt_mp A q r
@@ -199,7 +199,7 @@ theorem isProofOf_replace (L : Nat) (T U proof : Nat → Nat) :
         rw [hpe, Proof.replace_mp proof A q r, Proof.conclusion_mp A q r]
         exact IsProofOf.mp L U (Proof.conclusion r) A (Proof.replace proof q)
           (Proof.replace proof r) pq pr
-      · rcases hg with (q, hpe, hq)
+      · rcases hg with ⟨q, hpe, hq⟩
         have hql : q < p := by
           rw [hpe]
           exact Proof.premise_lt_gen (Proof.conclusion q) q
@@ -217,17 +217,17 @@ theorem isProofOf_replace (L : Nat) (T U proof : Nat → Nat) :
 theorem subtheory_of_isProofOf (L : Nat) (T U proof : Nat → Nat) :
     (∀ A, T A = 1 → IsProofOf L U A (proof A)) → Subtheory L T U := by
   intro supplied A provable
-  rcases provable with (p, valid, conclusion)
+  rcases provable with ⟨p, valid, conclusion⟩
   have h := isProofOf_replace L T U proof supplied p valid
   rw [conclusion] at h
-  exact (Proof.replace proof p, h)
+  exact ⟨Proof.replace proof p, h⟩
 
 /-- Proofs of the axioms of T and a proof of A carry derivations from T + A into U. -/
 theorem subtheory_withAxiom_of_isProofOf (L : Nat) (T U proof : Nat → Nat) :
     ∀ A, (∀ B, T B = 1 → IsProofOf L U B (proof B)) → Provable L U A →
       Subtheory L (withAxiom T A) U := by
   intro A axioms added
-  rcases added with (p, hp)
+  rcases added with ⟨p, hp⟩
   apply subtheory_of_isProofOf L (withAxiom T A) U (fun B => ite (eqb B A) p (proof B))
   intro B h
   by_cases same : B = A

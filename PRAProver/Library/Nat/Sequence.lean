@@ -165,7 +165,7 @@ theorem drop_eq_nil : ∀ xs n, drop xs n = nil ↔ length xs ≤ n := by
   constructor
   · exact length_le_of_drop xs n
   · intro h
-    rcases and_left (le_iff_exists_add (length xs) n) h with (d, hd)
+    rcases and_left (le_iff_exists_add (length xs) n) h with ⟨d, hd⟩
     rw [← hd, drop_add, drop_length, drop_nil]
 
 theorem length_eq : ∀ xs n, drop xs n = nil →
@@ -608,7 +608,7 @@ theorem get_collect (relation : Nat → Nat → Nat) (bound : Nat → Nat) : ∀
   rw [he]
   have hs := and_right (findBelow_lt_iff (relation i) (bound i))
     (and_left (anyBelow_eq_one (relation i) (bound i)) h)
-  exact (hs, findBelow_spec (relation i) (bound i) hs)
+  exact ⟨hs, findBelow_spec (relation i) (bound i) hs⟩
 
 /-- Build a sequence of `n` entries, newest first, where step `k` receives `k` and the sequence of
 the `k` earlier entries. -/

@@ -322,7 +322,7 @@ def Provable (L : Nat) (T : Nat → Nat) : Nat → Prop := fun A =>
   ∃ prf, IsProofOf L T A prf
 
 theorem IsProofOf.provable (L : Nat) (T : Nat → Nat) : ∀ A p,
-    IsProofOf L T A p → Provable L T A := fun A p h => (p, h)
+    IsProofOf L T A p → Provable L T A := fun A p h => ⟨p, h⟩
 
 /-! ## Construction of checked proofs
 
@@ -366,7 +366,7 @@ theorem IsProofOf.mp (L : Nat) (T : Nat → Nat) : ∀ A B p q,
 theorem IsProofOf.gen (L : Nat) (T : Nat → Nat) : ∀ A p,
     IsProofOf L T A p → IsProofOf L T (Formula.all A) (Proof.gen A p) := by
   intro A p hp
-  exact (isProof_gen L T A p (and_left hp) (and_right hp), Proof.conclusion_gen A p)
+  exact ⟨isProof_gen L T A p (and_left hp) (and_right hp), Proof.conclusion_gen A p⟩
 
 theorem IsProofOf.mp' (L : Nat) (T : Nat → Nat) : ∀ A B p q,
     IsProofOf L T (Formula.imp A B) p → IsProofOf L T A q →
@@ -383,15 +383,15 @@ restricted to symbols in the language.
 
 theorem Provable.axiom (L : Nat) (T : Nat → Nat) : ∀ A,
     isLogicalAxiom L A = 1 → Provable L T A :=
-  fun A h => (Proof.axiom A, isProof_axiom L T A h, Proof.conclusion_axiom A)
+  fun A h => ⟨Proof.axiom A, isProof_axiom L T A h, Proof.conclusion_axiom A⟩
 
 theorem Provable.hypothesis (L : Nat) (T : Nat → Nat) : ∀ A,
     T A = 1 → Provable L T A :=
-  fun A h => (Proof.hypothesis A, isProof_hypothesis L T A h, Proof.conclusion_hypothesis A)
+  fun A h => ⟨Proof.hypothesis A, isProof_hypothesis L T A h, Proof.conclusion_hypothesis A⟩
 
 theorem Provable.mp (L : Nat) (T : Nat → Nat) : ∀ A B,
     Provable L T (Formula.imp A B) → Provable L T A → Provable L T B := by
-  rintro A B (p, hp, ep) (q, hq, eq)
+  rintro A B ⟨p, hp, ep⟩ ⟨q, hq, eq⟩
   exists Proof.mp B p q
   constructor
   · apply isProof_mp L T B p q hp hq
@@ -401,8 +401,8 @@ theorem Provable.mp (L : Nat) (T : Nat → Nat) : ∀ A B,
 
 theorem Provable.gen (L : Nat) (T : Nat → Nat) : ∀ A,
     Provable L T A → Provable L T (Formula.all A) := by
-  rintro A (p, hp, ep)
-  exact (Proof.gen A p, isProof_gen L T A p hp ep, Proof.conclusion_gen A p)
+  rintro A ⟨p, hp, ep⟩
+  exact ⟨Proof.gen A p, isProof_gen L T A p hp ep, Proof.conclusion_gen A p⟩
 
 namespace Provable
 

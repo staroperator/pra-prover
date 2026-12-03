@@ -421,7 +421,7 @@ theorem numNeProof_checked (a b : Nat) :
     exact num_ne_of_gt.witness_correct a b hba
 
 theorem num_ne (a b : Nat) : ¬ a = b → (Q ⊢ ${num a} ≠ ${num b}) :=
-  fun h => (numNeProof a b, numNeProof_checked a b h)
+  fun h => ⟨numNeProof a b, numNeProof_checked a b h⟩
 
 fol_theorem eqNumDisj_succ_zero (n : Nat) : Q ⊢ ${eqNumDisj (S n) (num 0)} := by
   sigma_induction n with

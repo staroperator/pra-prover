@@ -60,7 +60,7 @@ theorem beta_eq_iff : ∀ b c i r,
       have h : b % S (S i * c) = r := h
       rw [h] at he
       exact he
-  · rintro (hr, q, hq)
+  · rintro ⟨hr, q, hq⟩
     exact and_right (div_mod_unique b (S (S i * c)) q r
       (succ_ne_zero (S i * c)) hq hr)
 
@@ -70,20 +70,20 @@ theorem beta_eq_iff_exists : ∀ b c i r,
   intro b c i r
   constructor
   · intro h
-    rcases and_left (beta_eq_iff b c i r) h with (hr, q, hq)
-    rcases and_left (le_iff_exists_add (S r) (S (S i * c))) hr with (z, hz)
+    rcases and_left (beta_eq_iff b c i r) h with ⟨hr, q, hq⟩
+    rcases and_left (le_iff_exists_add (S r) (S (S i * c))) hr with ⟨z, hz⟩
     exists q, z
     constructor
     · exact hq
     · rw [add_succ, ← succ_add]
       exact hz
-  · rintro (q, z, hq, hz)
+  · rintro ⟨q, z, hq, hz⟩
     apply and_right (beta_eq_iff b c i r)
     constructor
     · apply le_of_add_eq (S r) (S (S i * c)) z
       rw [succ_add, ← add_succ]
       exact hz
-    · exact (q, hq)
+    · exact ⟨q, hq⟩
 
 /-! ## Representing finite sequences -/
 

@@ -65,10 +65,10 @@ theorem isImplication_iff : ∀ L F,
   intro L F
   constructor
   · intro h
-    exact (unpairLeft (Formula.arg L F),
+    exact ⟨unpairLeft (Formula.arg L F),
       unpairLeft (Formula.arg L (unpairRight (Formula.arg L F))),
-      and_left (eqb_eq_one F _) h)
-  · rintro (A, B, h)
+      and_left (eqb_eq_one F _) h⟩
+  · rintro ⟨A, B, h⟩
     rw [h, isImplication]
     apply and_right (eqb_eq_one _ _)
     repeat first
@@ -97,11 +97,11 @@ theorem isImplicationDistribution_iff : ∀ L F,
   intro L F
   constructor
   · intro h
-    exact (unpairLeft (Formula.arg L (unpairLeft (Formula.arg L F))),
+    exact ⟨unpairLeft (Formula.arg L (unpairLeft (Formula.arg L F))),
       unpairLeft (Formula.arg L (unpairRight (Formula.arg L (unpairLeft (Formula.arg L F))))),
       unpairRight (Formula.arg L (unpairRight (Formula.arg L (unpairLeft (Formula.arg L F))))),
-      and_left (eqb_eq_one F _) h)
-  · rintro (A, B, C, h)
+      and_left (eqb_eq_one F _) h⟩
+  · rintro ⟨A, B, C, h⟩
     rw [h, isImplicationDistribution]
     apply and_right (eqb_eq_one _ _)
     repeat first
@@ -127,10 +127,10 @@ theorem isContraposition_iff : ∀ L F,
   intro L F
   constructor
   · intro h
-    exact (unpairRight (Formula.arg L (unpairRight (Formula.arg L F))),
+    exact ⟨unpairRight (Formula.arg L (unpairRight (Formula.arg L F))),
       unpairLeft (Formula.arg L (unpairRight (Formula.arg L F))),
-      and_left (eqb_eq_one F _) h)
-  · rintro (A, B, h)
+      and_left (eqb_eq_one F _) h⟩
+  · rintro ⟨A, B, h⟩
     rw [h, isContraposition]
     apply and_right (eqb_eq_one _ _)
     repeat first
@@ -157,10 +157,10 @@ theorem isQuantifierImplication_iff : ∀ L F,
   intro L F
   constructor
   · intro h
-    exact (unpairLeft (Formula.arg L (unpairRight (Formula.arg L F))),
+    exact ⟨unpairLeft (Formula.arg L (unpairRight (Formula.arg L F))),
       Formula.arg L (unpairRight (Formula.arg L (unpairRight (Formula.arg L F)))),
-      and_left (eqb_eq_one F _) h)
-  · rintro (A, B, h)
+      and_left (eqb_eq_one F _) h⟩
+  · rintro ⟨A, B, h⟩
     rw [h, isQuantifierImplication]
     apply and_right (eqb_eq_one _ _)
     repeat first
@@ -182,8 +182,8 @@ theorem isReflexivity_iff : ∀ L F,
   intro L F
   constructor
   · intro h
-    exact (unpairLeft (Formula.arg L F), and_left (eqb_eq_one F _) h)
-  · rintro (t, h)
+    exact ⟨unpairLeft (Formula.arg L F), and_left (eqb_eq_one F _) h⟩
+  · rintro ⟨t, h⟩
     rw [h, isReflexivity]
     apply and_right (eqb_eq_one _ _)
     repeat first
@@ -208,10 +208,10 @@ theorem isSymmetry_iff : ∀ L F,
   intro L F
   constructor
   · intro h
-    exact (unpairLeft (Formula.arg L (unpairLeft (Formula.arg L F))),
+    exact ⟨unpairLeft (Formula.arg L (unpairLeft (Formula.arg L F))),
       unpairRight (Formula.arg L (unpairLeft (Formula.arg L F))),
-      and_left (eqb_eq_one F _) h)
-  · rintro (s, t, h)
+      and_left (eqb_eq_one F _) h⟩
+  · rintro ⟨s, t, h⟩
     rw [h, isSymmetry]
     apply and_right (eqb_eq_one _ _)
     repeat first
@@ -241,11 +241,11 @@ theorem isTransitivity_iff : ∀ L F,
   intro L F
   constructor
   · intro h
-    exact (unpairLeft (Formula.arg L (unpairLeft (Formula.arg L F))),
+    exact ⟨unpairLeft (Formula.arg L (unpairLeft (Formula.arg L F))),
       unpairRight (Formula.arg L (unpairLeft (Formula.arg L F))),
       unpairRight (Formula.arg L (unpairRight (Formula.arg L (unpairRight (Formula.arg L F))))),
-      and_left (eqb_eq_one F _) h)
-  · rintro (s, t, u, h)
+      and_left (eqb_eq_one F _) h⟩
+  · rintro ⟨s, t, u, h⟩
     rw [h, isTransitivity]
     apply and_right (eqb_eq_one _ _)
     repeat first
@@ -284,11 +284,11 @@ theorem isInstantiation_iff : ∀ L F,
       (fun t => eqb F (Formula.imp
         (Formula.all (Formula.arg L (unpairLeft (Formula.arg L F))))
         (Formula.instantiate L (Formula.arg L (unpairLeft (Formula.arg L F))) t))) (S F))) h₂
-    rcases and_left (anyBelow_eq_one _ (S F)) hs with (t, ht, he)
-    exact (Formula.arg L (unpairLeft (Formula.arg L F)), t,
+    rcases and_left (anyBelow_eq_one _ (S F)) hs with ⟨t, ht, he⟩
+    exact ⟨Formula.arg L (unpairLeft (Formula.arg L F)), t,
       and_left (lt_succ t F) ht,
-      and_left (eqb_eq_one F _) (and_right (bool_eq_one _ (eqb_bool F _)) he))
-  · rintro (A, t, ht, he)
+      and_left (eqb_eq_one F _) (and_right (bool_eq_one _ (eqb_bool F _)) he)⟩
+  · rintro ⟨A, t, ht, he⟩
     rw [he, isInstantiation, Formula.head_imp, Formula.arg_imp, unpairLeft_pair,
       Formula.head_all, Formula.arg_all, eqb_self]
     apply band_eq_one_of_eq_one _ _ rfl
@@ -334,7 +334,7 @@ theorem isFunctionCongruence_iff : ∀ L F,
   let count := p + f
   constructor
   · intro h
-    rcases and_left (anyBelow_eq_one _ count) h with (b, hb, he)
+    rcases and_left (anyBelow_eq_one _ count) h with ⟨b, hb, he⟩
     let conclusion := iter (fun B => unpairRight (Formula.arg L B))
       (Language.functionSymbolArity L b) F
     let lhs := unpairLeft (Formula.arg L conclusion)
@@ -348,9 +348,9 @@ theorem isFunctionCongruence_iff : ∀ L F,
     have ht := and_left (band_eq_one_of_bool (ltb entry count) (eqb F shape)
       (ltb_bool entry count) (eqb_bool F shape))
       (and_right (bool_eq_one _ (band_bool (ltb entry count) (eqb F shape))) he)
-    exact (j, xs, ys, and_left (ltb_eq_one entry count) (and_left ht),
-      and_left (eqb_eq_one F shape) (and_right ht))
-  · rintro (j, xs, ys, hj, he)
+    exact ⟨j, xs, ys, and_left (ltb_eq_one entry count) (and_left ht),
+      and_left (eqb_eq_one F shape) (and_right ht)⟩
+  · rintro ⟨j, xs, ys, hj, he⟩
     rw [isFunctionCongruence]
     apply and_right (anyBelow_eq_one _ count)
     let entry := ite (ltb j p) j (p + ((j - p) % f))
@@ -404,7 +404,7 @@ theorem isRelationCongruence_iff : ∀ L F,
   let count := p + f
   constructor
   · intro h
-    rcases and_left (anyBelow_eq_one _ count) h with (b, hb, he)
+    rcases and_left (anyBelow_eq_one _ count) h with ⟨b, hb, he⟩
     let conclusion := iter (fun B => unpairRight (Formula.arg L B))
       (Language.relationSymbolArity L b) F
     let lhs := unpairLeft (Formula.arg L conclusion)
@@ -418,9 +418,9 @@ theorem isRelationCongruence_iff : ∀ L F,
     have ht := and_left (band_eq_one_of_bool (ltb entry count) (eqb F shape)
       (ltb_bool entry count) (eqb_bool F shape))
       (and_right (bool_eq_one _ (band_bool (ltb entry count) (eqb F shape))) he)
-    exact (j, xs, ys, and_left (ltb_eq_one entry count) (and_left ht),
-      and_left (eqb_eq_one F shape) (and_right ht))
-  · rintro (j, xs, ys, hj, he)
+    exact ⟨j, xs, ys, and_left (ltb_eq_one entry count) (and_left ht),
+      and_left (eqb_eq_one F shape) (and_right ht)⟩
+  · rintro ⟨j, xs, ys, hj, he⟩
     rw [isRelationCongruence]
     apply and_right (anyBelow_eq_one _ count)
     let entry := ite (ltb j p) j (p + ((j - p) % f))
@@ -519,25 +519,25 @@ theorem isLogicalAxiom_falsum : ∀ L, isLogicalAxiom L Formula.falsum = 0 := by
   intro h
   rcases and_left (isLogicalAxiom_iff L Formula.falsum) h with
     h0 | h1 | h2 | h3 | h4 | h5 | h6 | h7 | h8 | h9
-  · rcases h0 with (A, B, he)
+  · rcases h0 with ⟨A, B, he⟩
     exact Formula.imp_ne_zero _ _ (eq_symm he)
-  · rcases h1 with (A, B, C, he)
+  · rcases h1 with ⟨A, B, C, he⟩
     exact Formula.imp_ne_zero _ _ (eq_symm he)
-  · rcases h2 with (A, B, he)
+  · rcases h2 with ⟨A, B, he⟩
     exact Formula.imp_ne_zero _ _ (eq_symm he)
-  · rcases h3 with (A, t, ht, he)
+  · rcases h3 with ⟨A, t, ht, he⟩
     exact Formula.imp_ne_zero _ _ (eq_symm he)
-  · rcases h4 with (A, B, he)
+  · rcases h4 with ⟨A, B, he⟩
     exact Formula.imp_ne_zero _ _ (eq_symm he)
-  · rcases h5 with (t, he)
+  · rcases h5 with ⟨t, he⟩
     exact Formula.equal_ne_zero L _ _ (eq_symm he)
-  · rcases h6 with (s, t, he)
+  · rcases h6 with ⟨s, t, he⟩
     exact Formula.imp_ne_zero _ _ (eq_symm he)
-  · rcases h7 with (s, t, u, he)
+  · rcases h7 with ⟨s, t, u, he⟩
     exact Formula.imp_ne_zero _ _ (eq_symm he)
-  · rcases h8 with (j, xs, ys, hj, he)
+  · rcases h8 with ⟨j, xs, ys, hj, he⟩
     exact Formula.equalPremises_succ_ne_zero L _ _ _ _ (eq_symm he)
-  · rcases h9 with (j, xs, ys, hj, he)
+  · rcases h9 with ⟨j, xs, ys, hj, he⟩
     exact Formula.equalPremises_succ_ne_zero L _ _ _ _ (eq_symm he)
 
 theorem isLogicalAxiom_all : ∀ L body, isLogicalAxiom L (Formula.all body) = 0 := by
@@ -546,44 +546,44 @@ theorem isLogicalAxiom_all : ∀ L body, isLogicalAxiom L (Formula.all body) = 0
   intro h
   rcases and_left (isLogicalAxiom_iff L (Formula.all body)) h with
     h0 | h1 | h2 | h3 | h4 | h5 | h6 | h7 | h8 | h9
-  · rcases h0 with (A, B, he)
+  · rcases h0 with ⟨A, B, he⟩
     have hh := eq_congr (Formula.head L) he
     rw [Formula.head_all, Formula.head_imp] at hh
     exact succ_ne_zero 0 (succ_inj hh)
-  · rcases h1 with (A, B, C, he)
+  · rcases h1 with ⟨A, B, C, he⟩
     have hh := eq_congr (Formula.head L) he
     rw [Formula.head_all, Formula.head_imp] at hh
     exact succ_ne_zero 0 (succ_inj hh)
-  · rcases h2 with (A, B, he)
+  · rcases h2 with ⟨A, B, he⟩
     have hh := eq_congr (Formula.head L) he
     rw [Formula.head_all, Formula.head_imp] at hh
     exact succ_ne_zero 0 (succ_inj hh)
-  · rcases h3 with (A, t, ht, he)
+  · rcases h3 with ⟨A, t, ht, he⟩
     have hh := eq_congr (Formula.head L) he
     rw [Formula.head_all, Formula.head_imp] at hh
     exact succ_ne_zero 0 (succ_inj hh)
-  · rcases h4 with (A, B, he)
+  · rcases h4 with ⟨A, B, he⟩
     have hh := eq_congr (Formula.head L) he
     rw [Formula.head_all, Formula.head_imp] at hh
     exact succ_ne_zero 0 (succ_inj hh)
-  · rcases h5 with (t, he)
+  · rcases h5 with ⟨t, he⟩
     have hh := eq_congr (Formula.head L) he
     rw [Formula.head_all, Formula.head_equal] at hh
     exact succ_ne_zero 1 hh
-  · rcases h6 with (s, t, he)
+  · rcases h6 with ⟨s, t, he⟩
     have hh := eq_congr (Formula.head L) he
     rw [Formula.head_all, Formula.head_imp] at hh
     exact succ_ne_zero 0 (succ_inj hh)
-  · rcases h7 with (s, t, u, he)
+  · rcases h7 with ⟨s, t, u, he⟩
     have hh := eq_congr (Formula.head L) he
     rw [Formula.head_all, Formula.head_imp] at hh
     exact succ_ne_zero 0 (succ_inj hh)
-  · rcases h8 with (j, xs, ys, hj, he)
+  · rcases h8 with ⟨j, xs, ys, hj, he⟩
     have hh := eq_congr (Formula.head L) he
     rw [Formula.head_all, Language.functionSymbolArity,
       Formula.head_equalPremises_succ] at hh
     exact succ_ne_zero 0 (succ_inj hh)
-  · rcases h9 with (j, xs, ys, hj, he)
+  · rcases h9 with ⟨j, xs, ys, hj, he⟩
     have hh := eq_congr (Formula.head L) he
     rw [Formula.head_all, Language.relationSymbolArity,
       Formula.head_equalPremises_succ] at hh
@@ -594,7 +594,7 @@ theorem isLogicalAxiom_of_implication : ∀ L A B,
   intro L A B
   apply and_right (isLogicalAxiom_iff L _)
   left
-  exact (A, B, rfl)
+  exact ⟨A, B, rfl⟩
 
 theorem isLogicalAxiom_of_implicationDistribution : ∀ L A B C,
     isLogicalAxiom L (Formula.imp (Formula.imp A (Formula.imp B C))
@@ -603,7 +603,7 @@ theorem isLogicalAxiom_of_implicationDistribution : ∀ L A B C,
   apply and_right (isLogicalAxiom_iff L _)
   right
   left
-  exact (A, B, C, rfl)
+  exact ⟨A, B, C, rfl⟩
 
 theorem isLogicalAxiom_of_contraposition : ∀ L A B,
     isLogicalAxiom L
@@ -613,7 +613,7 @@ theorem isLogicalAxiom_of_contraposition : ∀ L A B,
   right
   right
   left
-  exact (A, B, rfl)
+  exact ⟨A, B, rfl⟩
 
 theorem isLogicalAxiom_of_instantiation : ∀ L A t,
     t ≤ Formula.imp (Formula.all A) (Formula.instantiate L A t) →
@@ -624,7 +624,7 @@ theorem isLogicalAxiom_of_instantiation : ∀ L A t,
   right
   right
   left
-  exact (A, t, h, rfl)
+  exact ⟨A, t, h, rfl⟩
 
 theorem isLogicalAxiom_of_quantifierImplication : ∀ L A B,
     isLogicalAxiom L (Formula.imp (Formula.all (Formula.imp (Formula.shift L A) B))
@@ -636,7 +636,7 @@ theorem isLogicalAxiom_of_quantifierImplication : ∀ L A B,
   right
   right
   left
-  exact (A, B, rfl)
+  exact ⟨A, B, rfl⟩
 
 theorem isLogicalAxiom_of_reflexivity : ∀ L t,
     isLogicalAxiom L (Formula.equal L t t) = 1 := by
@@ -648,7 +648,7 @@ theorem isLogicalAxiom_of_reflexivity : ∀ L t,
   right
   right
   left
-  exact (t, rfl)
+  exact ⟨t, rfl⟩
 
 theorem isLogicalAxiom_of_symmetry : ∀ L s t,
     isLogicalAxiom L (Formula.imp (Formula.equal L s t) (Formula.equal L t s)) = 1 := by
@@ -661,7 +661,7 @@ theorem isLogicalAxiom_of_symmetry : ∀ L s t,
   right
   right
   left
-  exact (s, t, rfl)
+  exact ⟨s, t, rfl⟩
 
 theorem isLogicalAxiom_of_transitivity : ∀ L s t u,
     isLogicalAxiom L (Formula.imp (Formula.equal L s t)
@@ -676,7 +676,7 @@ theorem isLogicalAxiom_of_transitivity : ∀ L s t u,
   right
   right
   left
-  exact (s, t, u, rfl)
+  exact ⟨s, t, u, rfl⟩
 
 theorem isLogicalAxiom_of_functionCongruence : ∀ L j xs ys,
     Language.IsFunction L j →
@@ -693,7 +693,7 @@ theorem isLogicalAxiom_of_functionCongruence : ∀ L j xs ys,
   right
   right
   left
-  exact (j, xs, ys, h, rfl)
+  exact ⟨j, xs, ys, h, rfl⟩
 
 theorem isLogicalAxiom_of_relationCongruence : ∀ L j xs ys,
     Language.IsRelation L j →
@@ -710,7 +710,7 @@ theorem isLogicalAxiom_of_relationCongruence : ∀ L j xs ys,
   right
   right
   right
-  exact (j, xs, ys, h, rfl)
+  exact ⟨j, xs, ys, h, rfl⟩
 
 end FOL
 

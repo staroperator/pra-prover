@@ -60,9 +60,9 @@ theorem recordTest_iff (L : Nat) (T : Nat → Nat) (rel : Nat → Nat → Nat) :
     have h2 := and_left (band_eq_one_of_bool _ _ (eqb_bool _ _) (band_bool _ _)) (and_right h1)
     have h3 := and_left (band_eq_one_of_bool _ _ (FOL.isProof_bool _ _ _) (eqb_bool _ _))
       (and_right h2)
-    exact (and_left (eqb_eq_one _ _) (and_left h1),
+    exact ⟨and_left (eqb_eq_one _ _) (and_left h1),
       and_left (eqb_eq_one _ _) (and_left h2), and_left h3,
-      and_left (eqb_eq_one _ _) (and_right h3))
+      and_left (eqb_eq_one _ _) (and_right h3)⟩
   · intro h
     exact band_eq_one_of_eq_one _ _
       (and_right (eqb_eq_one _ _) (and_left h))
@@ -75,7 +75,7 @@ theorem record_pack (L : Nat) (T : Nat → Nat) (rel : Nat → Nat → Nat) : �
       Record L T rel e a b (pack a b p) := by
   intro e a b p h
   rw [Record, lhs_pack, rhs_pack, proof_pack]
-  exact (rfl, rfl, h)
+  exact ⟨rfl, rfl, h⟩
 
 def combineRecord (L : Nat) (T : Nat → Nat) (f : Nat → Nat → Nat)
     (code : Nat → Nat → Nat → Nat → Nat → Nat) :
@@ -209,7 +209,7 @@ theorem congruenceProof_valid (L : Nat) (T : Nat → Nat) (f : Nat → Nat) :
   intro e n xs ys C hn ha entries
   let A := FOL.Formula.equalPremises L n xs ys C
   have ax : FOL.IsProofOf L T A (FOL.Proof.axiom A) :=
-    (FOL.isProof_axiom L T A ha, FOL.Proof.conclusion_axiom A)
+    ⟨FOL.isProof_axiom L T A ha, FOL.Proof.conclusion_axiom A⟩
   have lifted := FOL.IsProofOf.mp' L T A (FOL.Formula.imp e A)
     (FOL.Provable.implication.witness L T A e) (FOL.Proof.axiom A)
     (FOL.Provable.implication.witness_correct L T A e) ax
@@ -649,7 +649,7 @@ theorem substitution_congruence (L : Nat) (T : Nat → Nat) (s t A : Nat) : FOL.
           (FOL.Formula.instantiate L A s)))) := by
   have h := and_right (and_right (formulaRecord_valid L T s t A 0))
   rw [antecedent, equation, FOL.Term.shift_zero, FOL.Term.shift_zero] at h
-  exact (proof (formulaRecord L T s t A 0), h)
+  exact ⟨proof (formulaRecord L T s t A 0), h⟩
 
 /-- Replace free position zero by equal terms while keeping later positions fixed. -/
 theorem replace (L : Nat) (T : Nat → Nat) (s t A : Nat) : FOL.Provable L T

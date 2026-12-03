@@ -67,8 +67,8 @@ theorem eval_pair_code_num (f g x u v a b : Nat) :
   intro ha hb
   let l := fol_term[PRA | eval[f](${num x})]
   let r := fol_term[PRA | eval[g](${num x})]
-  have h₁ : (PRA ⊢ ${l} = ${num u}) := (a, ha)
-  have h₂ : (PRA ⊢ ${r} = ${num v}) := (b, hb)
+  have h₁ : (PRA ⊢ ${l} = ${num u}) := ⟨a, ha⟩
+  have h₂ : (PRA ⊢ ${r} = ${num v}) := ⟨b, hb⟩
   have h := Evaluation.congr_pair l r (num u) (num v) h₁ h₂
   exact Evaluation.trans _ _ _ (FOL.PRA.eval_pair' f g (num x))
     (Evaluation.trans _ _ _ h (pair_num u v))
@@ -78,8 +78,8 @@ theorem eval_comp_num (f g x u y a b : Nat) :
     (PRA ⊢ eval[Primrec.Code.comp f g](${num x}) = ${num y}) := by
   intro ha hb
   let r := fol_term[PRA | eval[g](${num x})]
-  have h₁ : (PRA ⊢ ${r} = ${num u}) := (a, ha)
-  have h₂ : (PRA ⊢ eval[f](${num u}) = ${num y}) := (b, hb)
+  have h₁ : (PRA ⊢ ${r} = ${num u}) := ⟨a, ha⟩
+  have h₂ : (PRA ⊢ eval[f](${num u}) = ${num y}) := ⟨b, hb⟩
   exact Evaluation.trans _ _ _ (FOL.PRA.eval_comp' f g (num x))
     (Evaluation.trans _ _ _ (Evaluation.congr_eval f r (num u) h₁) h₂)
 
@@ -89,7 +89,7 @@ theorem eval_rec_zero_num (f g x y a : Nat) :
   intro ha
   have h := Evaluation.symm _ _ (eval_pair_num (Primrec.Code.rec f g) x 0)
   rw [num_zero] at h
-  have base : (PRA ⊢ eval[f](${num x}) = ${num y}) := (a, ha)
+  have base : (PRA ⊢ eval[f](${num x}) = ${num y}) := ⟨a, ha⟩
   exact Evaluation.trans _ _ _ h (Evaluation.trans _ _ _ (FOL.PRA.eval_rec_zero' f g (num x)) base)
 
 theorem eval_rec_succ_num (f g x n u y a b : Nat) :
@@ -103,7 +103,7 @@ theorem eval_rec_succ_num (f g x n u y a b : Nat) :
   let prev := fol_term[PRA | eval[e](pair(${xn}, ${nn}))]
   have hi := Evaluation.symm _ _ (eval_pair_num e x (S n))
   rw [num_succ n] at hi
-  have hp : (PRA ⊢ eval[e](${num (pair x n)}) = ${num u}) := (a, ha)
+  have hp : (PRA ⊢ eval[e](${num (pair x n)}) = ${num u}) := ⟨a, ha⟩
   have hv : (PRA ⊢ ${prev} = ${num u}) := Evaluation.trans _ _ _ (eval_pair_num e x n) hp
   have hright : (PRA ⊢ pair(${nn}, ${prev}) = ${num (pair n u)}) :=
     Evaluation.trans _ _ _ (Evaluation.congr_pair nn prev nn (num u) (Evaluation.refl nn) hv)
@@ -112,7 +112,7 @@ theorem eval_rec_succ_num (f g x n u y a b : Nat) :
     Evaluation.trans _ _ _ (Evaluation.congr_pair xn _ xn _ (Evaluation.refl xn) hright)
       (pair_num x (pair n u))
   have hs : (PRA ⊢ eval[g](${num (pair x (pair n u))}) = ${num y}) :=
-    (b, hb)
+    ⟨b, hb⟩
   exact Evaluation.trans _ _ _ hi (Evaluation.trans _ _ _ (FOL.PRA.eval_rec_succ' f g xn nn)
     (Evaluation.trans _ _ _ (Evaluation.congr_eval g _ _ harg) hs))
 
@@ -167,12 +167,12 @@ theorem isTreeProofOf_iff : ∀ t p,
   have valid := eqb_ne_zero (isValid t) 1
   apply iff_trans (and_symm (bool_eq_one c (bimp_bool v (band a b))))
   apply iff_trans (bimp_eq_one v (band a b))
-  exact (fun test ht => and_left checked (test (and_right valid ht)),
-    fun proof hv => and_right checked (proof (and_left valid hv)))
+  exact ⟨fun test ht => and_left checked (test (and_right valid ht)),
+    fun proof hv => and_right checked (proof (and_left valid hv))⟩
 
 theorem evaluationProofOf_of_evaluates (e x y t p : Nat) :
     Evaluates e x y t → TreeProofOf t p → EvaluationProofOf e x y p := by
-  rintro (hv, he, hx, hy) h
+  rintro ⟨hv, he, hx, hy⟩ h
   have checked := h hv
   rw [he, hx, hy] at checked
   exact checked
@@ -190,7 +190,7 @@ theorem evaluationProofStep_correct : ∀ t history,
   let b := Sequence.rget history r
   let u := output l
   let v := output r
-  have h : Evaluates e x y t := (ht, rfl, rfl, rfl)
+  have h : Evaluates e x y t := ⟨ht, rfl, rfl, rfl⟩
   have nonzero := ne_zero_of_isValid t ht
   have hl : TreeProofOf l a := earlier l (childLeft_lt t nonzero)
   have hr : TreeProofOf r b := earlier r (childRight_lt t nonzero)
@@ -212,10 +212,10 @@ theorem evaluationProofStep_correct : ∀ t history,
     have hy := output_right_of_evaluates x y t h
     rw [hy, evaluationProofStep, h3]
     exact eval_right_num.witness_correct x
-  · rcases rest with (f, g, cases)
+  · rcases rest with ⟨f, g, cases⟩
     rcases cases with hpair | hcomp | hrec
     · rw [hpair] at h
-      rcases evaluates_pair_elim f g x y t h with (h₁, h₂, hy)
+      rcases evaluates_pair_elim f g x y t h with ⟨h₁, h₂, hy⟩
       have p := evaluationProofOf_of_evaluates f x u l a h₁ hl
       have q := evaluationProofOf_of_evaluates g x v r b h₂ hr
       rw [hy, evaluationProofStep, hpair, Primrec.Code.tag_pair f g,
@@ -223,7 +223,7 @@ theorem evaluationProofStep_correct : ∀ t history,
         unpairLeft_pair, unpairRight_pair]
       exact eval_pair_code_num.witness_correct f g x u v a b p q
     · rw [hcomp] at h
-      rcases evaluates_comp_elim f g x y t h with (h₁, h₂)
+      rcases evaluates_comp_elim f g x y t h with ⟨h₁, h₂⟩
       have p := evaluationProofOf_of_evaluates g x u l a h₁ hl
       have q := evaluationProofOf_of_evaluates f u y r b h₂ hr
       rw [evaluationProofStep, hcomp, Primrec.Code.tag_comp f g,
@@ -249,7 +249,7 @@ theorem evaluationProofStep_correct : ∀ t history,
         have step : Evaluates (Primrec.Code.rec f g) (pair m (S n)) y t := by
           rw [hx]
           exact h
-        rcases evaluates_rec_succ_elim f g m n y t step with (h₁, h₂)
+        rcases evaluates_rec_succ_elim f g m n y t step with ⟨h₁, h₂⟩
         have p := evaluationProofOf_of_evaluates (Primrec.Code.rec f g) (pair m n) u l a h₁ hl
         have q := evaluationProofOf_of_evaluates g (pair m (pair n u)) y r b h₂ hr
         have checked := eval_rec_succ_num.witness_correct f g m n u y a b p q
@@ -267,7 +267,7 @@ theorem eval_num_of_evaluates : ∀ e x y t, Primrec.Computation.Evaluates e x y
     covrec_induction (fun u p => TreeProofOf u p)
       (fun u p => isTreeProofOf u p) evaluationProofStep isTreeProofOf_iff
       (fun u history _ earlier => evaluationProofStep_correct u history earlier)
-  exact (proof t, evaluationProofOf_of_evaluates e x y t (proof t) h (valid t))
+  exact ⟨proof t, evaluationProofOf_of_evaluates e x y t (proof t) h (valid t)⟩
 
 /-- **The first Hilbert–Bernays–Löb provability condition:** if `T ⊢ A`, then `PRA ⊢ pr_T(⌜A⌝)`.
 Here `T` is a first-order theory in language `L` whose axioms are encoded by the program code `e`
@@ -276,7 +276,7 @@ theorem pr_of_provable (L : Nat) (T : Nat → Nat) (e : Nat) (tr : Nat → Nat) 
     Primrec.ComputedBy T e tr → ∀ a, FOL.Provable L T a →
       (PRA ⊢ (pr L e ${num a})) := by
   intro computes a h
-  rcases h with (p, hp, ha)
+  rcases h with ⟨p, hp, ha⟩
   have verifier := FOL.isProof.computedBy L e T tr computes p
   have verified := eval_num_of_evaluates
     (FOL.isProof.code L e) p (FOL.isProof L T p)

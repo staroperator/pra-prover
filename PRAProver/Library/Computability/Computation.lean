@@ -213,8 +213,8 @@ theorem evaluates_node : ∀ e x y p q,
     checkNode e x y p q (isValid p) (isValid q) = 1 →
     Evaluates e x y (node e x y p q) := by
   intro e x y p q h
-  exact (eq_trans (isValid_node e x y p q) h, program_node e x y p q,
-    input_node e x y p q, output_node e x y p q)
+  exact ⟨eq_trans (isValid_node e x y p q) h, program_node e x y p q,
+    input_node e x y p q, output_node e x y p q⟩
 
 theorem evaluates_zero : ∀ x,
     Evaluates Code.zero x (0) (node Code.zero x (0) 0 0) := by
@@ -258,8 +258,8 @@ theorem evaluates_pair : ∀ f g x y z p q,
     Evaluates f x y p → Evaluates g x z q →
     Evaluates (Code.pair f g) x (pair y z) (node (Code.pair f g) x (pair y z) p q) := by
   intro f g x y z p q hp hq
-  rcases hp with (hp, hpe, hpx, hpy)
-  rcases hq with (hq, hqe, hqx, hqy)
+  rcases hp with ⟨hp, hpe, hpx, hpy⟩
+  rcases hq with ⟨hq, hqe, hqx, hqy⟩
   apply evaluates_node
   rw [checkNode, Code.tag_pair f g, Code.args_pair f g,
     unpairLeft_pair, unpairRight_pair]
@@ -273,8 +273,8 @@ theorem evaluates_comp : ∀ f g x y z p q,
     Evaluates g x y p → Evaluates f y z q →
     Evaluates (Code.comp f g) x z (node (Code.comp f g) x z p q) := by
   intro f g x y z p q hp hq
-  rcases hp with (hp, hpe, hpx, hpy)
-  rcases hq with (hq, hqe, hqx, hqy)
+  rcases hp with ⟨hp, hpe, hpx, hpy⟩
+  rcases hq with ⟨hq, hqe, hqx, hqy⟩
   apply evaluates_node
   rw [checkNode, Code.tag_comp f g, Code.args_comp f g,
     unpairLeft_pair, unpairRight_pair]
@@ -288,7 +288,7 @@ theorem evaluates_rec_zero : ∀ f g x y p,
     Evaluates f x y p →
     Evaluates (Code.rec f g) (pair x 0) y (node (Code.rec f g) (pair x 0) y p 0) := by
   intro f g x y p hp
-  rcases hp with (hp, hpe, hpx, hpy)
+  rcases hp with ⟨hp, hpe, hpx, hpy⟩
   apply evaluates_node
   rw [checkNode, Code.tag_rec f g, Code.args_rec f g,
     unpairLeft_pair, unpairRight_pair,
@@ -303,8 +303,8 @@ theorem evaluates_rec_succ : ∀ f g x n y z p q,
     Evaluates g (pair x (pair n y)) z q →
     Evaluates (Code.rec f g) (pair x (S n)) z (node (Code.rec f g) (pair x (S n)) z p q) := by
   intro f g x n y z p q hp hq
-  rcases hp with (hp, hpe, hpx, hpy)
-  rcases hq with (hq, hqe, hqx, hqy)
+  rcases hp with ⟨hp, hpe, hpx, hpy⟩
+  rcases hq with ⟨hq, hqe, hqx, hqy⟩
   apply evaluates_node
   rw [checkNode, Code.tag_rec f g, Code.args_rec f g,
     unpairLeft_pair, unpairRight_pair,
@@ -437,7 +437,7 @@ theorem checkNode_of_evaluates : ∀ e x y t, Evaluates e x y t →
     checkNode e x y (childLeft t) (childRight t) (isValid (childLeft t))
       (isValid (childRight t)) = 1 := by
   intro e x y t h
-  rcases h with (hv, he, hx, hy)
+  rcases h with ⟨hv, he, hx, hy⟩
   have ht := ne_zero_of_isValid t hv
   have hn := node_eta t ht
   rw [he, hx, hy] at hn
@@ -498,17 +498,17 @@ theorem evaluates_pair_elim : ∀ f g x y t, Evaluates (Code.pair f g) x y t →
   intro f g x y t h
   have checked := checkNode_of_evaluates (Code.pair f g) x y t h
   rw [checkNode_pair] at checked
-  rcases and_left (band_eq_one _ _) checked with (hp, hq)
-  rcases band_ne_zero _ _ hp with (hp, hpx)
-  rcases band_ne_zero _ _ hq with (hq, rest)
-  rcases band_ne_zero _ _ rest with (hpe, rest)
-  rcases band_ne_zero _ _ rest with (hqe, rest)
-  rcases band_ne_zero _ _ rest with (hqx, hy)
-  exact ((and_right (bool_eq_one _ (isValid_bool _)) hp,
-    and_left (eqb_ne_zero _ _) hpe, and_left (eqb_ne_zero _ _) hpx, rfl),
-    (and_right (bool_eq_one _ (isValid_bool _)) hq,
-    and_left (eqb_ne_zero _ _) hqe, and_left (eqb_ne_zero _ _) hqx, rfl),
-    and_left (eqb_ne_zero _ _) hy)
+  rcases and_left (band_eq_one _ _) checked with ⟨hp, hq⟩
+  rcases band_ne_zero _ _ hp with ⟨hp, hpx⟩
+  rcases band_ne_zero _ _ hq with ⟨hq, rest⟩
+  rcases band_ne_zero _ _ rest with ⟨hpe, rest⟩
+  rcases band_ne_zero _ _ rest with ⟨hqe, rest⟩
+  rcases band_ne_zero _ _ rest with ⟨hqx, hy⟩
+  exact ⟨⟨and_right (bool_eq_one _ (isValid_bool _)) hp,
+    and_left (eqb_ne_zero _ _) hpe, and_left (eqb_ne_zero _ _) hpx, rfl⟩,
+    ⟨and_right (bool_eq_one _ (isValid_bool _)) hq,
+    and_left (eqb_ne_zero _ _) hqe, and_left (eqb_ne_zero _ _) hqx, rfl⟩,
+    and_left (eqb_ne_zero _ _) hy⟩
 
 theorem checkNode_comp : ∀ f g x y p q hp hq,
     checkNode (Code.comp f g) x y p q hp hq =
@@ -531,17 +531,17 @@ theorem evaluates_comp_elim : ∀ f g x y t, Evaluates (Code.comp f g) x y t →
   intro f g x y t h
   have checked := checkNode_of_evaluates (Code.comp f g) x y t h
   rw [checkNode_comp] at checked
-  rcases and_left (band_eq_one _ _) checked with (hp, rest)
-  rcases band_ne_zero _ _ hp with (hp, hpx)
-  rcases band_ne_zero _ _ rest with (hq, rest)
-  rcases band_ne_zero _ _ hq with (hq, hqy)
-  rcases band_ne_zero _ _ rest with (hpe, rest)
-  rcases band_ne_zero _ _ rest with (hqe, hqx)
-  exact ((and_right (bool_eq_one _ (isValid_bool _)) hp,
-    and_left (eqb_ne_zero _ _) hpe, and_left (eqb_ne_zero _ _) hpx, rfl),
-    (and_right (bool_eq_one _ (isValid_bool _)) hq,
+  rcases and_left (band_eq_one _ _) checked with ⟨hp, rest⟩
+  rcases band_ne_zero _ _ hp with ⟨hp, hpx⟩
+  rcases band_ne_zero _ _ rest with ⟨hq, rest⟩
+  rcases band_ne_zero _ _ hq with ⟨hq, hqy⟩
+  rcases band_ne_zero _ _ rest with ⟨hpe, rest⟩
+  rcases band_ne_zero _ _ rest with ⟨hqe, hqx⟩
+  exact ⟨⟨and_right (bool_eq_one _ (isValid_bool _)) hp,
+    and_left (eqb_ne_zero _ _) hpe, and_left (eqb_ne_zero _ _) hpx, rfl⟩,
+    ⟨and_right (bool_eq_one _ (isValid_bool _)) hq,
     and_left (eqb_ne_zero _ _) hqe, and_left (eqb_ne_zero _ _) hqx,
-    and_left (eqb_ne_zero _ _) hqy))
+    and_left (eqb_ne_zero _ _) hqy⟩⟩
 
 theorem checkNode_rec_zero : ∀ f g x y p q hp hq,
     checkNode (Code.rec f g) (_root_.pair x 0) y p q hp hq =
@@ -558,13 +558,13 @@ theorem evaluates_rec_zero_elim : ∀ f g x y t, Evaluates (Code.rec f g) (_root
   intro f g x y t h
   have checked := checkNode_of_evaluates (Code.rec f g) (_root_.pair x 0) y t h
   rw [checkNode_rec_zero] at checked
-  rcases and_left (band_eq_one _ _) checked with (hp, rest)
-  rcases band_ne_zero _ _ rest with (hq, rest)
-  rcases band_ne_zero _ _ rest with (hpe, rest)
-  rcases band_ne_zero _ _ rest with (hpx, hpy)
-  exact (and_right (bool_eq_one _ (isValid_bool _)) hp,
+  rcases and_left (band_eq_one _ _) checked with ⟨hp, rest⟩
+  rcases band_ne_zero _ _ rest with ⟨hq, rest⟩
+  rcases band_ne_zero _ _ rest with ⟨hpe, rest⟩
+  rcases band_ne_zero _ _ rest with ⟨hpx, hpy⟩
+  exact ⟨and_right (bool_eq_one _ (isValid_bool _)) hp,
     and_left (eqb_ne_zero _ _) hpe, and_left (eqb_ne_zero _ _) hpx,
-    and_left (eqb_ne_zero _ _) hpy)
+    and_left (eqb_ne_zero _ _) hpy⟩
 
 theorem checkNode_rec_succ : ∀ f g x n y p q hp hq,
     checkNode (Code.rec f g) (_root_.pair x (S n)) y p q hp hq =
@@ -585,17 +585,17 @@ theorem evaluates_rec_succ_elim : ∀ f g x n y t,
   intro f g x n y t h
   have checked := checkNode_of_evaluates (Code.rec f g) (_root_.pair x (S n)) y t h
   rw [checkNode_rec_succ] at checked
-  rcases and_left (band_eq_one _ _) checked with (hp, rest)
-  rcases band_ne_zero _ _ rest with (hq, rest)
-  rcases band_ne_zero _ _ hq with (hq, hqy)
-  rcases band_ne_zero _ _ rest with (hpe, rest)
-  rcases band_ne_zero _ _ rest with (hqe, rest)
-  rcases band_ne_zero _ _ rest with (hpx, hqx)
-  exact ((and_right (bool_eq_one _ (isValid_bool _)) hp,
-    and_left (eqb_ne_zero _ _) hpe, and_left (eqb_ne_zero _ _) hpx, rfl),
-    (and_right (bool_eq_one _ (isValid_bool _)) hq,
+  rcases and_left (band_eq_one _ _) checked with ⟨hp, rest⟩
+  rcases band_ne_zero _ _ rest with ⟨hq, rest⟩
+  rcases band_ne_zero _ _ hq with ⟨hq, hqy⟩
+  rcases band_ne_zero _ _ rest with ⟨hpe, rest⟩
+  rcases band_ne_zero _ _ rest with ⟨hqe, rest⟩
+  rcases band_ne_zero _ _ rest with ⟨hpx, hqx⟩
+  exact ⟨⟨and_right (bool_eq_one _ (isValid_bool _)) hp,
+    and_left (eqb_ne_zero _ _) hpe, and_left (eqb_ne_zero _ _) hpx, rfl⟩,
+    ⟨and_right (bool_eq_one _ (isValid_bool _)) hq,
     and_left (eqb_ne_zero _ _) hqe, and_left (eqb_ne_zero _ _) hqx,
-    and_left (eqb_ne_zero _ _) hqy))
+    and_left (eqb_ne_zero _ _) hqy⟩⟩
 
 /-! ## Recursion histories
 
@@ -619,17 +619,17 @@ theorem followLeft_evaluates : ∀ f g x n y t k,
   intro f g x n y t k h
   induction k with k ih
   · intro hk
-    rcases h with (hv, he, hx, hy)
-    exact ((hv, he, hx, rfl), le_refl t)
+    rcases h with ⟨hv, he, hx, hy⟩
+    exact ⟨⟨hv, he, hx, rfl⟩, le_refl t⟩
   · intro hk
     have previous := ih (le_trans k (S k) n (le_succ_self k) hk)
-    rcases previous with (hc, hb)
+    rcases previous with ⟨hc, hb⟩
     have nonzero := ne_zero_of_isValid (followLeft k t) (and_left hc)
     have less := childLeft_lt (followLeft k t) nonzero
     rw [← succ_sub_succ_eq_sub n k hk] at hc
     have step := evaluates_rec_succ_elim f g x (n - S k) (output (followLeft k t))
       (followLeft k t) hc
-    exact (and_left step, le_trans _ _ _ (le_of_lt _ _ less) hb)
+    exact ⟨and_left step, le_trans _ _ _ (le_of_lt _ _ less) hb⟩
 
 /-- `recTraceAt t n i` extracts the subtree for step `i` from an `n`-step recursion tree `t`. -/
 def recTraceAt : Nat → Nat → Nat → Nat := fun t n i => followLeft (n - i) t
@@ -673,7 +673,7 @@ theorem recBaseTrace_evaluates : ∀ f g x n y t,
   have hv := evaluates_rec_zero_elim f g x (recValue t n 0) (recTraceAt t n 0) ht
   have less := childLeft_lt (recTraceAt t n 0)
     (ne_zero_of_isValid (recTraceAt t n 0) (and_left ht))
-  exact (hv, lt_of_lt_of_le _ _ _ less (and_right hc))
+  exact ⟨hv, lt_of_lt_of_le _ _ _ less (and_right hc)⟩
 
 theorem recStepTrace_evaluates : ∀ f g x n y t i,
     Evaluates (Code.rec f g) (_root_.pair x n) y t → i < n →
@@ -691,7 +691,7 @@ theorem recStepTrace_evaluates : ∀ f g x n y t i,
   rw [value] at hv
   have less := childRight_lt (recTraceAt t n (S i))
     (ne_zero_of_isValid (recTraceAt t n (S i)) (and_left ht))
-  exact (hv, lt_of_lt_of_le _ _ _ less (and_right hc))
+  exact ⟨hv, lt_of_lt_of_le _ _ _ less (and_right hc)⟩
 
 /-! ## Uniqueness of outputs
 
@@ -708,7 +708,7 @@ def sameComputation : Nat → Nat := fun k =>
 
 theorem sameComputation_pair : ∀ e x y z t u,
     Evaluates e x y t → Evaluates e x z u → sameComputation (pair t u) = 1 := by
-  rintro e x y z t u (vt, pt, it, ot) (vu, pu, iu, ou)
+  rintro e x y z t u ⟨vt, pt, it, ot⟩ ⟨vu, pu, iu, ou⟩
   rw [sameComputation, unpairLeft_pair, unpairRight_pair, vt, vu, pt, pu, it, iu, eqb_self,
     eqb_self]
   rfl
@@ -737,19 +737,19 @@ theorem evaluates_unique_of_children : ∀ e x y z t u,
   · rw [h3] at ht
     rw [h3] at hu
     rw [output_right_of_evaluates x y t ht, output_right_of_evaluates x z u hu]
-  · rcases rest with (f, g, cases)
+  · rcases rest with ⟨f, g, cases⟩
     rcases cases with he | he | he
     · rw [he] at ht
       rw [he] at hu
-      rcases evaluates_pair_elim f g x y t ht with (htl, htr, hy)
-      rcases evaluates_pair_elim f g x z u hu with (hul, hur, hz)
+      rcases evaluates_pair_elim f g x y t ht with ⟨htl, htr, hy⟩
+      rcases evaluates_pair_elim f g x z u hu with ⟨hul, hur, hz⟩
       have el := earlier f x _ _ (childLeft t) (childLeft u) lefts htl hul
       have er := earlier g x _ _ (childRight t) (childRight u) rights htr hur
       rw [hy, hz, el, er]
     · rw [he] at ht
       rw [he] at hu
-      rcases evaluates_comp_elim f g x y t ht with (htl, htr)
-      rcases evaluates_comp_elim f g x z u hu with (hul, hur)
+      rcases evaluates_comp_elim f g x y t ht with ⟨htl, htr⟩
+      rcases evaluates_comp_elim f g x z u hu with ⟨hul, hur⟩
       have el := earlier g x _ _ (childLeft t) (childLeft u) lefts htl hul
       rw [← el] at hur
       exact earlier f (output (childLeft t)) y z (childRight t) (childRight u) rights htr hur
@@ -768,9 +768,9 @@ theorem evaluates_unique_of_children : ∀ e x y z t u,
         rw [hx] at ht
         rw [hx] at hu
         rcases evaluates_rec_succ_elim f g (unpairLeft x) (pred (unpairRight x)) y t ht with
-          (htl, htr)
+          ⟨htl, htr⟩
         rcases evaluates_rec_succ_elim f g (unpairLeft x) (pred (unpairRight x)) z u hu with
-          (hul, hur)
+          ⟨hul, hur⟩
         have el := earlier (Code.rec f g) (pair (unpairLeft x) (pred (unpairRight x))) _ _
           (childLeft t) (childLeft u) lefts htl hul
         rw [← el] at hur
@@ -797,16 +797,16 @@ theorem evaluates_unique : ∀ e x y z t u, Evaluates e x y t → Evaluates e x 
       ite (sameComputation k) (output (unpairRight k)) 0
     by_cases hs : sameComputation k = 0
     · rw [hs, ite_zero (output (unpairLeft k)) 0, ite_zero (output (unpairRight k)) 0]
-    rcases band_ne_zero _ _ hs with (vt, rest)
-    rcases band_ne_zero _ _ rest with (vu, rest)
-    rcases band_ne_zero _ _ rest with (hp, hi)
+    rcases band_ne_zero _ _ hs with ⟨vt, rest⟩
+    rcases band_ne_zero _ _ rest with ⟨vu, rest⟩
+    rcases band_ne_zero _ _ rest with ⟨hp, hi⟩
     have ht : Evaluates (program (unpairLeft k)) (input (unpairLeft k))
         (output (unpairLeft k)) (unpairLeft k) :=
-      (and_right (bool_eq_one _ (isValid_bool _)) vt, rfl, rfl, rfl)
+      ⟨and_right (bool_eq_one _ (isValid_bool _)) vt, rfl, rfl, rfl⟩
     have hu : Evaluates (program (unpairLeft k)) (input (unpairLeft k))
         (output (unpairRight k)) (unpairRight k) :=
-      (and_right (bool_eq_one _ (isValid_bool _)) vu, eq_symm (and_left (eqb_ne_zero _ _) hp),
-        eq_symm (and_left (eqb_ne_zero _ _) hi), rfl)
+      ⟨and_right (bool_eq_one _ (isValid_bool _)) vu, eq_symm (and_left (eqb_ne_zero _ _) hp),
+        eq_symm (and_left (eqb_ne_zero _ _) hi), rfl⟩
     have bound : ∀ e' x' y' z' t' u', pair t' u' < pair (unpairLeft k) (unpairRight k) →
         Evaluates e' x' y' t' → Evaluates e' x' z' u' → y' = z' := by
       rw [pair_unpair]

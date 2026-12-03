@@ -66,12 +66,12 @@ end Primrec.Computation
 /-- A checked trace builder gives an encoding certificate. -/
 theorem Primrec.encodes_of_computedBy (f tr : Nat → Nat) (e : Nat) :
     Primrec.ComputedBy f e tr → Primrec.Encodes f e :=
-  fun h x => (tr x, h x)
+  fun h x => ⟨tr x, h x⟩
 
 /-- An encoding witnesses primitive recursiveness. -/
 theorem Primrec.of_encodes (f : Nat → Nat) (e : Nat) :
     Primrec.Encodes f e → Primrec f :=
-  fun h => (e, h)
+  fun h => ⟨e, h⟩
 
 /-- A program with a checked trace builder witnesses primitive recursiveness. -/
 theorem Primrec.of_computedBy (f tr : Nat → Nat) :
@@ -85,13 +85,13 @@ theorem Primrec.of_evaluates (f tr : Nat → Nat) : ∀ e,
   intro e h
   exists e
   intro x
-  exact (tr x, h x)
+  exact ⟨tr x, h x⟩
 
 /-! ## Closure properties -/
 
 theorem Primrec.congr (f g : Nat → Nat) :
     (∀ x, f x = g x) → Primrec f → Primrec g := by
-  rintro h (e, he)
+  rintro h ⟨e, he⟩
   exists e
   intro x
   have hx := he x
@@ -114,21 +114,21 @@ theorem Primrec.succ : Primrec S :=
 
 theorem Primrec.comp (f g : Nat → Nat) :
     Primrec f → Primrec g → Primrec (fun x => f (g x)) := by
-  rintro (a, ha) (b, hb)
+  rintro ⟨a, ha⟩ ⟨b, hb⟩
   exists Primrec.Code.comp a b
   intro x
-  rcases hb x with (p, hp)
-  rcases ha (g x) with (q, hq)
+  rcases hb x with ⟨p, hp⟩
+  rcases ha (g x) with ⟨q, hq⟩
   exists Primrec.Computation.node (Primrec.Code.comp a b) x (f (g x)) p q
   exact Primrec.Computation.evaluates_comp a b x (g x) (f (g x)) p q hp hq
 
 theorem Primrec.pair (f g : Nat → Nat) :
     Primrec f → Primrec g → Primrec (fun x => pair (f x) (g x)) := by
-  rintro (a, ha) (b, hb)
+  rintro ⟨a, ha⟩ ⟨b, hb⟩
   exists Primrec.Code.pair a b
   intro x
-  rcases ha x with (p, hp)
-  rcases hb x with (q, hq)
+  rcases ha x with ⟨p, hp⟩
+  rcases hb x with ⟨q, hq⟩
   exists Primrec.Computation.node (Primrec.Code.pair a b) x (pair (f x) (g x)) p q
   exact Primrec.Computation.evaluates_pair a b x (f x) (g x) p q hp hq
 

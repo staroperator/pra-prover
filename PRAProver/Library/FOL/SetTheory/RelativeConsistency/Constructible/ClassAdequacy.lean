@@ -848,8 +848,8 @@ theorem prependGuard_provable (tailProof : Nat → Nat) :
       (imp prependPair (coordinateValue 0 (Term.var language 0) (Term.var language 1))) :=
     ZF.coordinateValue_zero_under_pair
   rcases head with ⟨headProof, headCorrect⟩
-  exact (prependGuardProof tailProof headProof n,
-    prependGuardProof_correct tailProof headProof headCorrect tailCorrect n)
+  exact ⟨prependGuardProof tailProof headProof n,
+    prependGuardProof_correct tailProof headProof headCorrect tailCorrect n⟩
 
 theorem prependCoordinate_provable : ∀ i,
     Provable language ZF.isAxiom (prependCoordinateRule i) := by
@@ -1429,8 +1429,8 @@ theorem classAdequacy_provable : ∀ A, Provable language ZF.isAxiom (classAdequ
     exact impCorrect A B p hp q hq
   intro A
   let p := unpairRight (classAdequacyRec zeroProof eqProof memProof impProof allProof A)
-  exact (p, classAdequacyRec_correct zeroProof eqProof memProof impProof allProof
-    zeroCorrect eqCorrect memCorrect impChecked allCorrect A)
+  exact ⟨p, classAdequacyRec_correct zeroProof eqProof memProof impProof allProof
+    zeroCorrect eqCorrect memCorrect impChecked allCorrect A⟩
 
 end FOL.SetTheory.Reflection
 

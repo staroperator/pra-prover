@@ -633,7 +633,7 @@ private def tuplePattern (binders : List Syntax) : ObjectElabM Syntax := do
   | first :: rest =>
     let first : TSyntax `praFunBinder := ⟨first⟩
     let rest : Array (TSyntax `praFunBinder) := rest.toArray.map (⟨·⟩)
-    return (← `(praFunBinder| ($first:praFunBinder, $rest:praFunBinder,*))).raw
+    return (← `(praFunBinder| ⟨$first:praFunBinder, $rest:praFunBinder,*⟩)).raw
 
 private def numericalBinder (type : Option Syntax) : ObjectElabM Unit := do
   if let some type := type then
@@ -1191,16 +1191,16 @@ private partial def proofBody (stx : Syntax) (expected : Option Predicate) :
   match stx with
   | `(praExpr| by $seq:praTacticSeq) =>
     proofBy seq (← requireExpected stx expected)
-  | `(praExpr| ()) => return ProofResult.ready .trueIntro .true
+  | `(praExpr| ⟨⟩) => return ProofResult.ready .trueIntro .true
   | `(praExpr| ($p:praExpr : $type:praExpr)) =>
     let type ← formula type
     return (← proof p type).map (.ascribe type) type
   | `(praExpr| fun $_xs:praFunBinder* => $_body:praExpr)
   | `(praExpr| fun $_xs:praFunBinder* : $_type:praExpr => $_body:praExpr) =>
     proofLambda stx expected
-  | `(praExpr| ($a:praExpr, $bs:praExpr,*)) =>
+  | `(praExpr| ⟨$a:praExpr, $bs:praExpr,*⟩) =>
     proofTuple stx (a.raw :: bs.getElems.toList.map (·.raw)) expected
-  | `(praExpr| let ($a:praBinder, $bs:praBinder,*) := $p:praExpr; $body:praExpr) =>
+  | `(praExpr| let ⟨$a:praBinder, $bs:praBinder,*⟩ := $p:praExpr; $body:praExpr) =>
     let p ← proof p
     destructure stx (a.raw :: bs.getElems.toList.map (·.raw)) p
       (← resolvedProofType stx p) body expected
@@ -1489,7 +1489,7 @@ private partial def proofBinderBody (ref : Syntax) (domain : Predicate) (body : 
 private partial def bindPattern (pattern : Syntax) (value : ProofResult) (type : Predicate)
     (expected : Option Predicate) (action : Option Predicate → ObjectElabM ProofResult) :
     ObjectElabM ProofResult := do
-  let `(praFunBinder| ($first:praFunBinder, $rest:praFunBinder,*)) := pattern | do
+  let `(praFunBinder| ⟨$first:praFunBinder, $rest:praFunBinder,*⟩) := pattern | do
     let name := binderName pattern
     let body ← if name == .anonymous then withAnonymousProof type do
       remember pattern (.proof (.hyp 0))

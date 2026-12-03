@@ -360,7 +360,7 @@ theorem sectionTestProof_provable : ∀ p prepend adequacy,
     IsProofOf language ZF.isAxiom (classAdequacy (conj (ZF.separation.member 0 1) p)) adequacy →
     Provable language ZF.isAxiom (sectionTestFormula p) := by
   intro p prepend adequacy prepended checked
-  exact sectionTest_of_prepend_at p (prepend, prepended) (adequacy, checked)
+  exact sectionTest_of_prepend_at p ⟨prepend, prepended⟩ ⟨adequacy, checked⟩
 
 extract_scoped_witness sectionTestProof_provable
 
@@ -612,9 +612,9 @@ theorem sectionPacking_provable : ∀ n, Provable language ZF.isAxiom
     tailProof, tailCorrect from prependCoordinate_provable
     ruleProof, ruleCorrect from packTupleRule_provable
   intro n
-  exact (sectionPackingProof tailProof ruleProof headProof baseProof n,
+  exact ⟨sectionPackingProof tailProof ruleProof headProof baseProof n,
     sectionPackingProof_correct tailProof ruleProof headProof baseProof
-      headCorrect baseCorrect tailCorrect ruleCorrect n)
+      headCorrect baseCorrect tailCorrect ruleCorrect n⟩
 
 end FOL.SetTheory.Reflection
 

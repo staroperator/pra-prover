@@ -325,9 +325,6 @@ private partial def casesPattern (reserved : List Name) (g : ProofGoal)
   | `(praCasesPattern| _) => dropSource
   | `(praCasesPattern| ($p:praCasesPattern)) => casesPattern reserved g initial p dropSource
   | `(praCasesPattern| ⟨$p:praCasesPattern, $ps:praCasesPattern,*⟩) =>
-    casesPattern reserved g initial
-      (← `(praCasesPattern| ($p:praCasesPattern, $ps:praCasesPattern,*))) dropSource
-  | `(praCasesPattern| ($p:praCasesPattern, $ps:praCasesPattern,*)) =>
     let initial ← exposeStep g initial fun a => isExistence a || isConjunction a
     let (root, graph) ← initial.run {}
     let source := graph.nodes[root]!.formula
@@ -337,7 +334,7 @@ private partial def casesPattern (reserved : List Name) (g : ProofGoal)
     let head := rest[0]!
     let others := rest.extract 1 rest.size
     let tail ← if rest.size == 1 then pure head else
-      `(praCasesPattern| ($head:praCasesPattern, $others:praCasesPattern,*))
+      `(praCasesPattern| ⟨$head:praCasesPattern, $others:praCasesPattern,*⟩)
     casesRule g initial
     dropSource
     introduceCase reserved p

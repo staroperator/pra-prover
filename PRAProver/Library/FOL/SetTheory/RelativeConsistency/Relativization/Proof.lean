@@ -379,8 +379,8 @@ theorem instantiateOne_correct (T : Nat → Nat) : ∀ A t p,
   let B := instantiate language A t
   let I := imp (all A) B
   have ax : IsProofOf language T I (Proof.axiom I) :=
-    (isProof_axiom language T I (isLogicalAxiom_of_instantiate language A t),
-      Proof.conclusion_axiom I)
+    ⟨isProof_axiom language T I (isLogicalAxiom_of_instantiate language A t),
+      Proof.conclusion_axiom I⟩
   exact IsProofOf.mp language T (all A) B (Proof.axiom I) p ax hp
 
 def applyArguments : Nat → Nat → Nat → Nat → Nat := fun m A p n =>
@@ -508,8 +508,8 @@ theorem guardOpenExtend_correct (T : Nat → Nat) : ∀ C m k A p,
     let B := guardOpen C i A
     let D := imp (classAt C i) B
     have ax : IsProofOf language T (imp B D) (Proof.axiom (imp B D)) :=
-      (isProof_axiom language T (imp B D) (isLogicalAxiom_of_implication language B (classAt C i)),
-        Proof.conclusion_axiom (imp B D))
+      ⟨isProof_axiom language T (imp B D) (isLogicalAxiom_of_implication language B (classAt C i)),
+        Proof.conclusion_axiom (imp B D)⟩
     exact IsProofOf.mp language T B D (Proof.axiom (imp B D)) (guardOpenExtend C m j A p) ax ih
 
 /-- Add all the class premises to a proof of `A`. -/
@@ -727,7 +727,7 @@ theorem provable_guardOpenAll (T : Nat → Nat) : ∀ C A, classAt C 0 = C →
   let B := guardOpen C (S n) A
   let D := guardOpen C n (all (imp C A))
   have rule : Provable language T (imp (all B) D) :=
-    (guardOpenAllProof T C n A, guardOpenAllProof_correct T C A atZero next n)
+    ⟨guardOpenAllProof T C n A, guardOpenAllProof_correct T C A atZero next n⟩
   exact Provable.mp language T (all B) D rule (Provable.gen language T B proof)
 
 end FOL.SetTheory
@@ -998,7 +998,7 @@ theorem provable_subst (T f : Nat → Nat) : ∀ A, Provable language T A →
   intro A proof
   rcases proof with ⟨p, hp⟩
   let n := bound language A
-  exact (substProof f n A p, substProof_correct T f n A p (le_refl n) hp)
+  exact ⟨substProof f n A p, substProof_correct T f n A p (le_refl n) hp⟩
 
 end FOL.SetTheory
 
@@ -1039,8 +1039,8 @@ theorem guardedInstantiation_correct (T : Nat → Nat) : ∀ C A t, bound langua
   let body := imp C (relativize C A)
   let axiomFormula := imp (all body) (instantiate language body t)
   have checked : IsProofOf language T axiomFormula (guardedInstantiation C A t) :=
-    (isProof_axiom language T axiomFormula (isLogicalAxiom_of_instantiate language body t),
-      Proof.conclusion_axiom axiomFormula)
+    ⟨isProof_axiom language T axiomFormula (isLogicalAxiom_of_instantiate language body t),
+      Proof.conclusion_axiom axiomFormula⟩
   rw [relativize_all C A, ← relativize_all_instantiate C A t hC]
   exact checked
 
@@ -1200,7 +1200,7 @@ theorem isFunctionCongruence_eq_zero : ∀ F, isFunctionCongruence language F = 
   intro F
   rcases isFunctionCongruence_bool language F with hz | ho
   · exact hz
-  · rcases and_left (isFunctionCongruence_iff language F) ho with (j, xs, ys, hj, e)
+  · rcases and_left (isFunctionCongruence_iff language F) ho with ⟨j, xs, ys, hj, e⟩
     exact false_elim (not_isFunction j hj)
 
 theorem relativize_relationCongruence : ∀ C j xs ys, Language.IsRelation language j →
@@ -1234,16 +1234,16 @@ theorem isLogicalAxiom_relativize : ∀ C F,
   let L := language
   rcases and_left (isLogicalAxiom_iff L F) h with
     hImp | hDist | hContra | hInst | hQuant | hRefl | hSymm | hTrans | hFun | hRel
-  · rcases hImp with (A, B, e)
+  · rcases hImp with ⟨A, B, e⟩
     rw [e, relativize_imp C A (imp B A), relativize_imp C B A]
     exact isLogicalAxiom_of_implication L (relativize C A) (relativize C B)
-  · rcases hDist with (A, B, D, e)
+  · rcases hDist with ⟨A, B, D, e⟩
     rw [e, relativize_imp C (imp A (imp B D)) (imp (imp A B) (imp A D)),
       relativize_imp C A (imp B D), relativize_imp C B D, relativize_imp C (imp A B) (imp A D),
       relativize_imp C A B, relativize_imp C A D]
     exact isLogicalAxiom_of_implicationDistribution L
       (relativize C A) (relativize C B) (relativize C D)
-  · rcases hContra with (A, B, e)
+  · rcases hContra with ⟨A, B, e⟩
     rw [e, relativize_imp C (imp (neg A) (neg B)) (imp B A),
       relativize_imp C (neg A) (neg B), relativize_imp C B A, relativize_neg C A,
       relativize_neg C B]
@@ -1254,20 +1254,20 @@ theorem isLogicalAxiom_relativize : ∀ C F,
   · have bad := and_right (isQuantifierImplication_iff L F) hQuant
     rw [hq] at bad
     exact false_elim (zero_ne_succ 0 bad)
-  · rcases hRefl with (t, e)
+  · rcases hRefl with ⟨t, e⟩
     rw [e, relativize_equal C]
     exact isLogicalAxiom_of_reflexivity L t
-  · rcases hSymm with (s, t, e)
+  · rcases hSymm with ⟨s, t, e⟩
     rw [e, relativize_imp C, relativize_equal C, relativize_equal C]
     exact isLogicalAxiom_of_symmetry L s t
-  · rcases hTrans with (s, t, u, e)
+  · rcases hTrans with ⟨s, t, u, e⟩
     rw [e, relativize_imp C, relativize_imp C, relativize_equal C, relativize_equal C,
       relativize_equal C]
     exact isLogicalAxiom_of_transitivity L s t u
   · have bad := and_right (isFunctionCongruence_iff L F) hFun
     rw [isFunctionCongruence_eq_zero F] at bad
     exact false_elim (zero_ne_succ 0 bad)
-  · rcases hRel with (j, xs, ys, hj, e)
+  · rcases hRel with ⟨j, xs, ys, hj, e⟩
     rw [e, relativize_relationCongruence C j xs ys hj]
     exact isLogicalAxiom_of_relationCongruence L j xs ys hj
 
@@ -1276,8 +1276,8 @@ theorem isProofOf_relativize_logicalAxiom (T : Nat → Nat) : ∀ C F,
     isInstantiation language F = 0 → isQuantifierImplication language F = 0 →
     IsProofOf language T (relativize C F) (Proof.axiom (relativize C F)) := by
   intro C F h hi hq
-  exact (isProof_axiom language T (relativize C F) (isLogicalAxiom_relativize C F h hi hq),
-    Proof.conclusion_axiom (relativize C F))
+  exact ⟨isProof_axiom language T (relativize C F) (isLogicalAxiom_relativize C F h hi hq),
+    Proof.conclusion_axiom (relativize C F)⟩
 
 /-- Read the quantified body in the antecedent of an instantiation axiom. -/
 def instantiationBody : Nat → Nat :=
@@ -1320,9 +1320,9 @@ theorem guardedLogicalAxiom_correct (T : Nat → Nat) : ∀ C n F, bound languag
     · rw [hi, ite_succ]
       let f := instantiatesAt F
       let i := findBelow f n
-      rcases hasInstance hi with (j, hj, e)
+      rcases hasInstance hi with ⟨j, hj, e⟩
       have hiLt : i < n := and_right (findBelow_lt_iff f n)
-        (j, hj, fun hz => zero_ne_succ 0 (eq_trans (eq_symm hz) e))
+        ⟨j, hj, fun hz => zero_ne_succ 0 (eq_trans (eq_symm hz) e)⟩
       have matchAt : F = imp (all (instantiationBody F))
           (instantiate language (instantiationBody F) (Term.var language i)) :=
         and_left (eqb_ne_zero _ _) (findBelow_spec f n hiLt)
@@ -1341,13 +1341,13 @@ whenever the logical axiom checker accepts the formula as an instance. -/
 theorem instantiatesAt_exists : ∀ F, isInstantiation language F = 1 →
     ∃ i, i ≤ F ∧ instantiatesAt F i = 1 := by
   intro F hi
-  rcases and_left (isInstantiation_iff language F) hi with (A, t, ht, e)
+  rcases and_left (isInstantiation_iff language F) hi with ⟨A, t, ht, e⟩
   have body : instantiationBody F = A := by
     rw [e, instantiationBody, arg_imp, unpairLeft_pair, arg_all]
   have matchAt : instantiatesAt F t = 1 := by
     rw [instantiatesAt, body, var_eq_index t]
     exact and_right (eqb_eq_one _ _) e
-  exact (t, ht, matchAt)
+  exact ⟨t, ht, matchAt⟩
 
 /-- A prefix wider than the source formula code always covers a witness for
 an accepted instantiation axiom. -/
@@ -1357,8 +1357,8 @@ theorem guardedLogicalAxiom_correct_of_lt (T : Nat → Nat) : ∀ C n F, bound l
   intro C n F hC hn hF
   apply guardedLogicalAxiom_correct T C n F hC hF
   intro hi
-  rcases instantiatesAt_exists F hi with (i, hiF, e)
-  exact (i, lt_of_le_of_lt i F n hiF hn, e)
+  rcases instantiatesAt_exists F hi with ⟨i, hiF, e⟩
+  exact ⟨i, lt_of_le_of_lt i F n hiF hn, e⟩
 
 end FOL.SetTheory
 
@@ -1457,10 +1457,10 @@ theorem isProofOf_rec_map (L M : Nat) (T U map onAxiom onHypothesis : Nat → Na
       have form : S (pair (Proof.rule p) (pair (Proof.conclusion p) (Proof.premises p))) =
           Proof.mp (Proof.conclusion p) q r := by
         rw [h2, Proof.mp, pair_unpair]
-      exact (eq_trans (eq_symm reconstruct) form,
+      exact ⟨eq_trans (eq_symm reconstruct) form,
         and_right (bool_eq_one _ (isProof_bool L T q)) (and_left both),
         and_right (bool_eq_one _ (isProof_bool L T r)) (and_right both),
-        and_left (eqb_ne_zero _ _) (and_right parts))
+        and_left (eqb_ne_zero _ _) (and_right parts)⟩
     rw [and_right (eqb_eq_zero (Proof.rule p) 2) h2, ite_zero] at hp
     by_cases h3 : Proof.rule p = 3
     · rw [and_right (eqb_eq_one (Proof.rule p) 3) h3, ite_succ] at hp
@@ -1477,8 +1477,8 @@ theorem isProofOf_rec_map (L M : Nat) (T U map onAxiom onHypothesis : Nat → Na
           Proof.gen (Proof.conclusion q) q := by
         rw [h3, he]
         rfl
-      exact (eq_trans (eq_symm reconstruct) form,
-        and_right (bool_eq_one _ (isProof_bool L T q)) (and_left parts))
+      exact ⟨eq_trans (eq_symm reconstruct) form,
+        and_right (bool_eq_one _ (isProof_bool L T q)) (and_left parts)⟩
     rw [and_right (eqb_eq_zero (Proof.rule p) 3) h3, ite_zero] at hp
     exact false_elim (zero_ne_succ 0 hp)
   let translate := Proof.rec onAxiom onHypothesis onMp onGen
@@ -1506,13 +1506,13 @@ theorem isProofOf_rec_map (L M : Nat) (T U map onAxiom onHypothesis : Nat → Na
     have mapped : IsProofOf M U (map (Proof.conclusion p)) (translate p) := by
       change IsProofOf M U (map (Proof.conclusion p)) (Proof.rec onAxiom onHypothesis onMp onGen p)
       rcases accepted p valid with ha | hh | hm | hg
-      · rcases ha with (A, hp, hax)
+      · rcases ha with ⟨A, hp, hax⟩
         rw [hp, Proof.rec_axiom onAxiom onHypothesis onMp onGen, Proof.conclusion_axiom A]
         exact axiomCase A hax
-      · rcases hh with (A, hp, ht)
+      · rcases hh with ⟨A, hp, ht⟩
         rw [hp, Proof.rec_hypothesis onAxiom onHypothesis onMp onGen, Proof.conclusion_hypothesis A]
         exact hypothesisCase A ht
-      · rcases hm with (A, q, r, hp, hq, hr, hc)
+      · rcases hm with ⟨A, q, r, hp, hq, hr, hc⟩
         have hql : q < p := by
           rw [hp]
           exact Proof.left_lt_mp A q r
@@ -1522,7 +1522,7 @@ theorem isProofOf_rec_map (L M : Nat) (T U map onAxiom onHypothesis : Nat → Na
         rw [hp, Proof.rec_mp onAxiom onHypothesis onMp onGen, Proof.conclusion_mp A q r]
         exact mpCase A q r (translate q) (translate r) hq hr hc
           (earlier q hql hq) (earlier r hrl hr)
-      · rcases hg with (q, hp, hq)
+      · rcases hg with ⟨q, hp, hq⟩
         have hql : q < p := by
           rw [hp]
           exact Proof.premise_lt_gen (Proof.conclusion q) q

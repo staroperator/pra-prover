@@ -197,7 +197,7 @@ theorem finiteConjProof_isProofOf (p n : Nat) (proof : Nat → Nat) :
 theorem finiteConj_of_isProofOf (p n : Nat) (proof : Nat → Nat) :
     (∀ i, i < n → IsProofOf language isAxiom (Formula.instantiate language p (num i)) (proof i)) →
     (Q ⊢ ${finiteConj n p}) :=
-  fun supplied => (finiteConjProof p proof n, finiteConjProof_isProofOf p n proof supplied)
+  fun supplied => ⟨finiteConjProof p proof n, finiteConjProof_isProofOf p n proof supplied⟩
 
 /-- Explicit numeral proof codes establish a numeral-bounded universal statement in Q. -/
 theorem boundedAll_of_isProofOf (p n : Nat) (proof : Nat → Nat) :

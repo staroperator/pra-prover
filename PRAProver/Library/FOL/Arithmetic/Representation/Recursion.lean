@@ -883,7 +883,7 @@ theorem sequenceEntryEq_zero_of_isProofOf (p q b c n x r proof : Nat) :
     IsProofOf language isAxiom (representsAt p x r) proof →
     (Q ⊢ ${sequenceEntryEq p q b c n x 0 r}) := by
   intro hb
-  have base : Q ⊢ ${representsAt p x (r)} := (proof, hb)
+  have base : Q ⊢ ${representsAt p x (r)} := ⟨proof, hb⟩
   rw [representsAt] at base
   rw [sequenceEntryEq]
   have unique := betaBounded_num_unique b c 0
@@ -908,9 +908,9 @@ theorem sequenceEntryEq_succ_of_isProofOf (p q b c n x k r s previous proof : Na
     language isAxiom (stepRepresentsAt q x k r s) proof → (Q ⊢ ${sequenceEntryEq p q b c n x (S k)
         s}) := by
   intro hk hp hs
-  have previous : Q ⊢ ${sequenceEntryEq p q b c n x k r} := (previous, hp)
+  have previous : Q ⊢ ${sequenceEntryEq p q b c n x k r} := ⟨previous, hp⟩
   have step : Q ⊢ ${stepRepresentsAt q x k (r) (s)} :=
-    (proof, hs)
+    ⟨proof, hs⟩
   rw [sequenceEntryEq] at previous
   rw [stepRepresentsAt] at step
   rw [sequenceEntryEq, num_succ]
@@ -970,8 +970,8 @@ theorem sequenceEntryEq_of_isProofOf (values proofs : Nat → Nat) (p q b c n x 
     language isAxiom (stepRepresentsAt q x i (values i) (values (S i))) (proofs i)) → k ≤ n →
     (Q ⊢ ${sequenceEntryEq p q b c n x k (values k)}) := by
   intro hb hs hk
-  exact (sequenceEntryEqProof values proofs p q b c n x base k,
-    sequenceEntryEqProof_isProofOf values proofs p q b c n x base k hb hs hk)
+  exact ⟨sequenceEntryEqProof values proofs p q b c n x base k,
+    sequenceEntryEqProof_isProofOf values proofs p q b c n x base k hb hs hk⟩
 
 fol_theorem exists_four_eq_elim (p q : formula of 2) (r : formula of 4) : Q ⊢
     ∀ a b c d, (∀ x y, p(y, x) → x = a ∧ y = b) → (∀ x y, q(y, x) → x = c ∧ y = d) →
@@ -1060,7 +1060,7 @@ theorem exists_betaBounded_of_isProofOf (q b c x i u v proof : Nat) :
   have next := betaBounded_num b c (S i)
   rw [hu] at current
   rw [hv, num_succ] at next
-  have step : Q ⊢ ${stepRepresentsAt q x i u v} := (proof, hp)
+  have step : Q ⊢ ${stepRepresentsAt q x i u v} := ⟨proof, hp⟩
   rw [stepRepresentsAt] at step
   phave stepValue : ∀ z, ${q}[${num x}, ${num u}, ${num i}, z] ↔ z = ${num v}
   · pexact step
@@ -1092,7 +1092,7 @@ theorem betaSequence_of_isProofOf (values proofs : Nat → Nat) (p q b c n x bas
       (proofs i)
       (encoded i (le_of_lt i n hi)) (encoded (S i) hi) (hs i hi))
   rw [boundedAll] at steps
-  have initial : Q ⊢ ${representsAt p x (values 0)} := (base, hb)
+  have initial : Q ⊢ ${representsAt p x (values 0)} := ⟨base, hb⟩
   rw [representsAt] at initial
   have value := betaBounded_num b c 0
   rw [encoded 0 (_root_.zero_le n)] at value
@@ -1270,7 +1270,7 @@ theorem leastRecursionGraph_num_iff_of_isProofOf (values proofs : Nat → Nat) (
     (Q ⊢ ∀ y, (leastRecursionGraph ${p} ${q})(y, ${num (pair x n)}) ↔ y =
     ${num (values n)}) := by
   intro hb hs
-  rcases beta_exists values (S n) with (b, c, entries)
+  rcases beta_exists values (S n) with ⟨b, c, entries⟩
   have encoded : ∀ i, i ≤ n → _root_.beta b c i = values i := by
     intro i hi
     exact entries i (and_right (lt_succ i n) hi)
