@@ -12,7 +12,7 @@ common multiple on initial intervals in `PA`:
 - `(FOL.Arithmetic.boundedWitnesses p)(l, b)` states that every `i < l` has a witness `r ≤ b`
   satisfying `p(i, r)`.
 - `FOL.PA.bounded_induction` propagates a unary formula code `p` up to `l` from `p[0]` and the step
-  `∀ k, k < l → p[k] → p[S k]`.
+  `∀ k, k < l → p[k] → p[succ(k)]`.
 - `FOL.PA.finite_witness_bound` proves that if every `i < l` has a witness for `p`, then a single
   bound `b` bounds witnesses for all `i < l`.
 - `FOL.PA.finite_common_multiple` proves that every bound `l` has a positive common multiple `a`
@@ -42,7 +42,7 @@ open Arithmetic
 
 /-- Induction in `PA` up to a bound `l`, requiring the step hypothesis only for `k < l`. -/
 fol_theorem bounded_induction (p : formula of 1) : PA ⊢
-    ∀ l n, p(0) → (∀ k, k < l → p(k) → p(S k)) → n ≤ l → p(n) := by
+    ∀ l n, p(0) → (∀ k, k < l → p(k) → p(succ(k))) → n ≤ l → p(n) := by
   pintro l n
   pinduction n with
   | zero =>
@@ -56,7 +56,7 @@ fol_theorem bounded_induction (p : formula of 1) : PA ⊢
     · papply ih
       · passumption
       · passumption
-      · papply le_trans[k, S k, l]
+      · papply le_trans[k, succ(k), l]
         · pexact le_succ_self[k]
         · passumption
 
@@ -79,7 +79,7 @@ fol_theorem finite_witness_bound (p : formula of 2) : PA ⊢
     · papply ih
       pintro i hi
       papply h[i]
-      papply lt_of_lt_of_le[i, k, S k]
+      papply lt_of_lt_of_le[i, k, succ(k)]
       · passumption
       · pexact le_succ_self[k]
     · pcases hb with ⟨b, hbound⟩
@@ -127,15 +127,15 @@ fol_theorem finite_common_multiple : PA ⊢
   | succ k ih =>
     pcases ih with ⟨a, ha⟩
     pcases ha with ⟨hapos, hall⟩
-    pexists a * S k
+    pexists a * succ(k)
     pconstructor
-    · papply mul_pos_iff[a, S k]
+    · papply mul_pos_iff[a, succ(k)]
       pconstructor
       · passumption
       · pexact Q.zero_lt_succ[k]
     · pintro i hi hle
-      phave cases : i < S k ∨ i = S k
-      · papply le_iff_lt_or_eq[i, S k]
+      phave cases : i < succ(k) ∨ i = succ(k)
+      · papply le_iff_lt_or_eq[i, succ(k)]
         passumption
       · pcases cases with hik | he
         · phave hd : divides i a
@@ -144,11 +144,11 @@ fol_theorem finite_common_multiple : PA ⊢
             · papply Q.lt_succ_iff_le[i, k]
               passumption
           · pcases hd with ⟨q, he⟩
-            pexists q * S k
+            pexists q * succ(k)
             prw [he, mul_assoc]
         · pexists a
-          phave hc : a * S k = S k * a
-          · pexact mul_comm[a, S k]
+          phave hc : a * succ(k) = succ(k) * a
+          · pexact mul_comm[a, succ(k)]
           · prw [he, hc]
 
 end PA

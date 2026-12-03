@@ -89,12 +89,12 @@ fol_theorem remainder_total : PA ⊢ ∀ m b, 0 < m → ∃ r, remainder r b m :
     · pcases hex with ⟨r, hr⟩
       pcases hr with ⟨hlt, hq⟩
       pcases hq with ⟨q, heq⟩
-      phave hs : S r < m ∨ S r = m
-      · papply le_iff_lt_or_eq[S r, m]
+      phave hs : succ(r) < m ∨ succ(r) = m
+      · papply le_iff_lt_or_eq[succ(r), m]
         papply Q.succ_le_iff_lt[r, m]
         passumption
       · pcases hs with hsr | hse
-        · pexists S r
+        · pexists succ(r)
           pconstructor
           · passumption
           · pexists q
@@ -102,31 +102,31 @@ fol_theorem remainder_total : PA ⊢ ∀ m b, 0 < m → ∃ r, remainder r b m :
         · pexists 0
           pconstructor
           · passumption
-          · pexists S q
-            phave he : S k = m * q + S r
+          · pexists succ(q)
+            phave he : succ(k) = m * q + succ(r)
             · prw [heq, Q.add_succ]
             · prw [Q.mul_succ, Q.add_zero, he, hse]
 
 fol_theorem quotient_not_lt : PA ⊢
     ∀ m b q r u s, r < m → b = m * q + r → b = m * u + s → ¬ q < u := by
   pintro m b q r u s hr hq hu hqu
-  phave hupper : b < m * S q
-  · papply lt_of_eq_left[b, m * q + r, m * S q]
+  phave hupper : b < m * succ(q)
+  · papply lt_of_eq_left[b, m * q + r, m * succ(q)]
     · passumption
-    · papply lt_of_eq_right[m * q + r, m * q + m, m * S q]
+    · papply lt_of_eq_right[m * q + r, m * q + m, m * succ(q)]
       · papply add_lt_add_iff_left[r, m, m * q]
         passumption
       · prw [Q.mul_succ]
-  · phave hlower : m * S q ≤ b
-    · papply le_of_eq_right[m * S q, m * u + s, b]
-      · papply le_trans[m * S q, m * u, m * u + s]
-        · papply mul_le_mul_left[S q, u, m]
+  · phave hlower : m * succ(q) ≤ b
+    · papply le_of_eq_right[m * succ(q), m * u + s, b]
+      · papply le_trans[m * succ(q), m * u, m * u + s]
+        · papply mul_le_mul_left[succ(q), u, m]
           papply Q.succ_le_iff_lt[q, u]
           passumption
         · pexact le_add_right[m * u, s]
       · psymm
         passumption
-    · papply not_lt_of_ge[b, m * S q]
+    · papply not_lt_of_ge[b, m * succ(q)]
       · passumption
       · passumption
 

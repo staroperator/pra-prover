@@ -53,7 +53,7 @@ fol_def recursionSteps over Arithmetic (p : formula of 2) (q : formula of 4) (en
     term → term → formula :=
   fun n x =>
   (∃ u, p(x, u) ∧ entry(0, u)) ∧
-    ∀ i, i < n → ∃ u v, entry(i, u) ∧ q(x, u, i, v) ∧ entry(S i, v)
+    ∀ i, i < n → ∃ u v, entry(i, u) ∧ q(x, u, i, v) ∧ entry(succ(i), v)
 
 /-- `(sequenceExtendable entry)` states that every finite sequence of length `n` can be
 extended at index `n` by any prescribed value `z`. -/
@@ -75,7 +75,7 @@ fol_def recursionSequence over Arithmetic (p : formula of 2) (q : formula of 4) 
   fun b c n x =>
   (∃ u, p(x, u) ∧ entry(0, c, b, u)) ∧
     ∀ i, i < n → ∃ u v,
-      entry(i, c, b, u) ∧ q(x, u, i, v) ∧ entry(S i, c, b, v)
+      entry(i, c, b, u) ∧ q(x, u, i, v) ∧ entry(succ(i), c, b, v)
 
 /-- `(recursionGraph p q entry y n x)` states that `y` is the final value
 at index `n` of a coded recursive sequence on parameter `x`. -/
@@ -182,7 +182,7 @@ open Arithmetic
 
 fol_theorem recursionSteps_mono (p : formula of 2) (q : formula of 4)
     (sourceRel targetRel : formula of 2) : PA ⊢
-    ∀ n x, (∀ i r, i < S n → sourceRel(i, r) → targetRel(i, r)) →
+    ∀ n x, (∀ i r, i < succ(n) → sourceRel(i, r) → targetRel(i, r)) →
     (recursionSteps p q sourceRel n x) → (recursionSteps p q targetRel n x) :=
     by
   pintro n x preserve sequence
@@ -198,7 +198,7 @@ fol_theorem recursionSteps_mono (p : formula of 2) (q : formula of 4)
       · passumption
   · pintro i hi
     phave old : ∃ a z,
-        sourceRel(i, a) ∧ q(x, a, i, z) ∧ sourceRel(S i, z)
+        sourceRel(i, a) ∧ q(x, a, i, z) ∧ sourceRel(succ(i), z)
     · papply steps[i]
       passumption
     · pcases old with ⟨a, ha⟩
@@ -214,7 +214,7 @@ fol_theorem recursionSteps_mono (p : formula of 2) (q : formula of 4)
         · passumption
       · pconstructor
         · passumption
-        · papply preserve[S i, z]
+        · papply preserve[succ(i), z]
           · papply Q.succ_lt_succ_iff[i, n]
             passumption
           · passumption
@@ -222,7 +222,7 @@ fol_theorem recursionSteps_mono (p : formula of 2) (q : formula of 4)
 fol_theorem recursionSteps_succ (p : formula of 2) (q : formula of 4)
     (sourceRel : formula of 2) : PA ⊢
     ∀ n x u v, (recursionSteps p q sourceRel n x) →
-    sourceRel(n, u) → q(x, u, n, v) → sourceRel(S n, v) →
+    sourceRel(n, u) → q(x, u, n, v) → sourceRel(succ(n), v) →
     (recursionSteps p q sourceRel succ(n) x) := by
   pintro n x u v sequence hu hv last
   pcases sequence with ⟨base, steps⟩
@@ -267,7 +267,7 @@ fol_theorem recursionSequence_of_succ (p : formula of 2) (q entry : formula of 4
     passumption
 
 fol_theorem recursionSequence_mono (p : formula of 2) (q entry : formula of 4) : PA ⊢
-    ∀ b c n x d e, (∀ i r, i < S n → entry(i, c, b, r) → entry(i, e, d, r)) →
+    ∀ b c n x d e, (∀ i r, i < succ(n) → entry(i, c, b, r) → entry(i, e, d, r)) →
     (recursionSequence p q entry b c n x) →
     (recursionSequence p q entry d e n x) := by
   pintro b c n x d e
@@ -276,7 +276,7 @@ fol_theorem recursionSequence_mono (p : formula of 2) (q entry : formula of 4) :
 
 fol_theorem recursionSequence_succ (p : formula of 2) (q entry : formula of 4) : PA ⊢
     ∀ b c n x u v, (recursionSequence p q entry b c n x) →
-    entry(n, c, b, u) → q(x, u, n, v) → entry(S n, c, b, v) →
+    entry(n, c, b, u) → q(x, u, n, v) → entry(succ(n), c, b, v) →
     (recursionSequence p q entry b c succ(n) x) := by
   pintro b c
   papply recursionSteps_succ (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
@@ -288,12 +288,12 @@ fol_theorem exists_recursionSequence_succ (p : formula of 2) (q entry : formula 
     (recursionSequence p q entry b c n x) → entry(n, c, b, u) → q(x, u, n, v) →
     ∃ d e,
     (recursionSequence p q entry d e succ(n) x) ∧
-    entry(S n, e, d, v) := by
+    entry(succ(n), e, d, v) := by
   pintro b c n v x u extension sequence hu hv
   papply exists_exists_mono
-      (fun e d => (∀ i r, i < S n → entry(i, c, b, r) → entry(i, e, d, r)) ∧
-      entry(S n, e, d, v)) (fun e d => (recursionSequence p q entry d e succ(n) x) ∧
-      entry(S n, e, d, v))
+      (fun e d => (∀ i r, i < succ(n) → entry(i, c, b, r) → entry(i, e, d, r)) ∧
+      entry(succ(n), e, d, v)) (fun e d => (recursionSequence p q entry d e succ(n) x) ∧
+      entry(succ(n), e, d, v))
   · pintro d e chosen
     pcases chosen with ⟨preserve, last⟩
     pconstructor
@@ -309,7 +309,7 @@ fol_theorem exists_recursionSequence_succ (p : formula of 2) (q entry : formula 
       · passumption
       · passumption
     · passumption
-  · pexact extension[b, c, S n, v]
+  · pexact extension[b, c, succ(n), v]
 
 fol_theorem recursionGraph_zero_elim (p : formula of 2) (q entry : formula of 4) : PA ⊢
     ∀ y x, (entryUnique entry) → (recursionGraph p q entry y 0 x) → p(x, y) := by
@@ -365,7 +365,7 @@ fol_theorem recursionGraph_succ_elim (p : formula of 2) (q entry : formula of 4)
     passumption
   · pcases sequence with ⟨base, steps⟩
     phave nextEntry : ∃ u v,
-        entry(n, c, b, u) ∧ q(x, u, n, v) ∧ entry(S n, c, b, v)
+        entry(n, c, b, u) ∧ q(x, u, n, v) ∧ entry(succ(n), c, b, v)
     · papply steps[n]
       pexact lt_succ_self[n]
     · pcases nextEntry with ⟨u, hu⟩
@@ -380,7 +380,7 @@ fol_theorem recursionGraph_succ_elim (p : formula of 2) (q entry : formula of 4)
         · passumption
         · passumption
       · phave ey : y = v
-        · papply unique[y, v, b, c, S n]
+        · papply unique[y, v, b, c, succ(n)]
           · passumption
           · passumption
         · psubst ey
@@ -406,7 +406,7 @@ fol_theorem recursionGraph_succ_intro (p : formula of 2) (q entry : formula of 4
 
 fol_theorem recursion_total (p : formula of 2) (q : formula of 4) (graph : formula of 3) : PA ⊢
     (∀ y x, p(x, y) → graph(x, 0, y)) →
-    (∀ y n x u, graph(x, n, u) → q(x, u, n, y) → graph(x, S n, y)) → (∀ x, ∃ y, p(x, y))
+    (∀ y n x u, graph(x, n, u) → q(x, u, n, y) → graph(x, succ(n), y)) → (∀ x, ∃ y, p(x, y))
     → (∀ i u x, ∃ v, q(x, u, i, v)) → ∀ x n, ∃ y, graph(x, n, y) := by
   pintro base step hp hq x n
   pinduction n with
@@ -425,7 +425,7 @@ fol_theorem recursion_total (p : formula of 2) (q : formula of 4) (graph : formu
 
 fol_theorem recursion_unique (p : formula of 2) (q : formula of 4) (graph : formula of 3) : PA ⊢
     (∀ y x, graph(x, 0, y) → p(x, y)) →
-    (∀ y n x, graph(x, S n, y) → ∃ u, graph(x, n, u) ∧ q(x, u, n, y)) →
+    (∀ y n x, graph(x, succ(n), y) → ∃ u, graph(x, n, u) ∧ q(x, u, n, y)) →
     (∀ x y z, p(x, y) → p(x, z) → y = z) →
     (∀ i u x y z, q(x, u, i, y) → q(x, u, i, z) → y = z) → ∀ x n y z, graph(x, n, y) →
     graph(x, n, z) → y = z := by
@@ -511,7 +511,7 @@ fol_theorem betaSequence_of_succ (p q : Nat) : PA ⊢
 
 fol_theorem betaSequence_mono (p : formula of 2) (q : formula of 4) : PA ⊢
     ∀ b c n x d e,
-    (∀ i r, i < S n → (betaBounded r b c i) → (betaBounded r d e i)) →
+    (∀ i r, i < succ(n) → (betaBounded r b c i) → (betaBounded r d e i)) →
     (betaSequence p q b c n x) → (betaSequence p q d e n x) := by
   pintro b c n x d e
   papply (recursionSteps_mono (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
@@ -1220,7 +1220,7 @@ theorem eq_num_of_recWitness_instantiate_of_isProofOf (values proofs : Nat → N
 extract_witness eq_num_of_recWitness_instantiate_of_isProofOf
 
 fol_theorem forall_le_of_lt_succ (p : formula of 2) (w r : Nat) : Q ⊢
-    (∀ t, t < S ${num w} → ∀ y, p(t, y) → y = ${num r}) → ∀ t y, t ≤ ${num w} → p(t, y) → y =
+    (∀ t, t < succ(${num w}) → ∀ y, p(t, y) → y = ${num r}) → ∀ t y, t ≤ ${num w} → p(t, y) → y =
     ${num r} := by
   pintro bounded t y ht witness
   phave output : ∀ z, p(t, z) → z = ${num r}

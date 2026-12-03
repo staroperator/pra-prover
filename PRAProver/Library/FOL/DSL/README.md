@@ -179,13 +179,13 @@ first-order term, as an atomic first-order formula, and as an atomic PRA express
 declared type of the parameter selects the reading. A `term of n` parameter takes the term
 reading and a `formula of n` parameter the formula reading: a name, an application such as
 `R(u, v)`, a parenthesized term or formula, a lambda `(fun u v => …)`, a numeral when the
-language declares numeral notation, or an injected code `${code}`. A `Nat` parameter, or any
-other PRA parameter, takes the PRA reading: a name, a numeral, a hole `_`, or a parenthesized
-PRA expression such as `(a * k)` or `(f a b)`. So `(a * k)` is the symbol application
-`mul(a, k)` for a term parameter and the PRA product for a `Nat` parameter. A braced splice
-`${expr}` is needed only where the text has no reading of the wanted kind, such as a bare PRA
-name holding a code where a formula parameter is expected. A named argument `(x := a)` fills an
-implicit binder `{x : …}`.
+language has a constant `zero` and a function `succ`, or an injected code `${code}`. A `Nat`
+parameter, or any other PRA parameter, takes the PRA reading: a name, a numeral, a hole `_`,
+or a parenthesized PRA expression such as `(a * k)` or `(f a b)`. So `(a * k)` is the symbol
+application `mul(a, k)` for a term parameter and the PRA product for a `Nat` parameter. A
+braced splice `${expr}` is needed only where the text has no reading of the wanted kind, such
+as a bare PRA name holding a code where a formula parameter is expected. A named argument
+`(x := a)` fills an implicit binder `{x : …}`.
 
 A body may also be written without the lambda:
 

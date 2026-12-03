@@ -37,7 +37,7 @@ namespace PA
 open Arithmetic
 
 /-- If `a * x = b * y` and `x = y + b²`, then `x` is a Bézout coefficient for
-`S a` modulo `S b`. The other coefficient is the predecessor of `y + b`. -/
+`succ(a)` modulo `succ(b)`. The other coefficient is the predecessor of `y + b`. -/
 fol_theorem bezout_succ_of_square_difference : PA ⊢
     ∀ a b x y, 0 < b → a * x = b * y → x = y + b * b → bezout succ(a) succ(b) := by
   pintro a b x y hb hmul hdiff
@@ -45,18 +45,18 @@ fol_theorem bezout_succ_of_square_difference : PA ⊢
   · papply lt_of_lt_of_le[0, b, y + b]
     · pexact hb
     · pexact le_add_left[b, y]
-  · phave hp : ∃ z, y + b = S z
+  · phave hp : ∃ z, y + b = succ(z)
     · papply positive_predecessor[y + b]
       pexact hpos
     · pcases hp with ⟨z, hz⟩
       pexists x
       pexists z
-      papply add_right_cancel[S a * x, 1 + S b * z, S b]
-      ptrans a * x + x + S b
+      papply add_right_cancel[succ(a) * x, 1 + succ(b) * z, succ(b)]
+      ptrans a * x + x + succ(b)
       · prw [succ_mul]
-      · ptrans b * y + (y + b * b) + S b
+      · ptrans b * y + (y + b * b) + succ(b)
         · prw [hmul, hdiff]
-        · ptrans 1 + S b * (y + b)
+        · ptrans 1 + succ(b) * (y + b)
           · pring
           · prw [hz, Q.mul_succ, add_assoc]
 
@@ -77,27 +77,27 @@ fol_theorem bezout_betaModulus_of_lt : PA ⊢
     bezout (Arithmetic.betaModulus c i) (Arithmetic.betaModulus c j) := by
   pintro i j c hc hij hdiv
   pcases hij with ⟨k, hk⟩
-  phave hj : j = i + S k
-  · ptrans k + S i
+  phave hj : j = i + succ(k)
+  · ptrans k + succ(i)
     · psymm
       passumption
     · pring
-  · phave hg : S k ≤ j
+  · phave hg : succ(k) ≤ j
     · pexists i
       prw [hj]
     · phave hd : divides succ(k) c
-      · papply hdiv[S k]
+      · papply hdiv[succ(k)]
         · pexact Q.zero_lt_succ[k]
         · passumption
       · pcases hd with ⟨t, ht⟩
-        papply bezout_succ_mul_of_mul_eq_add[S i, S j, c, t]
-        · papply mul_pos_iff[S j, c]
+        papply bezout_succ_mul_of_mul_eq_add[succ(i), succ(j), c, t]
+        · papply mul_pos_iff[succ(j), c]
           pconstructor
           · pexact Q.zero_lt_succ[j]
           · passumption
-        · ptrans S (i + S k) * t
+        · ptrans succ(i + succ(k)) * t
           · prw [hj]
-          · ptrans S i * t + S k * t
+          · ptrans succ(i) * t + succ(k) * t
             · pring
             · prw [ht]
 
@@ -105,7 +105,7 @@ fol_theorem bezout_betaModulus_of_lt : PA ⊢
 fol_theorem beta_total : PA ⊢ ∀ b c i, ∃ r, (Arithmetic.beta r b c i) := by
   pintro b c i
   papply remainder_total[(Arithmetic.betaModulus c i), b]
-  pexact Q.zero_lt_succ[S i * c]
+  pexact Q.zero_lt_succ[succ(i) * c]
 
 /-- A beta code has at most one value at each index. -/
 fol_theorem beta_unique : PA ⊢
@@ -116,31 +116,31 @@ fol_theorem beta_unique : PA ⊢
   · passumption
 
 fol_theorem lt_betaModulus_mul_succ_of_le : PA ⊢
-    ∀ a b i r, 0 < a → r ≤ b → r < (Arithmetic.betaModulus (a * S b) i) := by
+    ∀ a b i r, 0 < a → r ≤ b → r < (Arithmetic.betaModulus (a * succ(b)) i) := by
   pintro a b i r ha hr
-  papply Q.lt_succ_iff_le[r, S i * (a * S b)]
-  papply le_trans[r, b, S i * (a * S b)]
+  papply Q.lt_succ_iff_le[r, succ(i) * (a * succ(b))]
+  papply le_trans[r, b, succ(i) * (a * succ(b))]
   · passumption
-  · papply le_trans[b, S b, S i * (a * S b)]
+  · papply le_trans[b, succ(b), succ(i) * (a * succ(b))]
     · pexact le_succ_self[b]
-    · papply le_trans[S b, a * S b, S i * (a * S b)]
-      · papply le_mul_left[S b, a]
+    · papply le_trans[succ(b), a * succ(b), succ(i) * (a * succ(b))]
+      · papply le_mul_left[succ(b), a]
         passumption
-      · papply le_mul_left[a * S b, S i]
+      · papply le_mul_left[a * succ(b), succ(i)]
         pexact Q.zero_lt_succ[i]
 
 fol_theorem bezout_betaModulus_mul_succ_of_lt : PA ⊢
     ∀ a b l, 0 < a → (∀ g, 0 < g → g ≤ l → divides g a) → ∀ i j, i < j → j < l →
-    bezout (Arithmetic.betaModulus (a * S b) i) (Arithmetic.betaModulus (a * S b) j) := by
+    bezout (Arithmetic.betaModulus (a * succ(b)) i) (Arithmetic.betaModulus (a * succ(b)) j) := by
   pintro a b l ha hdiv i j hij hjl
-  papply bezout_betaModulus_of_lt[i, j, a * S b]
-  · papply mul_pos_iff[a, S b]
+  papply bezout_betaModulus_of_lt[i, j, a * succ(b)]
+  · papply mul_pos_iff[a, succ(b)]
     pconstructor
     · passumption
     · pexact Q.zero_lt_succ[b]
   · passumption
   · pintro g hg hgj
-    papply divides_mul_right[g, a, S b]
+    papply divides_mul_right[g, a, succ(b)]
     papply hdiv[g]
     · passumption
     · papply le_trans[g, j, l]
@@ -160,8 +160,8 @@ fol_theorem beta_comprehension (p : formula of 2) : PA ⊢
   · pcases hbound with ⟨bound, hwitnesses⟩
     pcases finite_common_multiple[l] with ⟨a, ha⟩
     pcases ha with ⟨hapos, hdiv⟩
-    phave hcode : ∃ b, (remainderPrefix p (a * S bound) l b)
-    · papply (chinese_remainder (fun i r => p(i, r)))[a * S bound, l]
+    phave hcode : ∃ b, (remainderPrefix p (a * succ(bound)) l b)
+    · papply (chinese_remainder (fun i r => p(i, r)))[a * succ(bound), l]
       · pintro i hi
         phave hex : ∃ r, p(i, r) ∧ r ≤ bound
         · papply hwitnesses[i]
@@ -179,7 +179,7 @@ fol_theorem beta_comprehension (p : formula of 2) : PA ⊢
         · passumption
     · pcases hcode with ⟨b, hb⟩
       pexists b
-      pexists a * S bound
+      pexists a * succ(bound)
       passumption
 
 end PA
@@ -201,11 +201,11 @@ fol_theorem beta_extend : PA ⊢
     ∀ b c n z, ∃ d e, (∀ i r, i < n → (Arithmetic.beta r b c i) → (Arithmetic.beta r d e i)) ∧
     (Arithmetic.beta z d e n) := by
   pintro b c n z
-  phave extension : ∃ d e, ∀ i, i < S n → ∃ r,
+  phave extension : ∃ d e, ∀ i, i < succ(n) → ∃ r,
       (i < n ∧ (Arithmetic.beta r b c i) ∨ i = n ∧ r = z) ∧
         (Arithmetic.beta r d e i)
   · papply (beta_comprehension
-      (fun i r => (i < n ∧ (Arithmetic.beta r b c i)) ∨ (i = n ∧ r = z)))[S n]
+      (fun i r => (i < n ∧ (Arithmetic.beta r b c i)) ∨ (i = n ∧ r = z)))[succ(n)]
     pintro i hi
     phave cases : i < n ∨ i = n
     · papply lt_succ_iff_lt_or_eq[i, n]
@@ -290,7 +290,7 @@ fol_theorem betaBounded_iff : PA ⊢
         · papply le_trans[q, (Arithmetic.betaModulus c i) * q,
             (Arithmetic.betaModulus c i) * q + r]
           · papply le_mul_left[q, (Arithmetic.betaModulus c i)]
-            pexact Q.zero_lt_succ[S i * c]
+            pexact Q.zero_lt_succ[succ(i) * c]
           · pexact le_add_right[(Arithmetic.betaModulus c i) * q, r]
         · psymm
           passumption

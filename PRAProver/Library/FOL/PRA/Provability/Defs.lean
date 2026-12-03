@@ -18,7 +18,7 @@ namespace FOL.PRA
 /-- `proofOf L T a p` says that `p` encodes a proof with conclusion `a` in the language `L`
 from the axioms recognized by program `T`. -/
 fol_def proofOf over PRA (L T : Nat) : term → term → formula := fun a p =>
-  (eval (FOL.isProof.code L T))(p) = succ(zero) ∧ (eval FOL.Proof.conclusion.code)(p) = a
+  (eval (FOL.isProof.code L T))(p) = 1 ∧ (eval FOL.Proof.conclusion.code)(p) = a
 
 /-- Formula `pr_T(a)` asserts that there exists a proof of the formula encoded by `a` from theory
 `T` (encoded as program code of its axioms) of language `L`.

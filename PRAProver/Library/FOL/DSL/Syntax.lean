@@ -70,7 +70,7 @@ formula or term of any precedence, as in `isTotal p ∧ q` or `x + num n`. Insid
 list each argument is atomic, so there the form keeps its parentheses. The arguments must
 start to the right of the head's column, so a declaration on the next line is not read as an
 argument. These two productions have low priority, so any other notation that reads the same
-text wins: `succ(x)` applies the symbol, and `S a` is the successor notation of arithmetic. In
+text wins: `succ(x)` applies the symbol, and `x + y` is the sum notation of arithmetic. In
 parentheses, `(D a)` reads as this form and expands to the application form. -/
 syntax:lead (name := formulaApplied) (priority := low)
   withPosition(ident ppIndent((ppSpace colGt folArg)+)) : folFormula

@@ -70,8 +70,8 @@ fol_def constGraph over Arithmetic (n : Nat) : term → term → formula := fun 
 /-- `idGraph y x` is the graph formula `y = x` for the identity function. -/
 fol_def idGraph over Arithmetic : term → term → formula := fun y x => y = x
 
-/-- `succGraph y x` is the graph formula `y = S x` for the successor function. -/
-fol_def succGraph over Arithmetic : term → term → formula := fun y x => y = S x
+/-- `succGraph y x` is the graph formula `y = succ(x)` for the successor function. -/
+fol_def succGraph over Arithmetic : term → term → formula := fun y x => y = succ(x)
 
 /-- `addGraph y x z` is the graph formula `y = x + z` for addition. -/
 fol_def addGraph over Arithmetic : term → term → term → formula := fun y x z => y = x + z
@@ -83,8 +83,8 @@ fol_def mulGraph over Arithmetic : term → term → term → formula := fun y x
 The bounds make the components finite when the code is a numeral and make the code finite when both
 components are numerals. -/
 fol_def pairGraph over Arithmetic : term → term → term → formula := fun z x y =>
-  x ≤ z ∧ y ≤ z ∧ z ≤ (x + y) * S (x + y) + (x + x) ∧
-    z + z = (x + y) * S (x + y) + (x + x)
+  x ≤ z ∧ y ≤ z ∧ z ≤ (x + y) * succ(x + y) + (x + x) ∧
+    z + z = (x + y) * succ(x + y) + (x + x)
 
 /-- `leftGraph y x` is the graph formula `∃ z, (pairGraph x y z)` for the first component of a
 Cantor pair. -/
@@ -223,7 +223,7 @@ fol_theorem pairGraph_num (a b : Nat) : Q ⊢ (pairGraph ${num (pair a b)} ${num
   have hd := add_num ((a + b) * S (a + b)) (a + a)
   have hz := add_num (pair a b) (pair a b)
   rw [pair_double] at hz
-  phave h : (${num a} + ${num b}) * S (${num a} + ${num b}) +
+  phave h : (${num a} + ${num b}) * succ(${num a} + ${num b}) +
       (${num a} + ${num a}) = ${num ((a + b) * S (a + b) + (a + a))}
   · prw [hs, hp, ha, hd]
   · pconstructor
@@ -279,7 +279,7 @@ fol_theorem idGraph_unique : PA ⊢ ∀ x y z, (idGraph y x) → (idGraph z x) �
 
 fol_theorem succGraph_total : PA ⊢ ∀ x, ∃ y, (succGraph y x) := by
   pintro x
-  pexists S x
+  pexists succ(x)
   prefl
 
 fol_theorem succGraph_unique : PA ⊢ ∀ x y z, (succGraph y x) → (succGraph z x) → y = z := by
@@ -310,7 +310,7 @@ fol_theorem add_add_self : PA ⊢ ∀ x y, x + y + (x + y) = x + x + (y + y) := 
   · pexact add_left_comm[y, x, y]
   · prw [add_assoc, h]
 
-fol_theorem triangular_exists : PA ⊢ ∀ n, ∃ t, n ≤ t ∧ t + t = n * S n := by
+fol_theorem triangular_exists : PA ⊢ ∀ n, ∃ t, n ≤ t ∧ t + t = n * succ(n) := by
   pintro n
   pinduction n with
   | zero =>
@@ -321,12 +321,12 @@ fol_theorem triangular_exists : PA ⊢ ∀ n, ∃ t, n ≤ t ∧ t + t = n * S n
   | succ k ih =>
     pcases ih with ⟨t, ht⟩
     pcases ht with ⟨hlo, he⟩
-    pexists t + S k
+    pexists t + succ(k)
     pconstructor
-    · pexact le_add_left[S k, t]
-    · phave h : S k * S S k = k * S k + (S k + S k)
-      · ptrans S k * S k + S k
-        · pexact Q.mul_succ[S k, S k]
+    · pexact le_add_left[succ(k), t]
+    · phave h : succ(k) * succ(succ(k)) = k * succ(k) + (succ(k) + succ(k))
+      · ptrans succ(k) * succ(k) + succ(k)
+        · pexact Q.mul_succ[succ(k), succ(k)]
         · prw [succ_mul, add_assoc]
       · prw [add_add_self, he, h]
 
@@ -335,7 +335,7 @@ fol_theorem pairGraph_total : PA ⊢ ∀ x y, ∃ z, (pairGraph z x y) := by
   pintro x y
   pcases triangular_exists[x + y] with ⟨t, ht⟩
   pcases ht with ⟨hlo, he⟩
-  phave hd : t + x + (t + x) = (x + y) * S (x + y) + (x + x)
+  phave hd : t + x + (t + x) = (x + y) * succ(x + y) + (x + x)
   · prw [add_add_self, he]
   · pexists t + x
     pconstructor
@@ -391,19 +391,19 @@ fol_theorem pairGraph_succ_left : PA ⊢ ∀ z x y, (pairGraph z x succ(y)) → 
   pcases h with ⟨hx, hr⟩
   pcases hr with ⟨hy, hr⟩
   pcases hr with ⟨hb, he⟩
-  phave hn : S z + S z = (S x + y) * S (S x + y) + (S x + S x)
+  phave hn : succ(z) + succ(z) = (succ(x) + y) * succ(succ(x) + y) + (succ(x) + succ(x))
   · prw [Q.add_succ, succ_add, he]
   · pconstructor
     · papply Q.succ_le_succ_iff[x, z]
       passumption
     · pconstructor
-      · papply le_trans[y, S y, S z]
+      · papply le_trans[y, succ(y), succ(z)]
         · pexact le_succ_self[y]
-        · papply le_trans[S y, z, S z]
+        · papply le_trans[succ(y), z, succ(z)]
           · passumption
           · pexact le_succ_self[z]
       · pconstructor
-        · pexists S z
+        · pexists succ(z)
           passumption
         · passumption
 
@@ -413,16 +413,16 @@ fol_theorem pairGraph_succ_right : PA ⊢ ∀ z x,
   pcases h with ⟨hx, hr⟩
   pcases hr with ⟨hy, hr⟩
   pcases hr with ⟨hb, he⟩
-  phave hn : S z + S z = (0 + S x) * S (0 + S x) + (0 + 0)
+  phave hn : succ(z) + succ(z) = (0 + succ(x)) * succ(0 + succ(x)) + (0 + 0)
   · prw [zero_add, Q.add_zero, Q.mul_succ, succ_mul, Q.add_succ, succ_add,
       add_assoc, he]
   · pconstructor
-    · pexact Q.zero_le[S z]
+    · pexact Q.zero_le[succ(z)]
     · pconstructor
       · papply Q.succ_le_succ_iff[x, z]
         passumption
       · pconstructor
-        · pexists S z
+        · pexists succ(z)
           passumption
         · passumption
 
@@ -438,14 +438,14 @@ fol_theorem pairGraph_surjective : PA ⊢ ∀ z, ∃ x y, (pairGraph z x y) := b
     · pconstructor
       · pexact Q.zero_le[0]
       · pconstructor
-        · pexact Q.zero_le[(0 + 0) * S (0 + 0) + (0 + 0)]
+        · pexact Q.zero_le[(0 + 0) * succ(0 + 0) + (0 + 0)]
         · prw [Q.add_zero, zero_mul]
   | succ k ih =>
     pcases ih with ⟨x, hex⟩
     pcases hex with ⟨y, hxy⟩
     pcases Q.zero_or_succ[y] with hy | hex
     · pexists 0
-      pexists S x
+      pexists succ(x)
       papply pairGraph_succ_right[k, x]
       phave h : (pairGraph k x y) → (pairGraph k x 0)
       · psubst hy
@@ -454,7 +454,7 @@ fol_theorem pairGraph_surjective : PA ⊢ ∀ z, ∃ x y, (pairGraph z x y) := b
       · papply h
         passumption
     · pcases hex with ⟨a, hy⟩
-      pexists S x
+      pexists succ(x)
       pexists a
       papply pairGraph_succ_left[k, x, a]
       phave h : (pairGraph k x y) → (pairGraph k x succ(a))
@@ -464,18 +464,20 @@ fol_theorem pairGraph_surjective : PA ⊢ ∀ z, ∃ x y, (pairGraph z x y) := b
       · papply h
         passumption
 
-fol_theorem cantor_polynomial_succ : PA ⊢ ∀ n, S n * S S n = n * S n + (S n + S n) := by
+fol_theorem cantor_polynomial_succ : PA ⊢
+    ∀ n, succ(n) * succ(succ(n)) = n * succ(n) + (succ(n) + succ(n)) := by
   pintro n
-  ptrans S n * S n + S n
-  · pexact Q.mul_succ[S n, S n]
+  ptrans succ(n) * succ(n) + succ(n)
+  · pexact Q.mul_succ[succ(n), succ(n)]
   · prw [succ_mul, add_assoc]
 
-fol_theorem cantor_polynomial_lt_succ : PA ⊢ ∀ n x, x ≤ n → n * S n + (x + x) < S n *
-    S S n := by
+fol_theorem cantor_polynomial_lt_succ : PA ⊢ ∀ n x, x ≤ n → n * succ(n) + (x + x) < succ(n) *
+    succ(succ(n)) := by
   pintro n x hxn
-  papply lt_of_eq_right[n * S n + (x + x), n * S n + (S n + S n), S n * S S n]
-  · papply add_lt_add_iff_left[x + x, S n + S n, n * S n]
-    papply add_lt_add_of_le_of_lt[x, S n, x, S n]
+  papply lt_of_eq_right[n * succ(n) + (x + x), n * succ(n) + (succ(n) + succ(n)),
+    succ(n) * succ(succ(n))]
+  · papply add_lt_add_iff_left[x + x, succ(n) + succ(n), n * succ(n)]
+    papply add_lt_add_of_le_of_lt[x, succ(n), x, succ(n)]
     · papply le_succ_of_le[x, n]
       passumption
     · papply Q.lt_succ_iff_le[x, n]
@@ -484,29 +486,30 @@ fol_theorem cantor_polynomial_lt_succ : PA ⊢ ∀ n x, x ≤ n → n * S n + (x
     pexact cantor_polynomial_succ[n]
 
 fol_theorem cantor_polynomial_le_of_lt : PA ⊢
-    ∀ n m a, n < m → S n * S S n ≤ m * S m + (a + a) := by
+    ∀ n m a, n < m → succ(n) * succ(succ(n)) ≤ m * succ(m) + (a + a) := by
   pintro n m a hnm
-  papply le_trans[S n * S S n, m * S m, m * S m + (a + a)]
-  · papply mul_le_mul[S n, m, S S n, S m]
+  papply le_trans[succ(n) * succ(succ(n)), m * succ(m), m * succ(m) + (a + a)]
+  · papply mul_le_mul[succ(n), m, succ(succ(n)), succ(m)]
     · passumption
-    · papply Q.succ_le_succ_iff[S n, m]
+    · papply Q.succ_le_succ_iff[succ(n), m]
       passumption
-  · pexact le_add_right[m * S m, a + a]
+  · pexact le_add_right[m * succ(m), a + a]
 
 fol_theorem cantor_polynomial_lt : PA ⊢
-    ∀ n m x a, x ≤ n → n < m → n * S n + (x + x) < m * S m + (a + a) := by
+    ∀ n m x a, x ≤ n → n < m → n * succ(n) + (x + x) < m * succ(m) + (a + a) := by
   pintro n m x a hxn hnm
-  papply lt_of_lt_of_le[n * S n + (x + x), S n * S S n, m * S m + (a + a)]
+  papply lt_of_lt_of_le[n * succ(n) + (x + x), succ(n) * succ(succ(n)), m * succ(m) + (a + a)]
   · papply cantor_polynomial_lt_succ[n, x]
     passumption
   · papply cantor_polynomial_le_of_lt[n, m, a]
     passumption
 
 fol_theorem cantor_sum_not_lt : PA ⊢
-    ∀ x y a b, (x + y) * S (x + y) + (x + x) = (a + b) * S (a + b) + (a + a) → ¬ x + y < a + b := by
+    ∀ x y a b, (x + y) * succ(x + y) + (x + x) = (a + b) * succ(a + b) + (a + a) →
+    ¬ x + y < a + b := by
   pintro x y a b he hlt
-  papply not_lt_of_ge[(x + y) * S (x + y) + (x + x),
-    (a + b) * S (a + b) + (a + a)]
+  papply not_lt_of_ge[(x + y) * succ(x + y) + (x + x),
+    (a + b) * succ(a + b) + (a + a)]
   · pexists 0
     prw [zero_add, he]
   · papply cantor_polynomial_lt[x + y, a + b, x, a]
@@ -514,7 +517,8 @@ fol_theorem cantor_sum_not_lt : PA ⊢
     · passumption
 
 fol_theorem cantor_polynomial_injective : PA ⊢
-    ∀ x y a b, (x + y) * S (x + y) + (x + x) = (a + b) * S (a + b) + (a + a) → x = a ∧ y = b := by
+    ∀ x y a b, (x + y) * succ(x + y) + (x + x) = (a + b) * succ(a + b) + (a + a) →
+    x = a ∧ y = b := by
   pintro x y a b he
   phave hs : x + y = a + b
   · papply le_antisymm[x + y, a + b]
@@ -533,7 +537,7 @@ fol_theorem cantor_polynomial_injective : PA ⊢
       · passumption
   · phave hx : x = a
     · papply add_self_inj[x, a]
-      papply add_left_cancel[x + x, a + a, (a + b) * S (a + b)]
+      papply add_left_cancel[x + x, a + a, (a + b) * succ(a + b)]
       prw [hs, he]
     · pconstructor
       · passumption
@@ -595,7 +599,7 @@ namespace Q
 open Arithmetic
 
 fol_theorem cantor_num (a b : Nat) : Q ⊢
-    (${num a} + ${num b}) * S (${num a} + ${num b}) + (${num a} + ${num a}) =
+    (${num a} + ${num b}) * succ(${num a} + ${num b}) + (${num a} + ${num a}) =
     ${num ((a + b) * S (a + b) + (a + a))} := by
   have hs := add_num a b
   have hp := mul_num (a + b) (S (a + b))

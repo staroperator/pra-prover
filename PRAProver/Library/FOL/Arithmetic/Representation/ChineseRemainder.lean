@@ -41,9 +41,9 @@ before developing general gcd theory and Bézout's theorem for coprime numbers. 
 fol_def bezout over Arithmetic : term → term → formula := fun a m =>
   ∃ x y, a * x = 1 + m * y
 
-/-- `betaModulus c i` is the modulus `S (S i * c)` at position `i` of a beta code with parameter
-`c`. -/
-fol_def betaModulus over Arithmetic : term → term → term := fun c i => S (S i * c)
+/-- `betaModulus c i` is the modulus `succ(succ(i) * c)` at position `i` of a beta code with
+parameter `c`. -/
+fol_def betaModulus over Arithmetic : term → term → term := fun c i => succ(succ(i) * c)
 
 /-- `(remainderPrefix p c n b)` states that `b` supplies a residue satisfying `p` at each
 index below `n`. -/
@@ -99,7 +99,7 @@ fol_theorem exists_remainder_add_mul : PA ⊢
     ∀ b d m r, 0 < m → r < m → bezout d m → ∃ t,
     remainder r (b + d * t) m := by
   pintro b d m r hm hr hd
-  phave hex : ∃ k, m = S k
+  phave hex : ∃ k, m = succ(k)
   · papply positive_predecessor[m]
     passumption
   · pcases hex with ⟨k, hk⟩
@@ -111,7 +111,7 @@ fol_theorem exists_remainder_add_mul : PA ⊢
     · pexists b + y * (r + k * b)
       papply remainder_adjust_eq[b, d, m, r, x, y, r + k * b]
       · pexact he
-      · ptrans S k * b + r
+      · ptrans succ(k) * b + r
         · pring
         · prw [hk]
 
@@ -146,7 +146,7 @@ fol_theorem remainderPrefix_succ_add_mul (p : formula of 2) : PA ⊢
 
 fol_theorem divides_betaModulus_mul_of_lt_succ : PA ⊢
     ∀ c k d, (∀ i, i < k → divides (betaModulus c i) d) →
-    ∀ i, i < S k → divides (betaModulus c i) (d * (betaModulus c k)) := by
+    ∀ i, i < succ(k) → divides (betaModulus c i) (d * (betaModulus c k)) := by
   pintro c k d h i hi
   phave cases : i < k ∨ i = k
   · papply lt_succ_iff_lt_or_eq[i, k]
@@ -163,11 +163,11 @@ fol_theorem divides_betaModulus_mul_of_lt_succ : PA ⊢
 fol_theorem bezout_mul_betaModulus_of_le : PA ⊢
     ∀ c k l d, (∀ i j, i < j → j < l → (bezout (betaModulus c i)
     (betaModulus c j))) → (∀ j, k ≤ j → j < l → bezout d (betaModulus c j)) →
-    ∀ j, S k ≤ j → j < l → bezout (d * (betaModulus c k)) (betaModulus c j) := by
+    ∀ j, succ(k) ≤ j → j < l → bezout (d * (betaModulus c k)) (betaModulus c j) := by
   pintro c k l d hpairs hfuture j hkj hjl
   papply bezout_mul[d, (betaModulus c k), (betaModulus c j)]
   · papply hfuture[j]
-    · papply le_trans[k, S k, j]
+    · papply le_trans[k, succ(k), j]
       · pexact le_succ_self[k]
       · passumption
     · passumption
@@ -225,7 +225,7 @@ fol_theorem remainderPrefix_succ_of_bezout (p : formula of 2) : PA ⊢
   pintro c k b d r hcode hmultiple hbezout hpr hrlt
   phave hadjust : ∃ t, remainder r (b + d * t) (betaModulus c k)
   · papply exists_remainder_add_mul[b, d, (betaModulus c k), r]
-    · pexact Q.zero_lt_succ[S k * c]
+    · pexact Q.zero_lt_succ[succ(k) * c]
     · passumption
     · passumption
   · pcases hadjust with ⟨t, ht⟩

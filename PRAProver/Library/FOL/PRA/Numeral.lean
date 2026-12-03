@@ -20,7 +20,7 @@ fol_def num over PRA : Nat → term := fun n =>
 
 derive_primrec num
 
-theorem num_zero : num 0 = fol_term[PRA | zero] := rfl
+theorem num_zero : num 0 = fol_term[PRA | 0] := rfl
 
 theorem num_succ : ∀ n, num (S n) = fol_term[PRA | succ(${num n})] :=
   fun n => rfl

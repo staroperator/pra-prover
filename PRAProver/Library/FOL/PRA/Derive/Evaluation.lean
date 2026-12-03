@@ -29,7 +29,7 @@ open FOL
 
 theorem refl : ∀ a, (PRA ⊢ ${a} = a) := fun a => FOL.Provable.reflexivity language isAxiom a
 
-theorem num_zero : (PRA ⊢ ${num 0} = zero) := by
+theorem num_zero : (PRA ⊢ ${num 0} = 0) := by
   rw [_root_.FOL.PRA.num_zero]
   exact refl _
 
@@ -152,7 +152,7 @@ theorem pair_num_zero_succ : ∀ a,
   intro a h
   rw [num_zero] at h
   rw [num_zero, num_succ a, pair_zero_succ_eq, num_succ]
-  exact Evaluation.trans _ fol_term[PRA | succ(pair(${num a}, zero))] _
+  exact Evaluation.trans _ fol_term[PRA | succ(pair(${num a}, 0))] _
     (FOL.PRA.pair_zero_succ' (num a)) (Evaluation.congr_succ _ _ h)
 
 theorem pair_num_succ : ∀ a b,

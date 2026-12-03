@@ -109,14 +109,14 @@ namespace Q
 
 open Arithmetic
 
-fol_theorem _root_.FOL.Q.succ_inj : Q ⊢ ∀ x y, S x = S y → x = y := by
+fol_theorem _root_.FOL.Q.succ_inj : Q ⊢ ∀ x y, succ(x) = succ(y) → x = y := by
   pexact succ_injective
 
-fol_theorem add_one : Q ⊢ ∀ x, x + 1 = S x := by
+fol_theorem add_one : Q ⊢ ∀ x, x + 1 = succ(x) := by
   pintro x
   prw [add_succ, add_zero]
 
-fol_theorem succ_inj_iff : Q ⊢ ∀ x y, S x = S y ↔ x = y := by
+fol_theorem succ_inj_iff : Q ⊢ ∀ x y, succ(x) = succ(y) ↔ x = y := by
   pintro x y
   pconstructor
   · pexact Q.succ_inj[x, y]
@@ -149,7 +149,7 @@ fol_theorem zero_le : Q ⊢ ∀ x, 0 ≤ x := by
   pexists x
   prw [add_zero]
 
-fol_theorem succ_not_le_zero : Q ⊢ ∀ x, ¬ S x ≤ 0 := by
+fol_theorem succ_not_le_zero : Q ⊢ ∀ x, ¬ succ(x) ≤ 0 := by
   pintro x h
   pcases h with ⟨z, hz⟩
   papply succ_ne_zero[z + x]
@@ -170,7 +170,7 @@ fol_theorem le_zero_iff_eq_zero : Q ⊢ ∀ x, x ≤ 0 ↔ x = 0 := by
     pexists 0
     prw [h, add_zero]
 
-fol_theorem succ_le_iff_lt : Q ⊢ ∀ x y, S x ≤ y ↔ x < y := by
+fol_theorem succ_le_iff_lt : Q ⊢ ∀ x y, succ(x) ≤ y ↔ x < y := by
   pintro x y
   pconstructor
   · passumption
@@ -180,7 +180,7 @@ fol_theorem one_le_iff_zero_lt : Q ⊢ ∀ x, 1 ≤ x ↔ 0 < x := by
   pintro x
   pexact succ_le_iff_lt[0, x]
 
-fol_theorem succ_le_succ_iff : Q ⊢ ∀ x y, S x ≤ S y ↔ x ≤ y := by
+fol_theorem succ_le_succ_iff : Q ⊢ ∀ x y, succ(x) ≤ succ(y) ↔ x ≤ y := by
   pintro x y
   pconstructor
   · pintro h
@@ -197,15 +197,15 @@ fol_theorem not_lt_zero : Q ⊢ ∀ x, ¬ x < 0 := by
   pintro x
   pexact succ_not_le_zero[x]
 
-fol_theorem lt_succ_iff_le : Q ⊢ ∀ x y, x < S y ↔ x ≤ y := by
+fol_theorem lt_succ_iff_le : Q ⊢ ∀ x y, x < succ(y) ↔ x ≤ y := by
   pintro x y
   pexact succ_le_succ_iff[x, y]
 
-fol_theorem succ_lt_succ_iff : Q ⊢ ∀ x y, S x < S y ↔ x < y := by
+fol_theorem succ_lt_succ_iff : Q ⊢ ∀ x y, succ(x) < succ(y) ↔ x < y := by
   pintro x y
-  pexact succ_le_succ_iff[S x, y]
+  pexact succ_le_succ_iff[succ(x), y]
 
-fol_theorem zero_lt_succ : Q ⊢ ∀ x, 0 < S x := by
+fol_theorem zero_lt_succ : Q ⊢ ∀ x, 0 < succ(x) := by
   pintro x
   pexists x
   prw [add_succ, add_zero]
@@ -280,7 +280,7 @@ fol_theorem add_num_cancel (n : Nat) : Q ⊢ ∀ x y, x + ${num n} = y + ${num n
     papply Q.succ_inj[x + ${num k}, y + ${num k}]
     prw [Q.add_succ, h]
 
-fol_theorem succ_add_num (n : Nat) : Q ⊢ ∀ x, S x + ${num n} = S (x + (num n)) := by
+fol_theorem succ_add_num (n : Nat) : Q ⊢ ∀ x, succ(x) + ${num n} = succ(x + (num n)) := by
   sigma_induction n with
   | zero =>
     rw [num_zero]
@@ -322,16 +322,16 @@ fol_theorem add_lt_add_num_iff (n : Nat) : Q ⊢ ∀ x y, x + ${num n} < y + ${n
   · pintro h
     pcases h with ⟨a, ha⟩
     pexists a
-    papply (Q.add_num_cancel n)[a + S x, y]
+    papply (Q.add_num_cancel n)[a + succ(x), y]
     prw [Q.add_assoc_num n, Q.succ_add_num n, ha]
   · pintro h
     pcases h with ⟨a, ha⟩
     pexists a
-    ptrans a + (S x + (num n))
+    ptrans a + (succ(x) + (num n))
     · prw [Q.succ_add_num n]
-    · ptrans a + S x + ${num n}
+    · ptrans a + succ(x) + ${num n}
       · psymm
-        pexact (Q.add_assoc_num n)[a, S x]
+        pexact (Q.add_assoc_num n)[a, succ(x)]
       · prw [ha]
 
 fol_theorem not_le_num_succ_add (b d : Nat) : Q ⊢ ¬ ${num (S d + b)} ≤ ${num b} := by
@@ -504,14 +504,14 @@ fol_theorem lt_num_iff (n : Nat) : Q ⊢ free x | x < ${num n} ↔ (eqNumDisj n 
           passumption
         · pexact Q.eqNumDisj_succ_zero k
       · pcases hex with ⟨y, hy⟩
-        papply congruence[S y, x]
+        papply congruence[succ(y), x]
         · psymm
           passumption
         · papply successors[y]
           papply previous[y]
           pcases h with ⟨a, ha⟩
           pexists a
-          papply Q.succ_inj[a + S y, ${num k}]
+          papply Q.succ_inj[a + succ(y), ${num k}]
           prw [hy, Q.add_succ, ha]
     · pintro h
       pcases Q.zero_or_succ[x] with hx | hex
@@ -520,7 +520,7 @@ fol_theorem lt_num_iff (n : Nat) : Q ⊢ free x | x < ${num n} ↔ (eqNumDisj n 
       · pcases hex with ⟨y, hy⟩
         phave hc : (eqNumDisj k y)
         · papply successors[y]
-          papply congruence[x, S y]
+          papply congruence[x, succ(y)]
           · passumption
           · passumption
         · phave hl : y < ${num k}
@@ -571,11 +571,11 @@ fol_theorem not_lt_num_of_ge (n : Nat) : Q ⊢ free x | ${num n} ≤ x → ¬ x 
   pintro hge hlt
   pcases hge with ⟨b, hb⟩
   pcases hlt with ⟨a, ha⟩
-  phave hz : a + S b = 0
-  · papply (Q.add_num_cancel n)[a + S b, 0]
+  phave hz : a + succ(b) = 0
+  · papply (Q.add_num_cancel n)[a + succ(b), 0]
     prw [Q.add_assoc_num n, Q.succ_add_num n, hb, ha, Q.zero_add_num n]
-  · phave he : a = 0 ∧ S b = 0
-    · papply Q.add_eq_zero_iff[a, S b]
+  · phave he : a = 0 ∧ succ(b) = 0
+    · papply Q.add_eq_zero_iff[a, succ(b)]
       passumption
     · pcases he with ⟨ha0, hb0⟩
       papply Q.succ_ne_zero[b]
@@ -625,7 +625,7 @@ fol_theorem not_le_num_iff (n : Nat) : Q ⊢ free x | ¬ x ≤ ${num n} ↔ ${nu
     papply Q.lt_succ_iff_le[x, ${num n}]
     passumption
   · pintro hlt hle
-    phave hn : ¬ x < S ${num n}
+    phave hn : ¬ x < succ(${num n})
     · papply complement[x]
       passumption
     · papply hn
