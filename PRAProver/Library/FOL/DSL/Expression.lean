@@ -94,14 +94,19 @@ def isHoleArgument (arg : TSyntax `folArg) : Bool :=
   (argumentReadings arg).any fun reading =>
     reading.isOfKind ``praArg && reading[0].isOfKind ``PRAProver.Surface.praHole
 
-/-- Select the reading of an argument by the kind of the parameter it fills: the first-order
-reading for a term or formula parameter, the PRA reading otherwise. An argument that only the
-other grammar accepts is kept, and the reader of the parameter's kind reports it. -/
-private def selectReading (firstOrder : Bool) (arg : TSyntax `folArg) : TSyntax `folArg :=
+/-- Select the reading of an argument by the parameter `expected` it fills: the term reading for
+a term parameter, the formula reading for a formula parameter, and the PRA reading when the
+parameter is no syntax. A lambda is a first-order reading of either kind. An argument that only
+another grammar accepts is kept, and the reader of the parameter's kind reports it. -/
+private def selectReading (expected : Option SyntaxParameter) (arg : TSyntax `folArg) :
+    TSyntax `folArg :=
   let readings := argumentReadings arg
-  let wanted := readings.find? fun reading =>
-    if firstOrder then reading.isOfKind ``formulaArg || reading.isOfKind ``lambdaArg
-    else reading.isOfKind ``praArg
+  let find (kind : SyntaxNodeKind) := readings.find? (·.isOfKind kind)
+  let wanted := match expected with
+    | none => find ``praArg
+    | some p =>
+      (find ``lambdaArg).orElse fun _ =>
+        ((if p.isFormula then none else find ``termArg).orElse fun _ => find ``formulaArg)
   ⟨(wanted.getD readings[0]!)⟩
 
 mutual
@@ -112,11 +117,14 @@ partial def argumentAsPra (arg : TSyntax `folArg) : CommandElabM (TSyntax `praEx
   withRef arg do
   if let some reading := (argumentReadings arg).find? (·.isOfKind ``praArg) then
     return ⟨reading[0]⟩
-  match (namedArgument? arg).getD (selectReading false arg) with
-  | `(folArg| ($x:ident := $value:folArg)) =>
-    `(praExpr| ($x:ident := $(← argumentAsPra value)))
-  | `(folArg| $a:folFormula) => formulaAsPra a
-  | _ => throwErrorAt arg "expected a PRA expression; write it as a braced splice"
+  if let some named := namedArgument? arg then
+    let `(folArg| ($x:ident := $value:folArg)) := named | throwUnsupportedSyntax
+    return ← `(praExpr| ($x:ident := $(← argumentAsPra value)))
+  if let some reading := (argumentReadings arg).find? (·.isOfKind ``formulaArg) then
+    return ← formulaAsPra ⟨reading[0]⟩
+  if let some reading := (argumentReadings arg).find? (·.isOfKind ``termArg) then
+    return ← termAsPra ⟨reading[0]⟩
+  throwErrorAt arg "expected a PRA expression; write it as a braced splice"
 
 partial def formulaAsPra (s : TSyntax `folFormula) : CommandElabM (TSyntax `praExpr) :=
   withRef s do
@@ -346,7 +354,9 @@ private partial def applicationArguments (L : LanguageInfo) (bound : List Name) 
     let value ← match expected with
       | some (name, some kind) =>
         if kind == .nat then argumentAsPra actual
-        else syntaxActual L bound parameters ⟨name, kind⟩ (selectReading true actual) ambient
+        else
+          let reading := selectReading (some ⟨name, kind⟩) actual
+          syntaxActual L bound parameters ⟨name, kind⟩ reading ambient
       | _ => argumentAsPra actual
     values := values.push value
   if signature.isDefinition && values.size < signature.explicit.size then
@@ -400,6 +410,14 @@ private partial def syntaxActual (L : LanguageInfo) (bound : List Name)
     (parameters : Array SyntaxParameter) (expected : SyntaxParameter)
     (actual : TSyntax `folArg) (ambient : Nat := 0) :
     CommandElabM (TSyntax `praExpr) := do
+  if actual.raw.isOfKind ``termArg then
+    let body := actual.raw[0]
+    if body.isOfKind ``termSplice then
+      return ← shiftExpression L (bound.length + ambient) ⟨body[2]⟩ expected.isFormula
+        expected.arity
+    if expected.isFormula then throwErrorAt actual "expected a formula argument"
+    let (body, scope) ← completeApplication body expected bound
+    return ← termExpression L scope body parameters ambient
   match actual with
   | `(folArg| (fun $xs:ident* => $body:folFormula)) =>
     unless xs.size == expected.arity do

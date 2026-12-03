@@ -97,13 +97,16 @@ syntax:20 folFormula:21 " ↔ " folFormula:21 : folFormula
 syntax:lead "∀ " ident+ ", " folFormula : folFormula
 syntax:lead "∃ " ident+ ", " folFormula : folFormula
 
-/-! An argument of the application form `(D a₁ … aₘ)` is parsed both as an atomic first-order
-formula or term and as an atomic PRA expression. When both grammars accept the text, the parser
-keeps the two readings in a `choice` node, and the reader selects one by the declared kind of
-the parameter the argument fills: the PRA reading for a PRA parameter, the first-order reading
-for a term or formula parameter. A lambda `(fun x y => A)` supplies a formula or term with
-explicit arguments, and a named argument `(x := a)` fills an implicit parameter. -/
+/-! An argument of the application form `(D a₁ … aₘ)` is parsed as an atomic first-order
+formula, as an atomic first-order term, and as an atomic PRA expression. The parser keeps every
+reading that accepts the text in a `choice` node, and the reader selects one by the declared
+kind of the parameter the argument fills: the term reading for a term parameter, the formula
+reading for a formula parameter, and the PRA reading for a PRA parameter. So `(a * k)` is a
+product term where a term is expected and the PRA product where a number is expected. A lambda
+`(fun x y => A)` supplies a formula or term with explicit arguments, and a named argument
+`(x := a)` fills an implicit parameter. -/
 syntax:max (name := formulaArg) folFormula:max : folArg
+syntax:max (name := termArg) folTerm:max : folArg
 syntax:max (name := praArg) praExpr:max : folArg
 syntax:max (name := lambdaArg) "(" "fun " ident+ " => " folFormula ")" : folArg
 syntax:max (name := namedArg) atomic("(" ident " := ") folArg ")" : folArg

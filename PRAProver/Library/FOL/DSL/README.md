@@ -174,10 +174,10 @@ application binds tighter than PRA application: `D(…)` follows
 the name without a space. The application form without a slot list may drop its parentheses
 where the position accepts a term or formula of any precedence, as in `isTotal p ∧ q` or
 `x + num n`; with a slot list, or as an argument of another application form, it keeps them,
-since each argument of an application form is atomic. Each argument is parsed both as an atomic
-first-order expression and as an atomic PRA expression, and the declared type of the parameter
-selects the reading. A `term of n` or
-`formula of n` parameter takes the first-order reading: a name, an application such as
+since each argument of an application form is atomic. Each argument is parsed as an atomic
+first-order term, as an atomic first-order formula, and as an atomic PRA expression, and the
+declared type of the parameter selects the reading. A `term of n` parameter takes the term
+reading and a `formula of n` parameter the formula reading: a name, an application such as
 `R(u, v)`, a parenthesized term or formula, a lambda `(fun u v => …)`, a numeral when the
 language declares numeral notation, or an injected code `${code}`. A `Nat` parameter, or any
 other PRA parameter, takes the PRA reading: a name, a numeral, a hole `_`, or a parenthesized
@@ -342,8 +342,8 @@ parentheses `(h a₁ … aₘ)`, or a splice `${e}` holding any PRA proof expres
 parentheses are optional in a tactic. The instantiation list `[t₁, ...]` follows a reference
 without a space, so it attaches to a name, a parenthesized reference, or a splice: `h[x]`,
 `(thm a b)[x]`, `${e}[x]`. Each argument is read by the declared type of the parameter it
-fills, exactly as for a definition: the first-order reading for a term or formula parameter,
-and the PRA reading for any other parameter. The parameters of a theorem are its declaration
+fills, exactly as for a definition: the term reading for a term parameter, the formula
+reading for a formula parameter, and the PRA reading for any other parameter. The parameters of a theorem are its declaration
 parameters followed by the universal quantifiers at the front of its statement. A local PRA
 hypothesis applied to arguments, such as `h n`, takes PRA arguments.
 Names in a proof reference resolve like PRA names, through the current namespace and the open

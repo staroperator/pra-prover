@@ -87,7 +87,8 @@ private partial def collect (env : Environment) (s : Syntax) (minPrec : Nat)
       found := collect env s[0] 0 none found
     let following := if op.left.isSome || s.getNumArgs != 3 then next else none
     return collect env s.getArgs.back! op.right following found
-  let minChild := if s.isOfKind ``formulaArg || s.isOfKind ``formulaTerm then Parser.maxPrec else 0
+  let minChild := if s.isOfKind ``formulaArg || s.isOfKind ``termArg || s.isOfKind ``formulaTerm then
+      Parser.maxPrec else 0
   let mut found := groups
   for child in s.getArgs do
     found := collect env child minChild none found

@@ -459,6 +459,8 @@ private def templateApplication (ctx : TemplateContext) (s : Syntax) :
       (ctx.useDefinitions && d.hasOnlyTermBinders && d.substitution.isSome) do
     throwError "axiom templates require FOL definitions without PRA parameters or splices"
   let actuals ← s[2].getArgs.toList.mapM fun arg => do
+    if let some t := (argumentReadings ⟨arg⟩).find? (·.isOfKind ``termArg) then
+      return (⟨t[0]⟩ : TSyntax `folTerm)
     let some a := (argumentReadings ⟨arg⟩).find? (·.isOfKind ``formulaArg) |
       throwErrorAt arg "expected a first-order term"
     formulaAsTerm ⟨a[0]⟩
