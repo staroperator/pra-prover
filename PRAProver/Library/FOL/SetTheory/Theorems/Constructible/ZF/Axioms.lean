@@ -11,7 +11,7 @@ This module proves in ZF the relativizations to `L` of all seven non-schema ZF a
 with constructibility of all ordinals and finite function graphs, and reduces the relativized
 constructibility sentence `(V = L)^L` to agreement between internal and ambient levels.
 
-- `bound_L` and `closed_vEqualsL` bound the free variables of `L(x)` and `V = L`.
+- `bound_L` and `closed_vEqualsL` bound the free variables of `L x` and `V = L`.
 - `ZF.constructibility_in_L_of_level_witness` reduces `(V = L)^L` to finding an internal
   level witness for each constructible set.
 - `ZF.relativize_extensionality`, `ZF.relativize_foundation`, `ZF.relativize_emptySet`,
@@ -27,21 +27,61 @@ pra
 
 namespace FOL.SetTheory
 
-/-- The class formula with distinguished variable zero uses at most one free variable position. -/
-theorem bound_L : Formula.bound language (L (Term.var language 0)) ≤ 1 := by
-  let f := fun i => Term.var language 0
-  have fixed : Formula.subst f language (L (Term.var language 0)) =
-      L (Term.var language 0) := by
-    rw [L.subst f (Term.var language 0), Term.subst_var f language 0]
-  have h := bound_subst_var_zero_le (L (Term.var language 0))
+/-- The class formula with distinguished variable zero uses at most one free variable position.
+By `L.subst`, substituting the variables after the first leaves `L` unchanged, so a substitution
+acts on `L` through its value at variable zero only. -/
+theorem bound_L : Formula.bound language L ≤ 1 := by
+  let v := Term.var language 0
+  let f := fun i => v
+  let same := shiftSubst language 0
+  let up := shiftSubst language 1
+  have collapsed : Formula.subst (consSubst v f) language L =
+      Formula.subst (consSubst v same) language L := by
+    have pointwise := Term.consSubst_eq_subst_liftSubst f f same language 0 v
+      (Term.eq_subst_shiftSubst_zero_liftSubst f language)
+    have h := eq_trans
+      (Formula.subst_congr (consSubst v f)
+        (fun i => Term.subst (consSubst v same) language (liftSubst f language 1 i)) language
+        pointwise L)
+      (eq_symm (Formula.subst_comp (consSubst v same) (liftSubst f language 1) language L))
+    rw [L.subst f] at h
+    exact h
+  have raised : Formula.subst (consSubst v up) language L =
+      Formula.subst (consSubst v same) language L := by
+    have pointwise := Term.consSubst_eq_subst_liftSubst up up same language 0 v
+      (Term.eq_subst_shiftSubst_zero_liftSubst up language)
+    have h := eq_trans
+      (Formula.subst_congr (consSubst v up)
+        (fun i => Term.subst (consSubst v same) language (liftSubst up language 1 i)) language
+        pointwise L)
+      (eq_symm (Formula.subst_comp (consSubst v same) (liftSubst up language 1) language L))
+    rw [L.subst up] at h
+    exact h
+  have split : ∀ i, f i = consSubst v f i := by
+    intro i
+    by_cases hz : i = 0
+    · rw [hz, consSubst_zero v f]
+    · rw [← succ_pred i hz, consSubst_succ v f]
+  have identity : ∀ i, consSubst v up i = Term.var language i := by
+    intro i
+    by_cases hz : i = 0
+    · rw [hz, consSubst_zero v up]
+    · rw [← succ_pred i hz, consSubst_succ v up, shiftSubst, add_succ, add_zero]
+  have fixed : Formula.subst f language L = L :=
+    eq_trans (Formula.subst_congr f (consSubst v f) language split L)
+      (eq_trans collapsed
+        (eq_trans (eq_symm raised)
+          (eq_trans (Formula.subst_congr (consSubst v up) (Term.var language) language identity L)
+            (Formula.subst_id language L))))
+  have h := bound_subst_var_zero_le L
   rw [fixed] at h
   exact h
 
 /-- The sentence asserting that every set is constructible has no free variables. -/
 theorem closed_vEqualsL : Formula.Closed language vEqualsL := by
-  change Formula.bound language (Formula.all (L (Term.var language 0))) = 0
+  change Formula.bound language (Formula.all L) = 0
   rw [Formula.bound_all language]
-  have h : Formula.bound language (L (Term.var language 0)) - 1 = 0 := bound_L
+  have h : Formula.bound language L - 1 = 0 := bound_L
   rw [sub_succ, sub_zero] at h
   exact h
 
@@ -68,26 +108,26 @@ open Formula
 
 /-- The outer quantifier of the constructibility axiom is guarded by the class L. -/
 theorem relativize_vEqualsL :
-    relativize (L (Term.var language 0)) vEqualsL =
-      all (imp (L (Term.var language 0)) (relativize (L (Term.var language 0))
-        (L (Term.var language 0)))) :=
-  relativize_all (L (Term.var language 0)) (L (Term.var language 0))
+    relativize L vEqualsL =
+      all (imp L (relativize L
+        L)) :=
+  relativize_all L L
 
 /-- A constructible ordinal and level witness membership of variable zero in the interpreted
 hierarchy. In the innermost body, the level is variable zero and its index is variable one. -/
 def levelWitnessInL : Nat :=
-  let C := L (Term.var language 0);
+  let C := L;
   existsInClass C (existsInClass C
     (conj (relativize C (constructibleLevel (Term.var language 1) (Term.var language 0)))
       (rel language language.mem (pair (Term.var language 2) (Term.var language 0)))))
 
 theorem relativize_L :
-    relativize (L (Term.var language 0)) (L (Term.var language 0)) = levelWitnessInL := by
-  let C := L (Term.var language 0)
+    relativize L L = levelWitnessInL := by
+  let C := L
   let A := constructibleLevel (Term.var language 1) (Term.var language 0)
   let B := rel language language.mem (pair (Term.var language 2) (Term.var language 0))
-  have body : L (Term.var language 0) = ex (ex (conj A B)) := by
-    rw [L, Term.shift_var, zero_add]
+  have body : L = ex (ex (conj A B)) := by
+    rw [L]
   have relationZero : 0 < Language.relationCount language := by
     rw [relationCount_language]
     exact lt_succ_self 0
@@ -107,12 +147,12 @@ open SetTheory Formula
 /-- A ZF derivation supplying the two witnesses for every constructible input yields a ZF
 derivation of the interpreted constructibility axiom by generalization. -/
 theorem constructibility_in_L_of_level_witness : ∀ p,
-    IsProofOf language isAxiom (imp (L (Term.var language 0)) levelWitnessInL) p →
-    IsProofOf language isAxiom (relativize (L (Term.var language 0)) vEqualsL)
-      (Proof.gen (imp (L (Term.var language 0)) levelWitnessInL) p) := by
+    IsProofOf language isAxiom (imp L levelWitnessInL) p →
+    IsProofOf language isAxiom (relativize L vEqualsL)
+      (Proof.gen (imp L levelWitnessInL) p) := by
   intro p witnesses
   rw [relativize_vEqualsL, relativize_L]
-  exact IsProofOf.gen language isAxiom (imp (L (Term.var language 0)) levelWitnessInL) p witnesses
+  exact IsProofOf.gen language isAxiom (imp L levelWitnessInL) p witnesses
 
 end FOL.ZF
 
@@ -130,8 +170,8 @@ fol_theorem ZF.extensionality_in_L : ZF ⊢
 /-- The translation of the extensionality axiom is provable in ZF for the class L. -/
 theorem ZF.relativize_extensionality :
     Provable language ZF.isAxiom
-      (relativize (L (Term.var language 0)) ZF.extensionality.formula) := by
-  let C := L (Term.var language 0)
+      (relativize L ZF.extensionality.formula) := by
+  let C := L
   let M := rel language language.mem (pair (Term.var language 0) (Term.var language 2))
   let N := rel language language.mem (pair (Term.var language 0) (Term.var language 1))
   let same := conj (imp M N) (imp N M)
@@ -196,9 +236,9 @@ fol_theorem ZF.foundation_in_L : ZF ⊢
 
 /-- The translation of the foundation axiom is provable in ZF for the class L. -/
 theorem ZF.relativize_foundation :
-    Provable language ZF.isAxiom (relativize (L (Term.var language 0))
+    Provable language ZF.isAxiom (relativize L
       ZF.foundation.formula) := by
-  let C := L (Term.var language 0)
+  let C := L
   let M := rel language language.mem (pair (Term.var language 0) (Term.var language 1))
   let N := rel language language.mem (pair (Term.var language 0) (Term.var language 2))
   let body := conj M (all (imp M (neg N)))
@@ -228,9 +268,9 @@ fol_theorem ZF.emptySet_in_L : ZF ⊢
     pexact empty[z]
 
 theorem ZF.relativize_emptySet :
-    Provable language ZF.isAxiom (relativize (L (Term.var language 0))
+    Provable language ZF.isAxiom (relativize L
       ZF.emptySet.formula) := by
-  let C := L (Term.var language 0)
+  let C := L
   let M := rel language language.mem (pair (Term.var language 0) (Term.var language 1))
   let translated := neg (all (imp C (neg (all (imp C (neg M))))))
   have code : ZF.emptySet.formula = ex (empty (Term.var language 0)) := rfl
@@ -257,7 +297,7 @@ namespace SetTheory
 
 /-- Constructible sets are closed under unordered pairing. -/
 fol_def pairingClosedInL over SetTheory : formula :=
-  ∀ x y p, L(x) → L(y) → unorderedPair(x, y, p) → L(p)
+  ∀ x y p, L(x) → L(y) → (unorderedPair x y p) → L(p)
 
 end SetTheory
 
@@ -280,9 +320,9 @@ fol_theorem ZF.pairing_in_L_of_closed : ZF ⊢ pairingClosedInL →
 theorem ZF.relativize_pairing_of_closed :
     Provable language ZF.isAxiom pairingClosedInL →
     Provable language ZF.isAxiom
-      (relativize (L (Term.var language 0)) ZF.pairing.formula) := by
+      (relativize L ZF.pairing.formula) := by
   intro closed
-  let C := L (Term.var language 0)
+  let C := L
   let member := rel language language.mem (pair (Term.var language 0) (Term.var language 1))
   let eqX := equal language (Term.var language 0) (Term.var language 3)
   let eqY := equal language (Term.var language 0) (Term.var language 2)
@@ -311,7 +351,7 @@ theorem ZF.relativize_pairing_of_closed :
 
 fol_theorem ZF.pairingClosedInL : ZF ⊢ SetTheory.pairingClosedInL := by
   pintro x y p hx hy pair
-  phave common : ∃ i a, constructibleLevel(i, a) ∧ x ∈ a ∧ y ∈ a
+  phave common : ∃ i a, (constructibleLevel i a) ∧ x ∈ a ∧ y ∈ a
   · papply ZF.common_constructible_level[x, y]
     · pexact hx
     · pexact hy
@@ -324,7 +364,7 @@ fol_theorem ZF.pairingClosedInL : ZF ⊢ SetTheory.pairingClosedInL := by
     · pexact pair
 
 theorem ZF.relativize_pairing : Provable language ZF.isAxiom
-    (relativize (L (Term.var language 0)) ZF.pairing.formula) :=
+    (relativize L ZF.pairing.formula) :=
   ZF.relativize_pairing_of_closed ZF.pairingClosedInL
 
 end FOL
@@ -337,7 +377,7 @@ namespace SetTheory
 
 /-- The ambient union of a constructible set is constructible. -/
 fol_def unionClosedInL over SetTheory : formula :=
-  ∀ a b, L(a) → sUnion(a, b) → L(b)
+  ∀ a b, L(a) → (sUnion a b) → L(b)
 
 end SetTheory
 
@@ -377,12 +417,12 @@ fol_theorem ZF.unionSet_in_L_of_closed : ZF ⊢ unionClosedInL →
 
 /-- A ZF proof of closure under union gives a ZF proof of the union axiom interpreted in L. -/
 theorem ZF.relativize_unionSet_of_closed : Provable language ZF.isAxiom unionClosedInL →
-    Provable language ZF.isAxiom (relativize (L (Term.var language 0))
+    Provable language ZF.isAxiom (relativize L
       ZF.unionSet.formula) := by
   intro closed
-  let target := relativize (L (Term.var language 0)) ZF.unionSet.formula
+  let target := relativize L ZF.unionSet.formula
   have step : Provable language ZF.isAxiom (imp unionClosedInL target) := by
-    let C := L (Term.var language 0)
+    let C := L
     let M := rel language language.mem (pair (Term.var language 0) (Term.var language 1))
     let N := rel language language.mem (pair (Term.var language 0) (Term.var language 3))
     let O := rel language language.mem (pair (Term.var language 1) (Term.var language 0))
@@ -421,7 +461,7 @@ fol_theorem ZF.unionClosedInL : ZF ⊢ SetTheory.unionClosedInL := by
     · pexact union
 
 theorem ZF.relativize_unionSet : Provable language ZF.isAxiom
-    (relativize (L (Term.var language 0)) ZF.unionSet.formula) :=
+    (relativize L ZF.unionSet.formula) :=
   ZF.relativize_unionSet_of_closed ZF.unionClosedInL
 
 end FOL
@@ -433,7 +473,7 @@ namespace FOL
 open SetTheory Formula
 
 fol_theorem ZF.infinity_in_L_of_inductiveSet : ZF ⊢
-    (∃ a, L(a) ∧ inductiveSet(a)) →
+    (∃ a, L(a) ∧ (inductiveSet a)) →
     ¬ ∀ a, L(a) → ¬ (
       ¬ (∀ e, L(e) → ¬ (e ∈ a ∧ ∀ z, L(z) → z ∉ e)) ∧
       ∀ x, L(x) → x ∈ a → ¬ ∀ y, L(y) →
@@ -455,7 +495,7 @@ fol_theorem ZF.infinity_in_L_of_inductiveSet : ZF ⊢
         · pintro z hz
           papply he[z]
     · pintro x hx hxa noSuccessor
-      phave witness : ∃ y, y ∈ a ∧ successor(x, y)
+      phave witness : ∃ y, y ∈ a ∧ (successor x y)
       · papply successors[x]
         pexact hxa
       pcases witness with ⟨y, hya, hy⟩
@@ -470,11 +510,11 @@ fol_theorem ZF.infinity_in_L_of_inductiveSet : ZF ⊢
 
 /-- A constructible inductive set witnesses infinity with its quantifiers restricted to L. -/
 theorem ZF.relativize_infinity_of_inductiveSet :
-    (ZF ⊢ ∃ a, L(a) ∧ inductiveSet(a)) →
+    (ZF ⊢ ∃ a, L(a) ∧ (inductiveSet a)) →
     Provable language ZF.isAxiom
-      (relativize (L (Term.var language 0)) ZF.infinity.formula) := by
+      (relativize L ZF.infinity.formula) := by
   intro witness
-  let C := L (Term.var language 0)
+  let C := L
   let member := fun i j => rel language language.mem (pair (Term.var language i)
     (Term.var language j))
   let eqX := equal language (Term.var language 0) (Term.var language 2)
@@ -513,7 +553,7 @@ theorem ZF.relativize_infinity_of_inductiveSet :
 
 /-- ZF proves the axiom of infinity with every quantifier restricted to L. -/
 theorem ZF.relativize_infinity : Provable language ZF.isAxiom
-    (relativize (L (Term.var language 0)) ZF.infinity.formula) :=
+    (relativize L ZF.infinity.formula) :=
   ZF.relativize_infinity_of_inductiveSet ZF.exists_constructible_inductiveSet
 
 end FOL
@@ -530,10 +570,10 @@ namespace FOL.ZF
 open SetTheory
 
 /-- Every ordinal belongs to the constructible universe. -/
-fol_theorem ordinal_constructible : ZF ⊢ ∀ w, ordinal(w) → L(w) := by
+fol_theorem ordinal_constructible : ZF ⊢ ∀ w, (ordinal w) → L(w) := by
   pintro w ow
   pcases successor_exists[w] with ⟨s, successorW⟩
-  phave os : ordinal(s)
+  phave os : (ordinal s)
   · papply ordinal_successor[w, s]
     · pexact ow
     · pexact successorW
@@ -541,28 +581,28 @@ fol_theorem ordinal_constructible : ZF ⊢ ∀ w, ordinal(w) → L(w) := by
   · papply (ordinal_induction (fun i => L(i)))[s]
     · pexact os
     · pintro i hi earlier
-      phave oi : ordinal(i)
+      phave oi : (ordinal i)
       · papply ordinal_of_mem[s, i]
         · pexact os
         · pexact hi
-      phave cover : ∃ j a, constructibleLevel(j, a) ∧ ∀ x, x ∈ i → x ∈ a
+      phave cover : ∃ j a, (constructibleLevel j a) ∧ ∀ x, x ∈ i → x ∈ a
       · papply exists_level_covering[i]
         pexact earlier
       pcases cover with ⟨j, a, level, contains⟩
-      phave trans : transitive(a)
+      phave trans : (transitive a)
       · papply level_transitive_and_contains_earlier[j, a]
         pexact level
-      pcases (ZF.separate (fun a x => ordinal(x)))[a] with ⟨d, ordinals⟩
+      pcases (ZF.separate (fun a x => (ordinal x)))[a] with ⟨d, ordinals⟩
       phave constructible : L(d)
       · papply constructible_of_definableSubset[j, a, d]
         · pexact level
         · papply definableSubset_ordinals[a, d]
           · pexact trans
           · pexact ordinals
-      phave od : ordinal(d)
+      phave od : (ordinal d)
       · pconstructor
         · pintro x y hx hy
-          phave both : x ∈ a ∧ ordinal(x)
+          phave both : x ∈ a ∧ (ordinal x)
           · papply ordinals[x]
             pexact hx
           pcases both with ⟨xa, ox⟩
@@ -575,7 +615,7 @@ fol_theorem ordinal_constructible : ZF ⊢ ∀ w, ordinal(w) → L(w) := by
             · pexact ox
             · pexact hy
         · pintro x hx
-          phave both : x ∈ a ∧ ordinal(x)
+          phave both : x ∈ a ∧ (ordinal x)
           · papply ordinals[x]
             pexact hx
           pcases both with ⟨_, ox⟩
@@ -609,7 +649,7 @@ Here `constructibleLevel` is evaluated in ZF. Agreement with the formula interpr
 requires a separate proof.
 -/
 fol_theorem exists_constructible_level_of_L : ZF ⊢ ∀ x, L(x) →
-    ∃ i a, L(i) ∧ L(a) ∧ constructibleLevel(i, a) ∧ x ∈ a := by
+    ∃ i a, L(i) ∧ L(a) ∧ (constructibleLevel i a) ∧ x ∈ a := by
   pintro x hx
   pcases hx with ⟨i, a, level, member⟩
   pexists i
@@ -639,7 +679,7 @@ open SetTheory
 
 /-- The set of all finite ordinals is a constructible limit ordinal. -/
 fol_theorem exists_constructible_omega : ZF ⊢
-    ∃ w, L(w) ∧ limitOrdinal(w) ∧ ∀ n, n ∈ w ↔ finiteOrdinal(n) := by
+    ∃ w, L(w) ∧ (limitOrdinal w) ∧ ∀ n, n ∈ w ↔ (finiteOrdinal n) := by
   pcases exists_omega_limit with ⟨w, limit, finite⟩
   pexists w
   pconstructor
@@ -660,20 +700,20 @@ open SetTheory Formula
 
 /-- The constructible subsets of a constructible set form a set in L. -/
 fol_theorem ZF.exists_constructible_powerSet : ZF ⊢ ∀ a, L(a) →
-    ∃ d, L(d) ∧ ∀ x, x ∈ d ↔ L(x) ∧ subset(x, a) := by
+    ∃ d, L(d) ∧ ∀ x, x ∈ d ↔ L(x) ∧ (subset x a) := by
   pintro a ha
   pcases ZF.powerSet[a] with ⟨p, powers⟩
-  phave family : ∃ d, ∀ x, x ∈ d ↔ L(x) ∧ subset(x, a)
-  · papply (ZF.separate_bounded_predicate (fun x => L(x) ∧ subset(x, a)))[p]
+  phave family : ∃ d, ∀ x, x ∈ d ↔ L(x) ∧ (subset x a)
+  · papply (ZF.separate_bounded_predicate (fun x => L(x) ∧ (subset x a)))[p]
     pintro x hx
     pcases hx with ⟨_, sub⟩
     papply powers[x]
     pexact sub
   pcases family with ⟨d, members⟩
-  phave bound : ∃ i b, constructibleLevel(i, b) ∧ ∀ x, x ∈ d → x ∈ b
+  phave bound : ∃ i b, (constructibleLevel i b) ∧ ∀ x, x ∈ d → x ∈ b
   · papply ZF.exists_level_covering[d]
     pintro x hx
-    phave both : L(x) ∧ subset(x, a)
+    phave both : L(x) ∧ (subset x a)
     · papply members[x]
       pexact hx
     pcases both with ⟨lx, _⟩
@@ -698,7 +738,7 @@ fol_theorem ZF.exists_constructible_powerSet : ZF ⊢ ∀ a, L(a) →
           pconstructor
           · papply cover[x]
             pexact hx
-          · phave both : L(x) ∧ subset(x, a)
+          · phave both : L(x) ∧ (subset x a)
             · papply members[x]
               pexact hx
             pcases both with ⟨_, sub⟩
@@ -718,7 +758,7 @@ fol_theorem ZF.exists_constructible_powerSet : ZF ⊢ ∀ a, L(a) →
 fol_theorem ZF.powerSet_in_L : ZF ⊢ ∀ a, L(a) → ¬ ∀ d, L(d) →
     ¬ ∀ x, L(x) → (x ∈ d ↔ ∀ z, L(z) → z ∈ x → z ∈ a) := by
   pintro a ha denied
-  phave family : ∃ d, L(d) ∧ ∀ x, x ∈ d ↔ L(x) ∧ subset(x, a)
+  phave family : ∃ d, L(d) ∧ ∀ x, x ∈ d ↔ L(x) ∧ (subset x a)
   · papply ZF.exists_constructible_powerSet[a]
     pexact ha
   pcases family with ⟨d, hd, members⟩
@@ -727,7 +767,7 @@ fol_theorem ZF.powerSet_in_L : ZF ⊢ ∀ a, L(a) → ¬ ∀ d, L(d) →
   · pintro x hx
     pconstructor
     · pintro mem z hz hzx
-      phave both : L(x) ∧ subset(x, a)
+      phave both : L(x) ∧ (subset x a)
       · papply members[x]
         pexact mem
       pcases both with ⟨_, sub⟩
@@ -746,8 +786,8 @@ fol_theorem ZF.powerSet_in_L : ZF ⊢ ∀ a, L(a) → ¬ ∀ d, L(d) →
 
 /-- ZF proves the Power Set axiom with every quantifier restricted to L. -/
 theorem ZF.relativize_powerSet : Provable language ZF.isAxiom
-    (relativize (L (Term.var language 0)) ZF.powerSet.formula) := by
-  let C := L (Term.var language 0)
+    (relativize L ZF.powerSet.formula) := by
+  let C := L
   let member := fun i j => rel language language.mem (pair (Term.var language i)
     (Term.var language j))
   let sub := all (imp (member 0 1) (member 0 3))
@@ -788,7 +828,7 @@ namespace FOL.ZF
 open SetTheory
 
 fol_theorem orderedPair_constructible : ZF ⊢ ∀ x y p, L(x) → L(y) →
-    orderedPair(x, y, p) → L(p) := by
+    (orderedPair x y p) → L(p) := by
   pintro x y p hx hy pair
   pcases pair with ⟨s, t, left, right, outer⟩
   phave hs : L(s)
@@ -861,23 +901,23 @@ fol_theorem adjoin_constructible : ZF ⊢ ∀ h p g, L(h) → L(p) →
         · pexact hz
 
 /-- A function graph on a finite ordinal belongs to L when all its values belong to L. -/
-fol_theorem functionOn_constructible_of_finiteOrdinal : ZF ⊢ ∀ n, finiteOrdinal(n) →
-    ∀ g, functionOn(g, n) → (∀ i y, valueAt(g, i, y) → L(y)) → L(g) := by
+fol_theorem functionOn_constructible_of_finiteOrdinal : ZF ⊢ ∀ n, (finiteOrdinal n) →
+    ∀ g, (functionOn g n) → (∀ i y, (valueAt g i y) → L(y)) → L(g) := by
   papply (finiteOrdinal_induction (fun n =>
-    ∀ g, functionOn(g, n) → (∀ i y, valueAt(g, i, y) → L(y)) → L(g)))
+    ∀ g, (functionOn g n) → (∀ i y, (valueAt g i y) → L(y)) → L(g)))
   · pintro n empty g graph range
     pcases graph with ⟨edges, _⟩
     papply empty_constructible[g]
     pintro p hp
-    phave edge : ∃ x y, x ∈ n ∧ orderedPair(x, y, p)
+    phave edge : ∃ x y, x ∈ n ∧ (orderedPair x y p)
     · papply edges[p]
       pexact hp
     pcases edge with ⟨x, y, hx, _⟩
     papply empty[x]
     pexact hx
   · pintro n d finite next induction g graph range
-    phave restricted : ∃ h, functionOn(h, n) ∧
-        ∀ i y, valueAt(h, i, y) ↔ i ∈ n ∧ valueAt(g, i, y)
+    phave restricted : ∃ h, (functionOn h n) ∧
+        ∀ i y, (valueAt h i y) ↔ i ∈ n ∧ (valueAt g i y)
     · papply functionOn_restrict[g, d, n]
       · pexact graph
       · pintro i hi
@@ -889,14 +929,14 @@ fol_theorem functionOn_constructible_of_finiteOrdinal : ZF ⊢ ∀ n, finiteOrdi
     · papply induction[h]
       · pexact oldGraph
       · pintro i y lookup
-        phave old : i ∈ n ∧ valueAt(g, i, y)
+        phave old : i ∈ n ∧ (valueAt g i y)
         · papply values[i, y]
           pexact lookup
         pcases old with ⟨_, found⟩
         papply range[i, y]
         pexact found
     pcases graph with ⟨edges, total⟩
-    phave last : ∃ y, valueAt(g, n, y) ∧ ∀ z, valueAt(g, n, z) → z = y
+    phave last : ∃ y, (valueAt g n y) ∧ ∀ z, (valueAt g n z) → z = y
     · papply total[n]
       papply successor_mem_self[n, d]
       pexact next
@@ -920,11 +960,11 @@ fol_theorem functionOn_constructible_of_finiteOrdinal : ZF ⊢ ∀ n, finiteOrdi
     · pintro q
       pconstructor
       · pintro qg
-        phave edge : ∃ i z, i ∈ d ∧ orderedPair(i, z, q)
+        phave edge : ∃ i z, i ∈ d ∧ (orderedPair i z q)
         · papply edges[q]
           pexact qg
         pcases edge with ⟨i, z, hi, entry⟩
-        phave lookup : valueAt(g, i, z)
+        phave lookup : (valueAt g i z)
         · papply valueAt_of_orderedPair[g, i, z, q]
           · pexact qg
           · pexact entry
@@ -933,7 +973,7 @@ fol_theorem functionOn_constructible_of_finiteOrdinal : ZF ⊢ ∀ n, finiteOrdi
           pexact hi
         pcases cases with old | atEnd
         · pleft
-          phave found : valueAt(h, i, z)
+          phave found : (valueAt h i z)
           · papply values[i, z]
             pconstructor
             · pexact old
@@ -957,11 +997,11 @@ fol_theorem functionOn_constructible_of_finiteOrdinal : ZF ⊢ ∀ n, finiteOrdi
       · pintro cases
         pcases cases with qh | same
         · pcases oldGraph with ⟨oldEdges, _⟩
-          phave edge : ∃ i z, i ∈ n ∧ orderedPair(i, z, q)
+          phave edge : ∃ i z, i ∈ n ∧ (orderedPair i z q)
           · papply oldEdges[q]
             pexact qh
           pcases edge with ⟨i, z, _, entry⟩
-          phave found : i ∈ n ∧ valueAt(g, i, z)
+          phave found : i ∈ n ∧ (valueAt g i z)
           · papply values[i, z]
             papply valueAt_of_orderedPair[h, i, z, q]
             · pexact qh
@@ -978,11 +1018,11 @@ fol_theorem functionOn_constructible_of_finiteOrdinal : ZF ⊢ ∀ n, finiteOrdi
           pexact pg
 
 /-- Every finite assignment into a constructible set belongs to L. -/
-fol_theorem assignment_constructible : ZF ⊢ ∀ a n s, L(a) → finiteOrdinal(n) →
-    assignment(a, n, s) → L(s) := by
+fol_theorem assignment_constructible : ZF ⊢ ∀ a n s, L(a) → (finiteOrdinal n) →
+    (assignment a n s) → L(s) := by
   pintro a n s la finite assign
   pcases assign with ⟨graph, range⟩
-  phave atN : ∀ g, functionOn(g, n) → (∀ i y, valueAt(g, i, y) → L(y)) → L(g)
+  phave atN : ∀ g, (functionOn g n) → (∀ i y, (valueAt g i y) → L(y)) → L(g)
   · papply functionOn_constructible_of_finiteOrdinal[n]
     pexact finite
   papply atN[s]

@@ -30,10 +30,10 @@ namespace FOL.SetTheory
 /-- Every constructible domain belongs to a level with a coded truth set and a finite
 parameter assignment whose section tests membership in the domain and `P`. -/
 fol_def separationSection over SetTheory (P : formula of 2) : formula :=
-  ∀ d, L(d) → ∃ i a m t n e r, constructibleLevel(i, a) ∧ d ∈ a ∧ finiteOrdinal(m) ∧
-    assignment(a, m, t) ∧ successor(m, n) ∧ finiteOrdinal(e) ∧
-    formulaExtension(a, n, e, r) ∧
-    ∀ x s, x ∈ a → prependAssignment(t, x, s) → assignment(a, n, s) →
+  ∀ d, L(d) → ∃ i a m t n e r, (constructibleLevel i a) ∧ d ∈ a ∧ (finiteOrdinal m) ∧
+    (assignment a m t) ∧ (successor m n) ∧ (finiteOrdinal e) ∧
+    (formulaExtension a n e r) ∧
+    ∀ x s, x ∈ a → (prependAssignment t x s) → (assignment a n s) →
       (s ∈ r ↔ x ∈ d ∧ P(d, x))
 
 /-- The Separation instance for a predicate `P` bounded by the domain, with all quantifiers
@@ -52,14 +52,14 @@ open SetTheory
 `Q`, its section at the given parameter assignment is the subset of the domain satisfying
 `Q`. The domain belongs to the level so its members can serve as the first coordinate. -/
 fol_theorem separation_in_L_of_definesRelation (P : formula of 1) (Q : formula of 2) :
-    ZF ⊢ ∀ i a d m p n, constructibleLevel(i, a) → d ∈ a → finiteOrdinal(m) →
-      assignment(a, m, p) → successor(m, n) → (definesRelation P)(a, n) →
-      (∀ x s, x ∈ a → prependAssignment(p, x, s) → assignment(a, n, s) →
+    ZF ⊢ ∀ i a d m p n, (constructibleLevel i a) → d ∈ a → (finiteOrdinal m) →
+      (assignment a m p) → (successor m n) → (definesRelation P)(a, n) →
+      (∀ x s, x ∈ a → (prependAssignment p x s) → (assignment a n s) →
         (P(s) ↔ x ∈ d ∧ Q(d, x))) →
       ∃ b, L(b) ∧ ∀ x, x ∈ b ↔ x ∈ d ∧ Q(d, x) := by
   pintro i a d m p n level hd finite params succ defined agree
-  phave properties : transitive(a) ∧
-      ∀ j c, j ∈ i → constructibleLevel(j, c) → ∀ x, x ∈ c → x ∈ a
+  phave properties : (transitive a) ∧
+      ∀ j c, j ∈ i → (constructibleLevel j c) → ∀ x, x ∈ c → x ∈ a
   · papply level_transitive_and_contains_earlier[i, a]
     pexact level
   pcases properties with ⟨trans, _⟩
@@ -106,18 +106,18 @@ fol_theorem separation_in_L_of_definesRelation (P : formula of 1) (Q : formula o
 /-- Sectioning a coded truth set at a fixed assignment gives a constructible subset of
 the level. Its membership test uses any assignment that extends the fixed one. -/
 fol_theorem constructible_section_of_formulaExtension : ZF ⊢
-    ∀ i a m p n e r, constructibleLevel(i, a) → finiteOrdinal(m) →
-      assignment(a, m, p) → successor(m, n) → finiteOrdinal(e) →
-      formulaExtension(a, n, e, r) →
+    ∀ i a m p n e r, (constructibleLevel i a) → (finiteOrdinal m) →
+      (assignment a m p) → (successor m n) → (finiteOrdinal e) →
+      (formulaExtension a n e r) →
       ∃ b, L(b) ∧ (∀ x, x ∈ b → x ∈ a) ∧
-        ∀ x s, x ∈ a → prependAssignment(p, x, s) → assignment(a, n, s) →
+        ∀ x s, x ∈ a → (prependAssignment p x s) → (assignment a n s) →
           (x ∈ b ↔ s ∈ r) := by
   pintro i a m p n e r level finite params succ finiteCode extension
-  phave rules : finiteOrdinal(n) ∧ ∃ h, extensionRule(a, h, n, e, r) ∧
-      ∀ k f u, extensionEntry(h, k, f, u) → formulaExtension(a, k, f, u)
+  phave rules : (finiteOrdinal n) ∧ ∃ h, (extensionRule a h n e r) ∧
+      ∀ k f u, (extensionEntry h k f u) → (formulaExtension a k f u)
   · papply formulaExtension_cases[a, n, e, r]
     pexact extension
-  phave rows : ∀ s, s ∈ r → assignment(a, n, s)
+  phave rows : ∀ s, s ∈ r → (assignment a n s)
   · pcases rules with ⟨_, h, rule, _⟩
     pintro s hs
     pcases rule with bot | equal | mem | imp | all
@@ -138,8 +138,8 @@ fol_theorem constructible_section_of_formulaExtension : ZF ⊢
       papply truth[s]
       pexact hs
   phave slice : ∃ b, ∀ x, x ∈ b ↔
-      x ∈ a ∧ ∃ s, prependAssignment(p, x, s) ∧ s ∈ r
-  · papply (separate (fun domain x => ∃ s, prependAssignment(p, x, s) ∧ s ∈ r))[a]
+      x ∈ a ∧ ∃ s, (prependAssignment p x s) ∧ s ∈ r
+  · papply (separate (fun domain x => ∃ s, (prependAssignment p x s) ∧ s ∈ r))[a]
   pcases slice with ⟨b, members⟩
   pexists b
   pconstructor
@@ -168,11 +168,11 @@ fol_theorem constructible_section_of_formulaExtension : ZF ⊢
   · pintro x s hx cons hs
     pconstructor
     · pintro hb
-      phave cell : x ∈ a ∧ ∃ t, prependAssignment(p, x, t) ∧ t ∈ r
+      phave cell : x ∈ a ∧ ∃ t, (prependAssignment p x t) ∧ t ∈ r
       · papply members[x]
         pexact hb
       pcases cell with ⟨_, t, consT, hr⟩
-      phave ht : assignment(a, n, t)
+      phave ht : (assignment a n t)
       · papply rows[t]
         pexact hr
       pcases hs with ⟨graphS, _⟩
@@ -215,15 +215,15 @@ fol_theorem constructible_section_of_formulaExtension : ZF ⊢
 /-- The section of a coded truth set gives the separating subset when prepending an element
 of the level to the parameter assignment tests membership in the domain and `Q`. -/
 fol_theorem separation_in_L_of_formulaExtension (Q : formula of 2) :
-    ZF ⊢ ∀ i a d m p n e r, constructibleLevel(i, a) → d ∈ a → finiteOrdinal(m) →
-      assignment(a, m, p) → successor(m, n) → finiteOrdinal(e) →
-      formulaExtension(a, n, e, r) →
-      (∀ x s, x ∈ a → prependAssignment(p, x, s) → assignment(a, n, s) →
+    ZF ⊢ ∀ i a d m p n e r, (constructibleLevel i a) → d ∈ a → (finiteOrdinal m) →
+      (assignment a m p) → (successor m n) → (finiteOrdinal e) →
+      (formulaExtension a n e r) →
+      (∀ x s, x ∈ a → (prependAssignment p x s) → (assignment a n s) →
         (s ∈ r ↔ x ∈ d ∧ Q(d, x))) →
       ∃ b, L(b) ∧ ∀ x, x ∈ b ↔ x ∈ d ∧ Q(d, x) := by
   pintro i a d m p n e r level hd finite params succ finiteCode extension agree
   phave slice : ∃ b, L(b) ∧ (∀ x, x ∈ b → x ∈ a) ∧
-      ∀ x s, x ∈ a → prependAssignment(p, x, s) → assignment(a, n, s) →
+      ∀ x s, x ∈ a → (prependAssignment p x s) → (assignment a n s) →
         (x ∈ b ↔ s ∈ r)
   · papply constructible_section_of_formulaExtension[i, a, m, p, n, e, r]
     · pexact level
@@ -233,14 +233,14 @@ fol_theorem separation_in_L_of_formulaExtension (Q : formula of 2) :
     · pexact finiteCode
     · pexact extension
   pcases slice with ⟨b, lb, sub, members⟩
-  phave properties : transitive(a) ∧
-      ∀ j c, j ∈ i → constructibleLevel(j, c) → ∀ x, x ∈ c → x ∈ a
+  phave properties : (transitive a) ∧
+      ∀ j c, j ∈ i → (constructibleLevel j c) → ∀ x, x ∈ c → x ∈ a
   · papply level_transitive_and_contains_earlier[i, a]
     pexact level
   pcases properties with ⟨trans, _⟩
   phave test : ∀ x, x ∈ a → (x ∈ b ↔ x ∈ d ∧ Q(d, x))
   · pintro x hx
-    phave existsRow : ∃ s, assignment(a, n, s) ∧ prependAssignment(p, x, s)
+    phave existsRow : ∃ s, (assignment a n s) ∧ (prependAssignment p x s)
     · papply prependAssignment_exists[a, m, n, p, x]
       · pexact finite
       · pexact succ
@@ -288,10 +288,10 @@ fol_theorem separation_in_L_of_formulaExtension (Q : formula of 2) :
 fol_theorem separation_in_L_of_section (P : formula of 2) : ZF ⊢
     (separationSection P) → (separationInL P) := by
   pintro sections d ld bounded
-  phave sectionForDomain : ∃ i a m t n e r, constructibleLevel(i, a) ∧ d ∈ a ∧
-      finiteOrdinal(m) ∧ assignment(a, m, t) ∧ successor(m, n) ∧ finiteOrdinal(e) ∧
-      formulaExtension(a, n, e, r) ∧
-      ∀ x s, x ∈ a → prependAssignment(t, x, s) → assignment(a, n, s) →
+  phave sectionForDomain : ∃ i a m t n e r, (constructibleLevel i a) ∧ d ∈ a ∧
+      (finiteOrdinal m) ∧ (assignment a m t) ∧ (successor m n) ∧ (finiteOrdinal e) ∧
+      (formulaExtension a n e r) ∧
+      ∀ x s, x ∈ a → (prependAssignment t x s) → (assignment a n s) →
         (s ∈ r ↔ x ∈ d ∧ P(d, x))
   · papply sections[d]
     pexact ld
@@ -505,10 +505,10 @@ theorem indexedRows_atom_mem : ∀ k i j, i < k → j < k → Provable language 
   exact indexedRows_mem k i j hi hj
 
 fol_theorem indexedRows_imp_rule (M P Q : formula of 2) (N : formula of 1) : ZF ⊢
-    (∀ n, N(n) → finiteOrdinal(n)) →
-    (∀ a n, N(n) → (codedTupleRelation M P)(a, n)) →
-    (∀ a n, N(n) → (codedTupleRelation M Q)(a, n)) →
-    ∀ a n, N(n) → (codedTupleRelation M (packedLevelImp P Q))(a, n) := by
+    (∀ n, N(n) → (finiteOrdinal n)) →
+    (∀ a n, N(n) → (codedTupleRelation M P a n)) →
+    (∀ a n, N(n) → (codedTupleRelation M Q a n)) →
+    ∀ a n, N(n) → (codedTupleRelation M (packedLevelImp P Q) a n) := by
   pintro finite left right a n hn
   papply (codedTupleRelation_imp M P Q)[a, n]
   · papply finite[n]
@@ -519,10 +519,10 @@ fol_theorem indexedRows_imp_rule (M P Q : formula of 2) (N : formula of 1) : ZF 
     pexact hn
 
 fol_theorem indexedRows_all_rule (M P : formula of 2) (N : formula of 1) : ZF ⊢
-    (∀ n, N(n) → finiteOrdinal(n)) →
-    (∀ a m, (finiteOrdinalNumeralStep N)(m) →
-      (codedTupleRelation (extendedRowTuple M) P)(a, m)) →
-    ∀ a n, N(n) → (codedTupleRelation M (allPackedLevel P))(a, n) := by
+    (∀ n, N(n) → (finiteOrdinal n)) →
+    (∀ a m, (finiteOrdinalNumeralStep N m) →
+      (codedTupleRelation (extendedRowTuple M) P a m)) →
+    ∀ a n, N(n) → (codedTupleRelation M (allPackedLevel P) a n) := by
   pintro finite child a n hn
   pcases successor_exists[n] with ⟨m, succ⟩
   papply (codedTupleRelation_all M P)[a, n, m]
@@ -1089,15 +1089,15 @@ namespace FOL.SetTheory
 
 /-- The coded section data over a specified level a for the domain d and predicate P. -/
 fol_def codedSectionData over SetTheory (P : formula of 2) : formula of 2 := fun a d =>
-  ∃ n p m e r, finiteOrdinal(n) ∧ assignment(a, n, p) ∧ successor(n, m) ∧
-    finiteOrdinal(e) ∧ formulaExtension(a, m, e, r) ∧
-    ∀ x s, x ∈ a → prependAssignment(p, x, s) → assignment(a, m, s) →
+  ∃ n p m e r, (finiteOrdinal n) ∧ (assignment a n p) ∧ (successor n m) ∧
+    (finiteOrdinal e) ∧ (formulaExtension a m e r) ∧
+    ∀ x s, x ∈ a → (prependAssignment p x s) → (assignment a m s) →
       (s ∈ r ↔ x ∈ d ∧ P(d, x))
 
 /-- The inner section assertion after choosing the level and parameter tuple. -/
 fol_def sectionRowsTarget over SetTheory (Q P : formula of 2) (D : formula of 1) : formula :=
-  ∀ i a d t, constructibleLevel(i, a) → t ∈ a → D(t) →
-    (∀ x f, x ∈ a → orderedPair(x, t, f) → (Q(a, f) ↔ x ∈ d ∧ P(d, x))) →
+  ∀ i a d t, (constructibleLevel i a) → t ∈ a → D(t) →
+    (∀ x f, x ∈ a → (orderedPair x t f) → (Q(a, f) ↔ x ∈ d ∧ P(d, x))) →
     (codedSectionData P)(a, d)
 
 namespace SectionRows
@@ -1166,20 +1166,20 @@ open SetTheory
 /-- A reflected tuple test gives a coded section when the parameter row can be formed
 and the coded truth set is available at the successor length. -/
 fol_theorem codedSectionData_of_matching (M Q P : formula of 2) (N D : formula of 1) : ZF ⊢
-    (∃ n, N(n) ∧ finiteOrdinal(n)) →
-    (∀ a n t, transitive(a) → t ∈ a → N(n) → D(t) →
-      ∃ p, assignment(a, n, p) ∧ M(p, t)) →
-    (∀ a m, (finiteOrdinalNumeralStep N)(m) →
-      (codedTupleRelation (extendedRowTuple M) Q)(a, m)) →
-    ∀ i a d t, constructibleLevel(i, a) → t ∈ a → D(t) →
-      (∀ x f, x ∈ a → orderedPair(x, t, f) → (Q(a, f) ↔ x ∈ d ∧ P(d, x))) →
+    (∃ n, N(n) ∧ (finiteOrdinal n)) →
+    (∀ a n t, (transitive a) → t ∈ a → N(n) → D(t) →
+      ∃ p, (assignment a n p) ∧ M(p, t)) →
+    (∀ a m, (finiteOrdinalNumeralStep N m) →
+      (codedTupleRelation (extendedRowTuple M) Q a m)) →
+    ∀ i a d t, (constructibleLevel i a) → t ∈ a → D(t) →
+      (∀ x f, x ∈ a → (orderedPair x t f) → (Q(a, f) ↔ x ∈ d ∧ P(d, x))) →
       (codedSectionData P)(a, d) := by
   pintro numeral matching truth i a d t level ht deep evaluate
   pcases numeral with ⟨n, hn, finite⟩
-  phave trans : transitive(a)
+  phave trans : (transitive a)
   · papply level_transitive_and_contains_earlier[i, a]
     pexact level
-  phave tail : ∃ p, assignment(a, n, p) ∧ M(p, t)
+  phave tail : ∃ p, (assignment a n p) ∧ M(p, t)
   · papply matching[a, n, t]
     · pexact trans
     · pexact ht
@@ -1187,8 +1187,8 @@ fol_theorem codedSectionData_of_matching (M Q P : formula of 2) (N D : formula o
     · pexact deep
   pcases tail with ⟨p, assigned, matched⟩
   pcases successor_exists[n] with ⟨m, next⟩
-  phave coded : ∃ e r, finiteOrdinal(e) ∧ formulaExtension(a, m, e, r) ∧
-      ∀ x s, x ∈ a → prependAssignment(p, x, s) → assignment(a, m, s) →
+  phave coded : ∃ e r, (finiteOrdinal e) ∧ (formulaExtension a m e r) ∧
+      ∀ x s, x ∈ a → (prependAssignment p x s) → (assignment a m s) →
         (s ∈ r ↔ x ∈ d ∧ P(d, x))
   · papply (section_of_codedTupleRelation M Q P)[a, m, p, t, d]
     · pexact matched
@@ -1217,8 +1217,8 @@ fol_theorem codedSectionData_of_matching (M Q P : formula of 2) (N D : formula o
   · pexact agree
 
 fol_theorem sectionRows_matching_zero_rule : ZF ⊢
-    ∀ a n t, transitive(a) → t ∈ a → empty(n) → ¬ ⊥ →
-    ∃ p, assignment(a, n, p) ∧ emptyRowTuple(p, t) := by
+    ∀ a n t, (transitive a) → t ∈ a → (empty n) → ¬ ⊥ →
+    ∃ p, (assignment a n p) ∧ (emptyRowTuple p t) := by
   pintro a n t trans member empty triv
   papply rowExistence_zero_rule[a, n, t]
   pexact empty

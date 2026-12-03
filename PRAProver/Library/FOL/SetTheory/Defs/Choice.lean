@@ -26,7 +26,7 @@ namespace SetTheory
 /-- A graph `f` is a choice function on a family `a` if `f` has domain `a` and its value at each
 member `x` of `a` belongs to `x`. -/
 fol_def choiceFunction over SetTheory : formula of 2 := fun a f =>
-  functionOn(f, a) ∧ ∀ x, x ∈ a → ∃ y, valueAt(f, x, y) ∧ y ∈ x
+  (functionOn f a) ∧ ∀ x, x ∈ a → ∃ y, (valueAt f x y) ∧ y ∈ x
 
 /-- The axiom of choice: every family `a` of nonempty sets has a choice function, even when `a`
 is empty or its members overlap. -/
@@ -35,8 +35,8 @@ fol_def AC over SetTheory : formula :=
 
 /-- A graph `f` selects a unique member from every nonempty subset `b` of `a`. -/
 fol_def subsetChoiceFunction over SetTheory : formula of 2 := fun a f =>
-  ∀ b, nonempty(b) ∧ subset(b, a) → ∃ x,
-    valueAt(f, b, x) ∧ x ∈ b ∧ ∀ y, valueAt(f, b, y) → y = x
+  ∀ b, nonempty(b) ∧ (subset b a) → ∃ x,
+    (valueAt f b x) ∧ x ∈ b ∧ ∀ y, (valueAt f b y) → y = x
 
 end SetTheory
 

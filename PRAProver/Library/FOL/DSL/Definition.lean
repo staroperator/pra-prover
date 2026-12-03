@@ -10,18 +10,23 @@ definition's parameters and ordinary arguments to a syntax code. `Nat`, `term of
 `formula of n` can appear as ordinary input types. Contextual syntax inputs carry their
 surrounding variables, which are transported when entering a binder.
 
-Results may have slots, written `term of n` or `formula of n`. A lambda after `:=` names the
-slots; the names become term parameters of the PRA function, after the declaration parameters,
-and the slot list of a use fills them. Without the lambda, the body is a value with `n` open
-slots: another definition, a partial application, or a `${...}` expression whose author
-determines the slot layout and surrounding variable context.
+A result written `term of n` or `formula of n` is one code with `n` places. The places are the
+variables `0`, …, `n - 1` of the code, and the variables from `n` on are its context. A lambda
+after `:=` names the places inside the body; the last name is the place of index `0`. Without
+the lambda, the body is a value with `n` places: another definition, a partial application, or
+a `${...}` expression whose author determines the layout of the places and the context. A use
+`D(a₁, …, aₙ)` fills the places by the substitution
+`consSubst aₙ (… (consSubst a₁ (shiftSubst L 0)))`.
 
-For supported bodies whose slots are named, the command proves how substitution acts on the
+A result written with arrows, such as `term → term → formula`, is a PRA function of its term
+arguments, and a use `D a b` applies that function.
+
+For supported bodies the command proves how substitution acts on the definition. For a
+definition `D` with places, the theorem `D.subst` states how a substitution of the context acts
+on the code: the substitution, lifted past the places, moves into the parameters of the
 definition. Tactics use this theorem to carry a defined formula through instantiation and
-shifting without opening it.
-The theorem is named `D.subst` for both term and formula definitions. It describes `Term.subst`
-or `Formula.subst`, respectively. A definition whose body has a shape the proof does not cover
-has no substitution theorem and is opened when needed. Registered calculation and substitution
+shifting without opening it. A definition whose body has a shape the proof does not cover has
+no substitution theorem and is unfolded when needed. Registered calculation and substitution
 equations allow computational constructors to stay symbolic.
 
 - `proveSubstitution` proves the substitution theorem of a definition.
@@ -122,8 +127,37 @@ substitution. -/
 private partial def substDefinition (k : Nat) (info : DefinitionInfo) (fs : List Term) :
     SubstitutionM (Term × Proof) := do
   let g ← read
+  if info.substitution.isNone then return ← substOpened k info fs
+  -- The theorem of a definition with `n` places describes a substitution lifted past them, so
+  -- the parameters are moved at the depth outside the places.
+  let places := info.resultArity
+  unless places ≤ k do
+    throwError "`{info.name}` has {places} places and is used beneath {k} binders"
+  let (result, proof) ← substDefinitionAt (k - places) info fs
+  if places == 0 then return (result, proof)
+  -- The caller's substitution is lifted once past all `k` binders.
+  let outer := applyDefinition `FOL.liftSubst [g.language, numeral places] [← lifted (k - places)]
+  let canonical ← lifted k
+  let operation := if info.isFormula then substitutedFormula else substitutedTerm
+  let congr := if info.isFormula then `FOL.Formula.subst_congr else `FOL.Term.subst_congr
+  let source := operation outer g.language (info.apply fs)
+  let target := operation canonical g.language (info.apply fs)
+  let same := Proof.forallElim (applyTheorem congr [g.language] [outer, canonical]
+    [applyTheorem `FOL.liftSubst_liftSubst [g.language, numeral places, numeral (k - places)]
+      [g.f]]) (info.apply fs)
+  return (result, mkEqTrans target source result (mkEqSymm source target same) proof)
+
+/-- Apply the substitution theorem of the definition `info` to `info.name fs`, where `k` is the
+number of binders outside the places of the definition. For a definition with `n` places the
+proof states `subst (liftSubst s L n) L t = result` with `s` the substitution lifted past `k`
+binders; without places it states `subst s L t = result`. -/
+private partial def substDefinitionAt (k : Nat) (info : DefinitionInfo) (fs : List Term) :
+    SubstitutionM (Term × Proof) := do
+  let g ← read
+  let some theoremName := info.substitution |
+    throwError "`{info.name}` has no substitution theorem"
+  let places := info.resultArity
   let s ← lifted k
-  let some theoremName := info.substitution | substOpened k info fs
   let values := fs
   let mut steps := []
   for (value, i) in values.zipIdx do
@@ -160,9 +194,10 @@ private partial def substDefinition (k : Nat) (info : DefinitionInfo) (fs : List
     else steps := steps ++ [(value, value, .forallElim .eqRefl value)]
   let build := info.apply
   let applied := applyTheorem theoremName [] (s :: values)
-  let source := build values
-  let source := if info.isFormula then substitutedFormula s g.language source
-    else substitutedTerm s g.language source
+  let operation := if info.isFormula then substitutedFormula else substitutedTerm
+  let outer := if places == 0 then s else
+    applyDefinition `FOL.liftSubst [g.language, numeral places] [s]
+  let source := operation outer g.language (build values)
   let middle := build (steps.map (·.1))
   let result := build (steps.map (·.2.1))
   return (result, mkEqTrans source middle result applied (congruence build steps))
@@ -186,9 +221,50 @@ private partial def substArguments (k : Nat) (values : Term) :
       applyTheorem `FOL.Term.subst_liftSubst_shiftSubst_comm [L, count] [g.f])
   | _ => throwError "unsupported application substitution"
 
+/-- Transport the arguments that fill the places of a definition. The code of the definition
+lives in the current scope, so the list ends with the identity `shiftSubst L 0`. -/
+private partial def substPlaceArguments (k : Nat) (values : Term) :
+    SubstitutionM (Nat × Term × Proof) := do
+  let g ← read
+  let L := g.language
+  let f ← lifted k
+  match values with
+  | .definition `FOL.consSubst [t, rest] =>
+    let (t', pt) ← substTerm k t
+    let (n, rest', pr) ← substPlaceArguments k rest
+    return (n + 1, .definition `FOL.consSubst [t', rest'],
+      applyTheorem `FOL.Term.subst_consSubst_liftSubst [L, numeral n, t, t']
+        [f, f, rest, rest'] [pt, pr])
+  | .definition `FOL.shiftSubst [_, count] =>
+    unless count == numeral 0 do
+      throwError "the arguments of a definition with places belong to the current scope"
+    return (0, values, applyTheorem `FOL.Term.subst_shiftSubst_zero_comm [L] [f])
+  | _ => throwError "unsupported application substitution"
+
 private partial def substApplication (k : Nat) (formula : Bool) (values p : Term) :
     SubstitutionM (Term × Proof) := do
   let g ← read
+  -- A definition with places receives its arguments by a substitution in front of its code.
+  if (g.parameters.lookup p).isNone then
+    if let some (d, inputs) ← appliedDefinition? p then
+      if d.resultArity > 0 && d.isFormula == formula then
+        let operation := if formula then substitutedFormula else substitutedTerm
+        let s ← lifted k
+        let (count, values', pointwise) ← substPlaceArguments k values
+        unless count == d.resultArity do
+          throwError "`{d.name}` has {d.resultArity} places and receives {count} arguments"
+        let liftedPlaces := applyDefinition `FOL.liftSubst [g.language, numeral count] [s]
+        let (moved, movedProof) ← substDefinitionAt k d inputs
+        let lemma := if formula then `FOL.Formula.subst_subst_of_eq
+          else `FOL.Term.subst_subst_of_eq
+        let source := operation s g.language (operation values g.language p)
+        let middle := operation values' g.language (operation liftedPlaces g.language p)
+        let final := operation values' g.language moved
+        let first := Proof.forallElim (applyTheorem lemma [g.language]
+          [s, values, values', liftedPlaces] [pointwise]) p
+        return (final, mkEqTrans source middle final first
+          (congruence (fun ts => operation values' g.language ts[0]!)
+            [(operation liftedPlaces g.language p, moved, movedProof)]))
   let some parameter := g.parameters.lookup p |
     throwError "a code argument needs a syntax parameter type"
   let (arity, values', pointwise) ←
@@ -449,7 +525,7 @@ end
 /-- Generate a checked equation transporting the syntax arguments of a definition. -/
 def proveSubstitution (L : LanguageInfo) (info : DefinitionInfo) (source : Syntax) :
     CommandElabM DefinitionInfo := do
-  if info.resultArity > 0 then return info
+  let places := info.resultArity
   let environment := CoreEnvironment.getState (← getEnv)
   let some (.function declaration) := environment.lookup info.name | return info
   let count := info.binders.size
@@ -464,7 +540,8 @@ def proveSubstitution (L : LanguageInfo) (info : DefinitionInfo) (source : Synta
     let syntaxParameters := values.zipIdx.filterMap fun (value, i) =>
       (info.syntaxAt? i).map (value, ·)
     let goal : SubstitutionGoal := ⟨language, f, syntaxParameters⟩
-    let action := if info.isFormula then substFormula 0 (body values) else substTerm 0 (body values)
+    let action := if info.isFormula then substFormula places (body values)
+      else substTerm places (body values)
     let ((result, proof), found) ← (action.run goal).run []
     unless found.all (fun value => (syntaxParameters.lookup value).isSome) do
       throwError "ordinary PRA data used as contextual syntax needs an explicit syntax type"
@@ -477,7 +554,20 @@ def proveSubstitution (L : LanguageInfo) (info : DefinitionInfo) (source : Synta
       throwError "a spliced expression depends on a term of the current scope"
     let lhs := info.apply values
     let rhs := info.apply arguments
-    let (lhs, proof) := if info.isFormula then (substitutedFormula f language lhs, proof) else
+    let liftedPlaces := applyDefinition `FOL.liftSubst [language, numeral places] [f]
+    let (lhs, proof) :=
+      if places > 0 then
+        -- With `n` places the theorem is `subst (liftSubst f L n) L (D ps) = D ps'`: the
+        -- substitution acts on the surrounding variables and leaves the places alone.
+        if info.isFormula then
+          let ordinary := substitutedFormula liftedPlaces language lhs
+          let atDepth := applyDefinition `FOL.Formula.substWithDepth
+            [language, lhs, numeral places] [applyDefinition `FOL.liftSubst [language] [f]]
+          (ordinary, mkEqTrans ordinary atDepth rhs (mkEqSymm atDepth ordinary
+            (applyTheorem `FOL.Formula.substWithDepth_liftSubst
+              [language, lhs, numeral places] [f])) proof)
+        else (substitutedTerm liftedPlaces language lhs, proof)
+      else if info.isFormula then (substitutedFormula f language lhs, proof) else
       let unlifted := substitutedTerm (applyDefinition `FOL.liftSubst [language, numeral 0] [f])
         language lhs
       (substitutedTerm f language lhs, mkEqTrans (substitutedTerm f language lhs) unlifted rhs
@@ -515,13 +605,13 @@ def elaborateDefinition : CommandElab := fun stx => do
   let slots := names.extract inputs.size names.size
   unless slots.isEmpty || slots.size == arity do
     throwErrorAt entry "expected {arity} explicit result binders"
-  -- Explicit result binders are term parameters of the generated function. They follow the
-  -- declaration parameters, and the slot list of a use fills them.
-  let slotParameters ← slots.mapM fun x => `(praParam| ($x:ident : term))
-  let (binders, syntaxParameters) ← declarationParameters (ps ++ slotParameters)
-  let mut binderNames := (ps ++ slotParameters).flatMap
-    (fun p => p.raw[1].getArgs.map (·.getId.eraseMacroScopes))
-  unless binderNames.toList.eraseDups.length == binderNames.size do
+  -- A result of type `term of n` or `formula of n` is one code with `n` open places. Explicit
+  -- result binders name the places inside the body; the last binder is the place of index 0.
+  let (binders, syntaxParameters) ← declarationParameters ps
+  let mut binderNames := ps.flatMap (fun p => p.raw[1].getArgs.map (·.getId.eraseMacroScopes))
+  let slotNames := slots.toList.map (·.getId.eraseMacroScopes)
+  unless (binderNames.toList ++ slotNames).eraseDups.length ==
+      binderNames.size + slotNames.length do
     throwErrorAt entry "duplicate result binder"
   let implicit := ps.flatMap fun p => match p with
     | `(praParam| {$ids:ident* : $_:praExpr}) => ids.map (·.getId.eraseMacroScopes)
@@ -541,18 +631,21 @@ def elaborateDefinition : CommandElab := fun stx => do
       syntaxParameters := syntaxParameters.push
         ⟨n, .syntax (kind.getId.eraseMacroScopes == `formula) (k.map (·.getNat) |>.getD 0)⟩
     | _ => throwErrorAt input "expected Nat, term, or formula"
-  -- Without explicit result binders, the slots of the result are de Bruijn indices of the code.
-  let (body, scope) ← if !slots.isEmpty || body.isOfKind ``termSplice ||
-      body.isOfKind ``formulaSplice then pure (body, [])
+  -- Without explicit result binders, the body is a value whose places are the de Bruijn indices
+  -- of its code.
+  let (body, scope) ← if !slots.isEmpty then pure (body, slotNames.reverse)
+    else if body.isOfKind ``termSplice || body.isOfKind ``formulaSplice then pure (body, [])
     else completeApplication body ⟨name.getId, .syntax formula arity⟩ []
-  let positional := slots.map (·.getId.eraseMacroScopes)
-  let resultArity := if slots.isEmpty then arity else 0
+  let resultArity := arity
   let previousData := activeDataParameters.getState (← getEnv)
   modifyEnv (activeDataParameters.setState · dataNames)
+  modifyEnv (activeDefinitionBody.setState · true)
   let value ← try
       if formula then formulaExpression L scope body syntaxParameters
       else termExpression L scope body syntaxParameters
-    finally modifyEnv (activeDataParameters.setState · previousData)
+    finally
+      modifyEnv (activeDataParameters.setState · previousData)
+      modifyEnv (activeDefinitionBody.setState · false)
   let mut value := value
   let mut type ← `(praExpr| Nat)
   for x in ordinary.reverse do
@@ -565,10 +658,11 @@ def elaborateDefinition : CommandElab := fun stx => do
     else pure declaration
   elaborateDeclaration declaration
   let ns ← getCurrNamespace
-  let template ← if resultArity == 0 && implicit.isEmpty &&
+  let template ← if (resultArity == 0 || !slots.isEmpty) && implicit.isEmpty &&
       syntaxParameters.size == binderNames.size && syntaxParameters.all (·.kind == .term 0) then do
-      let names ← binderNames.mapM (fun n => liftCoreM (mkFreshUserName n))
-      let vars := binderNames.toList.zip names.toList
+      let templateNames := binderNames ++ slotNames.toArray
+      let names ← templateNames.mapM (fun n => liftCoreM (mkFreshUserName n))
+      let vars := templateNames.toList.zip names.toList
       try
         let body ← if formula then Sum.inr <$> parseFormula L vars ⟨body⟩
           else Sum.inl <$> parseTerm L vars ⟨body⟩
@@ -581,7 +675,7 @@ def elaborateDefinition : CommandElab := fun stx => do
     name := ns ++ name.getId.eraseMacroScopes
     language := L.name
     binders := binderNames
-    positional, implicit, template, syntaxParameters
+    implicit, template, syntaxParameters
     arity := inputs.size, isFormula := formula, resultArity }
   let info ← proveSubstitution L info name
   modifyEnv (definitions.addEntry · info)

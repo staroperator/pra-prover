@@ -323,13 +323,14 @@ structure CalculationState where
 abbrev CalculationM := StateRefT CalculationState CommandElabM
 
 /-- The definition applied at the head of `t` when it stays closed during calculation: every
-formula definition, and a term definition whose result has no slots. Such a term can still be
-opened when a substitution needs its body. With `fol.openDefinitions` set, no definition stays
-closed. -/
+formula definition, and a term definition whose result has no places or that has a
+substitution theorem. Such a term can still be opened when a substitution needs its body.
+With `fol.openDefinitions` set, no definition stays closed. -/
 def definitionApplication? (t : Term) :
     CommandElabM (Option (DefinitionInfo × List Term)) := do
   let some (d, values) ← appliedDefinition? t | return none
-  unless !(← opensDefinitions) && (d.isFormula || d.resultArity == 0) do return none
+  unless !(← opensDefinitions) &&
+      (d.isFormula || d.resultArity == 0 || d.substitution.isSome) do return none
   return some (d, values)
 
 private def closedDefinition? (t : Term) :
@@ -578,6 +579,172 @@ mutual
     return some ⟨d.apply arguments,
       applyTheorem theoremName [] (f :: values)⟩
 
+  /-- For a code `A` with `n` places, compose the substitution `fill`, which fills the places,
+  with a substitution `τ` of the surrounding variables lifted past the places. Returns the
+  composed substitution and a proof of
+  `subst fill L (subst (liftSubst τ L n) L A) = subst composed L A`. -/
+  private partial def composeFill (formula : Bool) (L : Term) (fill : SubstitutionView)
+      (τ : Term) (n : Nat) (A : Term) : CalculationM (Option (SubstitutionView × Proof)) := do
+    -- The values of a substitution are calculated in the state of the current calculation.
+    let state ← (fun state => pure state : CalculationM (IO.Ref CalculationState))
+    let normalizeTerm (value : Term) : CommandElabM (Term × Proof) := do
+      let result ← (calculate value) state
+      return (result.value, result.proof)
+    let name := if formula then `FOL.Formula.subst else `FOL.Term.subst
+    let subst (f A : Term) := applyDefinition name [L, A] [f]
+    let fillCode := fill.encode L
+    let inner := applyDefinition `FOL.liftSubst [L, numeral n] [τ]
+    let some innerNormal ← normalizeSubstitution normalizeTerm L inner | return none
+    let innerCode := innerNormal.substitution.encode L
+    let composition ← composeSubstitutions normalizeTerm L fill innerNormal.substitution
+    let composedCode := composition.substitution.encode L
+    let composed := Term.lam `i
+      (applyDefinition `FOL.Term.subst [L.shift, .app innerCode.shift (.bvar 0)] [fillCode.shift])
+    let sameInner := Proof.forallElim
+      (applyTheorem (name.getPrefix ++ `subst_congr) [L] [inner, innerCode]
+        [innerNormal.proof]) A
+    let hole := Term.lam `A (applyDefinition name [L.shift, .bvar 0] [fillCode.shift])
+    let first := mkEqCongr hole (subst inner A) (subst innerCode A) sameInner
+    let second := applyTheorem (name.getPrefix ++ `subst_comp) [L, A] [fillCode, innerCode]
+    let third := Proof.forallElim
+      (applyTheorem (name.getPrefix ++ `subst_congr) [L] [composed, composedCode]
+        [composition.proof]) A
+    let source := subst fillCode (subst inner A)
+    let middle := subst fillCode (subst innerCode A)
+    return some (composition.substitution, joinEqualities source middle (subst composedCode A) first
+      (joinEqualities middle (subst composed A) (subst composedCode A) second third))
+
+  /-- Bring `subst f L (D vs)`, for a definition `D` with `n` places and a substitution theorem,
+  to its standard form. The standard form fills the places and maps the surrounding variables
+  of the definition to the variables of the same index,
+  `subst (consSubst aₙ … (shiftSubst L 0)) L (D vs')`, with the rest of the substitution moved
+  into the parameters `vs`. When the places of a definition without syntax parameters are
+  filled with the variables `0` to `n - 1`, the standard form is the definition itself. `view`
+  is the normal form of `f`. Returns `none` when the definition has no substitution theorem,
+  and `t` itself when it is already in standard form. -/
+  private partial def fillPlaces (L f : Term) (view : SubstitutionView) (d : DefinitionInfo)
+      (values : List Term) (t : Term) : CalculationM (Option Calculation) := do
+    unless L == applyDefinition (d.language ++ `language) && view.encode L == f do return none
+    let some theoremName := d.substitution | return none
+    let unchanged : Calculation := ⟨t, .forallElim .eqRefl t⟩
+    let n := d.resultArity
+    let name := if d.isFormula then `FOL.Formula.subst else `FOL.Term.subst
+    let subst (f A : Term) := applyDefinition name [L, A] [f]
+    let place (i : Nat) := applyDefinition `FOL.Term.var [L, numeral i]
+    let A := d.apply values
+    -- Entries after the listed values are the variables `offset`, `offset + 1`, and so on.
+    let missing := n - view.values.length
+    let listed := view.values ++ (List.range missing).map fun i => place (view.offset + i)
+    let fill : SubstitutionView := ⟨listed.take n, 0⟩
+    let outer : SubstitutionView := ⟨listed.drop n, view.offset + missing⟩
+    let fillCode := fill.encode L
+    let hole := Term.lam `A (applyDefinition name [L.shift, .bvar 0] [fillCode.shift])
+    if outer == ⟨[], 0⟩ then
+      -- Only the places are filled. Filling them with themselves gives the definition back.
+      unless d.syntaxParameters.isEmpty && fill.values == (List.range n).map place do
+        return some unchanged
+      let τ := SubstitutionView.encode L ⟨[], n⟩
+      let inner := applyDefinition `FOL.liftSubst [L, numeral n] [τ]
+      let some (composed, composition) ← composeFill d.isFormula L fill τ n A |
+        return some unchanged
+      unless composed == ⟨[], 0⟩ do return some unchanged
+      let closed := applyTheorem theoremName [] (τ :: values)
+      let identity := SubstitutionView.encode L ⟨[], 0⟩
+      let lifted := subst fillCode (subst inner A)
+      let same := if d.isFormula then applyTheorem `FOL.Formula.subst_shiftSubst_zero [L, A]
+        else applyTheorem `FOL.Term.subst_shiftSubst_zero_eq_self [L, A]
+      return some ⟨A, joinEqualities t lifted A
+        (mkEqCongr hole A (subst inner A) (mkEqSymm (subst inner A) A closed))
+        (joinEqualities lifted (subst identity A) A composition same)⟩
+    let τ := outer.encode L
+    let inner := applyDefinition `FOL.liftSubst [L, numeral n] [τ]
+    let lifted := subst fillCode (subst inner A)
+    -- `split` proves `subst fill L (subst (liftSubst τ L n) L A) = t`.
+    let split ← if missing == 0 then
+        -- `f` lists the terms at the places and continues with `τ`, so it splits entry by
+        -- entry.
+        let base := applyTheorem `FOL.Term.eq_subst_shiftSubst_zero_liftSubst [L] [τ]
+        let (_, pointwise) := (fill.values.zipIdx.reverse).foldl (fun (count, proof) (a, k) =>
+          let old := SubstitutionView.encode L ⟨view.values.drop (k + 1), view.offset⟩
+          let new := SubstitutionView.encode L ⟨fill.values.drop (k + 1), 0⟩
+          (count + 1, applyTheorem `FOL.Term.consSubst_eq_subst_liftSubst
+            [L, numeral count, a] [τ, old, new] [proof])) (0, base)
+        let composed := Term.lam `i
+          (applyDefinition `FOL.Term.subst [L.shift, .app inner.shift (.bvar 0)] [fillCode.shift])
+        let congruent := Proof.forallElim
+          (applyTheorem (name.getPrefix ++ `subst_congr) [L] [f, composed] [pointwise]) A
+        let comp := applyTheorem (name.getPrefix ++ `subst_comp) [L, A] [fillCode, inner]
+        pure (joinEqualities lifted (subst composed A) t comp
+          (mkEqSymm t (subst composed A) congruent))
+      else
+        let some (composed, composition) ← composeFill d.isFormula L fill τ n A | return none
+        unless composed == view do return none
+        pure composition
+    -- The substitution theorem moves the surrounding substitution into the parameters.
+    let moved := values.zipIdx.map fun (value, i) =>
+      if let some p := d.syntaxAt? i then p.transport L τ value
+      else if d.termPositions.contains i then applyDefinition `FOL.Term.subst [L, value] [τ]
+      else value
+    let transported := applyTheorem theoremName [] (τ :: values)
+    let calculated ← calculateDefinition (d.apply moved) d moved
+    let middle := subst fillCode (d.apply moved)
+    let result := subst fillCode calculated.value
+    return some ⟨result, joinEqualities t lifted result
+      (mkEqSymm lifted t split)
+      (joinEqualities lifted middle result
+        (mkEqCongr hole (subst inner A) (d.apply moved) transported)
+        (mkEqCongr hole (d.apply moved) calculated.value calculated.proof))⟩
+
+  /-- Move the substitution `f` past a definition with filled places:
+  `subst f L (subst (consSubst aₙ … (shiftSubst L 0)) L (D vs))` becomes
+  `subst (consSubst aₙ' … (shiftSubst L 0)) L (D vs')`, where each `aᵢ'` is the calculated
+  `Term.subst f L aᵢ` and `vs'` are the parameters moved by the substitution theorem of `D`.
+  `g` is the substitution that fills the places and `t` is the whole code. -/
+  private partial def movePlaces (L f g : Term) (d : DefinitionInfo) (values : List Term)
+      (t : Term) : CalculationM (Option Calculation) := do
+    unless L == applyDefinition (d.language ++ `language) do return none
+    let some theoremName := d.substitution | return none
+    let identity (t : Term) := pure (t, Core.Proof.forallElim .eqRefl t)
+    let some inner ← normalizeSubstitution identity L g | return none
+    let view := inner.substitution
+    let n := d.resultArity
+    unless view.offset == 0 && view.values.length == n && view.encode L == g do return none
+    let name := if d.isFormula then `FOL.Formula.subst else `FOL.Term.subst
+    let subst (f A : Term) := applyDefinition name [L, A] [f]
+    let mut news := #[]
+    let mut proofs := #[]
+    for a in view.values do
+      let r ← calculate (applyDefinition `FOL.Term.subst [L, a] [f])
+      news := news.push r.value
+      proofs := proofs.push r.proof
+    -- `pointwise` proves `Term.subst f L (g i) = Term.subst g' L (liftSubst f L n i)` for
+    -- every `i`, one entry at a time from the innermost.
+    let base := applyTheorem `FOL.Term.subst_shiftSubst_zero_comm [L] [f]
+    let (_, pointwise) := (view.values.zipIdx.reverse).foldl (fun (count, proof) (a, k) =>
+      let old := SubstitutionView.encode L ⟨view.values.drop (k + 1), 0⟩
+      let new := SubstitutionView.encode L ⟨news.toList.drop (k + 1), 0⟩
+      (count + 1, applyTheorem `FOL.Term.subst_consSubst_liftSubst
+        [L, numeral count, a, news[k]!] [f, f, old, new] [proofs[k]!, proof])) (0, base)
+    let fill := SubstitutionView.encode L ⟨news.toList, 0⟩
+    let lifted := applyDefinition `FOL.liftSubst [L, numeral n] [f]
+    let A := d.apply values
+    let moved := values.zipIdx.map fun (value, i) =>
+      if let some p := d.syntaxAt? i then p.transport L f value
+      else if d.termPositions.contains i then applyDefinition `FOL.Term.subst [L, value] [f]
+      else value
+    let calculated ← calculateDefinition (d.apply moved) d moved
+    let hole := Term.lam `A (applyDefinition name [L.shift, .bvar 0] [fill.shift])
+    let first := subst fill (subst lifted A)
+    let second := subst fill (d.apply moved)
+    let result := subst fill calculated.value
+    return some ⟨result, joinEqualities t first result
+      (Proof.forallElim (applyTheorem (name.getPrefix ++ `subst_subst_of_eq) [L]
+        [f, g, fill, lifted] [pointwise]) A)
+      (joinEqualities first second result
+        (mkEqCongr hole (subst lifted A) (d.apply moved)
+          (applyTheorem theoremName [] (f :: values)))
+        (mkEqCongr hole (d.apply moved) calculated.value calculated.proof))⟩
+
   private partial def calculateHead (t : Term) : CalculationM Calculation := do
     -- Outside a term or formula code, a symbol stands for its number.
     let symbol ← openSymbol t
@@ -609,8 +776,10 @@ mutual
       if let [a] := args then
         if let some n := numeralValue? a then return ⟨numeral (n + 1), .forallElim .eqRefl t⟩
     let .definition name fs := head | return ⟨t, .forallElim .eqRefl t⟩
+    -- The values of a substitution are calculated in the state of the current calculation.
+    let state ← (fun state => pure state : CalculationM (IO.Ref CalculationState))
     let normalizeTerm (value : Term) : CommandElabM (Term × Proof) := do
-      let result ← (calculate value).run' {}
+      let result ← (calculate value) state
       return (result.value, result.proof)
     if name == `FOL.consSubst then
       if let [value, tail] := fs then
@@ -650,7 +819,15 @@ mutual
     if name == `FOL.Formula.subst then
       if let [f] := fs then
         if let [L, A] := args then
-          if let some normalized ← normalizeSubstitution normalizeTerm L f then
+          -- A substitution in front of a definition with filled places moves the terms at
+          -- the places and the parameters of the definition.
+          if let some ([g], [_, B]) := named A name then
+            if let some (d, values) ← closedDefinition? B then
+              if d.isFormula && d.resultArity > 0 then
+                if let some result ← movePlaces L f g d values t then
+                  return ← follow t result.value result.proof
+          let normalized? ← normalizeSubstitution normalizeTerm L f
+          if let some normalized := normalized? then
             let canonical := normalized.substitution.encode L
             if canonical != f then
               let equation := Core.Proof.forallElim
@@ -673,8 +850,15 @@ mutual
                 return ← follow t result (mkEqTrans t middle result
                   (applyTheorem `FOL.Formula.subst_comp [L, B] [f, g]) equation)
           if let some (d, values) ← closedDefinition? A then
+            if d.isFormula && d.resultArity > 0 then
+              -- A definition with places keeps the substitution that fills them in front.
+              if let some normalized := normalized? then
+                if let some result ← fillPlaces L f normalized.substitution d values t then
+                  if result.value == t then return result
+                  return ← follow t result.value result.proof
+              return ⟨t, .forallElim .eqRefl t⟩
             if d.isFormula then
-              if (← normalizeSubstitution normalizeTerm L f).isSome then
+              if normalized?.isSome then
                 if let some result ← substDefinition L f d values then
                   return ← follow t result.value result.proof
               -- Without a substitution theorem, the substitution stays in front of the closed
@@ -893,8 +1077,57 @@ mutual
                 r.symbol == symbol && r.language == L && r.parameters == parameters.length &&
                   r.arity == parameters.length + values.length) then
               return ⟨a, applyTheorem rule.theoremName (parameters ++ values) [f]⟩
+          if let some ([g], [_, b]) := named a name then
+            if let some (d, values) ← closedDefinition? b then
+              if !d.isFormula && d.resultArity > 0 then
+                if let some result ← movePlaces L f g d values t then
+                  return ← follow t result.value result.proof
+          -- Two substitutions in a row are composed. The inner one is already calculated, so
+          -- it stands in front of a term that the calculation does not look into.
+          if let some ([g], [_, b]) := named a name then
+            if let some outer ← normalizeSubstitution normalizeTerm L f then
+              if let some inner ← normalizeSubstitution normalizeTerm L g then
+                let outerCode := outer.substitution.encode L
+                let innerCode := inner.substitution.encode L
+                let composition ← composeSubstitutions normalizeTerm L
+                  outer.substitution inner.substitution
+                let composedCode := composition.substitution.encode L
+                let composed := Term.lam `i (applyDefinition name
+                  [L.shift, .app innerCode.shift (.bvar 0)] [outerCode.shift])
+                let subst (f a : Term) := applyDefinition name [L, a] [f]
+                let congruent (f g : Term) (h : Proof) (a : Term) := Proof.forallElim
+                  (applyTheorem `FOL.Term.subst_congr [L] [f, g] [h]) a
+                let hole := Term.lam `a (applyDefinition name [L.shift, .bvar 0] [f.shift])
+                let first := mkEqCongr hole a (subst innerCode b)
+                  (congruent g innerCode inner.proof b)
+                let second := congruent f outerCode outer.proof (subst innerCode b)
+                let third := applyTheorem `FOL.Term.subst_comp [L, b] [outerCode, innerCode]
+                let fourth := congruent composed composedCode composition.proof b
+                let s₁ := subst f (subst innerCode b)
+                let s₂ := subst outerCode (subst innerCode b)
+                let joined := subst composedCode b
+                let proof := joinEqualities t s₁ joined first
+                  (joinEqualities s₁ s₂ joined second
+                    (joinEqualities s₂ (subst composed b) joined third fourth))
+                if composition.substitution == ⟨[], 0⟩ then
+                  return ← follow t b (joinEqualities t joined b proof
+                    (applyTheorem `FOL.Term.subst_shiftSubst_zero_eq_self [L, b]))
+                return ← follow t joined proof
           if let some (d, values) ← closedDefinition? a then
-            unless d.isFormula do
+            if !d.isFormula && d.resultArity > 0 then
+              -- A definition with places keeps the substitution that fills them in front.
+              if let some normalized ← normalizeSubstitution normalizeTerm L f then
+                let canonical := normalized.substitution.encode L
+                if canonical != f then
+                  let equation := Core.Proof.forallElim
+                    (applyTheorem `FOL.Term.subst_congr [L] [f, canonical] [normalized.proof]) a
+                  return ← follow t (applyDefinition name [L, a] [canonical]) equation
+                if let some result ← fillPlaces L f normalized.substitution d values t then
+                  if result.value == t then return result
+                  return ← follow t result.value result.proof
+              if let some next ← unfoldOnce a then
+                return ← follow t (applyDefinition name [L, next] [f]) (.forallElim .eqRefl t)
+            else unless d.isFormula do
               if let some result ← substDefinition L f d values then
                 return ← follow t result.value result.proof
               if let some next ← unfoldOnce a then
@@ -1049,19 +1282,26 @@ partial def reconcile (a b : Term) (fuel? : Option Nat := none) :
   let fuel ← match fuel? with | some fuel => pure fuel | none => maxSteps
   if fuel == 0 then return none
   -- A closed definition beneath a substitution opens beneath it.
+  let substituted? (t : Term) : Option (Name × Term × Term × Term) :=
+    match getAppFnArgs t with
+    | (.definition name [f], [L, body]) =>
+      if name == `FOL.Formula.subst || name == `FOL.Term.subst then some (name, f, L, body)
+      else none
+    | _ => none
   let wrapped? (t : Term) : CalculationM (Option DefinitionInfo) := do
-    let (.definition `FOL.Formula.subst [_], [_, body]) := getAppFnArgs t | return none
+    let some (_, _, _, body) := substituted? t | return none
     return (← closedDefinition? body).map (·.1)
   let opened (t : Term) : CalculationM (Option Calculation) := do
-    let step? ← match getAppFnArgs t with
-      | (.definition `FOL.Formula.subst [f], [L, body]) =>
-        if (← closedDefinition? body).isSome then
+    let step? ← match substituted? t with
+      | some (name, f, L, body) =>
+        match ← closedDefinition? body with
+        | some _ =>
           pure ((← openOnce body).map fun opened =>
-            (⟨applyDefinition `FOL.Formula.subst [L, opened.value] [f],
-              mkEqCongr (Term.lam `A (applyDefinition `FOL.Formula.subst [L.shift, .bvar 0]
+            (⟨applyDefinition name [L, opened.value] [f],
+              mkEqCongr (Term.lam `A (applyDefinition name [L.shift, .bvar 0]
                 [f.shift])) body opened.value opened.proof⟩ : Calculation))
-        else pure ((← unfoldOnce t).map fun next => ⟨next, .forallElim .eqRefl t⟩)
-      | _ =>
+        | none => pure ((← unfoldOnce t).map fun next => ⟨next, .forallElim .eqRefl t⟩)
+      | none =>
         if (← closedDefinition? t).isSome then openOnce t
         else pure ((← unfoldOnce t).map fun next => ⟨next, .forallElim .eqRefl t⟩)
     let some step := step? | return none
@@ -1104,7 +1344,16 @@ partial def reconcile (a b : Term) (fuel? : Option Nat := none) :
   | none, some _ => openRight
   | none, none =>
     match ← wrapped? a, ← wrapped? b with
-    | some _, some _ =>
+    | some d, some e =>
+      -- Two uses of one definition are first compared place by place and parameter by
+      -- parameter.
+      if d.name == e.name then
+        if let (some (name, f, L, body), some (_, g, M, body')) :=
+            (substituted? a, substituted? b) then
+          if let some result ← entrywise
+              (fun ts => applyDefinition name [ts[1]!, ts[2]!] [ts[0]!])
+              [f, L, body] [g, M, body'] then
+            return some result
       let some oa ← opened a | return none
       let some ob ← opened b | return none
       let some (c, pa, pb) ← reconcile oa.value ob.value (some (fuel - 1)) | return none

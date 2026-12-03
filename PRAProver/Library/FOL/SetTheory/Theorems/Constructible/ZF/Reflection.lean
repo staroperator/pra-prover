@@ -37,21 +37,21 @@ namespace ZF
 open SetTheory
 
 fol_def witnessStage over SetTheory (P : formula of 2) : formula of 2 :=
-  fun x i => ∃ a, constructibleLevel(i, a) ∧ ∃ y, y ∈ a ∧ P(x, y)
+  fun x i => ∃ a, (constructibleLevel i a) ∧ ∃ y, y ∈ a ∧ P(x, y)
 
 fol_def leastWitnessLevel over SetTheory (P : formula of 2) : formula of 2 :=
-  fun x a => ∃ i, constructibleLevel(i, a) ∧ (∃ y, y ∈ a ∧ P(x, y)) ∧
+  fun x a => ∃ i, (constructibleLevel i a) ∧ (∃ y, y ∈ a ∧ P(x, y)) ∧
     ∀ j, j ∈ i → ¬ (witnessStage P)(x, j)
 
 fol_theorem exists_least_witness_level (P : formula of 2) : ZF ⊢
     ∀ x, (∃ y, L(y) ∧ P(x, y)) → ∃ a, (leastWitnessLevel P)(x, a) := by
   pintro x witness
   pcases witness with ⟨y, ⟨k, c, levelC, hyc⟩, hP⟩
-  phave minimize : (∃ j, ordinal(j) ∧ (witnessStage P)(x, j)) →
-      ∃ i, ordinal(i) ∧ (witnessStage P)(x, i) ∧
+  phave minimize : (∃ j, (ordinal j) ∧ (witnessStage P)(x, j)) →
+      ∃ i, (ordinal i) ∧ (witnessStage P)(x, i) ∧
         ∀ j, j ∈ i → ¬ (witnessStage P)(x, j)
   · pexact (exists_least_ordinal (fun i => (witnessStage P)(x, i)))
-  phave least : ∃ i, ordinal(i) ∧ (witnessStage P)(x, i) ∧
+  phave least : ∃ i, (ordinal i) ∧ (witnessStage P)(x, i) ∧
       ∀ j, j ∈ i → ¬ (witnessStage P)(x, j)
   · papply minimize
     pexists k
@@ -124,7 +124,7 @@ fol_theorem exists_unique_witness_level (P : formula of 2) : ZF ⊢
 /-- A single level contains a witness for every member of s that has a constructible witness
 for P. The formula may have additional free set parameters. -/
 fol_theorem exists_level_with_witnesses (P : formula of 2) : ZF ⊢ ∀ s,
-    ∃ i b, constructibleLevel(i, b) ∧
+    ∃ i b, (constructibleLevel i b) ∧
       ∀ x, x ∈ s → (∃ y, L(y) ∧ P(x, y)) → ∃ y, y ∈ b ∧ P(x, y) := by
   pintro s
   phave domain : ∃ d, ∀ x, x ∈ d ↔ x ∈ s ∧ ∃ y, L(y) ∧ P(x, y)
@@ -144,7 +144,7 @@ fol_theorem exists_level_with_witnesses (P : formula of 2) : ZF ⊢ ∀ s,
       papply (exists_unique_witness_level P)[x]
       pexact witness
   pcases levels with ⟨r, hr⟩
-  phave cover : ∃ i b, constructibleLevel(i, b) ∧ ∀ a, a ∈ r → a ∈ b
+  phave cover : ∃ i b, (constructibleLevel i b) ∧ ∀ a, a ∈ r → a ∈ b
   · papply exists_level_covering[r]
     pintro a ha
     phave located : ∃ x, x ∈ d ∧ (leastWitnessLevel P)(x, a)
@@ -154,7 +154,7 @@ fol_theorem exists_level_with_witnesses (P : formula of 2) : ZF ⊢ ∀ s,
     papply constructibleLevel_constructible[i, a]
     pexact levelA
   pcases cover with ⟨i, b, levelB, contains⟩
-  phave trans : transitive(b)
+  phave trans : (transitive b)
   · papply level_transitive_and_contains_earlier[i, b]
     pexact levelB
   pexists i
@@ -247,7 +247,7 @@ fol_theorem constructibleRangeBounds_provable : ZF ⊢ constructibleRangeBounds 
   pconstructor
   · pexact transitive_L
   · pintro s elements
-    phave bounded : ∃ i b, constructibleLevel(i, b) ∧ ∀ x, x ∈ s → x ∈ b
+    phave bounded : ∃ i b, (constructibleLevel i b) ∧ ∀ x, x ∈ s → x ∈ b
     · papply exists_level_covering[s]
       pexact elements
     pcases bounded with ⟨i, b, level, contains⟩
@@ -341,13 +341,14 @@ namespace SetTheory
 
 /-- The witness `y` satisfies `R` on the coordinates of the ordered pair `t`. -/
 fol_def packWitnessQuery over SetTheory (R : formula of 3) : formula of 2 :=
-  fun t y => ∃ u x, orderedPair(u, x, t) ∧ R(u, x, y)
+  fun t y => ∃ u x, (orderedPair u x t) ∧ R(u, x, y)
 
 fol_def taggedWitnessQuery over SetTheory (P : formula of 2) (Q : formula of 2) : formula of 3 :=
-  fun e x y => empty(e) ∧ P(x, y) ∨ ¬ empty(e) ∧ Q(x, y)
+  fun e x y => (empty e) ∧ P(x, y) ∨ ¬ (empty e) ∧ Q(x, y)
 
 /-- The first coordinate of the input selects `P` when empty and `Q` otherwise. -/
-fol_def combineWitnessQueries over SetTheory (P : formula of 2) (Q : formula of 2) : formula of 2 :=
+fol_def combineWitnessQueries over SetTheory (P : formula of 2) (Q : formula of 2) :
+    term → term → formula :=
   fun t y => (packWitnessQuery (fun e x z => (taggedWitnessQuery P Q)(e, x, z)))(t, y)
 
 end SetTheory
@@ -358,7 +359,7 @@ open SetTheory
 
 /-- Closure under the packed query supplies witnesses for all pairs of inputs from the level. -/
 fol_theorem witness_closed_of_packWitnessQuery (R : formula of 3) : ZF ⊢ ∀ d b,
-    limitOrdinal(d) → constructibleLevel(d, b) →
+    (limitOrdinal d) → (constructibleLevel d b) →
     (∀ t, t ∈ b → (∃ y, L(y) ∧ (packWitnessQuery R)(t, y)) →
       ∃ y, y ∈ b ∧ (packWitnessQuery R)(t, y)) →
     ∀ u x, u ∈ b → x ∈ b →
@@ -395,10 +396,10 @@ fol_theorem witness_closed_of_packWitnessQuery (R : formula of 3) : ZF ⊢ ∀ d
     psubst eqX
     pexact related
 
-fol_theorem inductiveSet_of_limitOrdinal : ZF ⊢ ∀ d, limitOrdinal(d) → inductiveSet(d) := by
+fol_theorem inductiveSet_of_limitOrdinal : ZF ⊢ ∀ d, (limitOrdinal d) → (inductiveSet d) := by
   pintro d limit
   pcases ZF.emptySet with ⟨e, empty⟩
-  phave ord : ordinal(d)
+  phave ord : (ordinal d)
   · pcases limit with ⟨od, _⟩
     pexact od
   phave comparison : e ∈ d ∨ e = d ∨ d ∈ e
@@ -438,24 +439,24 @@ fol_theorem inductiveSet_of_limitOrdinal : ZF ⊢ ∀ d, limitOrdinal(d) → ind
 
 /-- Closure under the combined query supplies witnesses for each query inside the level. -/
 fol_theorem witness_closed_of_combineWitnessQueries (P : formula of 2) (Q : formula of 2) :
-    ZF ⊢ ∀ d b, limitOrdinal(d) → constructibleLevel(d, b) →
-      (∀ t, t ∈ b → (∃ y, L(y) ∧ (combineWitnessQueries P Q)(t, y)) →
-        ∃ y, y ∈ b ∧ (combineWitnessQueries P Q)(t, y)) →
+    ZF ⊢ ∀ d b, (limitOrdinal d) → (constructibleLevel d b) →
+      (∀ t, t ∈ b → (∃ y, L(y) ∧ (combineWitnessQueries P Q t y)) →
+        ∃ y, y ∈ b ∧ (combineWitnessQueries P Q t y)) →
       (∀ x, x ∈ b → (∃ y, L(y) ∧ P(x, y)) → ∃ y, y ∈ b ∧ P(x, y)) ∧
       ∀ x, x ∈ b → (∃ y, L(y) ∧ Q(x, y)) → ∃ y, y ∈ b ∧ Q(x, y) := by
   pintro d b limit level closed
-  phave closedUnderSuccessor : inductiveSet(b)
+  phave closedUnderSuccessor : (inductiveSet b)
   · papply inductiveSet_of_limit_level[d, b]
     · pexact limit
     · papply inductiveSet_of_limitOrdinal[d]
       pexact limit
     · pexact level
   pcases closedUnderSuccessor with ⟨⟨e, he, empty⟩, next⟩
-  phave existsOne : ∃ o, o ∈ b ∧ successor(e, o)
+  phave existsOne : ∃ o, o ∈ b ∧ (successor e o)
   · papply next[e]
     pexact he
   pcases existsOne with ⟨o, ho, succ⟩
-  phave nonempty : ¬ empty(o)
+  phave nonempty : ¬ (empty o)
   · pintro denied
     papply denied[e]
     papply successor_mem_self[e, o]
@@ -533,13 +534,13 @@ namespace SetTheory
 /-- The level at j contains witnesses for all elements of the level at i that have witnesses
 in L. -/
 fol_def stageWitnesses over SetTheory (P : formula of 2) : formula of 2 :=
-  fun i j => ∀ a b, constructibleLevel(i, a) → constructibleLevel(j, b) →
+  fun i j => ∀ a b, (constructibleLevel i a) → (constructibleLevel j b) →
     ∀ x, x ∈ a → (∃ y, L(y) ∧ P(x, y)) → ∃ y, y ∈ b ∧ P(x, y)
 
 /-- Take the least ordinal satisfying Q at i, with i itself as the value for nonordinal i. -/
 fol_def leastOrdinalStep over SetTheory (Q : formula of 2) : formula of 2 :=
-  fun i j => ordinal(i) ∧ ordinal(j) ∧ Q(i, j) ∧
-    (∀ k, k ∈ j → ¬ Q(i, k)) ∨ ¬ ordinal(i) ∧ j = i
+  fun i j => (ordinal i) ∧ (ordinal j) ∧ Q(i, j) ∧
+    (∀ k, k ∈ j → ¬ Q(i, k)) ∨ ¬ (ordinal i) ∧ j = i
 
 /-- Take the least ordinal above i whose level has the witnesses required at i. -/
 fol_def witnessStageStep over SetTheory (P : formula of 2) : formula of 2 :=
@@ -554,12 +555,12 @@ open SetTheory
 /-- If Q has an ordinal witness at every ordinal input, its least witnesses define a function
 on the ordinal inputs. The function takes any other set to itself. -/
 fol_theorem exists_unique_leastOrdinalStep (Q : formula of 2) : ZF ⊢
-    (∀ i, ordinal(i) → ∃ j, ordinal(j) ∧ Q(i, j)) →
+    (∀ i, (ordinal i) → ∃ j, (ordinal j) ∧ Q(i, j)) →
     ∀ i, ∃ j, (leastOrdinalStep Q)(i, j) ∧ ∀ k, (leastOrdinalStep Q)(i, k) → k = j := by
   pintro total i
   pcontradiction
   pintro noValue
-  phave oi : ordinal(i)
+  phave oi : (ordinal i)
   · pcontradiction
     pintro notOrdinal
     papply noValue
@@ -577,7 +578,7 @@ fol_theorem exists_unique_leastOrdinalStep (Q : formula of 2) : ZF ⊢
         pexact hi
       · pcases h with ⟨_, eq⟩
         pexact eq
-  phave least : ∃ j, ordinal(j) ∧ Q(i, j) ∧ ∀ k, k ∈ j → ¬ Q(i, k)
+  phave least : ∃ j, (ordinal j) ∧ Q(i, j) ∧ ∀ k, k ∈ j → ¬ Q(i, k)
   · papply (exists_least_ordinal (fun j => Q(i, j)))
     papply total[i]
     pexact oi
@@ -616,17 +617,17 @@ fol_theorem exists_unique_leastOrdinalStep (Q : formula of 2) : ZF ⊢
       pexact oi
 
 fol_theorem exists_later_stage_with_witnesses (P : formula of 2) : ZF ⊢
-    ∀ i, ordinal(i) → ∃ j, ordinal(j) ∧ i ∈ j ∧ (stageWitnesses P)(i, j) := by
+    ∀ i, (ordinal i) → ∃ j, (ordinal j) ∧ i ∈ j ∧ (stageWitnesses P)(i, j) := by
   pintro i oi
-  phave level : ∃ a, constructibleLevel(i, a)
+  phave level : ∃ a, (constructibleLevel i a)
   · papply exists_level[i]
     pexact oi
   pcases level with ⟨a, ha⟩
-  phave witnesses : ∃ k c, constructibleLevel(k, c) ∧
+  phave witnesses : ∃ k c, (constructibleLevel k c) ∧
       ∀ x, x ∈ a → (∃ y, L(y) ∧ P(x, y)) → ∃ y, y ∈ c ∧ P(x, y)
   · pexact (exists_level_with_witnesses P)[a]
   pcases witnesses with ⟨k, c, hc, atC⟩
-  phave bound : ∃ j, ordinal(j) ∧ i ∈ j ∧ k ∈ j
+  phave bound : ∃ j, (ordinal j) ∧ i ∈ j ∧ k ∈ j
   · papply ordinals_common_bound[i, k]
     · pexact oi
     · pcases hc with ⟨ok, _⟩
@@ -648,8 +649,8 @@ fol_theorem exists_later_stage_with_witnesses (P : formula of 2) : ZF ⊢
         pexact hx
       · pexact witness
     pcases fromC with ⟨y, hy, hP⟩
-    phave properties : transitive(b) ∧
-        ∀ t d, t ∈ j → constructibleLevel(t, d) → ∀ z, z ∈ d → z ∈ b
+    phave properties : (transitive b) ∧
+        ∀ t d, t ∈ j → (constructibleLevel t d) → ∀ z, z ∈ d → z ∈ b
     · papply level_transitive_and_contains_earlier[j, b]
       pexact hb
     pcases properties with ⟨_, contains⟩
@@ -667,7 +668,7 @@ fol_theorem exists_later_stage_with_witnesses (P : formula of 2) : ZF ⊢
 fol_theorem exists_unique_witnessStageStep (P : formula of 2) : ZF ⊢
     ∀ i, ∃ j, (witnessStageStep P)(i, j) ∧ ∀ k, (witnessStageStep P)(i, k) → k = j := by
   phave chooseLeast :
-      (∀ i, ordinal(i) → ∃ j, ordinal(j) ∧ i ∈ j ∧ (stageWitnesses P)(i, j)) →
+      (∀ i, (ordinal i) → ∃ j, (ordinal j) ∧ i ∈ j ∧ (stageWitnesses P)(i, j)) →
       ∀ i, ∃ j, (witnessStageStep P)(i, j) ∧ ∀ k, (witnessStageStep P)(i, k) → k = j
   · pexact (exists_unique_leastOrdinalStep (fun i j => i ∈ j ∧ (stageWitnesses P)(i, j)))
   · papply chooseLeast
@@ -676,8 +677,8 @@ fol_theorem exists_unique_witnessStageStep (P : formula of 2) : ZF ⊢
 /-- At an ordinal input, the witness step gives a strictly later level with the required
 witnesses. -/
 fol_theorem witnessStageStep_of_ordinal (P : formula of 2) : ZF ⊢
-    ∀ i j, ordinal(i) → (witnessStageStep P)(i, j) → ordinal(j) ∧ i ∈ j ∧
-      ∀ a b, constructibleLevel(i, a) → constructibleLevel(j, b) →
+    ∀ i j, (ordinal i) → (witnessStageStep P)(i, j) → (ordinal j) ∧ i ∈ j ∧
+      ∀ a b, (constructibleLevel i a) → (constructibleLevel j b) →
         ∀ x, x ∈ a → (∃ y, L(y) ∧ P(x, y)) → ∃ y, y ∈ b ∧ P(x, y) := by
   pintro i j oi step
   pcases step with h | h
@@ -710,22 +711,22 @@ open SetTheory
 /-- A family of stages closed under passing to larger witness bounds yields a level that
 already contains the witnesses for its own elements. -/
 fol_theorem exists_witness_closed_level_of_stages (P : formula of 2) : ZF ⊢ ∀ s r, s ∈ r →
-    (∀ i, i ∈ r → ordinal(i)) →
-    (∀ i, i ∈ r → ∃ j, j ∈ r ∧ i ∈ j ∧ ∀ a b, constructibleLevel(i, a) →
-      constructibleLevel(j, b) → ∀ x, x ∈ a →
+    (∀ i, i ∈ r → (ordinal i)) →
+    (∀ i, i ∈ r → ∃ j, j ∈ r ∧ i ∈ j ∧ ∀ a b, (constructibleLevel i a) →
+      (constructibleLevel j b) → ∀ x, x ∈ a →
       (∃ y, L(y) ∧ P(x, y)) → ∃ y, y ∈ b ∧ P(x, y)) →
-    ∃ d b, limitOrdinal(d) ∧ s ∈ d ∧ constructibleLevel(d, b) ∧
+    ∃ d b, (limitOrdinal d) ∧ s ∈ d ∧ (constructibleLevel d b) ∧
       ∀ x, x ∈ b → (∃ y, L(y) ∧ P(x, y)) → ∃ y, y ∈ b ∧ P(x, y) := by
   pintro s r hs ordinals next
-  phave cofinal : ∃ d, limitOrdinal(d) ∧ (∀ i, i ∈ r → i ∈ d) ∧
+  phave cofinal : ∃ d, (limitOrdinal d) ∧ (∀ i, i ∈ r → i ∈ d) ∧
       ∀ k, k ∈ d → ∃ i, i ∈ r ∧ k ∈ i
   · papply exists_limitOrdinal_cofinal[r]
     · pexists s
       pexact hs
     · pexact ordinals
     · pintro i hi
-      phave witness : ∃ j, j ∈ r ∧ i ∈ j ∧ ∀ a b, constructibleLevel(i, a) →
-          constructibleLevel(j, b) → ∀ x, x ∈ a →
+      phave witness : ∃ j, j ∈ r ∧ i ∈ j ∧ ∀ a b, (constructibleLevel i a) →
+          (constructibleLevel j b) → ∀ x, x ∈ a →
           (∃ y, L(y) ∧ P(x, y)) → ∃ y, y ∈ b ∧ P(x, y)
       · papply next[i]
         pexact hi
@@ -735,12 +736,12 @@ fol_theorem exists_witness_closed_level_of_stages (P : formula of 2) : ZF ⊢ �
       · pexact hj
       · pexact hij
   pcases cofinal with ⟨d, limit, below, above⟩
-  phave existsB : ∃ b, constructibleLevel(d, b)
+  phave existsB : ∃ b, (constructibleLevel d b)
   · papply exists_level[d]
     pcases limit with ⟨ord, _⟩
     pexact ord
   pcases existsB with ⟨b, level⟩
-  phave members : ∀ x, x ∈ b ↔ ∃ k u, k ∈ d ∧ constructibleLevel(k, u) ∧ x ∈ u
+  phave members : ∀ x, x ∈ b ↔ ∃ k u, k ∈ d ∧ (constructibleLevel k u) ∧ x ∈ u
   · papply mem_limit_level_iff[d, b]
     · pexact limit
     · pexact level
@@ -754,7 +755,7 @@ fol_theorem exists_witness_closed_level_of_stages (P : formula of 2) : ZF ⊢ �
   pconstructor
   · pexact level
   · pintro x hx hasWitness
-    phave atK : ∃ k u, k ∈ d ∧ constructibleLevel(k, u) ∧ x ∈ u
+    phave atK : ∃ k u, k ∈ d ∧ (constructibleLevel k u) ∧ x ∈ u
     · papply members[x]
       pexact hx
     pcases atK with ⟨k, u, hk, hu, hxu⟩
@@ -762,12 +763,12 @@ fol_theorem exists_witness_closed_level_of_stages (P : formula of 2) : ZF ⊢ �
     · papply above[k]
       pexact hk
     pcases later with ⟨i, hi, hki⟩
-    phave existsA : ∃ a, constructibleLevel(i, a)
+    phave existsA : ∃ a, (constructibleLevel i a)
     · papply exists_level[i]
       papply ordinals[i]
       pexact hi
     pcases existsA with ⟨a, ha⟩
-    phave mono : transitive(a) ∧ ∀ k u, k ∈ i → constructibleLevel(k, u) →
+    phave mono : (transitive a) ∧ ∀ k u, k ∈ i → (constructibleLevel k u) →
         ∀ x, x ∈ u → x ∈ a
     · papply level_transitive_and_contains_earlier[i, a]
       pexact ha
@@ -776,13 +777,13 @@ fol_theorem exists_witness_closed_level_of_stages (P : formula of 2) : ZF ⊢ �
     · papply includes[k, u]
       · pexact hki
       · pexact hu
-    phave after : ∃ j, j ∈ r ∧ i ∈ j ∧ ∀ a c, constructibleLevel(i, a) →
-        constructibleLevel(j, c) → ∀ x, x ∈ a →
+    phave after : ∃ j, j ∈ r ∧ i ∈ j ∧ ∀ a c, (constructibleLevel i a) →
+        (constructibleLevel j c) → ∀ x, x ∈ a →
         (∃ y, L(y) ∧ P(x, y)) → ∃ y, y ∈ c ∧ P(x, y)
     · papply next[i]
       pexact hi
     pcases after with ⟨j, hj, _, bounds⟩
-    phave existsC : ∃ c, constructibleLevel(j, c)
+    phave existsC : ∃ c, (constructibleLevel j c)
     · papply exists_level[j]
       papply ordinals[j]
       pexact hj
@@ -812,11 +813,11 @@ fol_theorem exists_witness_closed_level_of_stages (P : formula of 2) : ZF ⊢ �
 
 /-- Above any given ordinal there is a limit level closed under witnesses for the given formula.
 The formula may have additional free parameters. -/
-fol_theorem exists_witness_closed_level (P : formula of 2) : ZF ⊢ ∀ s, ordinal(s) →
-    ∃ d b, limitOrdinal(d) ∧ s ∈ d ∧ constructibleLevel(d, b) ∧
+fol_theorem exists_witness_closed_level (P : formula of 2) : ZF ⊢ ∀ s, (ordinal s) →
+    ∃ d b, (limitOrdinal d) ∧ s ∈ d ∧ (constructibleLevel d b) ∧
       ∀ x, x ∈ b → (∃ y, L(y) ∧ P(x, y)) → ∃ y, y ∈ b ∧ P(x, y) := by
   pintro s os
-  phave iterate : ∀ i, ordinal(i) → ∃ r, i ∈ r ∧ (∀ j, j ∈ r → ordinal(j)) ∧
+  phave iterate : ∀ i, (ordinal i) → ∃ r, i ∈ r ∧ (∀ j, j ∈ r → (ordinal j)) ∧
       ∀ j, j ∈ r → ∃ k, k ∈ r ∧ (witnessStageStep P)(j, k)
   · papply (exists_set_closed_under_iteration (fun u v => (witnessStageStep P)(u, v)))
     · pexact (exists_unique_witnessStageStep P)
@@ -824,7 +825,7 @@ fol_theorem exists_witness_closed_level (P : formula of 2) : ZF ⊢ ∀ s, ordin
       papply (witnessStageStep_of_ordinal P)[u, v]
       · pexact ou
       · pexact step
-  phave orbit : ∃ r, s ∈ r ∧ (∀ j, j ∈ r → ordinal(j)) ∧
+  phave orbit : ∃ r, s ∈ r ∧ (∀ j, j ∈ r → (ordinal j)) ∧
       ∀ j, j ∈ r → ∃ k, k ∈ r ∧ (witnessStageStep P)(j, k)
   · papply iterate[s]
     pexact os
@@ -837,8 +838,8 @@ fol_theorem exists_witness_closed_level (P : formula of 2) : ZF ⊢ ∀ s, ordin
     · papply closed[i]
       pexact hi
     pcases later with ⟨j, hj, step⟩
-    phave bounds : ordinal(j) ∧ i ∈ j ∧ ∀ a b, constructibleLevel(i, a) →
-        constructibleLevel(j, b) → ∀ x, x ∈ a →
+    phave bounds : (ordinal j) ∧ i ∈ j ∧ ∀ a b, (constructibleLevel i a) →
+        (constructibleLevel j b) → ∀ x, x ∈ a →
         (∃ y, L(y) ∧ P(x, y)) → ∃ y, y ∈ b ∧ P(x, y)
     · papply (witnessStageStep_of_ordinal P)[i, j]
       · papply ordinals[i]
@@ -853,7 +854,7 @@ fol_theorem exists_witness_closed_level (P : formula of 2) : ZF ⊢ ∀ s, ordin
 /-- The universal quantifier agrees between L and a level when its body agrees there
 and every constructible counterexample has a counterexample in the level. -/
 fol_theorem reflect_all_of_witness_closed (P : formula of 2) (Q : formula of 2) : ZF ⊢ ∀ d b,
-    constructibleLevel(d, b) →
+    (constructibleLevel d b) →
     (∀ x, x ∈ b → (∃ y, L(y) ∧ ¬ P(x, y)) → ∃ y, y ∈ b ∧ ¬ P(x, y)) →
     (∀ x y, x ∈ b → y ∈ b → (P(x, y) ↔ Q(x, y))) →
     ∀ x, x ∈ b → ((∀ y, L(y) → P(x, y)) ↔ ∀ y, y ∈ b → Q(x, y)) := by
@@ -901,26 +902,26 @@ namespace FOL
 namespace SetTheory
 
 /-- Each input from b that has a constructible witness has a witness in b. -/
-fol_def witnessClosed over SetTheory (W : formula of 2) : formula of 1 := fun b =>
+fol_def witnessClosed over SetTheory (W : formula of 2) : term → formula := fun b =>
   ∀ x, x ∈ b → (∃ y, L(y) ∧ W(x, y)) → ∃ y, y ∈ b ∧ W(x, y)
 
 /-- P and Q agree on tuples in every limit level closed under W. -/
 fol_def reflectsPacked over SetTheory (W : formula of 2) (P : formula of 1)
     (Q : formula of 2) : formula :=
-  ∀ d b, limitOrdinal(d) → constructibleLevel(d, b) → (witnessClosed W)(b) →
+  ∀ d b, (limitOrdinal d) → (constructibleLevel d b) → (witnessClosed W b) →
     ∀ t, t ∈ b → (P(t) ↔ Q(b, t))
 
 /-- Above every ordinal, a limit level agrees with the class interpretation on all its tuples. -/
 fol_def reflectingLevels over SetTheory (P : formula of 1) (Q : formula of 2) : formula :=
-  ∀ s, ordinal(s) → ∃ d b, limitOrdinal(d) ∧ s ∈ d ∧ constructibleLevel(d, b) ∧
+  ∀ s, (ordinal s) → ∃ d b, (limitOrdinal d) ∧ s ∈ d ∧ (constructibleLevel d b) ∧
     ∀ t, t ∈ b → (P(t) ↔ Q(b, t))
 
 /-- An atomic predicate reads the same tuple in both interpretations. -/
-fol_def packedAtomLevel over SetTheory (P : formula of 1) : formula of 2 := fun b t => P(t)
+fol_def packedAtomLevel over SetTheory (P : formula of 1) : term → term → formula := fun b t => P(t)
 
-fol_def packedImp over SetTheory (P R : formula of 1) : formula of 1 := fun t => P(t) → R(t)
+fol_def packedImp over SetTheory (P R : formula of 1) : term → formula := fun t => P(t) → R(t)
 
-fol_def packedLevelImp over SetTheory (Q S : formula of 2) : formula of 2 :=
+fol_def packedLevelImp over SetTheory (Q S : formula of 2) : term → term → formula :=
   fun b t => Q(b, t) → S(b, t)
 
 end SetTheory
@@ -944,7 +945,7 @@ fol_theorem reflectsPacked_imp (W V : formula of 2) (P R : formula of 1)
     (reflectsPacked W P Q) → (reflectsPacked V R S) →
     (reflectsPacked (combineWitnessQueries W V) (packedImp P R) (packedLevelImp Q S)) := by
   pintro agreeP agreeR d b limit level closed
-  phave split : (witnessClosed W)(b) ∧ (witnessClosed V)(b)
+  phave split : (witnessClosed W b) ∧ (witnessClosed V b)
   · papply (witness_closed_of_combineWitnessQueries W V)[d, b]
     · pexact limit
     · pexact level
@@ -983,7 +984,7 @@ fol_theorem reflectsPacked_imp (W V : formula of 2) (P R : formula of 1)
 fol_theorem exists_level_of_reflectsPacked (W : formula of 2) (P : formula of 1)
     (Q : formula of 2) : ZF ⊢ (reflectsPacked W P Q) → (reflectingLevels P Q) := by
   pintro agrees s ord
-  phave found : ∃ d b, limitOrdinal(d) ∧ s ∈ d ∧ constructibleLevel(d, b) ∧ (witnessClosed W)(b)
+  phave found : ∃ d b, (limitOrdinal d) ∧ s ∈ d ∧ (constructibleLevel d b) ∧ (witnessClosed W b)
   · papply (exists_witness_closed_level W)[s]
     pexact ord
   pcases found with ⟨d, b, limit, above, level, closed⟩
@@ -1003,20 +1004,20 @@ fol_theorem exists_level_of_reflectsPacked (W : formula of 2) (P : formula of 1)
 /-- The reflecting level can contain every element of a prescribed set of parameters. -/
 fol_theorem exists_reflecting_level_covering (P : formula of 1) (Q : formula of 2) : ZF ⊢
     (reflectingLevels P Q) → ∀ s, (∀ x, x ∈ s → L(x)) →
-    ∃ d b, limitOrdinal(d) ∧ constructibleLevel(d, b) ∧ (∀ x, x ∈ s → x ∈ b) ∧
+    ∃ d b, (limitOrdinal d) ∧ (constructibleLevel d b) ∧ (∀ x, x ∈ s → x ∈ b) ∧
       ∀ t, t ∈ b → (P(t) ↔ Q(b, t)) := by
   pintro reflect s parameters
-  phave start : ∃ i a, constructibleLevel(i, a) ∧ ∀ x, x ∈ s → x ∈ a
+  phave start : ∃ i a, (constructibleLevel i a) ∧ ∀ x, x ∈ s → x ∈ a
   · papply exists_level_covering[s]
     pexact parameters
   pcases start with ⟨i, a, first, contains⟩
-  phave found : ∃ d b, limitOrdinal(d) ∧ i ∈ d ∧ constructibleLevel(d, b) ∧
+  phave found : ∃ d b, (limitOrdinal d) ∧ i ∈ d ∧ (constructibleLevel d b) ∧
       ∀ t, t ∈ b → (P(t) ↔ Q(b, t))
   · papply reflect[i]
     pcases first with ⟨ord, _⟩
     pexact ord
   pcases found with ⟨d, b, limit, above, level, agreement⟩
-  phave props : transitive(b) ∧ ∀ j c, j ∈ d → constructibleLevel(j, c) →
+  phave props : (transitive b) ∧ ∀ j c, j ∈ d → (constructibleLevel j c) →
       ∀ x, x ∈ c → x ∈ b
   · papply level_transitive_and_contains_earlier[d, b]
     pexact level
@@ -1061,18 +1062,18 @@ namespace SetTheory
 
 /-- Universal quantification over constructible sets, with the quantified value first
 in the ordered pair passed to `P`. -/
-fol_def allPackedL over SetTheory (P : formula of 1) : formula of 1 :=
-  fun e => ∀ x, L(x) → ∀ t, orderedPair(x, e, t) → P(t)
+fol_def allPackedL over SetTheory (P : formula of 1) : term → formula :=
+  fun e => ∀ x, L(x) → ∀ t, (orderedPair x e t) → P(t)
 
 /-- Universal quantification over the members of `b`, with the quantified value first
 in the ordered pair passed to `Q`. -/
-fol_def allPackedLevel over SetTheory (Q : formula of 2) : formula of 2 :=
-  fun b e => ∀ x, x ∈ b → ∀ t, orderedPair(x, e, t) → Q(b, t)
+fol_def allPackedLevel over SetTheory (Q : formula of 2) : term → term → formula :=
+  fun b e => ∀ x, x ∈ b → ∀ t, (orderedPair x e t) → Q(b, t)
 
 /-- The query for the subformula together with the search for a counterexample to `P`. -/
 fol_def allPackedWitnessQuery over SetTheory (W : formula of 2) (P : formula of 1) :
-    formula of 2 :=
-  fun e y => (combineWitnessQueries W (fun t x => ∃ u, orderedPair(x, t, u) ∧ ¬ P(u)))(e, y)
+    term → term → formula :=
+  fun e y => (combineWitnessQueries W (fun t x => ∃ u, (orderedPair x t u) ∧ ¬ P(u)) e y)
 
 end SetTheory
 
@@ -1083,8 +1084,8 @@ open SetTheory
 /-- If the tuple predicate reads the open subformula correctly after adding x, its
 universal quantifier reads the relativized universal formula at the original tuple. -/
 fol_theorem allPackedL_iff_of_orderedPair (P R : formula of 1) : ZF ⊢ ∀ t,
-    (∀ x f, L(x) → orderedPair(x, t, f) → (P(f) ↔ R(x))) →
-    ((allPackedL P)(t) ↔ ∀ x, L(x) → R(x)) := by
+    (∀ x f, L(x) → (orderedPair x t f) → (P(f) ↔ R(x))) →
+    ((allPackedL P t) ↔ ∀ x, L(x) → R(x)) := by
   pintro t agrees
   pconstructor
   · pintro allTuples x lx
@@ -1110,10 +1111,10 @@ fol_theorem reflect_all_packed_of_witness_closed (W : formula of 2) (P : formula
   pintro subformula d b limit level closed
   phave closures :
       (∀ t, t ∈ b → (∃ y, L(y) ∧ W(t, y)) → ∃ y, y ∈ b ∧ W(t, y)) ∧
-      ∀ u, u ∈ b → (∃ x, L(x) ∧ ∃ t, orderedPair(x, u, t) ∧ ¬ P(t)) →
-        ∃ x, x ∈ b ∧ ∃ t, orderedPair(x, u, t) ∧ ¬ P(t)
+      ∀ u, u ∈ b → (∃ x, L(x) ∧ ∃ t, (orderedPair x u t) ∧ ¬ P(t)) →
+        ∃ x, x ∈ b ∧ ∃ t, (orderedPair x u t) ∧ ¬ P(t)
   · papply (witness_closed_of_combineWitnessQueries W
-      (fun u x => ∃ t, orderedPair(x, u, t) ∧ ¬ P(t)))[d, b]
+      (fun u x => ∃ t, (orderedPair x u t) ∧ ¬ P(t)))[d, b]
     · pexact limit
     · pexact level
     · prw [witnessClosed, allPackedWitnessQuery] at closed
@@ -1125,7 +1126,7 @@ fol_theorem reflect_all_packed_of_witness_closed (W : formula of 2) (P : formula
     · pexact level
     · pexact closedW
   pintro e he
-  phave pairMem : ∀ x t, x ∈ b → orderedPair(x, e, t) → t ∈ b
+  phave pairMem : ∀ x t, x ∈ b → (orderedPair x e t) → t ∈ b
   · pintro x t hx pair
     papply orderedPair_mem_limit_level[d, b, x, e, t]
     · pexact limit
@@ -1136,7 +1137,7 @@ fol_theorem reflect_all_packed_of_witness_closed (W : formula of 2) (P : formula
   prw [allPackedL, allPackedLevel]
   pconstructor
   · pintro allL x hx t pair
-    phave forPairs : ∀ u, orderedPair(x, e, u) → P(u)
+    phave forPairs : ∀ u, (orderedPair x e u) → P(u)
     · papply allL[x]
       pexists d
       pexists b
@@ -1152,7 +1153,7 @@ fol_theorem reflect_all_packed_of_witness_closed (W : formula of 2) (P : formula
   · pintro allB x lx t pair
     pcontradiction
     pintro counter
-    phave witness : ∃ z, z ∈ b ∧ ∃ u, orderedPair(z, e, u) ∧ ¬ P(u)
+    phave witness : ∃ z, z ∈ b ∧ ∃ u, (orderedPair z e u) ∧ ¬ P(u)
     · papply closedCounter[e]
       · pexact he
       · pexists x
@@ -1163,7 +1164,7 @@ fol_theorem reflect_all_packed_of_witness_closed (W : formula of 2) (P : formula
           · pexact pair
           · pexact counter
     pcases witness with ⟨z, hz, u, pairZ, fails⟩
-    phave forPairs : ∀ v, orderedPair(z, e, v) → Q(b, v)
+    phave forPairs : ∀ v, (orderedPair z e v) → Q(b, v)
     · papply allB[z]
       pexact hz
     papply fails
@@ -1182,11 +1183,11 @@ end FOL
 
 namespace FOL.SetTheory
 
-fol_def packedHead over SetTheory : formula of 2 := fun t x =>
-  ∃ e, orderedPair(x, e, t)
+fol_def packedHead over SetTheory : term → term → formula := fun t x =>
+  ∃ e, (orderedPair x e t)
 
-fol_def packedTail over SetTheory (P : formula of 2) : formula of 2 := fun t x =>
-  ∃ y e, orderedPair(y, e, t) ∧ P(e, x)
+fol_def packedTail over SetTheory (P : formula of 2) : term → term → formula := fun t x =>
+  ∃ y e, (orderedPair y e t) ∧ P(e, x)
 
 /-- The formula code for reading position `i` in a nested ordered pair.
 The environment has slot 1 and the value has slot 0. -/
@@ -1202,10 +1203,10 @@ theorem packedCoordinate_succ : ∀ i, packedCoordinate (S i) =
   intro i
   rfl
 
-fol_def equalPackedCoordinates over SetTheory (P Q : formula of 2) : formula of 1 := fun t =>
+fol_def equalPackedCoordinates over SetTheory (P Q : formula of 2) : term → formula := fun t =>
   ∃ x y, P(t, x) ∧ Q(t, y) ∧ x = y
 
-fol_def memPackedCoordinates over SetTheory (P Q : formula of 2) : formula of 1 := fun t =>
+fol_def memPackedCoordinates over SetTheory (P Q : formula of 2) : term → formula := fun t =>
   ∃ x y, P(t, x) ∧ Q(t, y) ∧ x ∈ y
 
 /-- The unary formula code testing equality of coordinates `i` and `j`. -/
@@ -1422,11 +1423,11 @@ theorem subst_consSubst_var_zero_one (f : Nat → Nat) : ∀ A, Formula.bound la
   exact eq_trans (subst_agree_below F v 2 agree A h) (Formula.subst_id language A)
 
 fol_def packedCoordinateSuccAgreement over SetTheory (i : Nat) : formula :=
-  ∀ x e t z, orderedPair(x, e, t) →
+  ∀ x e t z, (orderedPair x e t) →
     ((packedCoordinate (S i))(t, z) ↔ (packedCoordinate i)(e, z))
 
 fol_def packedTailAgreement over SetTheory (P : formula of 2) : formula :=
-  ∀ x e t z, orderedPair(x, e, t) → ((packedTail P)(t, z) ↔ P(e, z))
+  ∀ x e t z, (orderedPair x e t) → ((packedTail P t z) ↔ P(e, z))
 
 theorem packedCoordinateSuccAgreement_eq : ∀ i,
     packedCoordinateSuccAgreement i = packedTailAgreement (packedCoordinate i) := by
@@ -1455,8 +1456,8 @@ namespace FOL.ZF
 
 open SetTheory
 
-fol_theorem packedHead_iff_of_orderedPair : ZF ⊢ ∀ x e t z, orderedPair(x, e, t) →
-    (packedHead(t, z) ↔ z = x) := by
+fol_theorem packedHead_iff_of_orderedPair : ZF ⊢ ∀ x e t z, (orderedPair x e t) →
+    ((packedHead t z) ↔ z = x) := by
   pintro x e t z pair
   pconstructor
   · pintro head
@@ -1473,7 +1474,7 @@ fol_theorem packedHead_iff_of_orderedPair : ZF ⊢ ∀ x e t z, orderedPair(x, e
     pexact pair
 
 fol_theorem packedTail_iff_of_orderedPair (P : formula of 2) : ZF ⊢ ∀ x e t z,
-    orderedPair(x, e, t) → ((packedTail P)(t, z) ↔ P(e, z)) := by
+    (orderedPair x e t) → ((packedTail P t z) ↔ P(e, z)) := by
   pintro x e t z pair
   pconstructor
   · pintro tail
@@ -1493,18 +1494,18 @@ fol_theorem packedTail_iff_of_orderedPair (P : formula of 2) : ZF ⊢ ∀ x e t 
     · pexact value
 
 fol_theorem packedCoordinate_zero_iff_of_orderedPair : ZF ⊢ ∀ x e t z,
-    orderedPair(x, e, t) → ((packedCoordinate 0)(t, z) ↔ z = x) := by
+    (orderedPair x e t) → ((packedCoordinate 0)(t, z) ↔ z = x) := by
   pexact packedHead_iff_of_orderedPair
 
 /-- Reading position `S i` of a formed pair is reading position `i` of its second component. -/
 theorem packedCoordinate_succ_iff_of_orderedPair : ∀ i, (ZF ⊢ ∀ x e t z,
-    orderedPair(x, e, t) → ((packedCoordinate (S i))(t, z) ↔ (packedCoordinate i)(e, z))) := by
+    (orderedPair x e t) → ((packedCoordinate (S i))(t, z) ↔ (packedCoordinate i)(e, z))) := by
   intro i
   change Provable language ZF.isAxiom (packedCoordinateSuccAgreement i)
   rw [packedCoordinateSuccAgreement_eq i]
   exact packedTail_iff_of_orderedPair (packedCoordinate i)
 
-fol_theorem packedHead_unique : ZF ⊢ ∀ t x y, packedHead(t, x) → packedHead(t, y) → x = y :=
+fol_theorem packedHead_unique : ZF ⊢ ∀ t x y, (packedHead t x) → (packedHead t y) → x = y :=
     by
   pintro t x y hx hy
   pcases hx with ⟨e, pair⟩
@@ -1518,7 +1519,7 @@ fol_theorem packedHead_unique : ZF ⊢ ∀ t x y, packedHead(t, x) → packedHea
 /-- Following the second component of a pair preserves uniqueness of the value read. -/
 fol_theorem packedTail_unique (P : formula of 2) : ZF ⊢
     (∀ e x y, P(e, x) → P(e, y) → x = y) →
-    ∀ t x y, (packedTail P)(t, x) → (packedTail P)(t, y) → x = y := by
+    ∀ t x y, (packedTail P t x) → (packedTail P t y) → x = y := by
   pintro unique t x y hx hy
   pcases hx with ⟨z, e, pair, value⟩
   papply unique[e, x, y]
@@ -1530,7 +1531,7 @@ fol_theorem packedTail_unique (P : formula of 2) : ZF ⊢
 /-- If each lookup has its specified value, the packed equality test compares those values. -/
 fol_theorem equalPackedCoordinates_iff (P Q : formula of 2) : ZF ⊢ ∀ t x y,
     (∀ u, P(t, u) ↔ u = x) → (∀ v, Q(t, v) ↔ v = y) →
-    ((equalPackedCoordinates P Q)(t) ↔ x = y) := by
+    ((equalPackedCoordinates P Q t) ↔ x = y) := by
   pintro t x y first second
   pconstructor
   · pintro test
@@ -1557,7 +1558,7 @@ fol_theorem equalPackedCoordinates_iff (P Q : formula of 2) : ZF ⊢ ∀ t x y,
 /-- If each lookup has its specified value, the packed membership test compares those values. -/
 fol_theorem memPackedCoordinates_iff (P Q : formula of 2) : ZF ⊢ ∀ t x y,
     (∀ u, P(t, u) ↔ u = x) → (∀ v, Q(t, v) ↔ v = y) →
-    ((memPackedCoordinates P Q)(t) ↔ x ∈ y) := by
+    ((memPackedCoordinates P Q t) ↔ x ∈ y) := by
   pintro t x y first second
   pconstructor
   · pintro test
@@ -1727,11 +1728,11 @@ fol_def memPackedIndexedAgreement over SetTheory (i j : Nat) : formula :=
 
 fol_def equalPackedLookupAgreement over SetTheory (P Q : formula of 2) : formula :=
   ∀ t x y, (∀ u, P(t, u) ↔ u = x) → (∀ v, Q(t, v) ↔ v = y) →
-    ((equalPackedCoordinates P Q)(t) ↔ x = y)
+    ((equalPackedCoordinates P Q t) ↔ x = y)
 
 fol_def memPackedLookupAgreement over SetTheory (P Q : formula of 2) : formula :=
   ∀ t x y, (∀ u, P(t, u) ↔ u = x) → (∀ v, Q(t, v) ↔ v = y) →
-    ((memPackedCoordinates P Q)(t) ↔ x ∈ y)
+    ((memPackedCoordinates P Q t) ↔ x ∈ y)
 
 def lookupAt (d i : Nat) : Nat :=
   let v := Term.var language;

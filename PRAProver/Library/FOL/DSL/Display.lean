@@ -100,22 +100,21 @@ private def namedDefinitionSyntax (L : LanguageInfo) (names : Names) (isFormula 
     (showTerm : TermView → Nat → CommandElabM (TSyntax `folTerm)) :
     CommandElabM (Option Syntax) := do
   let some (d, values) ← appliedDefinition? value | return none
+  -- The view of a definition with places lists the terms that fill the places first, with
+  -- the last place of the definition at the front.
+  let count := d.resultArity
   unless d.language == L.name && d.isFormula == isFormula && d.substitution.isSome &&
-      arguments.length == d.termPositions.length do return none
+      arguments.length == count + d.termPositions.length do return none
   if d.syntaxParameters.any (fun p => p.isFormula || p.arity > 0) then return none
   -- A view of a named application has a numbered placeholder at each term position.
   unless d.termPositions.zipIdx.all (fun (pos, i) =>
       values[pos]? == some (applyDefinition `FOL.Term.var [languageTerm L, numeral i])) do
     return none
   let name := mkIdent (← relativeName d.name names.used)
-  let terms := d.termPositions.zip arguments
-  let mut slots := #[]
+  let terms := d.termPositions.zip (arguments.drop count)
+  let slots ← (arguments.take count).reverse.toArray.mapM (showTerm · 0)
   let mut actuals := #[]
   for ((binder, value), i) in (d.binders.toList.zip values).zipIdx do
-    if d.positional.contains binder then
-      let some t := terms.lookup i | return none
-      slots := slots.push (← showTerm t 0)
-      continue
     let mut argument ← if let some t := terms.lookup i then do
       let t ← showTerm t 1024
       pure (⟨mkNode ``formulaArg #[mkNode ``formulaTerm #[t.raw]]⟩ : TSyntax `folArg)
@@ -271,8 +270,8 @@ partial def formulaSyntax (L : LanguageInfo) (names : Names) (rename : Name → 
       | .definition name _ =>
         match known.find? (·.name == name) with
         | some d =>
-          if d.language == L.name && d.isFormula && d.resultArity > 0 &&
-              d.syntaxParameters.isEmpty then arguments.take d.resultArity
+          if d.language == L.name && d.isFormula && d.resultArity > 0 then
+            arguments.take d.resultArity
           else arguments
         | none => arguments
       | _ => arguments
@@ -319,7 +318,7 @@ def displayProvable : PredicateDisplay := fun names predicate => do
     let parameters := activeSyntaxParameters.getState (← getEnv)
     unless parameters.any (fun p => p.name == ax.getId && p.isFormula && p.arity == 0) ||
         (← findDefinition ax.getId).any (fun d => d.language == L.name && d.isFormula &&
-          d.resultArity == 0 && d.positional.isEmpty) do return none
+          d.resultArity == 0) do return none
     added := added.push ax
   let theoryName ← `(folTheoryRef| $(mkIdent T.name):ident $[+ $added:ident]*)
   if entries.isEmpty then return some (← `(praExpr| $theoryName:folTheoryRef ⊢ $goal:folFormula))

@@ -24,13 +24,13 @@ fol_def equinumerous over SetTheory : formula of 2 := fun a b =>
   ∃ f, bijectiveGraph(f, a, b)
 
 fol_def cardinal over SetTheory : formula of 1 := fun k =>
-  ordinal(k) ∧ ∀ j, j ∈ k → ¬ equinumerous(j, k)
+  (ordinal k) ∧ ∀ j, j ∈ k → ¬ equinumerous(j, k)
 
 fol_def successorCardinal over SetTheory : formula of 2 := fun k s =>
   cardinal(k) ∧ cardinal(s) ∧ k ∈ s ∧ ∀ j, j ∈ s → k ∈ j → ¬ cardinal(j)
 
 fol_def infinite over SetTheory : formula of 1 := fun a =>
-  ¬ ∃ n, finiteOrdinal(n) ∧ equinumerous(n, a)
+  ¬ ∃ n, (finiteOrdinal n) ∧ equinumerous(n, a)
 
 end SetTheory
 

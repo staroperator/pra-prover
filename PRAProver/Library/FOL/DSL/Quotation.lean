@@ -123,6 +123,14 @@ def dataParameterNames (ps : Array (TSyntax `praParam)) : Array Name := Id.run d
 
 initialize activeSyntaxContext : EnvExtension Nat ← registerEnvExtension (pure 0)
 
+/-- Whether the body of a `fol_def` is being elaborated. A splice in the body can mention the
+bound variables of the body. -/
+initialize activeDefinitionBody : EnvExtension Bool ← registerEnvExtension (pure false)
+
+/-- The free variables of the statement being elaborated, in the order of their indices. The
+variable at position `i` is the variable of index `i` outside every quantifier. -/
+initialize activeFreeVariables : EnvExtension (Array Name) ← registerEnvExtension (pure #[])
+
 initialize activeSyntaxParameters : EnvExtension (Array SyntaxParameter) ←
   registerEnvExtension (pure #[])
 
@@ -140,19 +148,19 @@ structure DefinitionInfo where
   language : Name
   /-- The declaration parameters followed by the ordinary arguments, in source order. -/
   binders : Array Name
-  /-- The explicit result binders, which the slot list of a use fills. They are term parameters
-  of the generated function, after the declaration parameters. -/
-  positional : Array Name
   /-- The implicit binders, which a named argument of the application form fills. -/
   implicit : Array Name := #[]
   isFormula : Bool
   /-- The number of ordinary inputs to the PRA function. -/
   arity : Nat := 0
-  /-- Explicit term slots in the returned code, after the declaration's term arguments. -/
+  /-- The number of places of the code that the definition returns. A use fills them with
+  terms; in the code they are the variables `0` to `resultArity - 1`. -/
   resultArity : Nat := 0
   syntaxParameters : Array SyntaxParameter := #[]
   template : Option (Array Name × Sum TermView FormulaView) := none
-  /-- The theorem stating how a substitution acts on the definition, when it was proved. -/
+  /-- The theorem stating how a substitution acts on the definition, when it was proved. For a
+  definition with `n` places it is stated for a substitution lifted past the places:
+  `subst (liftSubst f L n) L (D ps) = D ps'`. -/
   substitution : Option Name := none
   /-- Whether the definition is a registered formula builder, whose term arguments are listed
   in `termPositions` and are moved by a substitution through its own theorem. -/
@@ -272,29 +280,38 @@ def FormulaView.variables : FormulaView → List Name
   | .imp a b => a.variables ++ b.variables
   | .all x a => a.variables.filter (· != x)
 
-/-- Rebuild a closed definition from the explicit term arguments in its view. -/
+/-- Rebuild a closed definition from the explicit term arguments in its view. For a definition
+with places, the first values fill the places and the term arguments follow; the result is
+the standard form that the calculation produces. -/
 private def definitionCode? (formula : Bool) (L value : Term) (values : List Term) :
     CommandElabM (Option Term) := do
   let some (d, inputs) ← appliedDefinition? value | return none
   if d.syntaxParameters.any (fun p => p.isFormula || p.arity > 0) then return none
   unless L == applyDefinition (d.language ++ `language) && d.isFormula == formula do return none
   let positions := if d.template.isSome then List.range d.binders.size else d.termPositions
+  let count := d.resultArity
   unless (d.template.isSome || d.substitution.isSome || d.builder) &&
-      values.length == positions.length do
+      values.length == count + positions.length do
     return none
   unless positions.zipIdx.all (fun (position, i) =>
       inputs[position]? == some (applyDefinition `FOL.Term.var [L, numeral i])) do
     return none
-  return some (d.apply (positions.zipIdx.foldl (fun inputs (position, i) =>
-    inputs.set position values[i]!) inputs))
+  let applied := d.apply (positions.zipIdx.foldl (fun inputs (position, i) =>
+    inputs.set position values[count + i]!) inputs)
+  let places := values.take count
+  if count == 0 || (d.syntaxParameters.isEmpty &&
+      places == (List.range count).map fun i => applyDefinition `FOL.Term.var [L, numeral i]) then
+    return some applied
+  return some (applyDefinition (if formula then `FOL.Formula.subst else `FOL.Term.subst)
+    [L, applied] [SubstitutionView.encode L ⟨places, 0⟩])
 
 partial def TermView.encode (L : Term) (bound fvars : List Name) : TermView → CommandElabM Term
   | .parameter _ _ => throwError "a term parameter requires a schema instance"
   | .code _ value args => do
     let scope := bound ++ fvars
-    if args == scope.map TermView.var then return value
     let values ← args.mapM (encode L bound fvars)
     if let some applied ← definitionCode? false L value values then return applied
+    if args == scope.map TermView.var then return value
     return applyDefinition `FOL.Term.subst [L, value]
       [SubstitutionView.encode L ⟨values, scope.length⟩]
   | .var n => do
@@ -315,9 +332,9 @@ partial def TermView.encode (L : Term) (bound fvars : List Name) : TermView → 
 def FormulaView.encode (L : Term) (bound fvars : List Name) : FormulaView → CommandElabM Term
   | .code _ value args => do
     let scope := bound ++ fvars
-    if args == scope.map TermView.var then return value
     let values ← args.mapM (TermView.encode L bound fvars)
     if let some applied ← definitionCode? true L value values then return applied
+    if args == scope.map TermView.var then return value
     return applyDefinition `FOL.Formula.subst [L, value]
       [SubstitutionView.encode L ⟨values, scope.length⟩]
   | .parameter _ _ => throwError "a formula parameter requires a schema instance"
@@ -386,7 +403,7 @@ private partial def containsParameter : TermView → Bool
   | _ => false
 
 private def DefinitionInfo.hasOnlyTermBinders (d : DefinitionInfo) : Bool :=
-  d.resultArity == 0 && d.implicit.isEmpty &&
+  d.implicit.isEmpty &&
     d.syntaxParameters.size == d.binders.size &&
     d.syntaxParameters.all (·.kind == .term 0)
 
@@ -397,19 +414,21 @@ private def abbreviation (L : LanguageInfo) (ctx : TemplateContext) (d : Definit
   unless d.template.isSome ||
       (ctx.useDefinitions && d.hasOnlyTermBinders && d.substitution.isSome) do
     throwError "axiom templates require FOL definitions without PRA parameters or splices"
-  unless d.positional.size == slots.length && d.binders.size == actuals.length + slots.length do
-    throwError "`{d.name}` expects {d.binders.size - d.positional.size} ordinary arguments and \
-      {d.positional.size} result slots"
-  -- The numerical definition takes its header parameters, result slots, then arrow inputs.
-  let (params, inputs) := actuals.splitAt (actuals.length - d.arity)
-  let values := params ++ slots ++ inputs
+  unless d.resultArity == slots.length && d.binders.size == actuals.length do
+    throwError "`{d.name}` expects {d.binders.size} ordinary arguments and \
+      {d.resultArity} result slots"
+  -- The static template names the parameters first and the places of the result after them.
+  let values := actuals ++ slots
   if ctx.useDefinitions && !values.any containsParameter then
+    -- The definition is one code: its places are the variables `0` to `n - 1`, the last slot
+    -- at `0`, and its term parameters stand at the variables after them.
     let language := languageTerm L
-    let slots := (List.range values.length).map (fun i =>
+    let parameters := (List.range actuals.length).map (fun i =>
       applyDefinition `FOL.Term.var [language, numeral i])
-    let code := d.apply slots
-    return if d.isFormula then .inr (.code language code values)
-      else .inl (.code language code values)
+    let code := d.apply parameters
+    let arguments := slots.reverse ++ actuals
+    return if d.isFormula then .inr (.code language code arguments)
+      else .inl (.code language code arguments)
   let some (arguments, body) := d.template |
     throwError "axiom templates require FOL definitions without PRA parameters or splices"
   return match body with

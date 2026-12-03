@@ -143,10 +143,10 @@ theorem relativize_subst_outputSubst_rangePredicate : ∀ C, bound language C �
     relativize_member C 0 4, relativize_subst_of_bound_le_one rangeOutputSubst C hC P]
 
 theorem relativize_rangeSeparation : ∀ P,
-    relativize (L (Term.var language 0)) (all (ZF.separation.formula (rangePredicate P))) =
-      rangeSeparationInL (relativize (L (Term.var language 0)) P) := by
+    relativize L (all (ZF.separation.formula (rangePredicate P))) =
+      rangeSeparationInL (relativize L P) := by
   intro P
-  let C := L (Term.var language 0)
+  let C := L
   rw [relativize_all C, ZF.separation.relativize_formula C bound_L]
   change all (imp C (all (imp C (imp (all (imp C
     (imp (relativize C (rangePredicate P)) (member 0 1))))
@@ -187,10 +187,10 @@ theorem subst_identitySubst : ∀ q, subst identitySubst language q = q := by
 
 /-- Relativizing the axiom guards its quantifiers and interprets its relation inside L. -/
 theorem relativize_formula_inL : ∀ p,
-    relativize (L (Term.var language 0)) (replacement.formula p) =
-      replacementInL (relativize (L (Term.var language 0)) p) := by
+    relativize L (replacement.formula p) =
+      replacementInL (relativize L p) := by
   intro p
-  let C := L (Term.var language 0)
+  let C := L
   let uniquenessSubst := consSubst (Term.var language 0)
     (consSubst (Term.var language 2) (consSubst (Term.var language 3) (shiftSubst language 4)))
   let rangeSubst := consSubst (Term.var language 1)
@@ -243,18 +243,18 @@ theorem relativize_formula_inL : ∀ p,
 
 /-- Apply the fixed ZF proof of transitivity and stage bounds to the range argument for p. -/
 def rangeImplication (bounds p : Nat) : Nat :=
-  let q := relativize (L (Term.var language 0)) p;
+  let q := relativize L p;
   Proof.mp (imp (rangeSeparationInL q) (replacementInL q))
     (ZF.replacement_in_L_of_range_bound_and_separation.witness q) bounds
 
 theorem rangeImplication_correct : ∀ bounds p,
     IsProofOf language ZF.isAxiom ZF.constructibleRangeBounds bounds →
     IsProofOf language ZF.isAxiom
-      (imp (relativize (L (Term.var language 0)) (all (ZF.separation.formula (rangePredicate p))))
-        (relativize (L (Term.var language 0)) (replacement.formula p)))
+      (imp (relativize L (all (ZF.separation.formula (rangePredicate p))))
+        (relativize L (replacement.formula p)))
       (rangeImplication bounds p) := by
   intro bounds p hb
-  let q := relativize (L (Term.var language 0)) p
+  let q := relativize L p
   rw [relativize_rangeSeparation p, relativize_formula_inL p]
   let w := ZF.replacement_in_L_of_range_bound_and_separation.witness q
   let result := fun r => imp ZF.constructibleRangeBounds
@@ -269,7 +269,7 @@ theorem rangeImplication_correct : ∀ bounds p,
 /-- A proof of bounded Separation for the range predicate gives the Replacement instance
 for p. Generalization binds the extra parameter naming the domain before the two proofs combine. -/
 def proofOfSeparation (sep : Nat → Nat) : Nat → Nat → Nat → Nat := fun inhabited bounds p =>
-  let C := L (Term.var language 0);
+  let C := L;
   let q := rangePredicate p;
   let A := ZF.separation.formula q;
   let B := ZF.replacement.formula p;
@@ -278,15 +278,15 @@ def proofOfSeparation (sep : Nat → Nat) : Nat → Nat → Nat → Nat := fun i
     (guardedGen ZF.isAxiom C A (sep q))
 
 theorem proofOfSeparation_correct (sep : Nat → Nat) : ∀ inhabited bounds,
-    IsProofOf language ZF.isAxiom (ex (L (Term.var language 0))) inhabited →
+    IsProofOf language ZF.isAxiom (ex L) inhabited →
     IsProofOf language ZF.isAxiom ZF.constructibleRangeBounds bounds →
     (∀ q, IsProofOf language ZF.isAxiom
-      (guardedFormula (L (Term.var language 0)) (ZF.separation.formula q)) (sep q)) →
+      (guardedFormula L (ZF.separation.formula q)) (sep q)) →
     ∀ p, IsProofOf language ZF.isAxiom
-      (guardedFormula (L (Term.var language 0)) (ZF.replacement.formula p))
+      (guardedFormula L (ZF.replacement.formula p))
       (proofOfSeparation sep inhabited bounds p) := by
   intro inhabited bounds hi hb separation p
-  let C := L (Term.var language 0)
+  let C := L
   let q := rangePredicate p
   let A := ZF.separation.formula q
   let B := ZF.replacement.formula p

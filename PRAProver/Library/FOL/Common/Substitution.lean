@@ -950,6 +950,19 @@ theorem subst_liftSubst_shiftSubst_comm (f : Nat → Nat) : ∀ L k i,
   rw [subst_shiftSubst (liftSubst f L k), liftSubst_add f, liftSubst_zero f]
   rfl
 
+/-- The substitution that sends every variable to itself leaves a term code unchanged. -/
+theorem subst_shiftSubst_zero_eq_self : ∀ L t, subst (shiftSubst L 0) L t = t := by
+  intro L t
+  exact eq_trans (subst_congr (shiftSubst L 0) (var L) L (shiftSubst_zero L) t) (subst_id L t)
+
+theorem subst_shiftSubst_zero_comm (f : Nat → Nat) : ∀ L i,
+    subst f L (shiftSubst L 0 i) = subst (shiftSubst L 0) L (liftSubst f L 0 i) := by
+  intro L i
+  exact eq_trans
+    (subst_congr f (liftSubst f L 0) L (fun j => eq_symm (liftSubst_zero f L j))
+      (shiftSubst L 0 i))
+    (subst_liftSubst_shiftSubst_comm f L 0 i)
+
 theorem subst_consSubst_liftSubst (f g a b : Nat → Nat) : ∀ L n t u,
     subst f L t = u →
     (∀ i, subst f L (a i) = subst b L (liftSubst g L n i)) → ∀ i,
@@ -963,6 +976,26 @@ theorem subst_consSubst_liftSubst (f g a b : Nat → Nat) : ∀ L n t u,
   · rw [← succ_pred i hz, consSubst_succ t a, liftSubst_succ g,
       subst_consSubst_shift_eq b]
     exact h (pred i)
+
+/-- A substitution that lists the value `t` and continues with `a` is the substitution `g`,
+lifted past `S n` variables, followed by the one that lists `t` and continues with `b`, when
+`a` is `g` lifted past `n` variables followed by `b`. -/
+theorem consSubst_eq_subst_liftSubst (g a b : Nat → Nat) : ∀ L n t,
+    (∀ i, a i = subst b L (liftSubst g L n i)) → ∀ i,
+      consSubst t a i = subst (consSubst t b) L (liftSubst g L (S n) i) := by
+  intro L n t h i
+  by_cases hz : i = 0
+  · rw [hz, consSubst_zero t a,
+      liftSubst_of_lt g L (S n) 0 (lt_of_le_of_lt 0 n (S n) (zero_le n) (lt_succ_self n)),
+      subst_var (consSubst t b), consSubst_zero t b]
+  · rw [← succ_pred i hz, consSubst_succ t a, liftSubst_succ g, subst_consSubst_shift_eq b]
+    exact h (pred i)
+
+theorem eq_subst_shiftSubst_zero_liftSubst (g : Nat → Nat) : ∀ L i,
+    g i = subst (shiftSubst L 0) L (liftSubst g L 0 i) := by
+  intro L i
+  rw [liftSubst_zero g L i]
+  exact eq_symm (subst_shiftSubst_zero_eq_self L (g i))
 
 theorem subst_subst_of_eq (f g h j : Nat → Nat) : ∀ L,
     (∀ i, subst f L (g i) = subst h L (j i)) → ∀ t,

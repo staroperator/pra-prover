@@ -47,7 +47,7 @@ fol_theorem ZF.guarded_foundation (C : formula of 1) : ZF ⊢
           pexact hyx
 
 fol_theorem ZF.guarded_emptySet (C : formula of 1) : ZF ⊢
-    (∃ e, C(e) ∧ SetTheory.empty(e)) → ∃ e, C(e) ∧ ∀ z, C(z) → z ∉ e := by
+    (∃ e, C(e) ∧ (SetTheory.empty e)) → ∃ e, C(e) ∧ ∀ z, C(z) → z ∉ e := by
   pintro empty
   pcases empty with ⟨e, he, hz⟩
   pexists e
@@ -60,7 +60,7 @@ fol_theorem ZF.guarded_emptySet (C : formula of 1) : ZF ⊢
 
 namespace ZF
 
-fol_theorem eq_of_empty : ZF ⊢ ∀ a b, SetTheory.empty(a) → SetTheory.empty(b) → a = b := by
+fol_theorem eq_of_empty : ZF ⊢ ∀ a b, (SetTheory.empty a) → (SetTheory.empty b) → a = b := by
   pintro a b ha hb
   papply ZF.extensionality[a, b]
   pintro x
@@ -75,7 +75,7 @@ fol_theorem eq_of_empty : ZF ⊢ ∀ a b, SetTheory.empty(a) → SetTheory.empty
     pexact hx
 
 fol_theorem exists_unique_empty : ZF ⊢
-    ∃ e, SetTheory.empty(e) ∧ ∀ a, SetTheory.empty(a) → a = e := by
+    ∃ e, (SetTheory.empty e) ∧ ∀ a, (SetTheory.empty a) → a = e := by
   pcases ZF.emptySet with ⟨e, he⟩
   pexists e
   pconstructor

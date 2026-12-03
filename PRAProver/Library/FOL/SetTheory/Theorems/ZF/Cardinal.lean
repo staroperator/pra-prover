@@ -43,8 +43,8 @@ fol_theorem injectsInto_of_equinumerous : ZF ⊢ ∀ a b, equinumerous(a, b) →
       · papply into[x, y]
         · pexact hx
         · pexact hxy
-      phave preimage : ∃ w, w ∈ a ∧ valueAt(f, w, y) ∧
-          ∀ u, u ∈ a → valueAt(f, u, y) → u = w
+      phave preimage : ∃ w, w ∈ a ∧ (valueAt f w y) ∧
+          ∀ u, u ∈ a → (valueAt f u y) → u = w
       · papply onto[y]
         pexact hy
       pcases preimage with ⟨w, _, _, unique⟩
@@ -64,12 +64,12 @@ fol_theorem injectsInto_of_equinumerous : ZF ⊢ ∀ a b, equinumerous(a, b) →
 fol_theorem equinumerous_symm : ZF ⊢ ∀ a b, equinumerous(a, b) → equinumerous(b, a) := by
   pintro a b bij
   pcases bij with ⟨f, graph, into, onto⟩
-  phave inverse : ∃ g, functionOn(g, b) ∧ ∀ y x,
-      valueAt(g, y, x) ↔ (x ∈ a ∧ valueAt(f, x, y)) ∧ y ∈ b
-  · papply (functionGraph_exists (fun y x => x ∈ a ∧ valueAt(f, x, y)))[b]
+  phave inverse : ∃ g, (functionOn g b) ∧ ∀ y x,
+      (valueAt g y x) ↔ (x ∈ a ∧ (valueAt f x y)) ∧ y ∈ b
+  · papply (functionGraph_exists (fun y x => x ∈ a ∧ (valueAt f x y)))[b]
     pintro y hy
-    phave preimage : ∃ x, x ∈ a ∧ valueAt(f, x, y) ∧
-        ∀ z, z ∈ a → valueAt(f, z, y) → z = x
+    phave preimage : ∃ x, x ∈ a ∧ (valueAt f x y) ∧
+        ∀ z, z ∈ a → (valueAt f z y) → z = x
     · papply onto[y]
       pexact hy
     pcases preimage with ⟨x, hx, hxy, unique⟩
@@ -89,14 +89,14 @@ fol_theorem equinumerous_symm : ZF ⊢ ∀ a b, equinumerous(a, b) → equinumer
   · pexact invGraph
   · pconstructor
     · pintro y x hy entry
-      phave reverse : (x ∈ a ∧ valueAt(f, x, y)) ∧ y ∈ b
+      phave reverse : (x ∈ a ∧ (valueAt f x y)) ∧ y ∈ b
       · papply values[y, x]
         pexact entry
       pcases reverse with ⟨⟨hx, _⟩, _⟩
       pexact hx
     · pintro x hx
       pcases graph with ⟨_, total⟩
-      phave entry : ∃ y, valueAt(f, x, y) ∧ ∀ z, valueAt(f, x, z) → z = y
+      phave entry : ∃ y, (valueAt f x y) ∧ ∀ z, (valueAt f x z) → z = y
       · papply total[x]
         pexact hx
       pcases entry with ⟨y, hxy, unique⟩
@@ -115,7 +115,7 @@ fol_theorem equinumerous_symm : ZF ⊢ ∀ a b, equinumerous(a, b) → equinumer
             · pexact hxy
           · pexact hy
         · pintro z hz hzx
-          phave reverse : (x ∈ a ∧ valueAt(f, x, z)) ∧ z ∈ b
+          phave reverse : (x ∈ a ∧ (valueAt f x z)) ∧ z ∈ b
           · papply values[z, x]
             pexact hzx
           pcases reverse with ⟨⟨_, hxz⟩, _⟩
@@ -124,17 +124,17 @@ fol_theorem equinumerous_symm : ZF ⊢ ∀ a b, equinumerous(a, b) → equinumer
 
 /-- The composition of two graphs has the usual values through the intermediate set. -/
 fol_theorem functionGraph_comp : ZF ⊢ ∀ a b f g,
-    functionOn(f, a) → functionOn(g, b) →
-    (∀ x y, x ∈ a → valueAt(f, x, y) → y ∈ b) →
-    ∃ h, functionOn(h, a) ∧ ∀ x z,
-      valueAt(h, x, z) ↔ (∃ y, y ∈ b ∧ valueAt(f, x, y) ∧ valueAt(g, y, z)) ∧ x ∈ a := by
+    (functionOn f a) → (functionOn g b) →
+    (∀ x y, x ∈ a → (valueAt f x y) → y ∈ b) →
+    ∃ h, (functionOn h a) ∧ ∀ x z,
+      (valueAt h x z) ↔ (∃ y, y ∈ b ∧ (valueAt f x y) ∧ (valueAt g y z)) ∧ x ∈ a := by
   pintro a b f g hf hg into
   papply (functionGraph_exists (fun x z =>
-    ∃ y, y ∈ b ∧ valueAt(f, x, y) ∧ valueAt(g, y, z)))[a]
+    ∃ y, y ∈ b ∧ (valueAt f x y) ∧ (valueAt g y z)))[a]
   pintro x hx
   pcases hf with ⟨_, tf⟩
   pcases hg with ⟨_, tg⟩
-  phave fEntry : ∃ y, valueAt(f, x, y) ∧ ∀ v, valueAt(f, x, v) → v = y
+  phave fEntry : ∃ y, (valueAt f x y) ∧ ∀ v, (valueAt f x v) → v = y
   · papply tf[x]
     pexact hx
   pcases fEntry with ⟨y, hxy, fUnique⟩
@@ -142,7 +142,7 @@ fol_theorem functionGraph_comp : ZF ⊢ ∀ a b f g,
   · papply into[x, y]
     · pexact hx
     · pexact hxy
-  phave gEntry : ∃ z, valueAt(g, y, z) ∧ ∀ w, valueAt(g, y, w) → w = z
+  phave gEntry : ∃ z, (valueAt g y z) ∧ ∀ w, (valueAt g y w) → w = z
   · papply tg[y]
     pexact hy
   pcases gEntry with ⟨z, hyz, gUnique⟩
@@ -169,8 +169,8 @@ fol_theorem injectsInto_trans : ZF ⊢ ∀ a b c, injectsInto(a, b) → injectsI
   pintro a b c ab bc
   pcases ab with ⟨f, hf, fInto, fInj⟩
   pcases bc with ⟨g, hg, gInto, gInj⟩
-  phave comp : ∃ h, functionOn(h, a) ∧ ∀ x z,
-      valueAt(h, x, z) ↔ (∃ y, y ∈ b ∧ valueAt(f, x, y) ∧ valueAt(g, y, z)) ∧ x ∈ a
+  phave comp : ∃ h, (functionOn h a) ∧ ∀ x z,
+      (valueAt h x z) ↔ (∃ y, y ∈ b ∧ (valueAt f x y) ∧ (valueAt g y z)) ∧ x ∈ a
   · papply functionGraph_comp[a, b, f, g]
     · pexact hf
     · pexact hg
@@ -181,7 +181,7 @@ fol_theorem injectsInto_trans : ZF ⊢ ∀ a b c, injectsInto(a, b) → injectsI
   · pexact hh
   · pconstructor
     · pintro x z hx hxz
-      phave entry : (∃ y, y ∈ b ∧ valueAt(f, x, y) ∧ valueAt(g, y, z)) ∧ x ∈ a
+      phave entry : (∃ y, y ∈ b ∧ (valueAt f x y) ∧ (valueAt g y z)) ∧ x ∈ a
       · papply values[x, z]
         pexact hxz
       pcases entry with ⟨⟨y, hy, _, hyz⟩, _⟩
@@ -189,10 +189,10 @@ fol_theorem injectsInto_trans : ZF ⊢ ∀ a b c, injectsInto(a, b) → injectsI
       · pexact hy
       · pexact hyz
     · pintro x w z hx hw hxz hwz
-      phave xEntry : (∃ y, y ∈ b ∧ valueAt(f, x, y) ∧ valueAt(g, y, z)) ∧ x ∈ a
+      phave xEntry : (∃ y, y ∈ b ∧ (valueAt f x y) ∧ (valueAt g y z)) ∧ x ∈ a
       · papply values[x, z]
         pexact hxz
-      phave wEntry : (∃ v, v ∈ b ∧ valueAt(f, w, v) ∧ valueAt(g, v, z)) ∧ w ∈ a
+      phave wEntry : (∃ v, v ∈ b ∧ (valueAt f w v) ∧ (valueAt g v z)) ∧ w ∈ a
       · papply values[w, z]
         pexact hwz
       pcases xEntry with ⟨⟨y, hy, hxy, hyz⟩, _⟩
@@ -216,8 +216,8 @@ fol_theorem equinumerous_trans : ZF ⊢ ∀ a b c, equinumerous(a, b) → equinu
   pintro a b c ab bc
   pcases ab with ⟨f, hf, fInto, fOnto⟩
   pcases bc with ⟨g, hg, gInto, gOnto⟩
-  phave comp : ∃ h, functionOn(h, a) ∧ ∀ x z,
-      valueAt(h, x, z) ↔ (∃ y, y ∈ b ∧ valueAt(f, x, y) ∧ valueAt(g, y, z)) ∧ x ∈ a
+  phave comp : ∃ h, (functionOn h a) ∧ ∀ x z,
+      (valueAt h x z) ↔ (∃ y, y ∈ b ∧ (valueAt f x y) ∧ (valueAt g y z)) ∧ x ∈ a
   · papply functionGraph_comp[a, b, f, g]
     · pexact hf
     · pexact hg
@@ -228,7 +228,7 @@ fol_theorem equinumerous_trans : ZF ⊢ ∀ a b c, equinumerous(a, b) → equinu
   · pexact hh
   · pconstructor
     · pintro x z hx hxz
-      phave entry : (∃ y, y ∈ b ∧ valueAt(f, x, y) ∧ valueAt(g, y, z)) ∧ x ∈ a
+      phave entry : (∃ y, y ∈ b ∧ (valueAt f x y) ∧ (valueAt g y z)) ∧ x ∈ a
       · papply values[x, z]
         pexact hxz
       pcases entry with ⟨⟨y, hy, _, hyz⟩, _⟩
@@ -236,13 +236,13 @@ fol_theorem equinumerous_trans : ZF ⊢ ∀ a b c, equinumerous(a, b) → equinu
       · pexact hy
       · pexact hyz
     · pintro z hz
-      phave gPreimage : ∃ y, y ∈ b ∧ valueAt(g, y, z) ∧
-          ∀ v, v ∈ b → valueAt(g, v, z) → v = y
+      phave gPreimage : ∃ y, y ∈ b ∧ (valueAt g y z) ∧
+          ∀ v, v ∈ b → (valueAt g v z) → v = y
       · papply gOnto[z]
         pexact hz
       pcases gPreimage with ⟨y, hy, hyz, gUnique⟩
-      phave fPreimage : ∃ x, x ∈ a ∧ valueAt(f, x, y) ∧
-          ∀ w, w ∈ a → valueAt(f, w, y) → w = x
+      phave fPreimage : ∃ x, x ∈ a ∧ (valueAt f x y) ∧
+          ∀ w, w ∈ a → (valueAt f w y) → w = x
       · papply fOnto[y]
         pexact hy
       pcases fPreimage with ⟨x, hx, hxy, fUnique⟩
@@ -260,7 +260,7 @@ fol_theorem equinumerous_trans : ZF ⊢ ∀ a b c, equinumerous(a, b) → equinu
               · pexact hyz
           · pexact hx
         · pintro w hw hwz
-          phave entry : (∃ v, v ∈ b ∧ valueAt(f, w, v) ∧ valueAt(g, v, z)) ∧ w ∈ a
+          phave entry : (∃ v, v ∈ b ∧ (valueAt f w v) ∧ (valueAt g v z)) ∧ w ∈ a
           · papply values[w, z]
             pexact hwz
           pcases entry with ⟨⟨v, hv, hwv, hvz⟩, _⟩
@@ -289,13 +289,13 @@ fol_theorem infinite_of_equinumerous : ZF ⊢ ∀ a b, infinite(a) → equinumer
 
 /-- A relation with one preimage in a for each member of b sends each subset of a to a unique
 subset of b by membership in those preimages. -/
-fol_theorem powerset_match_exists (P : formula of 2) : ZF ⊢ ∀ a b q s, powerset(b, q) →
+fol_theorem powerset_match_exists (P : formula of 2) : ZF ⊢ ∀ a b q s, (powerset b q) →
     (∀ y, y ∈ b → ∃ x, x ∈ a ∧ P(x, y) ∧ ∀ z, z ∈ a → P(z, y) → z = x) →
     ∃ t, (t ∈ q ∧ ∀ x y, x ∈ a → y ∈ b → P(x, y) → (x ∈ s ↔ y ∈ t)) ∧
       ∀ u, u ∈ q ∧ (∀ x y, x ∈ a → y ∈ b → P(x, y) → (x ∈ s ↔ y ∈ u)) → u = t := by
   pintro a b q s hq preimage
   pcases (separate (fun d y => ∃ x, x ∈ a ∧ P(x, y) ∧ x ∈ s))[b] with ⟨t, ht⟩
-  phave sub : subset(t, b)
+  phave sub : (subset t b)
   · pintro y hy
     phave entry : y ∈ b ∧ ∃ x, x ∈ a ∧ P(x, y) ∧ x ∈ s
     · papply ht[y]
@@ -344,7 +344,7 @@ fol_theorem powerset_match_exists (P : formula of 2) : ZF ⊢ ∀ a b q s, power
     · pexact membership
   · pintro u desc
     pcases desc with ⟨hu, same⟩
-    phave usub : subset(u, b)
+    phave usub : (subset u b)
     · papply hq[u]
       pexact hu
     papply ZF.extensionality[u, t]
@@ -395,27 +395,27 @@ fol_theorem powerset_match_exists (P : formula of 2) : ZF ⊢ ∀ a b q s, power
 
 /-- The direct images of subsets under a bijection give a bijection of the power sets. -/
 fol_theorem equinumerous_powerset : ZF ⊢ ∀ a b p q, equinumerous(a, b) →
-    powerset(a, p) → powerset(b, q) → equinumerous(p, q) := by
+    (powerset a p) → (powerset b q) → equinumerous(p, q) := by
   pintro a b p q bij hp hq
   pcases bij with ⟨f, hf, into, onto⟩
   phave image : ∀ s, ∃ t,
-      (t ∈ q ∧ ∀ x y, x ∈ a → y ∈ b → valueAt(f, x, y) → (x ∈ s ↔ y ∈ t)) ∧
-      ∀ u, u ∈ q ∧ (∀ x y, x ∈ a → y ∈ b → valueAt(f, x, y) → (x ∈ s ↔ y ∈ u)) →
+      (t ∈ q ∧ ∀ x y, x ∈ a → y ∈ b → (valueAt f x y) → (x ∈ s ↔ y ∈ t)) ∧
+      ∀ u, u ∈ q ∧ (∀ x y, x ∈ a → y ∈ b → (valueAt f x y) → (x ∈ s ↔ y ∈ u)) →
         u = t
   · pintro s
-    papply (powerset_match_exists (fun x y => valueAt(f, x, y)))[a, b, q, s]
+    papply (powerset_match_exists (fun x y => (valueAt f x y)))[a, b, q, s]
     · pexact hq
     · pexact onto
   phave preimage : ∀ t, ∃ s,
-      (s ∈ p ∧ ∀ y x, y ∈ b → x ∈ a → valueAt(f, x, y) → (y ∈ t ↔ x ∈ s)) ∧
-      ∀ u, u ∈ p ∧ (∀ y x, y ∈ b → x ∈ a → valueAt(f, x, y) → (y ∈ t ↔ x ∈ u)) →
+      (s ∈ p ∧ ∀ y x, y ∈ b → x ∈ a → (valueAt f x y) → (y ∈ t ↔ x ∈ s)) ∧
+      ∀ u, u ∈ p ∧ (∀ y x, y ∈ b → x ∈ a → (valueAt f x y) → (y ∈ t ↔ x ∈ u)) →
         u = s
   · pintro t
-    papply (powerset_match_exists (fun y x => valueAt(f, x, y)))[b, a, p, t]
+    papply (powerset_match_exists (fun y x => (valueAt f x y)))[b, a, p, t]
     · pexact hp
     · pintro x hx
       pcases hf with ⟨_, total⟩
-      phave entry : ∃ y, valueAt(f, x, y) ∧ ∀ z, valueAt(f, x, z) → z = y
+      phave entry : ∃ y, (valueAt f x y) ∧ ∀ z, (valueAt f x z) → z = y
       · papply total[x]
         pexact hx
       pcases entry with ⟨y, hxy, funUnique⟩
@@ -429,11 +429,11 @@ fol_theorem equinumerous_powerset : ZF ⊢ ∀ a b p q, equinumerous(a, b) →
         · pintro z hz hxz
           papply funUnique[z]
           pexact hxz
-  phave direct : ∃ g, functionOn(g, p) ∧ ∀ s t,
-      valueAt(g, s, t) ↔
-        (t ∈ q ∧ ∀ x y, x ∈ a → y ∈ b → valueAt(f, x, y) → (x ∈ s ↔ y ∈ t)) ∧ s ∈ p
+  phave direct : ∃ g, (functionOn g p) ∧ ∀ s t,
+      (valueAt g s t) ↔
+        (t ∈ q ∧ ∀ x y, x ∈ a → y ∈ b → (valueAt f x y) → (x ∈ s ↔ y ∈ t)) ∧ s ∈ p
   · papply (functionGraph_exists (fun s t =>
-      t ∈ q ∧ ∀ x y, x ∈ a → y ∈ b → valueAt(f, x, y) → (x ∈ s ↔ y ∈ t)))[p]
+      t ∈ q ∧ ∀ x y, x ∈ a → y ∈ b → (valueAt f x y) → (x ∈ s ↔ y ∈ t)))[p]
     pintro s hs
     pexact image[s]
   pcases direct with ⟨g, hg, values⟩
@@ -443,7 +443,7 @@ fol_theorem equinumerous_powerset : ZF ⊢ ∀ a b p q, equinumerous(a, b) →
   · pconstructor
     · pintro s t hs hst
       phave entry :
-          (t ∈ q ∧ ∀ x y, x ∈ a → y ∈ b → valueAt(f, x, y) → (x ∈ s ↔ y ∈ t)) ∧ s ∈ p
+          (t ∈ q ∧ ∀ x y, x ∈ a → y ∈ b → (valueAt f x y) → (x ∈ s ↔ y ∈ t)) ∧ s ∈ p
       · papply values[s, t]
         pexact hst
       pcases entry with ⟨⟨ht, _⟩, _⟩
@@ -474,7 +474,7 @@ fol_theorem equinumerous_powerset : ZF ⊢ ∀ a b p q, equinumerous(a, b) →
           · pexact hs
         · pintro u hu hut
           phave entry :
-              (t ∈ q ∧ ∀ x y, x ∈ a → y ∈ b → valueAt(f, x, y) → (x ∈ u ↔ y ∈ t)) ∧
+              (t ∈ q ∧ ∀ x y, x ∈ a → y ∈ b → (valueAt f x y) → (x ∈ u ↔ y ∈ t)) ∧
                 u ∈ p
           · papply values[u, t]
             pexact hut
@@ -497,10 +497,10 @@ fol_theorem equinumerous_powerset : ZF ⊢ ∀ a b p q, equinumerous(a, b) →
               pexact hxu
 
 /-- The identity on a subset gives an injection into its ambient set. -/
-fol_theorem injectsInto_of_subset : ZF ⊢ ∀ a b, subset(a, b) → injectsInto(a, b) := by
+fol_theorem injectsInto_of_subset : ZF ⊢ ∀ a b, (subset a b) → injectsInto(a, b) := by
   pintro a b sub
-  phave idGraph : ∃ f, functionOn(f, a) ∧ ∀ x y,
-      valueAt(f, x, y) ↔ y = x ∧ x ∈ a
+  phave idGraph : ∃ f, (functionOn f a) ∧ ∀ x y,
+      (valueAt f x y) ↔ y = x ∧ x ∈ a
   · papply (functionGraph_exists (fun x y => y = x))[a]
     pintro x hx
     pexists x
@@ -535,11 +535,11 @@ fol_theorem injectsInto_of_subset : ZF ⊢ ∀ a b, subset(a, b) → injectsInto
 /-- A well-orderable set is equinumerous with a cardinal, found by choosing the least
 equivalent ordinal. -/
 fol_theorem exists_cardinal_equinumerous_of_ordinal : ZF ⊢ ∀ a,
-    (∃ i, ordinal(i) ∧ equinumerous(i, a)) →
+    (∃ i, (ordinal i) ∧ equinumerous(i, a)) →
     ∃ k, cardinal(k) ∧ equinumerous(k, a) := by
   pintro a existsOrdinal
   phave least :
-      ∃ k, ordinal(k) ∧ equinumerous(k, a) ∧ ∀ j, j ∈ k → ¬ equinumerous(j, a)
+      ∃ k, (ordinal k) ∧ equinumerous(k, a) ∧ ∀ j, j ∈ k → ¬ equinumerous(j, a)
   · papply exists_least_ordinal (fun k => equinumerous(k, a))
     pexact existsOrdinal
   pcases least with ⟨k, ok, ka, minimal⟩
@@ -560,7 +560,7 @@ fol_theorem injectsInto_of_relation (R : formula of 2) : ZF ⊢ ∀ a b,
     (∀ x, x ∈ a → ∃ y, y ∈ b ∧ R(x, y) ∧ ∀ t, R(x, t) → t = y) →
     (∀ x z y, x ∈ a → z ∈ a → R(x, y) → R(z, y) → x = z) → injectsInto(a, b) := by
   pintro a b total inj
-  phave graph : ∃ f, functionOn(f, a) ∧ ∀ x y, valueAt(f, x, y) ↔ R(x, y) ∧ x ∈ a
+  phave graph : ∃ f, (functionOn f a) ∧ ∀ x y, (valueAt f x y) ↔ R(x, y) ∧ x ∈ a
   · papply (functionGraph_exists R)[a]
     pintro x hx
     phave witness : ∃ y, y ∈ b ∧ R(x, y) ∧ ∀ t, R(x, t) → t = y
@@ -606,14 +606,14 @@ fol_theorem injectsInto_of_relation (R : formula of 2) : ZF ⊢ ∀ a b,
 -/
 
 /-- The elements outside their own function values form a subset outside the range of f. -/
-fol_theorem exists_subset_not_valueAt : ZF ⊢ ∀ a f, functionOn(f, a) →
-    ∃ d, subset(d, a) ∧ ∀ x, x ∈ a → ¬ valueAt(f, x, d) := by
+fol_theorem exists_subset_not_valueAt : ZF ⊢ ∀ a f, (functionOn f a) →
+    ∃ d, (subset d a) ∧ ∀ x, x ∈ a → ¬ (valueAt f x d) := by
   pintro a f graph
-  pcases (separate (fun s x => ∃ y, valueAt(f, x, y) ∧ x ∉ y))[a] with ⟨d, diagonal⟩
+  pcases (separate (fun s x => ∃ y, (valueAt f x y) ∧ x ∉ y))[a] with ⟨d, diagonal⟩
   pexists d
   pconstructor
   · pintro x hx
-    phave parts : x ∈ a ∧ ∃ y, valueAt(f, x, y) ∧ x ∉ y
+    phave parts : x ∈ a ∧ ∃ y, (valueAt f x y) ∧ x ∉ y
     · papply diagonal[x]
       pexact hx
     pcases parts with ⟨ha, _⟩
@@ -621,7 +621,7 @@ fol_theorem exists_subset_not_valueAt : ZF ⊢ ∀ a f, functionOn(f, a) →
   · pintro x ha hd
     phave outside : x ∉ d
     · pintro inside
-      phave parts : x ∈ a ∧ ∃ y, valueAt(f, x, y) ∧ x ∉ y
+      phave parts : x ∈ a ∧ ∃ y, (valueAt f x y) ∧ x ∉ y
       · papply diagonal[x]
         pexact inside
       pcases parts with ⟨_, y, hy, missing⟩
@@ -644,14 +644,14 @@ fol_theorem exists_subset_not_valueAt : ZF ⊢ ∀ a f, functionOn(f, a) →
       · pexact outside
 
 fol_theorem not_equinumerous_powerset : ZF ⊢ ∀ a p,
-    powerset(a, p) → ¬ equinumerous(a, p) := by
+    (powerset a p) → ¬ equinumerous(a, p) := by
   pintro a p power bijection
   pcases bijection with ⟨f, graph, _, onto⟩
-  phave omitted : ∃ d, subset(d, a) ∧ ∀ x, x ∈ a → ¬ valueAt(f, x, d)
+  phave omitted : ∃ d, (subset d a) ∧ ∀ x, x ∈ a → ¬ (valueAt f x d)
   · papply exists_subset_not_valueAt[a, f]
     pexact graph
   pcases omitted with ⟨d, sub, omitted⟩
-  phave preimage : ∃ x, x ∈ a ∧ valueAt(f, x, d) ∧ ∀ z, z ∈ a → valueAt(f, z, d) → z = x
+  phave preimage : ∃ x, x ∈ a ∧ (valueAt f x d) ∧ ∀ z, z ∈ a → (valueAt f z d) → z = x
   · papply onto[d]
     papply power[d]
     pexact sub
@@ -663,14 +663,14 @@ fol_theorem not_equinumerous_powerset : ZF ⊢ ∀ a p,
 /-- Close the members of a that satisfy S under R within a. Every member of the resulting set
 is a seed or follows by one application of R to another member of the set. -/
 fol_theorem exists_relation_closure (S : formula of 1) (R : formula of 2) : ZF ⊢ ∀ a,
-    ∃ c, subset(c, a) ∧ ∀ x, x ∈ a → (x ∈ c ↔ S(x) ∨ ∃ z, z ∈ c ∧ R(z, x)) := by
+    ∃ c, (subset c a) ∧ ∀ x, x ∈ a → (x ∈ c ↔ S(x) ∨ ∃ z, z ∈ c ∧ R(z, x)) := by
   pintro a
-  pcases (separate (fun d x => ∀ s, subset(s, a) →
+  pcases (separate (fun d x => ∀ s, (subset s a) →
     (∀ y, y ∈ a → S(y) → y ∈ s) →
     (∀ y z, y ∈ s → z ∈ a → R(y, z) → z ∈ s) → x ∈ s))[a] with ⟨c, hc⟩
-  phave subC : subset(c, a)
+  phave subC : (subset c a)
   · pintro x hx
-    phave entry : x ∈ a ∧ ∀ s, subset(s, a) →
+    phave entry : x ∈ a ∧ ∀ s, (subset s a) →
         (∀ y, y ∈ a → S(y) → y ∈ s) →
         (∀ y z, y ∈ s → z ∈ a → R(y, z) → z ∈ s) → x ∈ s
     · papply hc[x]
@@ -688,7 +688,7 @@ fol_theorem exists_relation_closure (S : formula of 1) (R : formula of 2) : ZF �
       · pexact seed
   phave stepC : ∀ x y, x ∈ c → y ∈ a → R(x, y) → y ∈ c
   · pintro x y hx hy hxy
-    phave entry : x ∈ a ∧ ∀ s, subset(s, a) →
+    phave entry : x ∈ a ∧ ∀ s, (subset s a) →
         (∀ u, u ∈ a → S(u) → u ∈ s) →
         (∀ u v, u ∈ s → v ∈ a → R(u, v) → v ∈ s) → x ∈ s
     · papply hc[x]
@@ -706,7 +706,7 @@ fol_theorem exists_relation_closure (S : formula of 1) (R : formula of 2) : ZF �
       · pexact hy
       · pexact hxy
   pcases (separate (fun d x => S(x) ∨ ∃ z, z ∈ c ∧ R(z, x)))[a] with ⟨e, he⟩
-  phave subE : subset(e, a)
+  phave subE : (subset e a)
   · pintro x hx
     phave entry : x ∈ a ∧ (S(x) ∨ ∃ z, z ∈ c ∧ R(z, x))
     · papply he[x]
@@ -753,7 +753,7 @@ fol_theorem exists_relation_closure (S : formula of 1) (R : formula of 2) : ZF �
   · pintro x ha
     pconstructor
     · pintro hx
-      phave entry : x ∈ a ∧ ∀ s, subset(s, a) →
+      phave entry : x ∈ a ∧ ∀ s, (subset s a) →
           (∀ y, y ∈ a → S(y) → y ∈ s) →
           (∀ y z, y ∈ s → z ∈ a → R(y, z) → z ∈ s) → x ∈ s
       · papply hc[x]
@@ -777,14 +777,14 @@ fol_theorem equinumerous_of_injectsInto : ZF ⊢ ∀ a b,
   pintro a b ab ba
   pcases ab with ⟨f, hf, fInto, fInj⟩
   pcases ba with ⟨g, hg, gInto, gInj⟩
-  phave closure : ∃ c, subset(c, a) ∧ ∀ x, x ∈ a →
-      (x ∈ c ↔ (¬ ∃ y, y ∈ b ∧ valueAt(g, y, x)) ∨
-        ∃ z, z ∈ c ∧ ∃ y, y ∈ b ∧ valueAt(f, z, y) ∧ valueAt(g, y, x))
+  phave closure : ∃ c, (subset c a) ∧ ∀ x, x ∈ a →
+      (x ∈ c ↔ (¬ ∃ y, y ∈ b ∧ (valueAt g y x)) ∨
+        ∃ z, z ∈ c ∧ ∃ y, y ∈ b ∧ (valueAt f z y) ∧ (valueAt g y x))
   · pexact (exists_relation_closure
-      (fun x => ¬ ∃ y, y ∈ b ∧ valueAt(g, y, x))
-      (fun z x => ∃ y, y ∈ b ∧ valueAt(f, z, y) ∧ valueAt(g, y, x)))[a]
+      (fun x => ¬ ∃ y, y ∈ b ∧ (valueAt g y x))
+      (fun z x => ∃ y, y ∈ b ∧ (valueAt f z y) ∧ (valueAt g y x)))[a]
   pcases closure with ⟨c, sub, closed⟩
-  phave step : ∀ x y z, x ∈ c → y ∈ b → valueAt(f, x, y) → valueAt(g, y, z) → z ∈ c
+  phave step : ∀ x y z, x ∈ c → y ∈ b → (valueAt f x y) → (valueAt g y z) → z ∈ c
   · pintro x y z hx hy hxy hyz
     papply closed[z]
     · papply gInto[y, z]
@@ -800,11 +800,11 @@ fol_theorem equinumerous_of_injectsInto : ZF ⊢ ∀ a b,
         · pconstructor
           · pexact hxy
           · pexact hyz
-  phave graph : ∃ h, functionOn(h, a) ∧ ∀ x y,
-      valueAt(h, x, y) ↔
-        (y ∈ b ∧ (x ∈ c ∧ valueAt(f, x, y) ∨ x ∉ c ∧ valueAt(g, y, x))) ∧ x ∈ a
+  phave graph : ∃ h, (functionOn h a) ∧ ∀ x y,
+      (valueAt h x y) ↔
+        (y ∈ b ∧ (x ∈ c ∧ (valueAt f x y) ∨ x ∉ c ∧ (valueAt g y x))) ∧ x ∈ a
   · papply (functionGraph_exists (fun x y =>
-      y ∈ b ∧ (x ∈ c ∧ valueAt(f, x, y) ∨ x ∉ c ∧ valueAt(g, y, x))))[a]
+      y ∈ b ∧ (x ∈ c ∧ (valueAt f x y) ∨ x ∉ c ∧ (valueAt g y x))))[a]
     pintro x hx
     phave cases : x ∈ c ∨ x ∉ c
     · pcontradiction
@@ -817,7 +817,7 @@ fol_theorem equinumerous_of_injectsInto : ZF ⊢ ∀ a b,
       pexact hc
     pcases cases with inside | outside
     · pcases hf with ⟨_, fTotal⟩
-      phave entry : ∃ y, valueAt(f, x, y) ∧ ∀ z, valueAt(f, x, z) → z = y
+      phave entry : ∃ y, (valueAt f x y) ∧ ∀ z, (valueAt f x z) → z = y
       · papply fTotal[x]
         pexact hx
       pcases entry with ⟨y, hxy, unique⟩
@@ -841,7 +841,7 @@ fol_theorem equinumerous_of_injectsInto : ZF ⊢ ∀ a b,
           pexfalso
           papply notIn
           pexact inside
-    · phave previous : ∃ y, y ∈ b ∧ valueAt(g, y, x)
+    · phave previous : ∃ y, y ∈ b ∧ (valueAt g y x)
       · pcontradiction
         pintro root
         papply outside
@@ -878,13 +878,13 @@ fol_theorem equinumerous_of_injectsInto : ZF ⊢ ∀ a b,
   · pconstructor
     · pintro x y hx hxy
       phave entry :
-          (y ∈ b ∧ (x ∈ c ∧ valueAt(f, x, y) ∨ x ∉ c ∧ valueAt(g, y, x))) ∧ x ∈ a
+          (y ∈ b ∧ (x ∈ c ∧ (valueAt f x y) ∨ x ∉ c ∧ (valueAt g y x))) ∧ x ∈ a
       · papply values[x, y]
         pexact hxy
       pcases entry with ⟨⟨hy, _⟩, _⟩
       pexact hy
     · pintro y hy
-      phave cases : (∃ x, x ∈ c ∧ valueAt(f, x, y)) ∨ ¬ ∃ x, x ∈ c ∧ valueAt(f, x, y)
+      phave cases : (∃ x, x ∈ c ∧ (valueAt f x y)) ∨ ¬ ∃ x, x ∈ c ∧ (valueAt f x y)
       · pcontradiction
         pintro neither
         papply neither
@@ -913,7 +913,7 @@ fol_theorem equinumerous_of_injectsInto : ZF ⊢ ∀ a b,
             · pexact ha
           · pintro z hz hzy
             phave entry :
-                (y ∈ b ∧ (z ∈ c ∧ valueAt(f, z, y) ∨ z ∉ c ∧ valueAt(g, y, z))) ∧ z ∈ a
+                (y ∈ b ∧ (z ∈ c ∧ (valueAt f z y) ∨ z ∉ c ∧ (valueAt g y z))) ∧ z ∈ a
             · papply values[z, y]
               pexact hzy
             pcases entry with ⟨⟨_, branch⟩, _⟩
@@ -933,7 +933,7 @@ fol_theorem equinumerous_of_injectsInto : ZF ⊢ ∀ a b,
               · pexact hxy
               · pexact hgyz
       · pcases hg with ⟨_, gTotal⟩
-        phave entry : ∃ x, valueAt(g, y, x) ∧ ∀ z, valueAt(g, y, z) → z = x
+        phave entry : ∃ x, (valueAt g y x) ∧ ∀ z, (valueAt g y z) → z = x
         · papply gTotal[y]
           pexact hy
         pcases entry with ⟨x, hyx, unique⟩
@@ -943,8 +943,8 @@ fol_theorem equinumerous_of_injectsInto : ZF ⊢ ∀ a b,
           · pexact hyx
         phave outside : x ∉ c
         · pintro hc
-          phave origins : (¬ ∃ v, v ∈ b ∧ valueAt(g, v, x)) ∨
-              ∃ z, z ∈ c ∧ ∃ v, v ∈ b ∧ valueAt(f, z, v) ∧ valueAt(g, v, x)
+          phave origins : (¬ ∃ v, v ∈ b ∧ (valueAt g v x)) ∨
+              ∃ z, z ∈ c ∧ ∃ v, v ∈ b ∧ (valueAt f z v) ∧ (valueAt g v x)
           · papply closed[x]
             · pexact ha
             · pexact hc
@@ -982,7 +982,7 @@ fol_theorem equinumerous_of_injectsInto : ZF ⊢ ∀ a b,
             · pexact ha
           · pintro z hz hzy
             phave entry :
-                (y ∈ b ∧ (z ∈ c ∧ valueAt(f, z, y) ∨ z ∉ c ∧ valueAt(g, y, z))) ∧ z ∈ a
+                (y ∈ b ∧ (z ∈ c ∧ (valueAt f z y) ∨ z ∉ c ∧ (valueAt g y z))) ∧ z ∈ a
             · papply values[z, y]
               pexact hzy
             pcases entry with ⟨⟨_, branch⟩, _⟩
@@ -1035,7 +1035,7 @@ fol_theorem equinumerous_refl : ZF ⊢ ∀ a, equinumerous(a, a) := by
   · pexact self
   · pexact self
 
-fol_theorem not_finiteOrdinal_of_infinite : ZF ⊢ ∀ a, infinite(a) → ¬ finiteOrdinal(a) := by
+fol_theorem not_finiteOrdinal_of_infinite : ZF ⊢ ∀ a, infinite(a) → ¬ (finiteOrdinal a) := by
   pintro a inf finite
   papply inf
   pexists a
@@ -1070,11 +1070,11 @@ fol_theorem not_injectsInto_of_mem_cardinal : ZF ⊢ ∀ j k,
 -/
 
 /-- Sending each element to its singleton gives an injection into the power set. -/
-fol_theorem injectsInto_powerset : ZF ⊢ ∀ a p, powerset(a, p) → injectsInto(a, p) := by
+fol_theorem injectsInto_powerset : ZF ⊢ ∀ a p, (powerset a p) → injectsInto(a, p) := by
   pintro a p hp
-  phave singletons : ∃ f, functionOn(f, a) ∧ ∀ x s,
-      valueAt(f, x, s) ↔ unorderedPair(x, x, s) ∧ x ∈ a
-  · papply (functionGraph_exists (fun x s => unorderedPair(x, x, s)))[a]
+  phave singletons : ∃ f, (functionOn f a) ∧ ∀ x s,
+      (valueAt f x s) ↔ (unorderedPair x x s) ∧ x ∈ a
+  · papply (functionGraph_exists (fun x s => (unorderedPair x x s)))[a]
     pintro x hx
     pcases unorderedPair_exists[x, x] with ⟨s, hs⟩
     pexists s
@@ -1090,7 +1090,7 @@ fol_theorem injectsInto_powerset : ZF ⊢ ∀ a p, powerset(a, p) → injectsInt
   · pexact hf
   · pconstructor
     · pintro x s hx hxs
-      phave entry : unorderedPair(x, x, s) ∧ x ∈ a
+      phave entry : (unorderedPair x x s) ∧ x ∈ a
       · papply values[x, s]
         pexact hxs
       pcases entry with ⟨singleton, _⟩
@@ -1103,10 +1103,10 @@ fol_theorem injectsInto_powerset : ZF ⊢ ∀ a p, powerset(a, p) → injectsInt
       psubst eq
       pexact hx
     · pintro x y s hx hy hxs hys
-      phave sx : unorderedPair(x, x, s) ∧ x ∈ a
+      phave sx : (unorderedPair x x s) ∧ x ∈ a
       · papply values[x, s]
         pexact hxs
-      phave sy : unorderedPair(y, y, s) ∧ y ∈ a
+      phave sy : (unorderedPair y y s) ∧ y ∈ a
       · papply values[y, s]
         pexact hys
       pcases sx with ⟨px, _⟩
@@ -1138,7 +1138,7 @@ fol_theorem exists_successorCardinal : ZF ⊢
     · pexact card
     · pexact ct
     · pexact kt
-  phave larger : ∃ s, ordinal(s) ∧ cardinal(s) ∧ k ∈ s
+  phave larger : ∃ s, (ordinal s) ∧ cardinal(s) ∧ k ∈ s
   · pcases order with lt | eq
     · pexists t
       pconstructor
@@ -1152,7 +1152,7 @@ fol_theorem exists_successorCardinal : ZF ⊢
       · pexact power
       · psubst eq
         pexact tp
-  phave least : ∃ s, ordinal(s) ∧ (cardinal(s) ∧ k ∈ s) ∧
+  phave least : ∃ s, (ordinal s) ∧ (cardinal(s) ∧ k ∈ s) ∧
       ∀ j, j ∈ s → ¬ (cardinal(j) ∧ k ∈ j)
   · papply exists_least_ordinal (fun s => cardinal(s) ∧ k ∈ s)
     pexact larger
@@ -1201,7 +1201,7 @@ fol_theorem eq_or_eq_of_successorCardinal : ZF ⊢ ∀ k j s, successorCardinal(
 /-- If the power set of k embeds into the successor of k, it has exactly that size. -/
 fol_theorem equinumerous_powerset_of_successorCardinal : ZF ⊢
     ∀ k s p, (∀ a, ∃ j, cardinal(j) ∧ equinumerous(j, a)) →
-      successorCardinal(k, s) → powerset(k, p) → injectsInto(p, s) → equinumerous(s, p) := by
+      successorCardinal(k, s) → (powerset k p) → injectsInto(p, s) → equinumerous(s, p) := by
   pintro k s p representatives next power ps
   pcases representatives[p] with ⟨j, card, jp⟩
   phave kj : injectsInto(k, j)
@@ -1233,9 +1233,9 @@ fol_theorem equinumerous_powerset_of_successorCardinal : ZF ⊢
 
 /-- An ordinal which injects into a smaller cardinal lies below the larger cardinal. -/
 fol_theorem ordinal_mem_of_injectsInto_cardinal : ZF ⊢ ∀ i k s,
-    ordinal(i) → cardinal(k) → cardinal(s) → k ∈ s → injectsInto(i, k) → i ∈ s := by
+    (ordinal i) → cardinal(k) → cardinal(s) → k ∈ s → injectsInto(i, k) → i ∈ s := by
   pintro i k s oi ck cs ks ik
-  phave os : ordinal(s)
+  phave os : (ordinal s)
   · pcases cs with ⟨o, _⟩
     pexact o
   phave cmp : i ∈ s ∨ i = s ∨ s ∈ i

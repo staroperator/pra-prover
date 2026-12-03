@@ -130,13 +130,13 @@ parameters (`Nat`, `Nat → Nat`, and predicates):
 
 - `term` (or `term of 0`) and `formula` (or `formula of 0`) represent a term or formula code in the
   surrounding variable context.
-- `term of n` and `formula of n` take `n` explicit term arguments in addition to any captured free
-  variables from the surrounding context. The last explicit argument occupies de Bruijn index `0`,
-  the preceding argument occupies index `1`, and so on.
+- `term of n` and `formula of n` represent one code with `n` places. The places are the
+  variables of index `0` to `n - 1` of the code: the last place has index `0`, the one before
+  it index `1`, and so on. The variables from index `n` on belong to the surrounding context.
 
 ### First-order definitions (`fol_def`)
 
-`fol_def` defines a parameterized term or formula constructor over a declared language:
+`fol_def` defines a term or formula code over a declared language, possibly with parameters:
 
 ```lean
 fol_def double over Arith : term of 1 := fun x => add(x, x)
@@ -150,11 +150,27 @@ fol_def above over Arith (w : term) : formula of 1 := fun x =>
 ```
 
 The header binders are the parameters of the definition. `of n` in the result type is the number
-of term slots of the result, and the lambda after `:=` names them. In a quotation, the
-application form `(D a₁ … aₘ)` supplies the parameters in declaration order, and the slot list
-`(t₁, …, tₙ)` fills the slots: `le(x, y)`, `(diagonal p)(x)`, `(above w)(x)`. A definition
-without parameters is written without the application form, and one without slots without the
-slot list. First-order application binds tighter than PRA application: `D(…)` follows
+of places of the result, and the lambda after `:=` names them inside the body. The definition
+is one number for each choice of parameters: `le : Nat` is a code with two places, and
+`diagonal p : Nat` is a code with one place. In a quotation, the application form
+`(D a₁ … aₘ)` supplies the parameters in declaration order, and the slot list `(t₁, …, tₙ)`
+fills the places: `le(x, y)`, `(diagonal p)(x)`, `(above w)(x)`. A definition without
+parameters is written without the application form, and one without places without the slot
+list.
+
+A use with a slot list is the substitution that fills the places and maps each variable of the
+context to itself:
+
+```lean
+le(x, y)          -- Formula.subst (consSubst y (consSubst x (shiftSubst L 0))) L le
+(diagonal p)(x)   -- Formula.subst (consSubst x (shiftSubst L 0)) L (diagonal p)
+```
+
+When a definition without syntax parameters has its places filled by the variables `0` to
+`n - 1` in order, the use is the code itself. So `∀ x y, le(x, y)` is
+`Formula.all (Formula.all le)`, and `le` alone is the value passed to a `formula of 2`
+parameter. The parameters of a definition are read in the context around its places. First-order
+application binds tighter than PRA application: `D(…)` follows
 the name without a space. The application form without a slot list may drop its parentheses
 where the position accepts a term or formula of any precedence, as in `isTotal p ∧ q` or
 `x + num n`; with a slot list, or as an argument of another application form, it keeps them,
@@ -171,7 +187,7 @@ PRA expression such as `(a * k)` or `(f a b)`. So `(a * k)` is the symbol applic
 name holding a code where a formula parameter is expected. A named argument `(x := a)` fills an
 implicit binder `{x : …}`.
 
-Results also accept `term of n` and `formula of n`. A lambda names the explicit result slots:
+A body may also be written without the lambda:
 
 ```lean
 fol_def equation over Arith : formula of 2 := fun x y => x = y
@@ -184,17 +200,26 @@ fol_def numeral over Arith (n : Nat) : term :=
 ```
 
 Without the lambda, the body is a value of the result type: another definition, a partial
-application, or a spliced code whose slots are the de Bruijn indices `0` to `n - 1`. Write
-`equation(x, y)` to fill its slots, or pass `equation` to a `formula of 2` parameter. A computed
+application, or a spliced code whose places are the variables `0` to `n - 1`. Write
+`equation(x, y)` to fill its places, or pass `equation` to a `formula of 2` parameter. A computed
 term such as `(numeral n)` can likewise be used directly in FOL syntax.
 
 Inputs in the declaration header become PRA declaration parameters. Arrow domains become
 ordinary PRA arguments. Both support syntax inputs, and ordinary inputs may mix `Nat`,
 `term of n`, and `formula of n` in any order. Each becomes a numerical argument to the
 generated PRA function. Header parameters and ordinary arguments each keep their source order.
-The body lambda names the ordinary arguments first, then the result binders. The result binders
-are term parameters of the generated function, placed after the header parameters, so the
-function of `le` above is `le x y`.
+The body lambda names the ordinary arguments first, then the places of the result.
+
+A definition typed with arrows is a PRA function of its arguments. With `term` inputs it is a
+function of term codes:
+
+```lean
+fol_def atMost over Arith : term → term → formula := fun x y => ∃ z, add(z, x) = y
+```
+
+Here `atMost a b` is the formula code computed from the term codes `a` and `b`, and a
+quotation writes the application form `atMost x y`. Hand-written PRA proofs that compute with
+the code of a definition, by applying it to term codes or by unfolding it, use this form.
 
 `derive_primrec` can compile an ordinary input as part of the program's runtime input.
 
@@ -211,21 +236,28 @@ fol_def specialize over Arith (t : term) (p : formula of 1) :
 
 Write `numeralFunction n` in a PRA expression and `(numeralFunction n)` in a quotation. In a
 quotation, `(specialize u R S)(v)` supplies `u` for `t`, `R` for `p`, `S` for `q`, and `v` for
-the slot `x`. The returned formula is `R(v) → S(u)`.
+the place `x`. The returned formula is `R(v) → S(u)`.
 
-The entire body may be `${...}`. With result binders, the expression uses them as term codes.
-Without result binders, the author of the PRA expression supplies its slot layout and variable
-context: the last result slot occupies position zero, and captured variables follow the result
-slots. The annotation records how callers use the result; it does not check the injected code's
-free-variable bound or prove that it has the declared syntax shape. Within an FOL body, splices
-keep the existing rule that entering a binder shifts their surrounding variables.
+The entire body may be `${...}`. The author of the PRA expression then supplies the layout of
+the code: the last place is variable zero, and the variables of the context follow the places.
+The annotation records how callers use the result; it does not check the injected code's
+free-variable bound or prove that it has the declared syntax shape.
+
+Within an FOL body, a splice holds a code from outside the binders around it, and each binder
+shifts the variables of that code. A splice in the body of a `fol_def` can also mention the
+bound variables of the body, such as the places named after `fun`. Such a splice is read in the
+current scope. A bound name stands for the code of its variable, so
+`fun x => ${Formula.equal L x x}` has the body `Formula.equal L (Term.var L 0) (Term.var L 0)`.
+A term or formula parameter of the definition is shifted past the binders, as it is outside a
+splice. Any other PRA value in such a splice is used as written.
 
 When a term or formula definition `D` has a body whose substitutions can be proved automatically,
 `fol_def` generates a theorem `D.subst` for `Term.subst` or `Formula.subst`, respectively. This
-pushes substitutions directly into the arguments of `D` without unfolding its body. If a
-substitution needs the body of a term definition, it can use a registered equation or open the
-definition. A definition whose result is a raw code with slots, written without result binders,
-uses unfolding and registered equations.
+pushes substitutions directly into the arguments of `D` without unfolding its body. For a
+definition with `n` places the theorem is stated for a substitution lifted past the places,
+`Formula.subst (liftSubst f L n) L (D ps) = D ps'`: the substitution acts on the context, the
+places stay, and `ps'` are the parameters moved by `f`. If a substitution needs the body of
+a definition without this theorem, it uses a registered equation or unfolds the definition.
 
 The definitions and their constructor equations are in
 [Common/Substitution.lean](../Common/Substitution.lean).
@@ -246,7 +278,7 @@ spliced from PRA expressions into FOL syntax:
 | `T ⊢ A` | PRA proposition `FOL.Provable L.language T.isAxiom fol_formula[L \| A]`. |
 | `T ⊢ free x y \| A` | Provability of `A` with free object variables `x`, `y` bound to variable codes `0`, `1`, ... |
 | `${e}` | Splice a numerical PRA expression `e` as a term or formula code, shifting free variables under binders. |
-| `${p}[t₁, ..., tₙ]` | Instantiate the first `n` slots of a raw formula code `p` with terms `t₁, ..., tₙ` (with `tₙ` at index `0`). |
+| `${p}[t₁, ..., tₙ]` | Fill the `n` places of a formula code `p` with the terms `t₁, ..., tₙ` (with `tₙ` at index `0`). |
 
 ```lean
 def reflFormula (t : Nat) : Nat :=
@@ -411,8 +443,10 @@ object variable by a term throughout the goal in one step.
 
 ### Opening definitions in proofs
 
-Formula definitions, and term definitions whose result is not a raw code with slots, stay
-closed in proof goals until a tactic needs to inspect their body. A goal therefore keeps the
+Formula and term definitions stay closed in proof goals until a tactic needs to inspect their
+body. A use of a definition with places keeps in front the substitution that fills the places;
+a substitution applied to the goal changes the terms at the places and the parameters. A goal
+therefore keeps the
 names it was written with, and the goal display shows the same code the tactics hold:
 
 - Connective-directed tactics (`pintro`, `pconstructor`, `pleft`, `pright`, `pexists`, `pcases`,

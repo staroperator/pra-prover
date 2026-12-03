@@ -5,13 +5,13 @@ public import PRAProver.Library.FOL.SetTheory.Defs.ZF
 /-!
 # Functions as sets of ordered pairs
 
-- `orderedPair(x, y, p)` specifies the Kuratowski pair p = {{x}, {x, y}}.
+- `orderedPair x y p` specifies the Kuratowski pair p = {{x}, {x, y}}.
 - `cartesianProduct(a, b, p)` collects all ordered pairs `(x, y)` with `x ∈ a` and `y ∈ b`.
-- `valueAt(f, x, y)` says that the pair (x, y) belongs to the graph f.
-- `functionOn(f, d)` requires a graph with domain d and exactly one value at each input.
+- `valueAt f x y` says that the pair (x, y) belongs to the graph f.
+- `functionOn f d` requires a graph with domain d and exactly one value at each input.
 - `injectiveGraph(f, a, b)` and `bijectiveGraph(f, a, b)` say that `f` is an injection or
   bijection from `a` to `b`.
-- `iUnion(h, d, b)` specifies the indexed union `b = ⋃_{i ∈ d} h(i)`.
+- `iUnion h d b` specifies the indexed union `b = ⋃_{i ∈ d} h(i)`.
 - `graphRestriction(h, d, k)` restricts a graph `h` to domain `d`.
 -/
 
@@ -21,40 +21,40 @@ namespace FOL
 
 namespace SetTheory
 
-fol_def orderedPair over SetTheory : formula of 3 := fun x y p =>
-  ∃ s t, unorderedPair(x, x, s) ∧ unorderedPair(x, y, t) ∧ unorderedPair(s, t, p)
+fol_def orderedPair over SetTheory : term → term → term → formula := fun x y p =>
+  ∃ s t, (unorderedPair x x s) ∧ (unorderedPair x y t) ∧ (unorderedPair s t p)
 
 /-- Every member of `p` is an ordered pair from `a × b`, and every such pair belongs to `p`. -/
 fol_def cartesianProduct over SetTheory : formula of 3 := fun a b p =>
-  ∀ c, c ∈ p ↔ ∃ x y, x ∈ a ∧ y ∈ b ∧ orderedPair(x, y, c)
+  ∀ c, c ∈ p ↔ ∃ x y, x ∈ a ∧ y ∈ b ∧ (orderedPair x y c)
 
-fol_def valueAt over SetTheory : formula of 3 := fun f x y =>
-  ∃ p, p ∈ f ∧ orderedPair(x, y, p)
+fol_def valueAt over SetTheory : term → term → term → formula := fun f x y =>
+  ∃ p, p ∈ f ∧ (orderedPair x y p)
 
-fol_def functionOn over SetTheory : formula of 2 := fun f d =>
-  (∀ p, p ∈ f → ∃ x y, x ∈ d ∧ orderedPair(x, y, p)) ∧
-  ∀ x, x ∈ d → ∃ y, valueAt(f, x, y) ∧ ∀ z, valueAt(f, x, z) → z = y
+fol_def functionOn over SetTheory : term → term → formula := fun f d =>
+  (∀ p, p ∈ f → ∃ x y, x ∈ d ∧ (orderedPair x y p)) ∧
+  ∀ x, x ∈ d → ∃ y, (valueAt f x y) ∧ ∀ z, (valueAt f x z) → z = y
 
 /-- The graph `f` gives an injection from `a` into `b`. -/
 fol_def injectiveGraph over SetTheory : formula of 3 := fun f a b =>
-  functionOn(f, a) ∧
-    (∀ x y, x ∈ a → valueAt(f, x, y) → y ∈ b) ∧
-    ∀ x z y, x ∈ a → z ∈ a → valueAt(f, x, y) → valueAt(f, z, y) → x = z
+  (functionOn f a) ∧
+    (∀ x y, x ∈ a → (valueAt f x y) → y ∈ b) ∧
+    ∀ x z y, x ∈ a → z ∈ a → (valueAt f x y) → (valueAt f z y) → x = z
 
 /-- The graph `f` gives a bijection from `a` onto `b`. -/
 fol_def bijectiveGraph over SetTheory : formula of 3 := fun f a b =>
-  functionOn(f, a) ∧
-    (∀ x y, x ∈ a → valueAt(f, x, y) → y ∈ b) ∧
-    ∀ y, y ∈ b → ∃ x, x ∈ a ∧ valueAt(f, x, y) ∧
-      ∀ z, z ∈ a → valueAt(f, z, y) → z = x
+  (functionOn f a) ∧
+    (∀ x y, x ∈ a → (valueAt f x y) → y ∈ b) ∧
+    ∀ y, y ∈ b → ∃ x, x ∈ a ∧ (valueAt f x y) ∧
+      ∀ z, z ∈ a → (valueAt f z y) → z = x
 
 /-- The set `b` is the union of the values of `h` at indices in `beta`. -/
-fol_def iUnion over SetTheory : formula of 3 := fun h beta b =>
-  ∀ x, x ∈ b ↔ ∃ i a, i ∈ beta ∧ valueAt(h, i, a) ∧ x ∈ a
+fol_def iUnion over SetTheory : term → term → term → formula := fun h beta b =>
+  ∀ x, x ∈ b ↔ ∃ i a, i ∈ beta ∧ (valueAt h i a) ∧ x ∈ a
 
 /-- The graph k agrees with h on d and has domain d. -/
 fol_def graphRestriction over SetTheory : formula of 3 := fun h d k =>
-  functionOn(k, d) ∧ ∀ i a, i ∈ d → (valueAt(k, i, a) ↔ valueAt(h, i, a))
+  (functionOn k d) ∧ ∀ i a, i ∈ d → ((valueAt k i a) ↔ (valueAt h i a))
 
 end SetTheory
 

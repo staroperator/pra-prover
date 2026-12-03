@@ -69,6 +69,32 @@ private def shiftExpression (L : LanguageInfo) (depth : Nat) (value : TSyntax `p
   expressionCall (if formula then `FOL.Formula.subst else `FOL.Term.subst)
     [substitution, language, value]
 
+/-- The code of the splice `value` written beneath the binders `bound`. A splice comes from
+outside all binders and is shifted past them. In the body of a `fol_def`, a splice can also
+mention bound variables, such as the places of the definition. Such a splice is read in the
+current scope: a bound name stands for its variable, a syntax parameter is shifted past the
+binders as it is outside a splice, and any other PRA value is used as written. -/
+private def spliceExpression (L : LanguageInfo) (bound : List Name) (value : TSyntax `praExpr)
+    (formula : Bool) (parameters : Array SyntaxParameter) : CommandElabM (TSyntax `praExpr) := do
+  let nameKind := (← `(praExpr| x)).raw.getKind
+  let name? (s : Syntax) : Option Name :=
+    if s.getKind == nameKind && s[0].isIdent then some s[0].getId.eraseMacroScopes else none
+  let mentioned := (value.raw.find? fun s => (name? s).any bound.contains).isSome
+  unless activeDefinitionBody.getState (← getEnv) && mentioned do
+    return ← shiftExpression L bound.length value formula
+  let language ← languageExpression L
+  let mut meanings : List (Name × TSyntax `praExpr) := []
+  for p in parameters do
+    let moved ← shiftExpression L bound.length (← `(praExpr| $(mkIdent p.name):ident))
+      p.isFormula p.arity
+    meanings := (p.name, moved) :: meanings
+  for (x, i) in bound.zipIdx.reverse do
+    meanings := (x, ← expressionCall `FOL.Term.var [language, ← numberExpression i]) :: meanings
+  let replaced ← value.raw.replaceM fun s => do
+    let some meaning := (name? s).bind fun x => meanings.lookup x | return none
+    return some (← `(praExpr| ($meaning))).raw
+  return ⟨replaced⟩
+
 /-- Fill explicit slots in source order, with the last argument at index zero. -/
 private def applySyntax (L : LanguageInfo) (formula : Bool) (value : TSyntax `praExpr)
     (arguments : List (TSyntax `praExpr)) (depth : Nat) : CommandElabM (TSyntax `praExpr) := do
@@ -165,6 +191,27 @@ partial def completeApplication (body : Syntax) (expected : SyntaxParameter) (bo
   let slots ← names.toArray.mapM fun name => `(folTerm| $(mkIdent name):ident)
   let slotList (existing : Array Syntax) :=
     Syntax.mkSep (existing ++ slots.map (·.raw)) (mkAtom ",")
+  -- A definition typed with arrows takes the missing term arguments in the application form:
+  -- `D a` for a parameter with two places stands for `fun x y => D a x y`.
+  let takesArguments (head : Syntax) (given : Nat) : CommandElabM Bool := do
+    unless head.isIdent do return false
+    let some d ← findDefinition head.getId.eraseMacroScopes | return false
+    let explicit := d.binders.filter fun binder => !d.implicit.contains binder
+    unless d.resultArity == 0 && given + expected.arity == explicit.size do return false
+    return (explicit.extract given explicit.size).all fun binder =>
+      d.syntaxParameters.any fun p => p.name == binder && !p.isFormula && p.arity == 0
+  let arguments : Array Syntax := slots.map fun slot =>
+    mkNode ``formulaArg #[mkNode ``formulaTerm #[slot.raw]]
+  let applicationKind := if expected.isFormula then ``formulaApplication else ``termApplication
+  if body.isOfKind ``formulaApplication || body.isOfKind ``termApplication then
+    let given := (body[2].getArgs.filter fun a => !a.isOfKind ``namedArg).size
+    if ← takesArguments body[1] given then
+      return (body.setArg 2 (mkNullNode (body[2].getArgs ++ arguments)), names.reverse ++ bound)
+  if body.isIdent || (body.getNumArgs == 1 && body[0].isIdent) then
+    let head := if body.isIdent then body else body[0]
+    if ← takesArguments head 0 then
+      return (mkNode applicationKind #[mkAtom "(", head, mkNullNode arguments, mkAtom ")"],
+        names.reverse ++ bound)
   if body.isOfKind ``formulaApplicationSlots || body.isOfKind ``termApplicationSlots then
     return (body.setArg 5 (slotList body[5].getSepArgs), names.reverse ++ bound)
   if body.isOfKind ``formulaApplication || body.isOfKind ``termApplication then
@@ -201,7 +248,7 @@ structure HeadSignature where
 def headSignature (name : Name) : CommandElabM HeadSignature := do
   if let some d ← findDefinition name then
     let explicit := d.binders.filterMap fun binder =>
-      if d.positional.contains binder || d.implicit.contains binder then none
+      if d.implicit.contains binder then none
       else some (binder, (d.syntaxParameters.find? (·.name == binder)).map (·.kind))
     return { name := d.name, explicit, implicit := d.implicit, isDefinition := true }
   let some (.theoremE declaration) ←
@@ -235,7 +282,7 @@ partial def termExpression (L : LanguageInfo) (bound : List Name) (s : Syntax)
   if let some expanded ← Lean.Elab.liftMacroM (expandMacro? s) then
     return ← termExpression L bound expanded parameters ambient
   let language ← languageExpression L
-  if s.isOfKind ``termSplice then return ← shiftExpression L bound.length ⟨s[2]⟩ false
+  if s.isOfKind ``termSplice then return ← spliceExpression L bound ⟨s[2]⟩ false parameters
   if s.isOfKind ``termApplication || s.isOfKind ``termApplicationSlots then
     let slots := if s.isOfKind ``termApplicationSlots then s[5].getSepArgs.map (⟨·⟩) else #[]
     return ← functionApplication L bound s[1].getId.eraseMacroScopes slots
@@ -338,33 +385,36 @@ private partial def definitionApplication (L : LanguageInfo) (bound : List Name)
     CommandElabM (TSyntax `praExpr) := do
   unless d.language == L.name do throwError "FOL definition `{d.name}` uses another language"
   unless d.isFormula == formula do throwError "FOL definition `{d.name}` has the wrong result kind"
-  let arity := d.positional.size + d.resultArity
-  unless args.size == arity do
-    throwError "FOL definition `{d.name}` expects {arity} term arguments"
+  unless args.size == d.resultArity do
+    throwError "FOL definition `{d.name}` expects {d.resultArity} term arguments"
   let (values, named) ← applicationArguments L bound d.name (← headSignature d.name) actuals
     parameters ambient
-  let positional := d.positional.toList.zip args.toList
   let mut result ← `(praExpr| $(mkIdent (`_root_ ++ d.name)):ident)
   let mut next := 0
   for binder in d.binders do
-    if let some term := positional.lookup binder then
-      result ← `(praExpr| $result ($(← termExpression L bound term.raw parameters ambient)))
-    else if d.implicit.contains binder then
+    if d.implicit.contains binder then
       if let some (_, value) := named.find? (·.1 == binder) then
         result ← `(praExpr| $result ($(mkIdent binder):ident := $value))
     else
       result ← `(praExpr| $result ($(values[next]!)))
       next := next + 1
   if d.resultArity > 0 then
-    let slots := args.toList.drop d.positional.size
+    let slots := args.toList
     -- A closed value whose raw slots are filled with the slot variables themselves, in order,
     -- is the code itself; this is how a partially applied value reaches a parameter.
     let slotName? (t : Syntax) : Option Name :=
       if t.isIdent then some t.getId.eraseMacroScopes
       else if t.getNumArgs == 1 && t[0].isIdent then some t[0].getId.eraseMacroScopes
       else none
+    -- The variables of the scope are the bound variables, then the free variables of the
+    -- statement.
+    let free := (activeFreeVariables.getState (← getEnv)).toList
+    let position (x : Name) : Option Nat :=
+      match bound.idxOf? x with
+      | some i => some i
+      | none => (free.idxOf? x).map (· + bound.length)
     if d.syntaxParameters.isEmpty && slots.zipIdx.all (fun (t, i) =>
-        (slotName? t.raw).any fun x => bound.idxOf? x == some (d.resultArity - 1 - i)) then
+        (slotName? t.raw).any fun x => position x == some (d.resultArity - 1 - i)) then
       return result
     let terms ← slots.mapM fun t => termExpression L bound t.raw parameters ambient
     return ← applySyntax L formula result terms 0
@@ -384,8 +434,11 @@ private partial def syntaxActual (L : LanguageInfo) (bound : List Name)
     termExpression L scope (← formulaAsTerm body) parameters ambient
   | `(folArg| $body:folFormula) =>
     if body.raw.isOfKind ``formulaSplice then
-      return ← shiftExpression L (bound.length + ambient) ⟨body.raw[2]⟩ expected.isFormula
-        expected.arity
+      -- A spliced term code is read in the current scope, as in a slot list. A spliced
+      -- formula code, or a term code with places, comes from outside the goal's variables.
+      let depth := if !expected.isFormula && expected.arity == 0 then bound.length
+        else bound.length + ambient
+      return ← shiftExpression L depth ⟨body.raw[2]⟩ expected.isFormula expected.arity
     let body ← if expected.isFormula then pure body.raw else pure (← formulaAsTerm body).raw
     let (body, scope) ← completeApplication body expected bound
     if expected.isFormula then formulaExpression L scope body parameters ambient
@@ -407,7 +460,7 @@ partial def formulaExpression (L : LanguageInfo) (bound : List Name) (s : Syntax
     let values ← args.getElems.toList.mapM
       (fun t => termExpression L bound t.raw parameters ambient)
     return ← applySyntax L true p values (bound.length + ambient)
-  if s.isOfKind ``formulaSplice then return ← shiftExpression L bound.length ⟨s[2]⟩ true
+  if s.isOfKind ``formulaSplice then return ← spliceExpression L bound ⟨s[2]⟩ true parameters
   if s.isOfKind ``formulaApplication || s.isOfKind ``formulaApplicationSlots then
     let slots := if s.isOfKind ``formulaApplicationSlots then s[5].getSepArgs.map (⟨·⟩)
       else #[]
@@ -553,7 +606,10 @@ def expandQuotation : ExpressionExpander := fun stx => do
         pure (T, a, xs)
       | _ => throwUnsupportedSyntax
     let (T, test) ← theoryExpression ref
-    let mut body ← formulaExpression T.language [] formula
+    let previousFree := activeFreeVariables.getState (← getEnv)
+    modifyEnv (activeFreeVariables.setState · (free.map (·.getId.eraseMacroScopes)))
+    let mut body ← try formulaExpression T.language [] formula
+      finally modifyEnv (activeFreeVariables.setState · previousFree)
     for (x, i) in free.toList.zipIdx do
       let value ← expressionCall `FOL.Term.var
         [← languageExpression T.language, ← numberExpression i]
@@ -581,10 +637,14 @@ def elaborateTheorem : CommandElab := fun stx => do
   let ordinary := (dataParameterNames ps).filter fun n =>
     !(free.any (·.getId.eraseMacroScopes == n))
   modifyEnv (activeDataParameters.setState · ordinary)
+  let previousFree := activeFreeVariables.getState (← getEnv)
+  modifyEnv (activeFreeVariables.setState · (free.map (·.getId.eraseMacroScopes)))
   let mut code ← try formulaExpression theory.language [] a parameters
     catch error =>
       modifyEnv (activeDataParameters.setState · previousData)
+      modifyEnv (activeFreeVariables.setState · previousFree)
       throw error
+  modifyEnv (activeFreeVariables.setState · previousFree)
   let mut body := body
   for (x, i) in free.toList.zipIdx do
     let value ← expressionCall `FOL.Term.var [language, ← numberExpression i]

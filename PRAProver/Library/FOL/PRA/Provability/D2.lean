@@ -486,13 +486,13 @@ end Substitution
 
 namespace NumShift
 
-fol_def numCode over PRA : term of 1 := fun n =>
+fol_def numCode over PRA : term → term := fun n =>
   (eval num.code)(n)
 
-fol_def succCode over PRA : term of 1 := fun t =>
+fol_def succCode over PRA : term → term := fun t =>
   (eval Term.app.code)(pair(${num language}, pair(zero, t)))
 
-fol_def shiftZeroCode over PRA : term of 1 := fun t =>
+fol_def shiftZeroCode over PRA : term → term := fun t =>
   (eval Term.shift.code)(pair(${num language}, pair(zero, t)))
 
 derive_fol_pra FOL.PRA.num_succ as num_succ_inner
@@ -507,24 +507,24 @@ fol_theorem num_succ_code : PRA ⊢ ∀ n,
   · prw [eval_language_code, eval_language_succ_code]
 
 fol_theorem lt_succCode : PRA ⊢ ∀ t,
-    (eval sub.code)(pair(succ(t), succCode(t))) = zero := by
+    (eval sub.code)(pair(succ(t), (succCode t))) = zero := by
   pintro t
   pexact FOL.PRA.term_args_lt_app[${num language}, zero, t]
 
-fol_theorem shift_num : PRA ⊢ ∀ n, shiftZeroCode(numCode(n)) = numCode(n) := by
+fol_theorem shift_num : PRA ⊢ ∀ n, (shiftZeroCode (numCode n)) = (numCode n) := by
   pintro n
   ptrans (eval Term.shift.code)(pair((eval language.code)(zero),
-    pair(zero, numCode(n))))
+    pair(zero, (numCode n))))
   · prw [eval_language_code]
   · pexact Substitution.shift_num_inner[zero, n]
 
-fol_def shiftOneCode over PRA : term of 1 := fun t =>
+fol_def shiftOneCode over PRA : term → term := fun t =>
   (eval Term.shift.code)(pair(${num language}, pair(${num 1}, t)))
 
-fol_theorem shift_one_num : PRA ⊢ ∀ n, shiftOneCode(numCode(n)) = numCode(n) := by
+fol_theorem shift_one_num : PRA ⊢ ∀ n, (shiftOneCode (numCode n)) = (numCode n) := by
   pintro n
   ptrans (eval Term.shift.code)(pair((eval language.code)(zero),
-    pair(succ(zero), numCode(n))))
+    pair(succ(zero), (numCode n))))
   · prw [eval_language_code, num_one]
   · pexact Substitution.shift_num_inner[succ(zero), n]
 
@@ -567,47 +567,47 @@ theorem eval_functionFamilyArity_language :
   rw [read, num_succ 0, num_zero] at h
   exact h
 
-fol_def evalSymbol over PRA : term of 1 := fun e =>
+fol_def evalSymbol over PRA : term → term := fun e =>
   (eval Language.functionFamilyMember.code)(pair(${num language}, pair(zero, e)))
 
-fol_def evalApplication over PRA : term of 2 := fun e t =>
-  (eval Term.app.code)(pair(${num language}, pair(evalSymbol(e), t)))
+fol_def evalApplication over PRA : term → term → term := fun e t =>
+  (eval Term.app.code)(pair(${num language}, pair((evalSymbol e), t)))
 
 fol_theorem eval_application_fields : PRA ⊢ ∀ e t,
-    (eval Term.head.code)(pair(${num language}, evalApplication(e, t))) = succ(evalSymbol(e)) ∧
-    (eval Term.arg.code)(pair(${num language}, evalApplication(e, t))) = t ∧
-    (eval Language.functionSymbolArity.code)(pair(${num language}, evalSymbol(e))) =
+    (eval Term.head.code)(pair(${num language}, (evalApplication e t))) = succ((evalSymbol e)) ∧
+    (eval Term.arg.code)(pair(${num language}, (evalApplication e t))) = t ∧
+    (eval Language.functionSymbolArity.code)(pair(${num language}, (evalSymbol e))) =
       succ(zero) := by
   pintro e t
   papply indexed_application_fields_inner[${num language}, e, t]
   · pexact eval_functionFamilyCount_language
   · pexact eval_functionFamilyArity_language
 
-fol_def evalEquation over PRA : term of 3 := fun e t v =>
-  (eval Formula.equal.code)(pair(${num language}, pair(evalApplication(e, t), v)))
+fol_def evalEquation over PRA : term → term → term → term := fun e t v =>
+  (eval Formula.equal.code)(pair(${num language}, pair((evalApplication e t), v)))
 
-fol_def succEquation over PRA : term of 2 := fun e t =>
-  evalEquation(e, t, NumShift.succCode(t))
+fol_def succEquation over PRA : term → term → term := fun e t =>
+  (evalEquation e t (NumShift.succCode t))
 
 fol_theorem instantiate_succEquation : PRA ⊢ ∀ e x,
     (eval Formula.instantiate.code)(pair(${num language},
-      pair(succEquation(e, ${num 1}), x))) =
-      succEquation(e, NumShift.shiftZeroCode(x)) := by
+      pair((succEquation e ${num 1}), x))) =
+      (succEquation e (NumShift.shiftZeroCode x)) := by
   pintro e x
   ptrans (eval Formula.instantiate.code)(pair(${num language},
-    pair(succEquation(e, succ(zero)), x)))
+    pair((succEquation e (succ(zero))), x)))
   · prw [num_one]
   · papply Substitution.instantiate_succ_equation_inner[${num language}, e, x]
     pexact Evaluation.symm _ _ eval_language_code
 
 fol_theorem instantiate_succEquation_numCode : PRA ⊢ ∀ e n,
     (eval Formula.instantiate.code)(pair(${num language},
-      pair(succEquation(e, ${num 1}), NumShift.numCode(n)))) =
-      succEquation(e, NumShift.numCode(n)) := by
+      pair((succEquation e ${num 1}), (NumShift.numCode n)))) =
+      (succEquation e (NumShift.numCode n)) := by
   pintro e n
-  ptrans succEquation(e, NumShift.shiftZeroCode(NumShift.numCode(n)))
-  · pexact instantiate_succEquation[e, NumShift.numCode(n)]
-  · phave h : NumShift.shiftZeroCode(NumShift.numCode(n)) = NumShift.numCode(n)
+  ptrans (succEquation e (NumShift.shiftZeroCode (NumShift.numCode n)))
+  · pexact instantiate_succEquation[e, (NumShift.numCode n)]
+  · phave h : (NumShift.shiftZeroCode (NumShift.numCode n)) = (NumShift.numCode n)
     · pexact NumShift.shift_num[n]
     prw [h]
 
@@ -628,20 +628,20 @@ equation on `num`. An `EquationProofPair` pairs `q` with a Hilbert proof of `pro
 
 fol_def syntaxLanguage over PRA : term := (eval (Primrec.Code.const language))(zero)
 
-fol_def evalSymbolAtLanguage over PRA : term of 1 := fun e =>
+fol_def evalSymbolAtLanguage over PRA : term → term := fun e =>
   (eval Language.functionFamilyMember.code)(pair(syntaxLanguage(), pair(zero, e)))
 
-fol_def evalEquationNum over PRA : term of 3 := fun e x y =>
+fol_def evalEquationNum over PRA : term → term → term → term := fun e x y =>
   (eval Formula.equal.code)(pair(syntaxLanguage(), pair(
-    (eval Term.app.code)(pair(syntaxLanguage(), pair(evalSymbolAtLanguage(e),
-      NumShift.numCode(x)))),
-    NumShift.numCode(y))))
+    (eval Term.app.code)(pair(syntaxLanguage(), pair((evalSymbolAtLanguage e),
+      (NumShift.numCode x)))),
+    (NumShift.numCode y))))
 
-fol_def praIsProof over PRA : term of 1 := fun p =>
+fol_def praIsProof over PRA : term → term := fun p =>
   (eval (FOL.isProof.code language isAxiom.code))(p)
 
 theorem praIsProof_on_num (p : Nat) :
-    FOL.isProof language isAxiom p = 1 → (PRA ⊢ praIsProof(${num p}) = succ(zero)) := by
+    FOL.isProof language isAxiom p = 1 → (PRA ⊢ (praIsProof ${num p}) = succ(zero)) := by
   intro accepted
   have computes := FOL.isProof.computedBy language isAxiom.code isAxiom isAxiom.trace
     isAxiom.computedBy p
@@ -654,7 +654,7 @@ theorem praIsProof_on_num (p : Nat) :
 namespace EquationCompleteness
 
 fol_def equationProofOf over PRA (e : Nat) : term → term → term → formula := fun x y p =>
-  (proofOf language isAxiom.code (evalEquationNum(${num e}, x, y)) p)
+  (proofOf language isAxiom.code ((evalEquationNum ${num e} x y)) p)
 
 fol_def provesEval over PRA (e q : Nat) : formula :=
   ∀ x, equationProofOf e x (eval e)(x) (eval q)(x)
@@ -670,14 +670,14 @@ fol_theorem equationProofOf_of_eq (e : Nat) : PRA ⊢ ∀ x y p u v r,
 
 fol_theorem pr_evalEquationNum_of_provesEval (e q : Nat) : PRA ⊢ (provesEval e q) →
     ∀ x y, (eval e)(x) = y →
-      (pr language isAxiom.code (evalEquationNum(${num e}, x, y))) := by
+      (pr language isAxiom.code ((evalEquationNum ${num e} x y))) := by
   pintro hq x y value
   phave result : y = (eval e)(x)
   · psymm
     pexact value
   psubst result
   papply (pr_of_proofOf language isAxiom.code)[
-    evalEquationNum(${num e}, x, (eval e)(x)), (eval q)(x)]
+    (evalEquationNum ${num e} x ((eval e)(x))), (eval q)(x)]
   pexact hq[x]
 
 fol_theorem provesEval_rec_of_rules (f g qf qg base step : Nat) : PRA ⊢
@@ -752,7 +752,7 @@ theorem equationProofPair_pair (e q p : Nat) :
 
 theorem pr_evalEquationNum_of_pair (e c : Nat) : EquationProofPair e c →
     (PRA ⊢ ∀ x y, (eval e)(x) = y →
-      (pr language isAxiom.code (evalEquationNum(${num e}, x, y)))) := by
+      (pr language isAxiom.code ((evalEquationNum ${num e} x y)))) := by
   intro h
   exact Provable.mp language isAxiom _ _ (pr_evalEquationNum_of_provesEval e (unpairLeft c))
     ⟨unpairRight c, h⟩
@@ -786,7 +786,7 @@ def syntaxLanguageProgram : Nat :=
 def numAtProgram (e : Nat) : Nat := Primrec.Code.comp num.code e
 
 fol_theorem num_at_program_value (e : Nat) : PRA ⊢ ∀ x,
-    (eval (numAtProgram e))(x) = NumShift.numCode((eval e)(x)) := by
+    (eval (numAtProgram e))(x) = (NumShift.numCode ((eval e)(x))) := by
   rw [numAtProgram]
   pintro x
   pexact (PRA.eval_comp num.code e)[x]
@@ -893,13 +893,13 @@ fol_theorem instance_axiom_value (result allBody : Nat) : PRA ⊢ ∀ x,
   · pexact (PRA.eval_comp Proof.axiom.code (instanceImplicationProgram result allBody))[x]
   · prw [instance_implication_value result allBody]
 
-fol_def instanceProofAt over PRA (allBody p : Nat) : term of 1 := fun result =>
+fol_def instanceProofAt over PRA (allBody p : Nat) : term → term := fun result =>
   (eval Proof.mp.code)(pair(result, pair((eval Proof.axiom.code)((eval Formula.imp.code)(pair(
     (eval Formula.all.code)(${num allBody}), result))), ${num p})))
 
 fol_theorem instance_program (result allBody p : Nat) : PRA ⊢ ∀ x,
     (eval (instanceProofProgram result allBody p))(x) =
-      (instanceProofAt allBody p)((eval result)(x)) := by
+      (instanceProofAt allBody p ((eval result)(x))) := by
   have code : instanceProofProgram result allBody p =
       Primrec.Code.comp Proof.mp.code (Primrec.Code.pair result
         (Primrec.Code.pair (instanceAxiomProgram result allBody) (Primrec.Code.const p))) := rfl
@@ -918,7 +918,7 @@ def symbolProgram (e : Nat) : Nat :=
       (Primrec.Code.pair Primrec.Code.zero (Primrec.Code.const e)))
 
 fol_theorem symbol_program_value (e : Nat) : PRA ⊢ ∀ x,
-    (eval (symbolProgram e))(x) = evalSymbolAtLanguage(${num e}) := by
+    (eval (symbolProgram e))(x) = (evalSymbolAtLanguage ${num e}) := by
   have code : symbolProgram e =
       Primrec.Code.comp Language.functionFamilyMember.code
         (Primrec.Code.pair syntaxLanguageProgram
@@ -951,7 +951,7 @@ theorem app_value (j v : Nat) :
   exact ternary_value Term.app.code language j v _ (Term.app.trace x) h
 
 theorem symbol_value (e : Nat) :
-    (PRA ⊢ evalSymbol(${num e}) = ${num (Language.functionFamilyMember language 0 e)}) := by
+    (PRA ⊢ (evalSymbol ${num e}) = ${num (Language.functionFamilyMember language 0 e)}) := by
   let x := pair language (pair 0 e)
   have h := Language.functionFamilyMember.computedBy x
   rw [unpairLeft_pair, unpairRight_pair, unpairLeft_pair, unpairRight_pair] at h
@@ -1065,21 +1065,21 @@ derive_fol_pra congruence_unary as congruence_unary_inner
 
 derive_fol_pra congruence_binary as congruence_binary_inner
 
-fol_def equalityCode over PRA : term of 3 := fun L a b =>
+fol_def equalityCode over PRA : term → term → term → term := fun L a b =>
   (eval Formula.equal.code)(pair(L, pair(a, b)))
 
-fol_def applicationCode over PRA : term of 3 := fun L j a =>
+fol_def applicationCode over PRA : term → term → term → term := fun L j a =>
   (eval Term.app.code)(pair(L, pair(j, a)))
 
-fol_def unaryAxiomCode over PRA : term of 4 := fun L j a b =>
-  (eval Formula.imp.code)(pair(equalityCode(L, a, b),
-    equalityCode(L, applicationCode(L, j, a), applicationCode(L, j, b))))
+fol_def unaryAxiomCode over PRA : term → term → term → term → term := fun L j a b =>
+  (eval Formula.imp.code)(pair((equalityCode L a b),
+    (equalityCode L (applicationCode L j a) (applicationCode L j b))))
 
-fol_def binaryAxiomCode over PRA : term of 6 := fun L j a b c d =>
-  (eval Formula.imp.code)(pair(equalityCode(L, a, c),
-    (eval Formula.imp.code)(pair(equalityCode(L, b, d), equalityCode(L,
-      applicationCode(L, j, (eval pair.code)(pair(a, b))),
-      applicationCode(L, j, (eval pair.code)(pair(c, d))))))))
+fol_def binaryAxiomCode over PRA : term → term → term → term → term → term → term :=
+  fun L j a b c d =>
+  (eval Formula.imp.code)(pair((equalityCode L a c),
+    (eval Formula.imp.code)(pair((equalityCode L b d), (equalityCode L (applicationCode L j
+        ((eval pair.code)(pair(a, b)))) (applicationCode L j ((eval pair.code)(pair(c, d)))))))))
 
 fol_theorem pair_slot_arity : PRA ⊢
     (eval Language.functionSymbolArity.code)(pair(syntaxLanguage(), succ(zero))) =
@@ -1097,21 +1097,21 @@ fol_theorem pair_slot_arity : PRA ⊢
 
 fol_theorem program_congruence_axiom : PRA ⊢ ∀ e a b,
     (eval FOL.isLogicalAxiom.code)(pair(syntaxLanguage(),
-      unaryAxiomCode(syntaxLanguage(), evalSymbolAtLanguage(e), a, b))) = succ(zero) := by
+      (unaryAxiomCode (syntaxLanguage()) (evalSymbolAtLanguage e) a b))) = succ(zero) := by
   pintro e a b
-  papply congruence_unary_inner[syntaxLanguage(), evalSymbolAtLanguage(e), a, b]
+  papply congruence_unary_inner[syntaxLanguage(), (evalSymbolAtLanguage e), a, b]
   · papply program_symbol_of_count_inner[syntaxLanguage(), e]
     ptrans (eval Language.functionFamilyCount.code)(${num language})
     · prw [eval_const_language]
     · pexact eval_functionFamilyCount_language
-  · ptrans (eval Language.functionSymbolArity.code)(pair(${num language}, evalSymbol(e)))
+  · ptrans (eval Language.functionSymbolArity.code)(pair(${num language}, (evalSymbol e)))
     · prw [eval_const_language]
     · pcases eval_application_fields[e, a] with ⟨_, _, arityEq⟩
       pexact arityEq
 
 fol_theorem pair_congruence_axiom : PRA ⊢ ∀ a b c d,
-    (eval FOL.isLogicalAxiom.code)(pair(syntaxLanguage(), binaryAxiomCode(syntaxLanguage(),
-      succ(zero), a, b, c, d))) = succ(zero) := by
+    (eval FOL.isLogicalAxiom.code)(pair(syntaxLanguage(), (binaryAxiomCode (syntaxLanguage())
+        (succ(zero)) a b c d))) = succ(zero) := by
   pintro a b c d
   papply congruence_binary_inner[syntaxLanguage(), succ(zero), a, b, c, d]
   · papply pair_symbol_of_count_inner[syntaxLanguage()]
@@ -1137,7 +1137,7 @@ fol_theorem successor_symbol_arity : PRA ⊢
 
 fol_theorem successor_congruence_axiom : PRA ⊢ ∀ a b,
     (eval FOL.isLogicalAxiom.code)(pair(syntaxLanguage(),
-      unaryAxiomCode(syntaxLanguage(), zero, a, b))) = succ(zero) := by
+      (unaryAxiomCode (syntaxLanguage()) zero a b))) = succ(zero) := by
   pintro a b
   papply congruence_unary_inner[syntaxLanguage(), zero, a, b]
   · papply successor_symbol_of_count_inner[syntaxLanguage()]
@@ -1152,7 +1152,7 @@ end EqualityRules
 
 namespace EquationCompleteness.Zero
 
-theorem zero_symbol : (PRA ⊢ evalSymbol(${num Primrec.Code.zero}) = ${num 2}) := by
+theorem zero_symbol : (PRA ⊢ (evalSymbol ${num Primrec.Code.zero}) = ${num 2}) := by
   have h := symbol_value Primrec.Code.zero
   rw [functionFamilyMember_zero_language] at h
   exact h
@@ -1198,18 +1198,18 @@ fol_theorem body_instantiate : PRA ⊢ ∀ t,
     · pexact body_instantiates_inner[t]
   · prw [eval_language_code, num_succ_eq 1, num_one]
 
-fol_def zeroEquationAt over PRA : term of 1 := fun x =>
+fol_def zeroEquationAt over PRA : term → term := fun x =>
   (eval Formula.equal.code)(pair(${num language},
     pair((eval Term.app.code)(pair(${num language}, pair(${num 2}, x))), zero)))
 
 fol_theorem substitution_at_num : PRA ⊢ ∀ n,
     (eval Formula.instantiate.code)(pair(${num language},
-      pair(${num body}, NumShift.numCode(n)))) =
-        zeroEquationAt(NumShift.numCode(n)) := by
+      pair(${num body}, (NumShift.numCode n)))) =
+        (zeroEquationAt (NumShift.numCode n)) := by
   pintro n
-  ptrans zeroEquationAt(NumShift.shiftZeroCode(NumShift.numCode(n)))
-  · pexact body_instantiate[NumShift.numCode(n)]
-  · phave h : NumShift.shiftZeroCode(NumShift.numCode(n)) = NumShift.numCode(n)
+  ptrans (zeroEquationAt (NumShift.shiftZeroCode (NumShift.numCode n)))
+  · pexact body_instantiate[(NumShift.numCode n)]
+  · phave h : (NumShift.shiftZeroCode (NumShift.numCode n)) = (NumShift.numCode n)
     · pexact NumShift.shift_num[n]
     prw [h]
 
@@ -1218,11 +1218,11 @@ theorem equation_all_code :
   eval_num_of_evaluates Formula.all.code body (Formula.all body)
     (Formula.all.trace body) (Formula.all.computedBy body)
 
-fol_def zeroEquationIn over PRA : term of 2 := fun l x =>
+fol_def zeroEquationIn over PRA : term → term → term := fun l x =>
   (eval Formula.equal.code)(pair(l, pair((eval Term.app.code)(pair(l, pair(${num 2}, x))), zero)))
 
 theorem universal_accepted :
-    (PRA ⊢ praIsProof(${num universal.witness}) = succ(zero)) := by
+    (PRA ⊢ (praIsProof ${num universal.witness}) = succ(zero)) := by
   let p := universal.witness
   have h : IsProofOf language isAxiom (Formula.all body) p := universal.witness_correct
   exact praIsProof_on_num p (and_left h)
@@ -1237,25 +1237,23 @@ theorem universal_concludes :
   rw [and_right h] at result
   exact result
 
-fol_def instantiatedEquation over PRA : term of 1 := fun n =>
-  zeroEquationIn((eval (Primrec.Code.const language))(zero), NumShift.numCode(n))
+fol_def instantiatedEquation over PRA : term → term := fun n =>
+  (zeroEquationIn ((eval (Primrec.Code.const language))(zero)) (NumShift.numCode n))
 
 fol_theorem instance_accepted : PRA ⊢ ∀ n,
-    praIsProof((instanceProofAt body universal.witness)(
-      instantiatedEquation(n))) = succ(zero) ∧
-    (eval Proof.conclusion.code)((instanceProofAt body universal.witness)(
-      instantiatedEquation(n))) = zeroEquationAt(NumShift.numCode(n)) := by
+    (praIsProof (instanceProofAt body universal.witness (instantiatedEquation n))) = succ(zero) ∧
+    (eval Proof.conclusion.code)((instanceProofAt body universal.witness (instantiatedEquation
+        n))) = (zeroEquationAt (NumShift.numCode n)) := by
   pintro n
-  let p := fol_term[PRA | (instanceProofAt body universal.witness)(
-    instantiatedEquation(${n}))]
-  phave accepted : praIsProof(${p}) = succ(zero) ∧
-    (eval Proof.conclusion.code)(${p}) = instantiatedEquation(n)
+  let p := fol_term[PRA | (instanceProofAt body universal.witness (instantiatedEquation ${n}))]
+  phave accepted : (praIsProof ${p}) = succ(zero) ∧
+    (eval Proof.conclusion.code)(${p}) = (instantiatedEquation n)
   · papply (praProofOf_equal_app_of_instantiate language isAxiom.code)[${num body},
-      ${num 2}, NumShift.numCode(n), zero, ${num universal.witness}]
+      ${num 2}, (NumShift.numCode n), zero, ${num universal.witness}]
     · ptrans (eval Formula.instantiate.code)(pair(${num language},
-      pair(${num body}, NumShift.numCode(n))))
+      pair(${num body}, (NumShift.numCode n))))
       · prw [eval_const_language]
-      · ptrans zeroEquationAt(NumShift.numCode(n))
+      · ptrans (zeroEquationAt (NumShift.numCode n))
         · pexact substitution_at_num[n]
         · prw [eval_const_language]
     · pconstructor
@@ -1267,7 +1265,7 @@ fol_theorem instance_accepted : PRA ⊢ ∀ n,
   pcases accepted with ⟨valid, conclusion⟩
   pconstructor
   · pexact valid
-  · ptrans instantiatedEquation(n)
+  · ptrans (instantiatedEquation n)
     · pexact conclusion
     · prw [eval_const_language]
 
@@ -1275,7 +1273,7 @@ def zeroResultProgram : Nat :=
   equationProgram (applicationProgram (Primrec.Code.const 2) num.code) Primrec.Code.zero
 
 fol_theorem zero_result_program_value : PRA ⊢ ∀ x,
-    (eval zeroResultProgram)(x) = instantiatedEquation(x) := by
+    (eval zeroResultProgram)(x) = (instantiatedEquation x) := by
   have code : zeroResultProgram =
       equationProgram (applicationProgram (Primrec.Code.const 2) num.code)
         Primrec.Code.zero := rfl
@@ -1298,17 +1296,16 @@ fol_theorem provesEval_zero : PRA ⊢
   pintro x
   papply (equationProofOf_of_eq Primrec.Code.zero)[x, (eval Primrec.Code.zero)(x),
     (eval (instanceProofProgram zeroResultProgram body universal.witness))(x),
-    x, zero, (instanceProofAt body universal.witness)(
-      instantiatedEquation(x))]
+    x, zero, (instanceProofAt body universal.witness (instantiatedEquation x))]
   · prefl
   · pexact PRA.eval_zero[x]
-  · ptrans (instanceProofAt body universal.witness)((eval zeroResultProgram)(x))
+  · ptrans (instanceProofAt body universal.witness ((eval zeroResultProgram)(x)))
     · pexact (instance_program zeroResultProgram body universal.witness)[x]
     · prw [zero_result_program_value]
   · pcases instance_accepted[x] with ⟨accepted, result⟩
     pconstructor
     · pexact accepted
-    · ptrans zeroEquationAt(NumShift.numCode(x))
+    · ptrans (zeroEquationAt (NumShift.numCode x))
       · pexact result
       · prw [eval_const_language, zero_symbol, eval_num_zero]
 
@@ -1339,18 +1336,18 @@ fol_theorem universal : PRA ⊢ ∀ x, (eval Primrec.Code.succ)(x) = succ(x) := 
 extract_witness universal
 
 theorem body_value :
-    (PRA ⊢ succEquation(${num Primrec.Code.succ}, ${num 1}) = ${num body}) := by
+    (PRA ⊢ (succEquation ${num Primrec.Code.succ} ${num 1}) = ${num body}) := by
   let v := Term.var language 0
   let j := Language.functionFamilyMember language 0 Primrec.Code.succ
   have varEq : (PRA ⊢ ${num 1} = ${num v}) := by
     psymm
     pexact num_eq_of_eq v 1 var_zero_language
-  have leftEq : (PRA ⊢ evalApplication(${num Primrec.Code.succ}, ${num 1}) =
+  have leftEq : (PRA ⊢ (evalApplication ${num Primrec.Code.succ} ${num 1}) =
       ${num (Term.app language j v)}) := by
     ptrans (eval Term.app.code)(pair(${num language}, pair(${num j}, ${num v})))
     · prw [symbol_value Primrec.Code.succ, varEq]
     · pexact app_value j v
-  have rightEq : (PRA ⊢ NumShift.succCode(${num 1}) = ${num
+  have rightEq : (PRA ⊢ (NumShift.succCode ${num 1}) = ${num
     (Term.app language 0 v)}) := by
     ptrans (eval Term.app.code)(pair(${num language}, pair(zero, ${num v})))
     · prw [varEq]
@@ -1364,18 +1361,18 @@ theorem body_value :
 
 fol_theorem substitution_at_num : PRA ⊢ ∀ n,
     (eval Formula.instantiate.code)(pair(${num language},
-      pair(${num body}, NumShift.numCode(n)))) =
-      succEquation(${num Primrec.Code.succ}, NumShift.numCode(n)) := by
+      pair(${num body}, (NumShift.numCode n)))) =
+      (succEquation ${num Primrec.Code.succ} (NumShift.numCode n)) := by
   pintro n
   ptrans (eval Formula.instantiate.code)(pair(${num language},
-    pair(succEquation(${num Primrec.Code.succ}, ${num 1}),
-      NumShift.numCode(n))))
+    pair((succEquation ${num Primrec.Code.succ} ${num 1}),
+      (NumShift.numCode n))))
   · prw [body_value]
   · pexact instantiate_succEquation_numCode[${num Primrec.Code.succ}, n]
 
 fol_theorem successor_num_program_value : PRA ⊢ ∀ x,
     (eval (Primrec.Code.comp num.code Primrec.Code.succ))(x) =
-      NumShift.numCode(succ(x)) := by
+      (NumShift.numCode (succ(x))) := by
   pintro x
   ptrans (eval num.code)((eval Primrec.Code.succ)(x))
   · pexact (PRA.eval_comp num.code Primrec.Code.succ)[x]
@@ -1386,7 +1383,7 @@ def successorResultProgram : Nat :=
     (Primrec.Code.comp num.code Primrec.Code.succ)
 
 fol_theorem successor_result_program_value : PRA ⊢ ∀ x,
-    (eval successorResultProgram)(x) = evalEquationNum(${num Primrec.Code.succ}, x, succ(x)) := by
+    (eval successorResultProgram)(x) = (evalEquationNum ${num Primrec.Code.succ} x (succ(x))) := by
   have code : successorResultProgram =
       equationProgram (applicationProgram (symbolProgram Primrec.Code.succ) num.code)
         (Primrec.Code.comp num.code Primrec.Code.succ) := rfl
@@ -1402,7 +1399,7 @@ fol_theorem successor_result_program_value : PRA ⊢ ∀ x,
       successor_num_program_value]
 
 theorem universal_accepted :
-    (PRA ⊢ praIsProof(${num universal.witness}) = succ(zero)) := by
+    (PRA ⊢ (praIsProof ${num universal.witness}) = succ(zero)) := by
   let p := universal.witness
   have h : IsProofOf language isAxiom (Formula.all body) p := universal.witness_correct
   exact praIsProof_on_num p (and_left h)
@@ -1423,16 +1420,16 @@ theorem universal_concludes :
 
 fol_theorem instance_accepted : PRA ⊢ ∀ x,
     (equationProofOf Primrec.Code.succ x succ(x)
-      (instanceProofAt body universal.witness)(
-        evalEquationNum(${num Primrec.Code.succ}, x, succ(x)))) := by
+      (instanceProofAt body universal.witness (evalEquationNum ${num Primrec.Code.succ} x
+          (succ(x))))) := by
   pintro x
   papply (praProofOf_equal_app_of_instantiate language isAxiom.code)[${num body},
-    evalSymbolAtLanguage(${num Primrec.Code.succ}), NumShift.numCode(x),
-    NumShift.numCode(succ(x)), ${num universal.witness}]
+    (evalSymbolAtLanguage ${num Primrec.Code.succ}), (NumShift.numCode x),
+    (NumShift.numCode (succ(x))), ${num universal.witness}]
   · ptrans (eval Formula.instantiate.code)(pair(${num language},
-      pair(${num body}, NumShift.numCode(x))))
+      pair(${num body}, (NumShift.numCode x))))
     · prw [eval_const_language]
-    · ptrans succEquation(${num Primrec.Code.succ}, NumShift.numCode(x))
+    · ptrans (succEquation ${num Primrec.Code.succ} (NumShift.numCode x))
       · pexact substitution_at_num[x]
       · prw [eval_const_language, NumShift.num_succ_code]
   · pconstructor
@@ -1448,12 +1445,10 @@ fol_theorem provesEval_succ : PRA ⊢
   pintro x
   papply (equationProofOf_of_eq Primrec.Code.succ)[x, (eval Primrec.Code.succ)(x),
     (eval (instanceProofProgram successorResultProgram body universal.witness))(x), x, succ(x),
-    (instanceProofAt body universal.witness)(
-      evalEquationNum(${num Primrec.Code.succ}, x, succ(x)))]
+    (instanceProofAt body universal.witness (evalEquationNum ${num Primrec.Code.succ} x (succ(x))))]
   · prefl
   · pexact PRA.eval_succ[x]
-  · ptrans (instanceProofAt body universal.witness)(
-      (eval successorResultProgram)(x))
+  · ptrans (instanceProofAt body universal.witness ((eval successorResultProgram)(x)))
     · pexact (instance_program successorResultProgram body universal.witness)[x]
     · prw [successor_result_program_value]
   · pexact instance_accepted[x]
@@ -1475,30 +1470,30 @@ namespace EquationCompleteness.Composition
 
 open NumShift
 
-fol_def applicationCode over PRA : term of 2 := fun e t =>
-  (eval Term.app.code)(pair(syntaxLanguage(), pair(evalSymbolAtLanguage(e), t)))
+fol_def applicationCode over PRA : term → term → term := fun e t =>
+  (eval Term.app.code)(pair(syntaxLanguage(), pair((evalSymbolAtLanguage e), t)))
 
-fol_def equalityCode over PRA : term of 2 := fun u v =>
+fol_def equalityCode over PRA : term → term → term := fun u v =>
   (eval Formula.equal.code)(pair(syntaxLanguage(), pair(u, v)))
 
-fol_def compositionEquation over PRA : term of 4 := fun c f g t =>
-  equalityCode(applicationCode(c, t), applicationCode(f, applicationCode(g, t)))
+fol_def compositionEquation over PRA : term → term → term → term → term := fun c f g t =>
+  (equalityCode (applicationCode c t) (applicationCode f (applicationCode g t)))
 
-fol_def compositionEquationAt over PRA : term of 4 := fun c f g t =>
-  evalEquation(c, t, evalApplication(f, evalApplication(g, t)))
+fol_def compositionEquationAt over PRA : term → term → term → term → term := fun c f g t =>
+  (evalEquation c t (evalApplication f (evalApplication g t)))
 
 fol_theorem code_at_eq_code : PRA ⊢ ∀ c f g t,
-    compositionEquationAt(c, f, g, t) = compositionEquation(c, f, g, t) := by
+    (compositionEquationAt c f g t) = (compositionEquation c f g t) := by
   pintro c f g t
   prw [eval_const_language]
 
 fol_theorem instantiate_composition_shifted : PRA ⊢ ∀ c f g t,
     (eval Formula.instantiate.code)(pair(${num language},
-      pair(compositionEquationAt(c, f, g, ${num 1}), t))) =
-    compositionEquationAt(c, f, g, shiftZeroCode(t)) := by
+      pair((compositionEquationAt c f g ${num 1}), t))) =
+    (compositionEquationAt c f g (shiftZeroCode t)) := by
   pintro c f g t
   ptrans (eval Formula.instantiate.code)(pair(${num language},
-    pair(compositionEquationAt(c, f, g, succ(zero)), t)))
+    pair((compositionEquationAt c f g (succ(zero))), t)))
   · prw [num_one]
   · papply Substitution.instantiate_comp_equation_inner[${num language}, c, f, g, t]
     pexact Evaluation.symm _ _ eval_language_code
@@ -1517,7 +1512,7 @@ theorem ternary_value (program l a b y trace : Nat) :
     (eval_pair_num_of_evaluates program l (pair a b) y trace evals)
 
 theorem application_value (e t : Nat) :
-    (PRA ⊢ evalApplication(${num e}, ${num t}) =
+    (PRA ⊢ (evalApplication ${num e} ${num t}) =
       ${num (Term.app language (Language.functionFamilyMember language 0 e) t)}) := by
   let j := Language.functionFamilyMember language 0 e
   let symbolInput := pair language (pair 0 e)
@@ -1543,8 +1538,8 @@ theorem equality_value (u v : Nat) :
   exact ternary_value Formula.equal.code language u v _ (Formula.equal.trace input) computation
 
 theorem body_value (f g : Nat) :
-    (PRA ⊢ compositionEquationAt(${num (Primrec.Code.comp f g)}, ${num f}, ${num g},
-      ${num 1}) = ${num (body f g)}) := by
+    (PRA ⊢ (compositionEquationAt ${num (Primrec.Code.comp f g)} ${num f} ${num g} ${num 1}) =
+        ${num (body f g)}) := by
   let v := Term.var language 0
   let app := fun e t => Term.app language (Language.functionFamilyMember language 0 e) t
   let l := app (Primrec.Code.comp f g) v
@@ -1560,18 +1555,18 @@ theorem body_value (f g : Nat) :
 
 fol_theorem substitution_at_num (f g : Nat) : PRA ⊢ ∀ x,
     (eval Formula.instantiate.code)(pair(${num language},
-      pair(${num (body f g)}, numCode(x)))) =
-    compositionEquation(${num (Primrec.Code.comp f g)}, ${num f}, ${num g}, numCode(x)) := by
+      pair(${num (body f g)}, (numCode x)))) =
+    (compositionEquation ${num (Primrec.Code.comp f g)} ${num f} ${num g} (numCode x)) := by
   pintro x
   ptrans (eval Formula.instantiate.code)(pair(${num language}, pair(
-    compositionEquationAt(${num (Primrec.Code.comp f g)}, ${num f}, ${num g},
-      ${num 1}), numCode(x))))
+    (compositionEquationAt ${num (Primrec.Code.comp f g)} ${num f} ${num g} ${num 1}), (numCode
+        x))))
   · prw [body_value f g]
-  · ptrans compositionEquationAt(${num (Primrec.Code.comp f g)}, ${num f}, ${num g},
-        shiftZeroCode(numCode(x)))
+  · ptrans (compositionEquationAt ${num (Primrec.Code.comp f g)} ${num f} ${num g} (shiftZeroCode
+      (numCode x)))
     · pexact instantiate_composition_shifted[
-        ${num (Primrec.Code.comp f g)}, ${num f}, ${num g}, numCode(x)]
-    · phave shift : shiftZeroCode(numCode(x)) = numCode(x)
+        ${num (Primrec.Code.comp f g)}, ${num f}, ${num g}, (numCode x)]
+    · phave shift : (shiftZeroCode (numCode x)) = (numCode x)
       · pexact shift_num[x]
       prw [shift, code_at_eq_code]
 
@@ -1591,13 +1586,13 @@ fol_def praProofOf over PRA : term → term → formula := fun a p =>
 
 fol_def recognizesCongruence over PRA (f : Nat) : formula :=
   ∀ a b, (eval FOL.isLogicalAxiom.code)(pair(syntaxLanguage(),
-    (eval Formula.imp.code)(pair(equalityCode(a, b),
-      equalityCode(applicationCode(${num f}, a), applicationCode(${num f}, b)))))) = succ(zero)
+    (eval Formula.imp.code)(pair((equalityCode a b),
+      (equalityCode (applicationCode ${num f} a) (applicationCode ${num f} b)))))) = succ(zero)
 
 def appProgram (e t : Nat) : Nat := applicationProgram (symbolProgram e) t
 
 fol_theorem app_program_value (e t : Nat) : PRA ⊢ ∀ x,
-    (eval (appProgram e t))(x) = applicationCode(${num e}, (eval t)(x)) := by
+    (eval (appProgram e t))(x) = (applicationCode ${num e} ((eval t)(x))) := by
   have code : appProgram e t = applicationProgram (symbolProgram e) t := rfl
   rw [code]
   pintro x
@@ -1640,13 +1635,13 @@ fol_theorem two_program_value (a b c p q : Nat) : PRA ⊢ ∀ x,
   · prw [PRA.eval_pair b (Primrec.Code.pair c (Primrec.Code.pair p q)),
       PRA.eval_pair c (Primrec.Code.pair p q), PRA.eval_pair p q]
 
-fol_def congruenceProof over PRA (e : Nat) : term of 3 := fun a b p =>
-  (eval EqualityRules.applyOne.code)(pair(equalityCode(a, b),
-    pair(equalityCode(applicationCode(${num e}, a), applicationCode(${num e}, b)), p)))
+fol_def congruenceProof over PRA (e : Nat) : term → term → term → term := fun a b p =>
+  (eval EqualityRules.applyOne.code)(pair((equalityCode a b),
+    pair((equalityCode (applicationCode ${num e} a) (applicationCode ${num e} b)), p)))
 
-fol_def transitivityProof over PRA : term of 5 := fun a b c p q =>
-  (eval EqualityRules.applyTwo.code)(pair(equalityCode(a, b),
-    pair(equalityCode(b, c), pair(equalityCode(a, c), pair(p, q)))))
+fol_def transitivityProof over PRA : term → term → term → term → term → term := fun a b c p q =>
+  (eval EqualityRules.applyTwo.code)(pair((equalityCode a b),
+    pair((equalityCode b c), pair((equalityCode a c), pair(p, q)))))
 
 def congruenceProgram (e a b p : Nat) : Nat :=
   oneProgram (equationProgram a b) (equationProgram (appProgram e a) (appProgram e b)) p
@@ -1656,7 +1651,7 @@ def transitivityProgram (a b c p q : Nat) : Nat :=
 
 fol_theorem congruence_program_value (e a b p : Nat) : PRA ⊢ ∀ x,
     (eval (congruenceProgram e a b p))(x) =
-      (congruenceProof e)((eval a)(x), (eval b)(x), (eval p)(x)) := by
+      (congruenceProof e ((eval a)(x)) ((eval b)(x)) ((eval p)(x))) := by
   have code : congruenceProgram e a b p = oneProgram (equationProgram a b)
       (equationProgram (appProgram e a) (appProgram e b)) p := rfl
   rw [code]
@@ -1671,7 +1666,8 @@ fol_theorem congruence_program_value (e a b p : Nat) : PRA ⊢ ∀ x,
 
 fol_theorem transitivity_program_value (a b c p q : Nat) : PRA ⊢ ∀ x,
     (eval (transitivityProgram a b c p q))(x) =
-      transitivityProof((eval a)(x), (eval b)(x), (eval c)(x), (eval p)(x), (eval q)(x)) := by
+      (transitivityProof ((eval a)(x)) ((eval b)(x)) ((eval c)(x)) ((eval p)(x))
+          ((eval q)(x))) := by
   have code : transitivityProgram a b c p q =
       twoProgram (equationProgram a b) (equationProgram b c) (equationProgram a c) p q := rfl
   rw [code]
@@ -1684,34 +1680,34 @@ fol_theorem transitivity_program_value (a b c p q : Nat) : PRA ⊢ ∀ x,
   · prw [equation_program_value a b, equation_program_value b c, equation_program_value a c]
 
 fol_theorem congruence_accepted (e : Nat) : PRA ⊢ (recognizesCongruence e) → ∀ a b p,
-    praProofOf equalityCode(a, b) p →
-    (praProofOf equalityCode(applicationCode(${num e}, a), applicationCode(${num e}, b))
-      (congruenceProof e)(a, b, p)) := by
+    praProofOf (equalityCode a b) p →
+    (praProofOf (equalityCode (applicationCode ${num e} a) (applicationCode ${num e} b))
+      (congruenceProof e a b p)) := by
   pintro recognize a b p hp
-  papply (EqualityRules.applyOne_accepted language isAxiom.code)[equalityCode(a, b),
-    equalityCode(applicationCode(${num e}, a), applicationCode(${num e}, b)), p]
+  papply (EqualityRules.applyOne_accepted language isAxiom.code)[(equalityCode a b),
+    (equalityCode (applicationCode ${num e} a) (applicationCode ${num e} b)), p]
   · pexact recognize[a, b]
   · pexact hp
 
 fol_theorem transitivity_rule : PRA ⊢ ∀ a b c p q,
-    praProofOf equalityCode(a, b) p → praProofOf equalityCode(b, c) q →
-    praProofOf equalityCode(a, c) transitivityProof(a, b, c, p, q) := by
+    praProofOf (equalityCode a b) p → praProofOf (equalityCode b c) q →
+    praProofOf (equalityCode a c) (transitivityProof a b c p q) := by
   pexact EqualityRules.transitivity_accepted language isAxiom.code
 
-fol_def leftTermAt over PRA (f g : Nat) : term of 1 := fun x =>
-  applicationCode(${num (Primrec.Code.comp f g)}, numCode(x))
+fol_def leftTermAt over PRA (f g : Nat) : term → term := fun x =>
+  (applicationCode ${num (Primrec.Code.comp f g)} (numCode x))
 
-fol_def innerTermAt over PRA (g : Nat) : term of 1 := fun x =>
-  applicationCode(${num g}, numCode(x))
+fol_def innerTermAt over PRA (g : Nat) : term → term := fun x =>
+  (applicationCode ${num g} (numCode x))
 
-fol_def rightTermAt over PRA (f g : Nat) : term of 1 := fun x =>
-  applicationCode(${num f}, (innerTermAt g)(x))
+fol_def rightTermAt over PRA (f g : Nat) : term → term := fun x =>
+  (applicationCode ${num f} (innerTermAt g x))
 
-fol_def middleTermAt over PRA (f g : Nat) : term of 1 := fun x =>
-  applicationCode(${num f}, numCode((eval g)(x)))
+fol_def middleTermAt over PRA (f g : Nat) : term → term := fun x =>
+  (applicationCode ${num f} (numCode ((eval g)(x))))
 
-fol_def outputTermAt over PRA (f g : Nat) : term of 1 := fun x =>
-  numCode((eval f)((eval g)(x)))
+fol_def outputTermAt over PRA (f g : Nat) : term → term := fun x =>
+  (numCode ((eval f)((eval g)(x))))
 
 def leftTermProgram (f g : Nat) : Nat := appProgram (Primrec.Code.comp f g) num.code
 
@@ -1726,57 +1722,57 @@ def middleTermProgram (f g : Nat) : Nat := appProgram f (innerNumProgram g)
 def outputTermProgram (f g : Nat) : Nat := Primrec.Code.comp (innerNumProgram f) g
 
 fol_theorem left_term_value (f g : Nat) : PRA ⊢ ∀ x,
-    (eval (leftTermProgram f g))(x) = (leftTermAt f g)(x) := by
+    (eval (leftTermProgram f g))(x) = (leftTermAt f g x) := by
   have code : leftTermProgram f g = appProgram (Primrec.Code.comp f g) num.code := rfl
   rw [code]
   pintro x
   prw [app_program_value (Primrec.Code.comp f g) num.code]
 
 fol_theorem inner_term_value (g : Nat) : PRA ⊢ ∀ x,
-    (eval (innerTermProgram g))(x) = (innerTermAt g)(x) := by
+    (eval (innerTermProgram g))(x) = (innerTermAt g x) := by
   have code : innerTermProgram g = appProgram g num.code := rfl
   rw [code]
   pintro x
   prw [app_program_value g num.code]
 
 fol_theorem right_term_value (f g : Nat) : PRA ⊢ ∀ x,
-    (eval (rightTermProgram f g))(x) = (rightTermAt f g)(x) := by
+    (eval (rightTermProgram f g))(x) = (rightTermAt f g x) := by
   have code : rightTermProgram f g = appProgram f (innerTermProgram g) := rfl
   rw [code]
   pintro x
   prw [app_program_value f (innerTermProgram g), inner_term_value g]
 
 fol_theorem inner_num_value (g : Nat) : PRA ⊢ ∀ x,
-    (eval (innerNumProgram g))(x) = numCode((eval g)(x)) := by
+    (eval (innerNumProgram g))(x) = (numCode ((eval g)(x))) := by
   have code : innerNumProgram g = Primrec.Code.comp num.code g := rfl
   rw [code]
   pintro x
   prw [PRA.eval_comp num.code g]
 
 fol_theorem middle_term_value (f g : Nat) : PRA ⊢ ∀ x,
-    (eval (middleTermProgram f g))(x) = (middleTermAt f g)(x) := by
+    (eval (middleTermProgram f g))(x) = (middleTermAt f g x) := by
   have code : middleTermProgram f g = appProgram f (innerNumProgram g) := rfl
   rw [code]
   pintro x
   prw [app_program_value f (innerNumProgram g), inner_num_value g]
 
 fol_theorem output_term_value (f g : Nat) : PRA ⊢ ∀ x,
-    (eval (outputTermProgram f g))(x) = (outputTermAt f g)(x) := by
+    (eval (outputTermProgram f g))(x) = (outputTermAt f g x) := by
   have code : outputTermProgram f g = Primrec.Code.comp (innerNumProgram f) g := rfl
   rw [code]
   pintro x
   prw [PRA.eval_comp (innerNumProgram f) g, inner_num_value f]
 
-fol_def instanceAt over PRA (f g : Nat) : term of 1 := fun x =>
-  (instanceProofAt (Composition.body f g) (Composition.universal.witness f g))(
-      compositionEquation(${num (Primrec.Code.comp f g)}, ${num f}, ${num g}, numCode(x)))
+fol_def instanceAt over PRA (f g : Nat) : term → term := fun x =>
+  (instanceProofAt (Composition.body f g) (Composition.universal.witness f g) (compositionEquation
+      ${num (Primrec.Code.comp f g)} ${num f} ${num g} (numCode x)))
 
 def instanceProgram (f g : Nat) : Nat :=
   instanceProofProgram (equationProgram (leftTermProgram f g) (rightTermProgram f g))
     (Composition.body f g) (Composition.universal.witness f g)
 
 fol_theorem instance_program_value (f g : Nat) : PRA ⊢ ∀ x,
-    (eval (instanceProgram f g))(x) = (instanceAt f g)(x) := by
+    (eval (instanceProgram f g))(x) = (instanceAt f g x) := by
   have code : instanceProgram f g =
       instanceProofProgram (equationProgram (leftTermProgram f g) (rightTermProgram f g))
         (Composition.body f g) (Composition.universal.witness f g) := rfl
@@ -1804,15 +1800,15 @@ theorem universal_accepted (f g : Nat) :
       exact Composition.all_body_value f g
 
 fol_theorem instance_accepted (f g : Nat) : PRA ⊢ ∀ x,
-    (praProofOf equalityCode((leftTermAt f g)(x), (rightTermAt f g)(x))
-      (instanceAt f g)(x)) := by
+    (praProofOf (equalityCode (leftTermAt f g x) (rightTermAt f g x))
+      (instanceAt f g x)) := by
   pintro x
   papply (praProofOf_equal_app_of_instantiate language isAxiom.code)[
-    ${num (Composition.body f g)}, evalSymbolAtLanguage(${num (Primrec.Code.comp f g)}),
-    numCode(x), (rightTermAt f g)(x),
+    ${num (Composition.body f g)}, (evalSymbolAtLanguage ${num (Primrec.Code.comp f g)}),
+    (numCode x), (rightTermAt f g x),
     ${num (Composition.universal.witness f g)}]
   · ptrans (eval Formula.instantiate.code)(pair(${num language},
-      pair(${num (Composition.body f g)}, numCode(x))))
+      pair(${num (Composition.body f g)}, (numCode x))))
     · prw [eval_const_language]
     · pexact (Composition.substitution_at_num f g)[x]
   · pexact universal_accepted f g
@@ -1828,21 +1824,19 @@ def compProofProgram (f g qf qg : Nat) : Nat :=
   transitivityProgram (leftTermProgram f g) (rightTermProgram f g) (outputTermProgram f g)
     (instanceProgram f g) (tailProofProgram f g qf qg)
 
-fol_def liftedProofAt over PRA (f g qg : Nat) : term of 1 := fun x =>
-  (congruenceProof f)((innerTermAt g)(x), numCode((eval g)(x)), (eval qg)(x))
+fol_def liftedProofAt over PRA (f g qg : Nat) : term → term := fun x =>
+  (congruenceProof f (innerTermAt g x) (numCode ((eval g)(x))) ((eval qg)(x)))
 
-fol_def tailProofAt over PRA (f g qf qg : Nat) : term of 1 := fun x =>
-  transitivityProof((rightTermAt f g)(x), (middleTermAt f g)(x),
-    (outputTermAt f g)(x), (liftedProofAt f g qg)(x),
-    (eval qf)((eval g)(x)))
+fol_def tailProofAt over PRA (f g qf qg : Nat) : term → term := fun x =>
+  (transitivityProof (rightTermAt f g x) (middleTermAt f g x) (outputTermAt f g x) (liftedProofAt f
+      g qg x) ((eval qf)((eval g)(x))))
 
-fol_def compProofAt over PRA (f g qf qg : Nat) : term of 1 := fun x =>
-  transitivityProof((leftTermAt f g)(x), (rightTermAt f g)(x),
-    (outputTermAt f g)(x), (instanceAt f g)(x),
-    (tailProofAt f g qf qg)(x))
+fol_def compProofAt over PRA (f g qf qg : Nat) : term → term := fun x =>
+  (transitivityProof (leftTermAt f g x) (rightTermAt f g x) (outputTermAt f g x) (instanceAt f g x)
+      (tailProofAt f g qf qg x))
 
 fol_theorem lifted_proof_value (f g qg : Nat) : PRA ⊢ ∀ x,
-    (eval (liftedProofProgram f g qg))(x) = (liftedProofAt f g qg)(x) := by
+    (eval (liftedProofProgram f g qg))(x) = (liftedProofAt f g qg x) := by
   have code : liftedProofProgram f g qg =
       congruenceProgram f (innerTermProgram g) (innerNumProgram g) qg := rfl
   rw [code]
@@ -1852,7 +1846,7 @@ fol_theorem lifted_proof_value (f g qg : Nat) : PRA ⊢ ∀ x,
 
 fol_theorem tail_proof_value (f g qf qg : Nat) : PRA ⊢ ∀ x,
     (eval (tailProofProgram f g qf qg))(x) =
-      (tailProofAt f g qf qg)(x) := by
+      (tailProofAt f g qf qg x) := by
   have code : tailProofProgram f g qf qg =
       transitivityProgram (rightTermProgram f g) (middleTermProgram f g) (outputTermProgram f g)
         (liftedProofProgram f g qg) (Primrec.Code.comp qf g) := rfl
@@ -1865,7 +1859,7 @@ fol_theorem tail_proof_value (f g qf qg : Nat) : PRA ⊢ ∀ x,
 
 fol_theorem comp_proof_program_value (f g qf qg : Nat) : PRA ⊢ ∀ x,
     (eval (compProofProgram f g qf qg))(x) =
-      (compProofAt f g qf qg)(x) := by
+      (compProofAt f g qf qg x) := by
   have code : compProofProgram f g qf qg =
       transitivityProgram (leftTermProgram f g) (rightTermProgram f g) (outputTermProgram f g)
         (instanceProgram f g) (tailProofProgram f g qf qg) := rfl
@@ -1884,18 +1878,18 @@ fol_theorem provesEval_comp (f g qf qg : Nat) : PRA ⊢ (recognizesCongruence f)
   pintro recognize hf hg x
   papply (equationProofOf_of_eq (Primrec.Code.comp f g))[x, (eval (Primrec.Code.comp f g))(x),
     (eval (compProofProgram f g qf qg))(x), x, (eval f)((eval g)(x)),
-    (compProofAt f g qf qg)(x)]
+    (compProofAt f g qf qg x)]
   · prefl
   · pexact (PRA.eval_comp f g)[x]
   · pexact (comp_proof_program_value f g qf qg)[x]
-  · papply transitivity_rule[(leftTermAt f g)(x),
-      (rightTermAt f g)(x), (outputTermAt f g)(x),
-      (instanceAt f g)(x), (tailProofAt f g qf qg)(x)]
+  · papply transitivity_rule[(leftTermAt f g x),
+      (rightTermAt f g x), (outputTermAt f g x),
+      (instanceAt f g x), (tailProofAt f g qf qg x)]
     · pexact (instance_accepted f g)[x]
-    · papply transitivity_rule[(rightTermAt f g)(x),
-        (middleTermAt f g)(x), (outputTermAt f g)(x),
-        (liftedProofAt f g qg)(x), (eval qf)((eval g)(x))]
-      · papply (congruence_accepted f)[(innerTermAt g)(x), numCode((eval g)(x)),
+    · papply transitivity_rule[(rightTermAt f g x),
+        (middleTermAt f g x), (outputTermAt f g x),
+        (liftedProofAt f g qg x), (eval qf)((eval g)(x))]
+      · papply (congruence_accepted f)[(innerTermAt g x), (numCode ((eval g)(x))),
           (eval qg)(x)]
         · pexact recognize
         · pexact hg[x]
@@ -1950,46 +1944,47 @@ namespace Pair
 
 open NumShift EqualityRules EquationCompleteness.Composition
 
-fol_def pairTermCode over PRA : term of 2 := fun a b =>
-  EqualityRules.applicationCode(syntaxLanguage(), succ(zero), (eval pair.code)(pair(a, b)))
+fol_def pairTermCode over PRA : term → term → term := fun a b =>
+  (EqualityRules.applicationCode (syntaxLanguage()) (succ(zero)) ((eval pair.code)(pair(a, b))))
 
-fol_def successorTermCode over PRA : term of 1 := fun a =>
-  EqualityRules.applicationCode(syntaxLanguage(), zero, a)
+fol_def successorTermCode over PRA : term → term := fun a =>
+  (EqualityRules.applicationCode (syntaxLanguage()) zero a)
 
-fol_def pairEquationNum over PRA : term of 2 := fun a b =>
-  EqualityRules.equalityCode(syntaxLanguage(), pairTermCode(numCode(a), numCode(b)),
-    numCode(pair(a, b)))
+fol_def pairEquationNum over PRA : term → term → term := fun a b =>
+  (EqualityRules.equalityCode (syntaxLanguage()) (pairTermCode (numCode a) (numCode b)) (numCode
+      (pair(a, b))))
 
-fol_def successorProof over PRA : term of 3 := fun a b p =>
-  (eval applyOne.code)(pair(EqualityRules.equalityCode(syntaxLanguage(), a, b),
-    pair(EqualityRules.equalityCode(syntaxLanguage(),
-      successorTermCode(a), successorTermCode(b)), p)))
+fol_def successorProof over PRA : term → term → term → term := fun a b p =>
+  (eval applyOne.code)(pair((EqualityRules.equalityCode (syntaxLanguage()) a b),
+    pair((EqualityRules.equalityCode (syntaxLanguage()) (successorTermCode a) (successorTermCode
+        b)), p)))
 
-fol_def advanceProof over PRA : term of 5 := fun a b c p q =>
-  (eval applyTwo.code)(pair(EqualityRules.equalityCode(syntaxLanguage(), a, successorTermCode(b)),
-    pair(EqualityRules.equalityCode(syntaxLanguage(), successorTermCode(b), successorTermCode(c)),
-      pair(EqualityRules.equalityCode(syntaxLanguage(), a, successorTermCode(c)),
-        pair(q, successorProof(b, c, p))))))
+fol_def advanceProof over PRA : term → term → term → term → term → term := fun a b c p q =>
+  (eval applyTwo.code)(pair((EqualityRules.equalityCode (syntaxLanguage()) a (successorTermCode b)),
+    pair((EqualityRules.equalityCode (syntaxLanguage()) (successorTermCode b) (successorTermCode
+        c)),
+      pair((EqualityRules.equalityCode (syntaxLanguage()) a (successorTermCode c)),
+        pair(q, (successorProof b c p))))))
 
 fol_theorem successor_proof_accepted : PRA ⊢ ∀ a b p,
-    praProofOf EqualityRules.equalityCode(syntaxLanguage(), a, b) p →
-    (praProofOf EqualityRules.equalityCode(syntaxLanguage(),
-      successorTermCode(a), successorTermCode(b)) successorProof(a, b, p)) := by
+    praProofOf (EqualityRules.equalityCode (syntaxLanguage()) a b) p →
+    (praProofOf (EqualityRules.equalityCode (syntaxLanguage()) (successorTermCode a)
+        (successorTermCode b)) (successorProof a b p)) := by
   pintro a b p previous
   papply (applyOne_accepted language isAxiom.code)[
-    EqualityRules.equalityCode(syntaxLanguage(), a, b),
-    EqualityRules.equalityCode(syntaxLanguage(), successorTermCode(a), successorTermCode(b)), p]
+    (EqualityRules.equalityCode (syntaxLanguage()) a b),
+    (EqualityRules.equalityCode (syntaxLanguage()) (successorTermCode a) (successorTermCode b)), p]
   · pexact successor_congruence_axiom[a, b]
   · pexact previous
 
 fol_theorem advance_proof_accepted : PRA ⊢ ∀ a b c p q,
-    praProofOf EqualityRules.equalityCode(syntaxLanguage(), b, c) p →
-    praProofOf EqualityRules.equalityCode(syntaxLanguage(), a, successorTermCode(b)) q →
-    (praProofOf EqualityRules.equalityCode(syntaxLanguage(), a, successorTermCode(c))
-      advanceProof(a, b, c, p, q)) := by
+    praProofOf (EqualityRules.equalityCode (syntaxLanguage()) b c) p →
+    praProofOf (EqualityRules.equalityCode (syntaxLanguage()) a (successorTermCode b)) q →
+    (praProofOf (EqualityRules.equalityCode (syntaxLanguage()) a (successorTermCode c))
+      (advanceProof a b c p q)) := by
   pintro a b c p q previous instanceProof
-  papply (transitivity_accepted language isAxiom.code)[a, successorTermCode(b),
-    successorTermCode(c), q, successorProof(b, c, p)]
+  papply (transitivity_accepted language isAxiom.code)[a, (successorTermCode b),
+    (successorTermCode c), q, (successorProof b c p)]
   · pexact instanceProof
   · papply successor_proof_accepted[b, c, p]
     pexact previous
@@ -2002,68 +1997,68 @@ fol_theorem praProofOf_of_eq : PRA ⊢ ∀ A B p q,
   pexact h
 
 fol_theorem successor_num_term : PRA ⊢ ∀ a,
-    successorTermCode(numCode(a)) = numCode(succ(a)) := by
+    (successorTermCode (numCode a)) = (numCode (succ(a))) := by
   pintro a
-  ptrans (eval Term.app.code)(pair(${num language}, pair(zero, numCode(a))))
+  ptrans (eval Term.app.code)(pair(${num language}, pair(zero, (numCode a))))
   · prw [eval_const_language]
   · psymm
     pexact num_succ_code[a]
 
-fol_def zeroSuccTerm over PRA : term of 1 := fun a =>
-  pairTermCode(numCode(zero), successorTermCode(numCode(a)))
+fol_def zeroSuccTerm over PRA : term → term := fun a =>
+  (pairTermCode (numCode zero) (successorTermCode (numCode a)))
 
-fol_def zeroSuccPrevious over PRA : term of 1 := fun a =>
-  pairTermCode(numCode(a), numCode(zero))
+fol_def zeroSuccPrevious over PRA : term → term := fun a =>
+  (pairTermCode (numCode a) (numCode zero))
 
-fol_def zeroSuccAxiomAt over PRA : term of 1 := fun a =>
-  EqualityRules.equalityCode(syntaxLanguage(),
-    zeroSuccTerm(a), successorTermCode(zeroSuccPrevious(a)))
+fol_def zeroSuccAxiomAt over PRA : term → term := fun a =>
+  (EqualityRules.equalityCode (syntaxLanguage()) (zeroSuccTerm a) (successorTermCode
+      (zeroSuccPrevious a)))
 
-fol_def zeroSuccAdvance over PRA : term of 3 := fun a p q =>
-  advanceProof(zeroSuccTerm(a), zeroSuccPrevious(a), numCode(pair(a, zero)), p, q)
+fol_def zeroSuccAdvance over PRA : term → term → term → term := fun a p q =>
+  (advanceProof (zeroSuccTerm a) (zeroSuccPrevious a) (numCode (pair(a, zero))) p q)
 
 fol_theorem zeroSucc_advance_accepted : PRA ⊢ ∀ a p q,
-    praProofOf pairEquationNum(a, zero) p → praProofOf zeroSuccAxiomAt(a) q →
-    praProofOf pairEquationNum(zero, succ(a)) zeroSuccAdvance(a, p, q) := by
+    praProofOf (pairEquationNum a zero) p → praProofOf (zeroSuccAxiomAt a) q →
+    praProofOf (pairEquationNum zero (succ(a))) (zeroSuccAdvance a p q) := by
   pintro a p q previous instanceProof
-  papply praProofOf_of_eq[pairEquationNum(zero, succ(a)),
-    EqualityRules.equalityCode(syntaxLanguage(),
-      zeroSuccTerm(a), successorTermCode(numCode(pair(a, zero)))),
-    zeroSuccAdvance(a, p, q), zeroSuccAdvance(a, p, q)]
+  papply praProofOf_of_eq[(pairEquationNum zero (succ(a))),
+    (EqualityRules.equalityCode (syntaxLanguage()) (zeroSuccTerm a) (successorTermCode (numCode
+        (pair(a, zero))))),
+    (zeroSuccAdvance a p q), (zeroSuccAdvance a p q)]
   · prw [successor_num_term, PRA.pair_zero_succ]
   · prefl
-  · papply advance_proof_accepted[zeroSuccTerm(a), zeroSuccPrevious(a),
-      numCode(pair(a, zero)), p, q]
+  · papply advance_proof_accepted[(zeroSuccTerm a), (zeroSuccPrevious a),
+      (numCode (pair(a, zero))), p, q]
     · pexact previous
     · pexact instanceProof
 
-fol_def succLeftTerm over PRA : term of 2 := fun a b =>
-  pairTermCode(successorTermCode(numCode(a)), numCode(b))
+fol_def succLeftTerm over PRA : term → term → term := fun a b =>
+  (pairTermCode (successorTermCode (numCode a)) (numCode b))
 
-fol_def succLeftPrevious over PRA : term of 2 := fun a b =>
-  pairTermCode(numCode(a), successorTermCode(numCode(b)))
+fol_def succLeftPrevious over PRA : term → term → term := fun a b =>
+  (pairTermCode (numCode a) (successorTermCode (numCode b)))
 
-fol_def succLeftAxiomAt over PRA : term of 2 := fun a b =>
-  EqualityRules.equalityCode(syntaxLanguage(),
-    succLeftTerm(a, b), successorTermCode(succLeftPrevious(a, b)))
+fol_def succLeftAxiomAt over PRA : term → term → term := fun a b =>
+  (EqualityRules.equalityCode (syntaxLanguage()) (succLeftTerm a b) (successorTermCode
+      (succLeftPrevious a b)))
 
-fol_def succLeftAdvance over PRA : term of 4 := fun a b p q =>
-  advanceProof(succLeftTerm(a, b), succLeftPrevious(a, b), numCode(pair(a, succ(b))), p, q)
+fol_def succLeftAdvance over PRA : term → term → term → term → term := fun a b p q =>
+  (advanceProof (succLeftTerm a b) (succLeftPrevious a b) (numCode (pair(a, succ(b)))) p q)
 
 fol_theorem succLeft_advance_accepted : PRA ⊢ ∀ a b p q,
-    praProofOf pairEquationNum(a, succ(b)) p → praProofOf succLeftAxiomAt(a, b) q →
-    praProofOf pairEquationNum(succ(a), b) succLeftAdvance(a, b, p, q) := by
+    praProofOf (pairEquationNum a (succ(b))) p → praProofOf (succLeftAxiomAt a b) q →
+    praProofOf (pairEquationNum (succ(a)) b) (succLeftAdvance a b p q) := by
   pintro a b p q previous instanceProof
-  papply praProofOf_of_eq[pairEquationNum(succ(a), b),
-    EqualityRules.equalityCode(syntaxLanguage(), succLeftTerm(a, b),
-      successorTermCode(numCode(pair(a, succ(b))))),
-    succLeftAdvance(a, b, p, q), succLeftAdvance(a, b, p, q)]
+  papply praProofOf_of_eq[(pairEquationNum (succ(a)) b),
+    (EqualityRules.equalityCode (syntaxLanguage()) (succLeftTerm a b) (successorTermCode (numCode
+        (pair(a, succ(b)))))),
+    (succLeftAdvance a b p q), (succLeftAdvance a b p q)]
   · prw [successor_num_term, PRA.pair_succ]
   · prefl
-  · papply advance_proof_accepted[succLeftTerm(a, b), succLeftPrevious(a, b),
-      numCode(pair(a, succ(b))), p, q]
-    · papply praProofOf_of_eq[EqualityRules.equalityCode(syntaxLanguage(), succLeftPrevious(a, b),
-        numCode(pair(a, succ(b)))), pairEquationNum(a, succ(b)), p, p]
+  · papply advance_proof_accepted[(succLeftTerm a b), (succLeftPrevious a b),
+      (numCode (pair(a, succ(b)))), p, q]
+    · papply praProofOf_of_eq[(EqualityRules.equalityCode (syntaxLanguage()) (succLeftPrevious a b)
+        (numCode (pair(a, succ(b))))), (pairEquationNum a (succ(b))), p, p]
       · prw [successor_num_term]
       · prefl
       · pexact previous
@@ -2163,7 +2158,7 @@ def advanceProofProgram (a b c p q : Nat) : Nat :=
     (equationProgram a (successorTermProgram c)) q (successorProofProgram b c p)
 
 fol_theorem successor_term_program_value (a : Nat) : PRA ⊢ ∀ x,
-    (eval (successorTermProgram a))(x) = successorTermCode((eval a)(x)) := by
+    (eval (successorTermProgram a))(x) = (successorTermCode ((eval a)(x))) := by
   have code : successorTermProgram a = applicationProgram Primrec.Code.zero a := rfl
   rw [code]
   pintro x
@@ -2180,7 +2175,7 @@ fol_theorem one_index_value : PRA ⊢ ∀ x,
   · prw [PRA.eval_zero, PRA.eval_succ]
 
 fol_theorem pair_term_program_value (a b : Nat) : PRA ⊢ ∀ x,
-    (eval (pairTermProgram a b))(x) = pairTermCode((eval a)(x), (eval b)(x)) := by
+    (eval (pairTermProgram a b))(x) = (pairTermCode ((eval a)(x)) ((eval b)(x))) := by
   have code : pairTermProgram a b =
       applicationProgram (Primrec.Code.comp Primrec.Code.succ Primrec.Code.zero)
         (Primrec.Code.pair a b) := rfl
@@ -2195,7 +2190,7 @@ fol_theorem pair_term_program_value (a b : Nat) : PRA ⊢ ∀ x,
 
 fol_theorem successor_proof_program_value (a b p : Nat) : PRA ⊢ ∀ x,
     (eval (successorProofProgram a b p))(x) =
-      successorProof((eval a)(x), (eval b)(x), (eval p)(x)) := by
+      (successorProof ((eval a)(x)) ((eval b)(x)) ((eval p)(x))) := by
   have code : successorProofProgram a b p = oneProgram (equationProgram a b)
       (equationProgram (successorTermProgram a) (successorTermProgram b)) p := rfl
   rw [code]
@@ -2210,7 +2205,7 @@ fol_theorem successor_proof_program_value (a b p : Nat) : PRA ⊢ ∀ x,
 
 fol_theorem advance_proof_program_value (a b c p q : Nat) : PRA ⊢ ∀ x,
     (eval (advanceProofProgram a b c p q))(x) =
-      advanceProof((eval a)(x), (eval b)(x), (eval c)(x), (eval p)(x), (eval q)(x)) := by
+      (advanceProof ((eval a)(x)) ((eval b)(x)) ((eval c)(x)) ((eval p)(x)) ((eval q)(x))) := by
   have code : advanceProofProgram a b c p q = twoProgram
       (equationProgram a (successorTermProgram b))
       (equationProgram (successorTermProgram b) (successorTermProgram c))
@@ -2250,7 +2245,7 @@ def succLeftProgram (E : Nat) : Nat :=
     (Primrec.Code.comp E (Primrec.Code.pair a b))
 
 fol_theorem zeroSucc_program_value (D : Nat) : PRA ⊢ ∀ a p,
-    (eval (zeroSuccProgram D))(pair(a, p)) = zeroSuccAdvance(a, p, (eval D)(a)) := by
+    (eval (zeroSuccProgram D))(pair(a, p)) = (zeroSuccAdvance a p ((eval D)(a))) := by
   let n := numAtProgram Primrec.Code.left
   let z := numAtProgram Primrec.Code.zero
   let l := pairTermProgram z (successorTermProgram n)
@@ -2260,8 +2255,8 @@ fol_theorem zeroSucc_program_value (D : Nat) : PRA ⊢ ∀ a p,
   have code : zeroSuccProgram D = advanceProofProgram l u r Primrec.Code.right q := rfl
   rw [code]
   pintro a p
-  ptrans advanceProof((eval l)(pair(a, p)), (eval u)(pair(a, p)),
-    (eval r)(pair(a, p)), (eval Primrec.Code.right)(pair(a, p)), (eval q)(pair(a, p)))
+  ptrans (advanceProof ((eval l)(pair(a, p))) ((eval u)(pair(a, p))) ((eval r)(pair(a, p)))
+      ((eval Primrec.Code.right)(pair(a, p))) ((eval q)(pair(a, p))))
   · pexact (advance_proof_program_value l u r Primrec.Code.right q)[pair(a, p)]
   · prw [pair_term_program_value z (successorTermProgram n), pair_term_program_value n z,
       successor_term_program_value n, num_at_program_value Primrec.Code.left,
@@ -2272,7 +2267,7 @@ fol_theorem zeroSucc_program_value (D : Nat) : PRA ⊢ ∀ a p,
 
 fol_theorem succLeft_program_value (E : Nat) : PRA ⊢ ∀ a b p,
     (eval (succLeftProgram E))(pair(a, pair(b, p))) =
-      succLeftAdvance(a, b, p, (eval E)(pair(a, b))) := by
+      (succLeftAdvance a b p ((eval E)(pair(a, b)))) := by
   let firstProjection := Primrec.Code.left
   let secondProjection := Primrec.Code.right
   let index := Primrec.Code.comp firstProjection secondProjection
@@ -2288,9 +2283,9 @@ fol_theorem succLeft_program_value (E : Nat) : PRA ⊢ ∀ a b p,
   have code : succLeftProgram E = advanceProofProgram l u r previous q := rfl
   rw [code]
   pintro a b p
-  ptrans advanceProof((eval l)(pair(a, pair(b, p))), (eval u)(pair(a, pair(b, p))),
-    (eval r)(pair(a, pair(b, p))), (eval previous)(pair(a, pair(b, p))),
-    (eval q)(pair(a, pair(b, p))))
+  ptrans (advanceProof ((eval l)(pair(a, pair(b, p)))) ((eval u)(pair(a, pair(b, p))))
+      ((eval r)(pair(a, pair(b, p)))) ((eval previous)(pair(a, pair(b, p)))) ((eval q)(pair(a,
+      pair(b, p)))))
   · pexact (advance_proof_program_value l u r previous q)[pair(a, pair(b, p))]
   · prw [pair_term_program_value (successorTermProgram n) m,
       pair_term_program_value n (successorTermProgram m), successor_term_program_value n,
@@ -2310,15 +2305,15 @@ def pairingEquationProgram : Nat :=
     (numAtProgram (Primrec.Code.pair Primrec.Code.left Primrec.Code.right))
 
 fol_theorem equation_code : PRA ⊢ ∀ a b,
-    (eval pairingEquationProgram)(pair(a, b)) = pairEquationNum(a, b) := by
+    (eval pairingEquationProgram)(pair(a, b)) = (pairEquationNum a b) := by
   let l := numAtProgram Primrec.Code.left
   let r := numAtProgram Primrec.Code.right
   let v := numAtProgram (Primrec.Code.pair Primrec.Code.left Primrec.Code.right)
   have code : pairingEquationProgram = equationProgram (pairTermProgram l r) v := rfl
   rw [code]
   pintro a b
-  ptrans EqualityRules.equalityCode(syntaxLanguage(), (eval (pairTermProgram l r))(pair(a, b)),
-    (eval v)(pair(a, b)))
+  ptrans (EqualityRules.equalityCode (syntaxLanguage()) ((eval (pairTermProgram l r))(pair(a, b)))
+      ((eval v)(pair(a, b))))
   · pexact (equation_program_value (pairTermProgram l r) v)[pair(a, b)]
   · prw [pair_term_program_value l r, num_at_program_value Primrec.Code.left,
       num_at_program_value Primrec.Code.right,
@@ -2326,7 +2321,7 @@ fol_theorem equation_code : PRA ⊢ ∀ a b,
       PRA.eval_pair Primrec.Code.left Primrec.Code.right, PRA.eval_left, PRA.eval_right]
 
 theorem base_accepted :
-    (PRA ⊢ praIsProof(${num pair_num_zero.witness}) =
+    (PRA ⊢ (praIsProof ${num pair_num_zero.witness}) =
       succ(zero)) := by
   let p := pair_num_zero.witness
   exact praIsProof_on_num p (and_left pair_num_zero.witness_correct)
@@ -2343,9 +2338,9 @@ fol_theorem pairing_base_accepted : PRA ⊢
   papply praProofOf_of_eq[(eval pairingEquationProgram)(pair(zero, zero)),
     ${num (equation 0 0)},
     (eval (Primrec.Code.const pair_num_zero.witness))(zero), ${num pair_num_zero.witness}]
-  · ptrans pairEquationNum(zero, zero)
+  · ptrans (pairEquationNum zero zero)
     · pexact equation_code[zero, zero]
-    · have termValue : (PRA ⊢ pairTermCode(zero, zero) =
+    · have termValue : (PRA ⊢ (pairTermCode zero zero) =
           ${num (Term.app language 1 0)}) := by
         ptrans (eval Term.app.code)(pair(${num language}, pair(${num 1}, zero)))
         · prw [FOL.PRA.pair_value, eval_const_language, PRA.pair_zero_zero, num_one]
@@ -2389,13 +2384,13 @@ fol_theorem pairing_base_accepted : PRA ⊢
 
 /-- Proofs of the two axiom instances suffice to prove the pairing equations. -/
 fol_theorem provesPair_of_rules (D E : Nat) : PRA ⊢
-    (∀ a, praProofOf zeroSuccAxiomAt(a) (eval D)(a)) →
-    (∀ a b, praProofOf succLeftAxiomAt(a, b) (eval E)(pair(a, b))) →
-    ∀ a b, (praProofOf pairEquationNum(a, b)
+    (∀ a, praProofOf (zeroSuccAxiomAt a) (eval D)(a)) →
+    (∀ a b, praProofOf (succLeftAxiomAt a b) (eval E)(pair(a, b))) →
+    ∀ a b, (praProofOf (pairEquationNum a b)
       (eval (proofAt.code pair_num_zero.witness
         (zeroSuccProgram D) (succLeftProgram E)))(pair(a, b))) := by
   pintro zeroSucc succLeft a b
-  papply praProofOf_of_eq[pairEquationNum(a, b),
+  papply praProofOf_of_eq[(pairEquationNum a b),
     (eval pairingEquationProgram)((eval pair.code)(pair(a, b))),
     (eval (proofAt.code pair_num_zero.witness
       (zeroSuccProgram D) (succLeftProgram E)))(pair(a, b)),
@@ -2416,13 +2411,13 @@ fol_theorem provesPair_of_rules (D E : Nat) : PRA ⊢
     · pintro x p previous
       papply praProofOf_of_eq[
         (eval pairingEquationProgram)((eval pair.code)(pair(zero, succ(x)))),
-        pairEquationNum(zero, succ(x)),
-        (eval (zeroSuccProgram D))((eval pair.code)(pair(x, p))), zeroSuccAdvance(x, p,
-          (eval D)(x))]
+        (pairEquationNum zero (succ(x))),
+        (eval (zeroSuccProgram D))((eval pair.code)(pair(x, p))), (zeroSuccAdvance x p
+            ((eval D)(x)))]
       · prw [FOL.PRA.pair_value, equation_code]
       · prw [FOL.PRA.pair_value, zeroSucc_program_value D]
       · papply zeroSucc_advance_accepted[x, p, (eval D)(x)]
-        · papply praProofOf_of_eq[pairEquationNum(x, zero),
+        · papply praProofOf_of_eq[(pairEquationNum x zero),
             (eval pairingEquationProgram)((eval pair.code)(pair(x, zero))), p, p]
           · prw [FOL.PRA.pair_value, equation_code]
           · prefl
@@ -2431,13 +2426,13 @@ fol_theorem provesPair_of_rules (D E : Nat) : PRA ⊢
     · pintro x y p previous
       papply praProofOf_of_eq[
         (eval pairingEquationProgram)((eval pair.code)(pair(succ(x), y))),
-        pairEquationNum(succ(x), y),
+        (pairEquationNum (succ(x)) y),
         (eval (succLeftProgram E))((eval pair.code)(pair(x, (eval pair.code)(pair(y, p))))),
-        succLeftAdvance(x, y, p, (eval E)(pair(x, y)))]
+        (succLeftAdvance x y p ((eval E)(pair(x, y))))]
       · prw [FOL.PRA.pair_value, equation_code]
       · prw [FOL.PRA.pair_value, succLeft_program_value E]
       · papply succLeft_advance_accepted[x, y, p, (eval E)(pair(x, y))]
-        · papply praProofOf_of_eq[pairEquationNum(x, succ(y)),
+        · papply praProofOf_of_eq[(pairEquationNum x (succ(y))),
             (eval pairingEquationProgram)((eval pair.code)(pair(x, succ(y)))), p, p]
           · prw [FOL.PRA.pair_value, equation_code]
           · prefl
@@ -2446,17 +2441,17 @@ fol_theorem provesPair_of_rules (D E : Nat) : PRA ⊢
 
 open FOL
 
-fol_def pairCode over PRA : term of 2 := fun t u =>
+fol_def pairCode over PRA : term → term → term := fun t u =>
   (eval Term.app.code)(pair(${num language}, pair(succ(zero), (eval pair.code)(pair(t, u)))))
 
-fol_def equalCode over PRA : term of 2 := fun t u =>
+fol_def equalCode over PRA : term → term → term := fun t u =>
   (eval Formula.equal.code)(pair(${num language}, pair(t, u)))
 
-fol_def zeroSuccCode over PRA : term of 1 := fun t =>
-  equalCode(pairCode(zero, succCode(t)), succCode(pairCode(t, zero)))
+fol_def zeroSuccCode over PRA : term → term := fun t =>
+  (equalCode (pairCode zero (succCode t)) (succCode (pairCode t zero)))
 
-fol_def succLeftCode over PRA : term of 2 := fun t u =>
-  equalCode(pairCode(succCode(t), u), succCode(pairCode(t, succCode(u))))
+fol_def succLeftCode over PRA : term → term → term := fun t u =>
+  (equalCode (pairCode (succCode t) u) (succCode (pairCode t (succCode u))))
 
 def zeroSuccBody : Nat :=
   let t := Term.var language 0;
@@ -2493,16 +2488,16 @@ derive_fol_pra term_le_of_lt_chain as term_le_of_lt_chain_inner
 derive_fol_pra term_le_in_imp as term_le_in_imp_inner
 
 fol_theorem zeroSucc_le : PRA ⊢ ∀ A t,
-    (eval sub.code)(pair(t, (eval Formula.imp.code)(pair(A, zeroSuccCode(t))))) = zero := by
+    (eval sub.code)(pair(t, (eval Formula.imp.code)(pair(A, (zeroSuccCode t))))) = zero := by
   pintro A t
-  papply term_le_of_lt_chain_inner[t, succCode(t), (eval Formula.imp.code)(
-    pair(A, zeroSuccCode(t)))]
+  papply term_le_of_lt_chain_inner[t, (succCode t), (eval Formula.imp.code)(
+    pair(A, (zeroSuccCode t)))]
   · pexact lt_succCode[t]
-  · papply term_le_of_lt_chain_inner[succCode(t), pairCode(zero, succCode(t)),
-        (eval Formula.imp.code)(pair(A, zeroSuccCode(t)))]
-    · pexact right_lt_pair_term_inner[${num language}, succ(zero), zero, succCode(t)]
-    · pexact term_le_in_imp_inner[${num language}, pairCode(zero, succCode(t)),
-        succCode(pairCode(t, zero)), A]
+  · papply term_le_of_lt_chain_inner[(succCode t), (pairCode zero (succCode t)),
+        (eval Formula.imp.code)(pair(A, (zeroSuccCode t)))]
+    · pexact right_lt_pair_term_inner[${num language}, succ(zero), zero, (succCode t)]
+    · pexact term_le_in_imp_inner[${num language}, (pairCode zero (succCode t)),
+        (succCode (pairCode t zero)), A]
 
 theorem lt_chain : ∀ i j k, i < j → j < k → i < k :=
   fun i j k h g => lt_of_lt_of_le i j k h (le_of_lt j k g)
@@ -2521,7 +2516,7 @@ theorem app_value (j a : Nat) :
     (eval_pair_num_of_evaluates Term.app.code language (pair j a) _ (Term.app.trace x) h)
 
 theorem equal_value (u v : Nat) :
-    (PRA ⊢ equalCode(${num u}, ${num v}) = ${num (Formula.equal language u v)}) := by
+    (PRA ⊢ (equalCode ${num u} ${num v}) = ${num (Formula.equal language u v)}) := by
   let x := pair language (pair u v)
   have h := Formula.equal.computedBy x
   rw [unpairLeft_pair, unpairRight_pair, unpairLeft_pair, unpairRight_pair] at h
@@ -2532,13 +2527,13 @@ theorem equal_value (u v : Nat) :
       (Formula.equal.trace x) h)
 
 theorem successor_value (t : Nat) :
-    (PRA ⊢ succCode(${num t}) = ${num (Term.app language 0 t)}) := by
+    (PRA ⊢ (succCode ${num t}) = ${num (Term.app language 0 t)}) := by
   have h := app_value 0 t
   rw [num_zero] at h
   exact h
 
 theorem pair_value (t u : Nat) :
-    (PRA ⊢ pairCode(${num t}, ${num u}) = ${num (Term.app language 1 (pair t u))}) := by
+    (PRA ⊢ (pairCode ${num t} ${num u}) = ${num (Term.app language 1 (pair t u))}) := by
   have h := app_value 1 (pair t u)
   rw [num_succ 0, num_zero] at h
   ptrans (eval Term.app.code)(pair(${num language}, pair(succ(zero), ${num (pair t u)})))
@@ -2550,30 +2545,30 @@ theorem all_value (A : Nat) :
   eval_num_of_evaluates Formula.all.code A _ (Formula.all.trace A) (Formula.all.computedBy A)
 
 theorem zeroSucc_value (t : Nat) :
-    (PRA ⊢ zeroSuccCode(${num t}) =
+    (PRA ⊢ (zeroSuccCode ${num t}) =
       ${num (Formula.equal language (Term.app language 1 (pair 0 (Term.app language 0 t)))
         (Term.app language 0 (Term.app language 1 (pair t 0))))}) := by
   let a := Term.app language 0 t
   let b := Term.app language 1 (pair t 0)
   let u := Term.app language 1 (pair 0 a)
   let v := Term.app language 0 b
-  have l : (PRA ⊢ pairCode(zero, succCode(${num t})) = ${num u}) := by
+  have l : (PRA ⊢ (pairCode zero (succCode ${num t})) = ${num u}) := by
     have h := pair_value 0 a
     rw [num_zero] at h
-    ptrans pairCode(zero, ${num a})
+    ptrans (pairCode zero ${num a})
     · prw [successor_value t]
     · exact h
-  have r : (PRA ⊢ succCode(pairCode(${num t}, zero)) = ${num v}) := by
+  have r : (PRA ⊢ (succCode (pairCode ${num t} zero)) = ${num v}) := by
     have h := pair_value t 0
     rw [num_zero] at h
-    ptrans succCode(${num b})
+    ptrans (succCode ${num b})
     · prw [h]
     · exact successor_value b
-  ptrans equalCode(${num u}, ${num v})
+  ptrans (equalCode ${num u} ${num v})
   · prw [l, r]
   · exact equal_value u v
 
-fol_theorem zeroSucc_body_value : PRA ⊢ zeroSuccCode(${num 1}) = ${num zeroSuccBody} := by
+fol_theorem zeroSucc_body_value : PRA ⊢ (zeroSuccCode ${num 1}) = ${num zeroSuccBody} := by
   have bodyCode : zeroSuccBody = Formula.equal language
       (Term.app language language.pair
         (pair 0 (Term.app language language.succ (Term.var language 0))))
@@ -2586,18 +2581,18 @@ fol_theorem zeroSucc_body_value : PRA ⊢ zeroSuccCode(${num 1}) = ${num zeroSuc
 
 fol_theorem zeroSucc_substitution : PRA ⊢ ∀ n,
     (eval Formula.instantiate.code)(pair(${num language},
-      pair(${num zeroSuccBody}, numCode(n)))) = zeroSuccCode(numCode(n)) := by
+      pair(${num zeroSuccBody}, (numCode n)))) = (zeroSuccCode (numCode n)) := by
   pintro n
   ptrans (eval Formula.instantiate.code)(pair(${num language},
-    pair(zeroSuccCode(${num 1}), numCode(n))))
+    pair((zeroSuccCode ${num 1}), (numCode n))))
   · prw [zeroSucc_body_value]
-  · ptrans zeroSuccCode(shiftZeroCode(numCode(n)))
+  · ptrans (zeroSuccCode (shiftZeroCode (numCode n)))
     · ptrans (eval Formula.instantiate.code)(pair(${num language},
-        pair(zeroSuccCode(succ(zero)), numCode(n))))
+        pair((zeroSuccCode (succ(zero))), (numCode n))))
       · prw [num_one]
-      · papply Substitution.instantiate_pair_zero_succ_inner[${num language}, numCode(n)]
+      · papply Substitution.instantiate_pair_zero_succ_inner[${num language}, (numCode n)]
         pexact Evaluation.symm _ _ eval_language_code
-    · phave h : shiftZeroCode(numCode(n)) = numCode(n)
+    · phave h : (shiftZeroCode (numCode n)) = (numCode n)
       · pexact shift_num[n]
       prw [h]
 
@@ -2618,26 +2613,26 @@ theorem language_value :
 
 fol_theorem zeroSucc_substitution_at_constant_language : PRA ⊢ ∀ n,
     (eval Formula.instantiate.code)(pair((eval (Primrec.Code.const language))(zero),
-      pair(${num zeroSuccBody}, numCode(n)))) = zeroSuccCode(numCode(n)) := by
+      pair(${num zeroSuccBody}, (numCode n)))) = (zeroSuccCode (numCode n)) := by
   pintro n
   ptrans (eval Formula.instantiate.code)(pair(${num language},
-    pair(${num zeroSuccBody}, numCode(n))))
+    pair(${num zeroSuccBody}, (numCode n))))
   · prw [language_value]
   · pexact zeroSucc_substitution[n]
 
 fol_theorem zeroSucc_instantiation : PRA ⊢ ∀ n,
     (eval isLogicalAxiom.code)(pair(${num language}, (eval Formula.imp.code)(pair(
-      (eval Formula.all.code)(${num zeroSuccBody}), zeroSuccCode(numCode(n)))))) =
+      (eval Formula.all.code)(${num zeroSuccBody}), (zeroSuccCode (numCode n)))))) =
       succ(zero) := by
   pintro n
   ptrans (eval isLogicalAxiom.code)(pair((eval (Primrec.Code.const language))(zero),
     (eval Formula.imp.code)(pair((eval Formula.all.code)(${num zeroSuccBody}),
-      zeroSuccCode(numCode(n))))))
+      (zeroSuccCode (numCode n))))))
   · prw [language_value]
   · papply (instantiation_membership_inner language)[${num zeroSuccBody},
-      numCode(n), zeroSuccCode(numCode(n))]
+      (numCode n), (zeroSuccCode (numCode n))]
     · pexact zeroSucc_substitution_at_constant_language[n]
-    · pexact zeroSucc_le[(eval Formula.all.code)(${num zeroSuccBody}), numCode(n)]
+    · pexact zeroSucc_le[(eval Formula.all.code)(${num zeroSuccBody}), (numCode n)]
 
 fol_theorem zeroSucc_universal : PRA ⊢ ∀ y, pair(zero, succ(y)) = succ(pair(y, zero)) := by
   pexact PRA.pair_zero_succ[]
@@ -2645,7 +2640,7 @@ fol_theorem zeroSucc_universal : PRA ⊢ ∀ y, pair(zero, succ(y)) = succ(pair(
 extract_witness zeroSucc_universal
 
 theorem zeroSucc_universal_accepted :
-    (PRA ⊢ praIsProof(${num zeroSucc_universal.witness}) =
+    (PRA ⊢ (praIsProof ${num zeroSucc_universal.witness}) =
       succ(zero) ∧ (eval Proof.conclusion.code)(${num zeroSucc_universal.witness}) =
         (eval Formula.all.code)(${num zeroSuccBody})) := by
   let p := zeroSucc_universal.witness
@@ -2662,7 +2657,7 @@ theorem zeroSucc_universal_accepted :
     · psymm
       exact all_value zeroSuccBody
 
-fol_def shiftedOne over PRA : term of 1 := fun t =>
+fol_def shiftedOne over PRA : term → term := fun t =>
   (eval Term.shift.code)(pair(${num language}, pair(succ(zero), t)))
 
 theorem le_chain : ∀ a b c, a ≤ b → b ≤ c → a ≤ c := le_trans
@@ -2676,41 +2671,41 @@ derive_fol_pra imp_right_le as imp_right_le_inner
 
 fol_theorem succLeft_first_le : PRA ⊢ ∀ A t u,
     (eval sub.code)(pair(t, (eval Formula.imp.code)(pair(A,
-      (eval Formula.all.code)(succLeftCode(t, u)))))) = zero := by
+      (eval Formula.all.code)((succLeftCode t u)))))) = zero := by
   pintro A t u
-  papply term_le_of_lt_chain_inner[t, succCode(t), (eval Formula.imp.code)(pair(A,
-    (eval Formula.all.code)(succLeftCode(t, u))))]
+  papply term_le_of_lt_chain_inner[t, (succCode t), (eval Formula.imp.code)(pair(A,
+    (eval Formula.all.code)((succLeftCode t u))))]
   · pexact lt_succCode[t]
-  · papply term_le_of_lt_chain_inner[succCode(t), pairCode(succCode(t), u),
-      (eval Formula.imp.code)(pair(A, (eval Formula.all.code)(succLeftCode(t, u))))]
-    · pexact left_lt_pair_term_inner[${num language}, succ(zero), succCode(t), u]
-    · papply le_chain_inner[pairCode(succCode(t), u), succLeftCode(t, u),
-        (eval Formula.imp.code)(pair(A, (eval Formula.all.code)(succLeftCode(t, u))))]
-      · pexact formula_le_equal_left[${num language}, pairCode(succCode(t), u),
-          succCode(pairCode(t, succCode(u)))]
-      · papply term_le_of_lt_chain_inner[succLeftCode(t, u),
-          (eval Formula.all.code)(succLeftCode(t, u)),
-          (eval Formula.imp.code)(pair(A, (eval Formula.all.code)(succLeftCode(t, u))))]
-        · pexact body_lt_all_inner[succLeftCode(t, u)]
-        · pexact imp_right_le_inner[A, (eval Formula.all.code)(succLeftCode(t, u))]
+  · papply term_le_of_lt_chain_inner[(succCode t), (pairCode (succCode t) u),
+      (eval Formula.imp.code)(pair(A, (eval Formula.all.code)((succLeftCode t u))))]
+    · pexact left_lt_pair_term_inner[${num language}, succ(zero), (succCode t), u]
+    · papply le_chain_inner[(pairCode (succCode t) u), (succLeftCode t u),
+        (eval Formula.imp.code)(pair(A, (eval Formula.all.code)((succLeftCode t u))))]
+      · pexact formula_le_equal_left[${num language}, (pairCode (succCode t) u),
+          (succCode (pairCode t (succCode u)))]
+      · papply term_le_of_lt_chain_inner[(succLeftCode t u),
+          (eval Formula.all.code)((succLeftCode t u)),
+          (eval Formula.imp.code)(pair(A, (eval Formula.all.code)((succLeftCode t u))))]
+        · pexact body_lt_all_inner[(succLeftCode t u)]
+        · pexact imp_right_le_inner[A, (eval Formula.all.code)((succLeftCode t u))]
 
 fol_theorem succLeft_second_le : PRA ⊢ ∀ A t u,
-    (eval sub.code)(pair(u, (eval Formula.imp.code)(pair(A, succLeftCode(t, u))))) = zero := by
+    (eval sub.code)(pair(u, (eval Formula.imp.code)(pair(A, (succLeftCode t u))))) = zero := by
   pintro A t u
-  papply term_le_of_lt_chain_inner[u, pairCode(succCode(t), u),
-    (eval Formula.imp.code)(pair(A, succLeftCode(t, u)))]
-  · pexact right_lt_pair_term_inner[${num language}, succ(zero), succCode(t), u]
-  · pexact term_le_in_imp_inner[${num language}, pairCode(succCode(t), u),
-      succCode(pairCode(t, succCode(u))), A]
+  papply term_le_of_lt_chain_inner[u, (pairCode (succCode t) u),
+    (eval Formula.imp.code)(pair(A, (succLeftCode t u)))]
+  · pexact right_lt_pair_term_inner[${num language}, succ(zero), (succCode t), u]
+  · pexact term_le_in_imp_inner[${num language}, (pairCode (succCode t) u),
+      (succCode (pairCode t (succCode u))), A]
 
-fol_theorem shift_one_num : PRA ⊢ ∀ n, shiftedOne(numCode(n)) = numCode(n) := by
+fol_theorem shift_one_num : PRA ⊢ ∀ n, (shiftedOne (numCode n)) = (numCode n) := by
   pintro n
-  ptrans NumShift.shiftOneCode(numCode(n))
+  ptrans (NumShift.shiftOneCode (numCode n))
   · prw [num_one]
   · pexact NumShift.shift_one_num[n]
 
 theorem succLeft_value (t u : Nat) :
-    (PRA ⊢ succLeftCode(${num t}, ${num u}) =
+    (PRA ⊢ (succLeftCode ${num t} ${num u}) =
       ${num (Formula.equal language (Term.app language 1 (pair (Term.app language 0 t) u))
         (Term.app language 0 (Term.app language 1 (pair t (Term.app language 0 u)))))}) := by
   let a := Term.app language 0 t
@@ -2718,23 +2713,23 @@ theorem succLeft_value (t u : Nat) :
   let l := Term.app language 1 (pair a u)
   let m := Term.app language 1 (pair t b)
   let r := Term.app language 0 m
-  have hl : (PRA ⊢ pairCode(succCode(${num t}), ${num u}) = ${num l}) := by
-    ptrans pairCode(${num a}, ${num u})
+  have hl : (PRA ⊢ (pairCode (succCode ${num t}) ${num u}) = ${num l}) := by
+    ptrans (pairCode ${num a} ${num u})
     · prw [successor_value t]
     · exact pair_value a u
-  have hm : (PRA ⊢ pairCode(${num t}, succCode(${num u})) = ${num m}) := by
-    ptrans pairCode(${num t}, ${num b})
+  have hm : (PRA ⊢ (pairCode ${num t} (succCode ${num u})) = ${num m}) := by
+    ptrans (pairCode ${num t} ${num b})
     · prw [successor_value u]
     · exact pair_value t b
-  have hr : (PRA ⊢ succCode(pairCode(${num t}, succCode(${num u}))) = ${num r}) := by
-    ptrans succCode(${num m})
+  have hr : (PRA ⊢ (succCode (pairCode ${num t} (succCode ${num u}))) = ${num r}) := by
+    ptrans (succCode ${num m})
     · prw [hm]
     · exact successor_value m
-  ptrans equalCode(${num l}, ${num r})
+  ptrans (equalCode ${num l} ${num r})
   · prw [hl, hr]
   · exact equal_value l r
 
-fol_theorem succLeft_body_value : PRA ⊢ succLeftCode(${num 5}, ${num 1}) = ${num succLeftBody} := by
+fol_theorem succLeft_body_value : PRA ⊢ (succLeftCode ${num 5} ${num 1}) = ${num succLeftBody} := by
   have bodyCode : succLeftBody = Formula.equal language
       (Term.app language 1 (pair (Term.app language 0 (Term.var language 1)) (Term.var language 0)))
       (Term.app language 0 (Term.app language 1
@@ -2742,12 +2737,12 @@ fol_theorem succLeft_body_value : PRA ⊢ succLeftCode(${num 5}, ${num 1}) = ${n
   rw [bodyCode, var_one_language, var_zero_language]
   exact succLeft_value 5 1
 
-fol_def succLeftOpen over PRA : term of 1 := fun a => succLeftCode(numCode(a), ${num 1})
+fol_def succLeftOpen over PRA : term → term := fun a => (succLeftCode (numCode a) ${num 1})
 
-fol_def succLeftHalf over PRA : term of 1 := fun a => (eval Formula.all.code)(succLeftOpen(a))
+fol_def succLeftHalf over PRA : term → term := fun a => (eval Formula.all.code)((succLeftOpen a))
 
 theorem quantified_body_value :
-    (PRA ⊢ (eval Formula.all.code)(succLeftCode(${num 5}, ${num 1})) =
+    (PRA ⊢ (eval Formula.all.code)((succLeftCode ${num 5} ${num 1})) =
       ${num (Formula.all succLeftBody)}) := by
   ptrans (eval Formula.all.code)(${num succLeftBody})
   · prw [succLeft_body_value]
@@ -2755,83 +2750,83 @@ theorem quantified_body_value :
 
 fol_theorem succLeft_first_substitution : PRA ⊢ ∀ a,
     (eval Formula.instantiate.code)(pair(${num language}, pair(${num (Formula.all succLeftBody)},
-      numCode(a)))) = succLeftHalf(a) := by
+      (numCode a)))) = (succLeftHalf a) := by
   pintro a
   ptrans (eval Formula.instantiate.code)(pair(${num language}, pair(
-    (eval Formula.all.code)(succLeftCode(${num 5}, ${num 1})), numCode(a))))
+    (eval Formula.all.code)((succLeftCode ${num 5} ${num 1})), (numCode a))))
   · prw [quantified_body_value]
-  · ptrans (eval Formula.all.code)(succLeftCode(shiftedOne(numCode(a)), ${num 1}))
+  · ptrans (eval Formula.all.code)((succLeftCode (shiftedOne (numCode a)) ${num 1}))
     · ptrans (eval Formula.instantiate.code)(pair(${num language}, pair(
-          (eval Formula.all.code)(succLeftCode(succ(succ(succ(succ(succ(zero))))), succ(zero))),
-          numCode(a))))
+          (eval Formula.all.code)((succLeftCode (succ(succ(succ(succ(succ(zero)))))) (succ(zero)))),
+          (numCode a))))
       · prw [num_five, num_one]
-      · ptrans (eval Formula.all.code)(succLeftCode(shiftedOne(numCode(a)), succ(zero)))
+      · ptrans (eval Formula.all.code)((succLeftCode (shiftedOne (numCode a)) (succ(zero))))
         · papply Substitution.instantiate_pair_succ_first_inner[
-            ${num language}, numCode(a)]
+            ${num language}, (numCode a)]
           pexact Evaluation.symm _ _ eval_language_code
         · prw [num_one]
-    · phave h : shiftedOne(numCode(a)) = numCode(a)
+    · phave h : (shiftedOne (numCode a)) = (numCode a)
       · pexact shift_one_num[a]
       prw [h]
 
 fol_theorem succLeft_second_substitution : PRA ⊢ ∀ a b,
-    (eval Formula.instantiate.code)(pair(${num language}, pair(succLeftOpen(a), numCode(b)))) =
-      succLeftCode(numCode(a), numCode(b)) := by
+    (eval Formula.instantiate.code)(pair(${num language}, pair((succLeftOpen a), (numCode b)))) =
+      (succLeftCode (numCode a) (numCode b)) := by
   pintro a b
-  ptrans succLeftCode(numCode(a), shiftZeroCode(numCode(b)))
+  ptrans (succLeftCode (numCode a) (shiftZeroCode (numCode b)))
   · ptrans (eval Formula.instantiate.code)(pair(${num language},
-        pair(succLeftCode(numCode(a), succ(zero)), numCode(b))))
+        pair((succLeftCode (numCode a) (succ(zero))), (numCode b))))
     · prw [num_one]
     · papply Substitution.instantiate_pair_succ_second_inner[${num language},
-        a, numCode(b)]
+        a, (numCode b)]
       pexact Evaluation.symm _ _ eval_language_code
-  · phave h : shiftZeroCode(numCode(b)) = numCode(b)
+  · phave h : (shiftZeroCode (numCode b)) = (numCode b)
     · pexact shift_num[b]
     prw [h]
 
 fol_theorem succLeft_first_substitution_at_constant_language : PRA ⊢ ∀ a,
     (eval Formula.instantiate.code)(pair((eval (Primrec.Code.const language))(zero),
-      pair(${num (Formula.all succLeftBody)}, numCode(a)))) = succLeftHalf(a) := by
+      pair(${num (Formula.all succLeftBody)}, (numCode a)))) = (succLeftHalf a) := by
   pintro a
   ptrans (eval Formula.instantiate.code)(pair(${num language},
-    pair(${num (Formula.all succLeftBody)}, numCode(a))))
+    pair(${num (Formula.all succLeftBody)}, (numCode a))))
   · prw [language_value]
   · pexact succLeft_first_substitution[a]
 
 fol_theorem succLeft_second_substitution_at_constant_language : PRA ⊢ ∀ a b,
     (eval Formula.instantiate.code)(pair((eval (Primrec.Code.const language))(zero),
-      pair(succLeftOpen(a), numCode(b)))) = succLeftCode(numCode(a), numCode(b)) := by
+      pair((succLeftOpen a), (numCode b)))) = (succLeftCode (numCode a) (numCode b)) := by
   pintro a b
-  ptrans (eval Formula.instantiate.code)(pair(${num language}, pair(succLeftOpen(a), numCode(b))))
+  ptrans (eval Formula.instantiate.code)(pair(${num language}, pair((succLeftOpen a), (numCode b))))
   · prw [language_value]
   · pexact succLeft_second_substitution[a, b]
 
 fol_theorem succLeft_first_instantiation : PRA ⊢ ∀ a,
     (eval isLogicalAxiom.code)(pair(${num language}, (eval Formula.imp.code)(pair(
       (eval Formula.all.code)(${num (Formula.all succLeftBody)}),
-      succLeftHalf(a))))) = succ(zero) := by
+      (succLeftHalf a))))) = succ(zero) := by
   pintro a
   ptrans (eval isLogicalAxiom.code)(pair((eval (Primrec.Code.const language))(zero),
     (eval Formula.imp.code)(pair((eval Formula.all.code)(${num (Formula.all succLeftBody)}),
-      succLeftHalf(a)))))
+      (succLeftHalf a)))))
   · prw [language_value]
   · papply (instantiation_membership_inner language)[${num (Formula.all succLeftBody)},
-      numCode(a), succLeftHalf(a)]
+      (numCode a), (succLeftHalf a)]
     · pexact succLeft_first_substitution_at_constant_language[a]
     · pexact succLeft_first_le[(eval Formula.all.code)(${num (Formula.all succLeftBody)}),
-        numCode(a), ${num 1}]
+        (numCode a), ${num 1}]
 
 fol_theorem succLeft_second_instantiation : PRA ⊢ ∀ a b,
     (eval isLogicalAxiom.code)(pair(${num language}, (eval Formula.imp.code)(pair(
-      succLeftHalf(a), succLeftCode(numCode(a), numCode(b)))))) = succ(zero) := by
+      (succLeftHalf a), (succLeftCode (numCode a) (numCode b)))))) = succ(zero) := by
   pintro a b
   ptrans (eval isLogicalAxiom.code)(pair((eval (Primrec.Code.const language))(zero),
-    (eval Formula.imp.code)(pair(succLeftHalf(a), succLeftCode(numCode(a), numCode(b))))))
+    (eval Formula.imp.code)(pair((succLeftHalf a), (succLeftCode (numCode a) (numCode b))))))
   · prw [language_value]
-  · papply (instantiation_membership_inner language)[succLeftOpen(a), numCode(b),
-      succLeftCode(numCode(a), numCode(b))]
+  · papply (instantiation_membership_inner language)[(succLeftOpen a), (numCode b),
+      (succLeftCode (numCode a) (numCode b))]
     · pexact succLeft_second_substitution_at_constant_language[a, b]
-    · pexact succLeft_second_le[succLeftHalf(a), numCode(a), numCode(b)]
+    · pexact succLeft_second_le[(succLeftHalf a), (numCode a), (numCode b)]
 
 fol_theorem succLeft_universal : PRA ⊢ ∀ x y, pair(succ(x), y) = succ(pair(x, succ(y))) := by
   pexact PRA.pair_succ[]
@@ -2870,7 +2865,7 @@ def succLeftInstanceProofProgram : Nat :=
     succLeftFullResultProgram (Primrec.Code.comp succLeftFirstProofProgram Primrec.Code.left)
 
 fol_theorem zeroSucc_result_program_value : PRA ⊢ ∀ a,
-    (eval zeroSuccResultProgram)(a) = zeroSuccAxiomAt(a) := by
+    (eval zeroSuccResultProgram)(a) = (zeroSuccAxiomAt a) := by
   let x := num.code
   let z := numAtProgram Primrec.Code.zero
   let l := pairTermProgram z (successorTermProgram x)
@@ -2878,32 +2873,32 @@ fol_theorem zeroSucc_result_program_value : PRA ⊢ ∀ a,
   have code : zeroSuccResultProgram = equationProgram l r := rfl
   rw [code]
   pintro a
-  ptrans EqualityRules.equalityCode(syntaxLanguage(), (eval l)(a), (eval r)(a))
+  ptrans (EqualityRules.equalityCode (syntaxLanguage()) ((eval l)(a)) ((eval r)(a)))
   · pexact (equation_program_value l r)[a]
   · prw [pair_term_program_value z (successorTermProgram x),
       successor_term_program_value x, successor_term_program_value (pairTermProgram x z),
       pair_term_program_value x z, num_at_program_value Primrec.Code.zero, PRA.eval_zero]
 
 fol_theorem zeroSucc_axiom_code : PRA ⊢ ∀ a,
-    zeroSuccAxiomAt(a) = zeroSuccCode(numCode(a)) := by
+    (zeroSuccAxiomAt a) = (zeroSuccCode (numCode a)) := by
   pintro a
   prw [eval_const_language, eval_num_zero]
 
 fol_theorem succLeft_axiom_code : PRA ⊢ ∀ a b,
-    succLeftAxiomAt(a, b) = succLeftCode(numCode(a), numCode(b)) := by
+    (succLeftAxiomAt a b) = (succLeftCode (numCode a) (numCode b)) := by
   pintro a b
   prw [eval_const_language]
 
 fol_theorem succLeft_result_program_value (a b : Nat) : PRA ⊢ ∀ x,
-    (eval (succLeftResultProgram a b))(x) = EqualityRules.equalityCode(syntaxLanguage(),
-      pairTermCode(successorTermCode((eval a)(x)), (eval b)(x)),
-      successorTermCode(pairTermCode((eval a)(x), successorTermCode((eval b)(x))))) := by
+    (eval (succLeftResultProgram a b))(x) = (EqualityRules.equalityCode (syntaxLanguage())
+        (pairTermCode (successorTermCode ((eval a)(x))) ((eval b)(x))) (successorTermCode
+        (pairTermCode ((eval a)(x)) (successorTermCode ((eval b)(x)))))) := by
   let l := pairTermProgram (successorTermProgram a) b
   let r := successorTermProgram (pairTermProgram a (successorTermProgram b))
   have code : succLeftResultProgram a b = equationProgram l r := rfl
   rw [code]
   pintro x
-  ptrans EqualityRules.equalityCode(syntaxLanguage(), (eval l)(x), (eval r)(x))
+  ptrans (EqualityRules.equalityCode (syntaxLanguage()) ((eval l)(x)) ((eval r)(x)))
   · pexact (equation_program_value l r)[x]
   · prw [pair_term_program_value (successorTermProgram a) b,
       successor_term_program_value a,
@@ -2911,19 +2906,20 @@ fol_theorem succLeft_result_program_value (a b : Nat) : PRA ⊢ ∀ x,
       pair_term_program_value a (successorTermProgram b), successor_term_program_value b]
 
 fol_theorem succLeft_open_result_value : PRA ⊢ ∀ a,
-    (eval succLeftOpenResultProgram)(a) = succLeftOpen(a) := by
+    (eval succLeftOpenResultProgram)(a) = (succLeftOpen a) := by
   let x := num.code
   let c := Primrec.Code.comp Primrec.Code.succ Primrec.Code.zero
   have code : succLeftOpenResultProgram = succLeftResultProgram x c := rfl
   rw [code]
   pintro a
-  ptrans EqualityRules.equalityCode(syntaxLanguage(), pairTermCode(successorTermCode(numCode(a)),
-      (eval c)(a)), successorTermCode(pairTermCode(numCode(a), successorTermCode((eval c)(a)))))
+  ptrans (EqualityRules.equalityCode (syntaxLanguage()) (pairTermCode (successorTermCode (numCode
+      a)) ((eval c)(a))) (successorTermCode (pairTermCode (numCode a) (successorTermCode
+      ((eval c)(a))))))
   · pexact (succLeft_result_program_value x c)[a]
   · prw [eval_const_language, one_index_value, num_one]
 
 fol_theorem succLeft_half_result_value : PRA ⊢ ∀ a,
-    (eval succLeftHalfResultProgram)(a) = succLeftHalf(a) := by
+    (eval succLeftHalfResultProgram)(a) = (succLeftHalf a) := by
   have code : succLeftHalfResultProgram =
       Primrec.Code.comp Formula.all.code succLeftOpenResultProgram := rfl
   rw [code]
@@ -2933,15 +2929,15 @@ fol_theorem succLeft_half_result_value : PRA ⊢ ∀ a,
   · prw [succLeft_open_result_value]
 
 fol_theorem succLeft_full_result_value : PRA ⊢ ∀ a b,
-    (eval succLeftFullResultProgram)(pair(a, b)) = succLeftAxiomAt(a, b) := by
+    (eval succLeftFullResultProgram)(pair(a, b)) = (succLeftAxiomAt a b) := by
   let l := numAtProgram Primrec.Code.left
   let r := numAtProgram Primrec.Code.right
   have code : succLeftFullResultProgram = succLeftResultProgram l r := rfl
   rw [code]
   pintro a b
-  ptrans EqualityRules.equalityCode(syntaxLanguage(),
-    pairTermCode(successorTermCode((eval l)(pair(a, b))), (eval r)(pair(a, b))),
-    successorTermCode(pairTermCode((eval l)(pair(a, b)), successorTermCode((eval r)(pair(a, b))))))
+  ptrans (EqualityRules.equalityCode (syntaxLanguage()) (pairTermCode (successorTermCode
+      ((eval l)(pair(a, b)))) ((eval r)(pair(a, b)))) (successorTermCode (pairTermCode
+      ((eval l)(pair(a, b))) (successorTermCode ((eval r)(pair(a, b)))))))
   · pexact (succLeft_result_program_value l r)[pair(a, b)]
   · prw [num_at_program_value Primrec.Code.left, num_at_program_value Primrec.Code.right,
       PRA.eval_left, PRA.eval_right]
@@ -2966,7 +2962,7 @@ fol_theorem succLeft_universal_accepted : PRA ⊢
 fol_theorem zeroSucc_instance_program_value : PRA ⊢ ∀ a,
     (eval zeroSuccInstanceProofProgram)(a) =
       (eval applyOne.code)(pair((eval Formula.all.code)(${num zeroSuccBody}),
-        pair(zeroSuccCode(numCode(a)), ${num zeroSucc_universal.witness}))) := by
+        pair((zeroSuccCode (numCode a)), ${num zeroSucc_universal.witness}))) := by
   let u := instanceUniversalProgram zeroSuccBody
   let p := Primrec.Code.const zeroSucc_universal.witness
   have code : zeroSuccInstanceProofProgram = oneProgram u zeroSuccResultProgram p := rfl
@@ -2980,7 +2976,7 @@ fol_theorem zeroSucc_instance_program_value : PRA ⊢ ∀ a,
 fol_theorem succLeft_first_program_value : PRA ⊢ ∀ a,
     (eval succLeftFirstProofProgram)(a) =
       (eval applyOne.code)(pair((eval Formula.all.code)(${num (Formula.all succLeftBody)}),
-        pair(succLeftHalf(a), ${num succLeft_universal.witness}))) := by
+        pair((succLeftHalf a), ${num succLeft_universal.witness}))) := by
   let u := instanceUniversalProgram (Formula.all succLeftBody)
   let p := Primrec.Code.const succLeft_universal.witness
   have code : succLeftFirstProofProgram = oneProgram u succLeftHalfResultProgram p := rfl
@@ -2994,8 +2990,8 @@ fol_theorem succLeft_first_program_value : PRA ⊢ ∀ a,
 
 fol_theorem succLeft_instance_program_value : PRA ⊢ ∀ a b,
     (eval succLeftInstanceProofProgram)(pair(a, b)) =
-      (eval applyOne.code)(pair(succLeftHalf(a),
-        pair(succLeftCode(numCode(a), numCode(b)), (eval succLeftFirstProofProgram)(a)))) := by
+      (eval applyOne.code)(pair((succLeftHalf a),
+        pair((succLeftCode (numCode a) (numCode b)), (eval succLeftFirstProofProgram)(a)))) := by
   let u := Primrec.Code.comp succLeftHalfResultProgram Primrec.Code.left
   let p := Primrec.Code.comp succLeftFirstProofProgram Primrec.Code.left
   have code : succLeftInstanceProofProgram = oneProgram u succLeftFullResultProgram p := rfl
@@ -3009,51 +3005,51 @@ fol_theorem succLeft_instance_program_value : PRA ⊢ ∀ a b,
       succLeft_half_result_value, succLeft_full_result_value, succLeft_axiom_code]
 
 fol_theorem zeroSucc_instance_accepted : PRA ⊢ ∀ a,
-    praProofOf zeroSuccAxiomAt(a) (eval zeroSuccInstanceProofProgram)(a) := by
+    praProofOf (zeroSuccAxiomAt a) (eval zeroSuccInstanceProofProgram)(a) := by
   pintro a
-  papply praProofOf_of_eq[zeroSuccAxiomAt(a), zeroSuccCode(numCode(a)),
+  papply praProofOf_of_eq[(zeroSuccAxiomAt a), (zeroSuccCode (numCode a)),
     (eval zeroSuccInstanceProofProgram)(a),
     (eval applyOne.code)(pair((eval Formula.all.code)(${num zeroSuccBody}),
-      pair(zeroSuccCode(numCode(a)), ${num zeroSucc_universal.witness})))]
+      pair((zeroSuccCode (numCode a)), ${num zeroSucc_universal.witness})))]
   · pexact zeroSucc_axiom_code[a]
   · pexact zeroSucc_instance_program_value[a]
   · papply (applyOne_accepted language isAxiom.code)[(eval Formula.all.code)(${num zeroSuccBody}),
-      zeroSuccCode(numCode(a)), ${num zeroSucc_universal.witness}]
+      (zeroSuccCode (numCode a)), ${num zeroSucc_universal.witness}]
     · ptrans (eval isLogicalAxiom.code)(pair(${num language}, (eval Formula.imp.code)(pair(
-        (eval Formula.all.code)(${num zeroSuccBody}), zeroSuccCode(numCode(a))))))
+        (eval Formula.all.code)(${num zeroSuccBody}), (zeroSuccCode (numCode a))))))
       · prw [eval_const_language]
       · pexact zeroSucc_instantiation[a]
     · pexact zeroSucc_universal_accepted
 
 fol_theorem succLeft_first_accepted : PRA ⊢ ∀ a,
-    praProofOf succLeftHalf(a) (eval succLeftFirstProofProgram)(a) := by
+    praProofOf (succLeftHalf a) (eval succLeftFirstProofProgram)(a) := by
   pintro a
-  papply praProofOf_of_eq[succLeftHalf(a), succLeftHalf(a), (eval succLeftFirstProofProgram)(a),
+  papply praProofOf_of_eq[(succLeftHalf a), (succLeftHalf a), (eval succLeftFirstProofProgram)(a),
     (eval applyOne.code)(pair((eval Formula.all.code)(${num (Formula.all succLeftBody)}),
-      pair(succLeftHalf(a), ${num succLeft_universal.witness})))]
+      pair((succLeftHalf a), ${num succLeft_universal.witness})))]
   · prefl
   · pexact succLeft_first_program_value[a]
   · papply (applyOne_accepted language isAxiom.code)[
-      (eval Formula.all.code)(${num (Formula.all succLeftBody)}), succLeftHalf(a),
+      (eval Formula.all.code)(${num (Formula.all succLeftBody)}), (succLeftHalf a),
       ${num succLeft_universal.witness}]
     · ptrans (eval isLogicalAxiom.code)(pair(${num language}, (eval Formula.imp.code)(pair(
-        (eval Formula.all.code)(${num (Formula.all succLeftBody)}), succLeftHalf(a)))))
+        (eval Formula.all.code)(${num (Formula.all succLeftBody)}), (succLeftHalf a)))))
       · prw [eval_const_language]
       · pexact succLeft_first_instantiation[a]
     · pexact succLeft_universal_accepted
 
 fol_theorem succLeft_instance_accepted : PRA ⊢ ∀ a b,
-    praProofOf succLeftAxiomAt(a, b) (eval succLeftInstanceProofProgram)(pair(a, b)) := by
+    praProofOf (succLeftAxiomAt a b) (eval succLeftInstanceProofProgram)(pair(a, b)) := by
   pintro a b
-  papply praProofOf_of_eq[succLeftAxiomAt(a, b), succLeftCode(numCode(a), numCode(b)),
-    (eval succLeftInstanceProofProgram)(pair(a, b)), (eval applyOne.code)(pair(succLeftHalf(a),
-      pair(succLeftCode(numCode(a), numCode(b)), (eval succLeftFirstProofProgram)(a))))]
+  papply praProofOf_of_eq[(succLeftAxiomAt a b), (succLeftCode (numCode a) (numCode b)),
+    (eval succLeftInstanceProofProgram)(pair(a, b)), (eval applyOne.code)(pair((succLeftHalf a),
+      pair((succLeftCode (numCode a) (numCode b)), (eval succLeftFirstProofProgram)(a))))]
   · pexact succLeft_axiom_code[a, b]
   · pexact succLeft_instance_program_value[a, b]
-  · papply (applyOne_accepted language isAxiom.code)[succLeftHalf(a),
-      succLeftCode(numCode(a), numCode(b)), (eval succLeftFirstProofProgram)(a)]
+  · papply (applyOne_accepted language isAxiom.code)[(succLeftHalf a),
+      (succLeftCode (numCode a) (numCode b)), (eval succLeftFirstProofProgram)(a)]
     · ptrans (eval isLogicalAxiom.code)(pair(${num language}, (eval Formula.imp.code)(pair(
-        succLeftHalf(a), succLeftCode(numCode(a), numCode(b))))))
+        (succLeftHalf a), (succLeftCode (numCode a) (numCode b))))))
       · prw [eval_const_language]
       · pexact succLeft_second_instantiation[a, b]
     · pexact succLeft_first_accepted[a]
@@ -3064,7 +3060,7 @@ def pairProofProgram : Nat :=
     (zeroSuccProgram zeroSuccInstanceProofProgram) (succLeftProgram succLeftInstanceProofProgram)
 
 fol_theorem provesPair_at : PRA ⊢ ∀ a b,
-    praProofOf pairEquationNum(a, b) (eval pairProofProgram)(pair(a, b)) := by
+    praProofOf (pairEquationNum a b) (eval pairProofProgram)(pair(a, b)) := by
   rw [pairProofProgram]
   papply provesPair_of_rules zeroSuccInstanceProofProgram succLeftInstanceProofProgram
   · pexact zeroSucc_instance_accepted
@@ -3076,11 +3072,11 @@ namespace EquationCompleteness
 
 open NumShift Composition
 
-fol_def pairTermNumAt over PRA : term of 2 := fun a b =>
-  Pair.pairTermCode(numCode(a), numCode(b))
+fol_def pairTermNumAt over PRA : term → term → term := fun a b =>
+  (Pair.pairTermCode (numCode a) (numCode b))
 
 fol_def provesPair over PRA (p : Nat) : formula :=
-  ∀ a b, (praProofOf equalityCode(pairTermNumAt(a, b), numCode(pair(a, b)))
+  ∀ a b, (praProofOf (equalityCode (pairTermNumAt a b) (numCode (pair(a, b))))
     (eval p)(pair(a, b)))
 
 theorem provesPair_of_program :
@@ -3096,18 +3092,18 @@ namespace EquationCompleteness.Projection
 
 open NumShift Composition
 
-fol_def projectionAt over PRA (e : Nat) : term of 3 := fun a b y =>
-  equalityCode(applicationCode(${num e}, Pair.pairTermCode(a, b)), y)
+fol_def projectionAt over PRA (e : Nat) : term → term → term → term := fun a b y =>
+  (equalityCode (applicationCode ${num e} (Pair.pairTermCode a b)) y)
 
 fol_def provesProjection over PRA (e ax : Nat) : formula :=
-  ∀ a b, (praProofOf (projectionAt e)(numCode(a), numCode(b),
-    numCode((eval e)(pair(a, b)))) (eval ax)(pair(a, b)))
+  ∀ a b, (praProofOf (projectionAt e (numCode a) (numCode b) (numCode ((eval e)(pair(a, b)))))
+      (eval ax)(pair(a, b)))
 
 def pairTermProgram (a b : Nat) : Nat :=
   applicationProgram (Primrec.Code.const 1) (Primrec.Code.pair a b)
 
 fol_theorem pair_term_program_value (a b : Nat) : PRA ⊢ ∀ x,
-    (eval (pairTermProgram a b))(x) = Pair.pairTermCode((eval a)(x), (eval b)(x)) := by
+    (eval (pairTermProgram a b))(x) = (Pair.pairTermCode ((eval a)(x)) ((eval b)(x))) := by
   rw [pairTermProgram]
   pintro x
   prw [application_program_value (Primrec.Code.const 1) (Primrec.Code.pair a b),
@@ -3117,7 +3113,7 @@ def pairTermNumProgram : Nat :=
   pairTermProgram (numAtProgram Primrec.Code.left) (numAtProgram Primrec.Code.right)
 
 fol_theorem pair_term_num_value : PRA ⊢ ∀ a b,
-    (eval pairTermNumProgram)(pair(a, b)) = pairTermNumAt(a, b) := by
+    (eval pairTermNumProgram)(pair(a, b)) = (pairTermNumAt a b) := by
   rw [pairTermNumProgram]
   pintro a b
   prw [pair_term_program_value (numAtProgram Primrec.Code.left) (numAtProgram Primrec.Code.right),
@@ -3126,19 +3122,20 @@ fol_theorem pair_term_num_value : PRA ⊢ ∀ a b,
 
 def reverseProgram (a b p : Nat) : Nat := oneProgram (equationProgram a b) (equationProgram b a) p
 
-fol_def reverseProof over PRA : term of 3 := fun a b p =>
-  (eval EqualityRules.applyOne.code)(pair(equalityCode(a, b), pair(equalityCode(b, a), p)))
+fol_def reverseProof over PRA : term → term → term → term := fun a b p =>
+  (eval EqualityRules.applyOne.code)(pair((equalityCode a b), pair((equalityCode b a), p)))
 
 fol_theorem reverse_program_value (a b p : Nat) : PRA ⊢ ∀ x,
-    (eval (reverseProgram a b p))(x) = reverseProof((eval a)(x), (eval b)(x), (eval p)(x)) := by
+    (eval (reverseProgram a b p))(x) = (reverseProof ((eval a)(x)) ((eval b)(x))
+        ((eval p)(x))) := by
   rw [reverseProgram]
   pintro x
   prw [one_program_value (equationProgram a b) (equationProgram b a) p,
     equation_program_value a b, equation_program_value b a]
 
 fol_theorem reverse_accepted : PRA ⊢ ∀ a b p,
-    praProofOf equalityCode(a, b) p →
-    praProofOf equalityCode(b, a) reverseProof(a, b, p) := by
+    praProofOf (equalityCode a b) p →
+    praProofOf (equalityCode b a) (reverseProof a b p) := by
   pexact EqualityRules.symmetry_accepted language isAxiom.code
 
 def liftedPairProgram (e p : Nat) : Nat :=
@@ -3148,20 +3145,19 @@ def projectionProofProgram (e ax p : Nat) : Nat :=
   transitivityProgram (appProgram e num.code) (appProgram e pairTermNumProgram) (numAtProgram e)
     (liftedPairProgram e p) ax
 
-fol_def reversePairAt over PRA (p : Nat) : term of 2 := fun a b =>
-  reverseProof(pairTermNumAt(a, b), numCode(pair(a, b)), (eval p)(pair(a, b)))
+fol_def reversePairAt over PRA (p : Nat) : term → term → term := fun a b =>
+  (reverseProof (pairTermNumAt a b) (numCode (pair(a, b))) ((eval p)(pair(a, b))))
 
-fol_def liftedPairAt over PRA (e p : Nat) : term of 2 := fun a b =>
-  (congruenceProof e)(numCode(pair(a, b)), pairTermNumAt(a, b),
-    (reversePairAt p)(a, b))
+fol_def liftedPairAt over PRA (e p : Nat) : term → term → term := fun a b =>
+  (congruenceProof e (numCode (pair(a, b))) (pairTermNumAt a b) (reversePairAt p a b))
 
-fol_def projectionProofAt over PRA (e ax p : Nat) : term of 2 := fun a b =>
-  transitivityProof(applicationCode(${num e}, numCode(pair(a, b))),
-    applicationCode(${num e}, pairTermNumAt(a, b)), numCode((eval e)(pair(a, b))),
-    (liftedPairAt e p)(a, b), (eval ax)(pair(a, b)))
+fol_def projectionProofAt over PRA (e ax p : Nat) : term → term → term := fun a b =>
+  (transitivityProof (applicationCode ${num e} (numCode (pair(a, b)))) (applicationCode ${num e}
+      (pairTermNumAt a b)) (numCode ((eval e)(pair(a, b)))) (liftedPairAt e p a
+      b) ((eval ax)(pair(a, b))))
 
 fol_theorem lifted_pair_value (e p : Nat) : PRA ⊢ ∀ a b,
-    (eval (liftedPairProgram e p))(pair(a, b)) = (liftedPairAt e p)(a, b) := by
+    (eval (liftedPairProgram e p))(pair(a, b)) = (liftedPairAt e p a b) := by
   rw [liftedPairProgram]
   pintro a b
   prw [congruence_program_value e num.code pairTermNumProgram
@@ -3170,7 +3166,7 @@ fol_theorem lifted_pair_value (e p : Nat) : PRA ⊢ ∀ a b,
 
 fol_theorem projection_proof_program_value (e ax p : Nat) : PRA ⊢ ∀ a b,
     (eval (projectionProofProgram e ax p))(pair(a, b)) =
-      (projectionProofAt e ax p)(a, b) := by
+      (projectionProofAt e ax p a b) := by
   rw [projectionProofProgram]
   pintro a b
   prw [transitivity_program_value (appProgram e num.code) (appProgram e pairTermNumProgram)
@@ -3204,17 +3200,17 @@ fol_theorem provesEval_projection (e ax p : Nat) : PRA ⊢ (recognizesCongruence
   pintro a b
   papply (equationProofOf_of_eq e)[pair(a, b), (eval e)(pair(a, b)),
     (eval (projectionProofProgram e ax p))(pair(a, b)), pair(a, b), (eval e)(pair(a, b)),
-    (projectionProofAt e ax p)(a, b)]
+    (projectionProofAt e ax p a b)]
   · prefl
   · prefl
   · pexact (projection_proof_program_value e ax p)[a, b]
-  · papply transitivity_rule[applicationCode(${num e}, numCode(pair(a, b))),
-      applicationCode(${num e}, pairTermNumAt(a, b)), numCode((eval e)(pair(a, b))),
-      (liftedPairAt e p)(a, b), (eval ax)(pair(a, b))]
-    · papply (congruence_accepted e)[numCode(pair(a, b)), pairTermNumAt(a, b),
-        (reversePairAt p)(a, b)]
+  · papply transitivity_rule[(applicationCode ${num e} (numCode (pair(a, b)))),
+      (applicationCode ${num e} (pairTermNumAt a b)), (numCode ((eval e)(pair(a, b)))),
+      (liftedPairAt e p a b), (eval ax)(pair(a, b))]
+    · papply (congruence_accepted e)[(numCode (pair(a, b))), (pairTermNumAt a b),
+        (reversePairAt p a b)]
       · pexact recognize
-      · papply reverse_accepted[pairTermNumAt(a, b), numCode(pair(a, b)), (eval p)(pair(a, b))]
+      · papply reverse_accepted[(pairTermNumAt a b), (numCode (pair(a, b))), (eval p)(pair(a, b))]
         pexact paired[a, b]
     · pexact projection[a, b]
 
@@ -3223,20 +3219,20 @@ def projectionBody (e v : Nat) : Nat :=
     (Term.app language 1 (pair (Term.var language 1) (Term.var language 0))))
     (Term.var language v)
 
-fol_def firstBodyAt over PRA (e : Nat) : term of 1 := fun a =>
-  (projectionAt e)(numCode(a), ${num 1}, (eval e)(pair(numCode(a), ${num 1})))
+fol_def firstBodyAt over PRA (e : Nat) : term → term := fun a =>
+  (projectionAt e (numCode a) ${num 1} ((eval e)(pair(numCode a, ${num 1}))))
 
-fol_def firstResultAt over PRA (e : Nat) : term of 1 := fun a =>
-  (eval Formula.all.code)((firstBodyAt e)(a))
+fol_def firstResultAt over PRA (e : Nat) : term → term := fun a =>
+  (eval Formula.all.code)((firstBodyAt e a))
 
-fol_def finalResultAt over PRA (e : Nat) : term of 2 := fun a b =>
-  (projectionAt e)(numCode(a), numCode(b), numCode((eval e)(pair(a, b))))
+fol_def finalResultAt over PRA (e : Nat) : term → term → term := fun a b =>
+  (projectionAt e (numCode a) (numCode b) (numCode ((eval e)(pair(a, b)))))
 
 fol_def projectionSubstitutions over PRA (e body : Nat) : formula :=
   (∀ a, (eval Formula.instantiate.code)(pair(syntaxLanguage(),
-    pair(${num (Formula.all body)}, numCode(a)))) = (firstResultAt e)(a)) ∧
+    pair(${num (Formula.all body)}, (numCode a)))) = (firstResultAt e a)) ∧
   ∀ a b, (eval Formula.instantiate.code)(pair(syntaxLanguage(),
-    pair((firstBodyAt e)(a), numCode(b)))) = (finalResultAt e)(a, b)
+    pair((firstBodyAt e a), (numCode b)))) = (finalResultAt e a b)
 
 def firstArgumentsProgram : Nat :=
   Primrec.Code.pair (numAtProgram Primrec.Code.left) (Primrec.Code.const 1)
@@ -3253,21 +3249,21 @@ def finalResultProgram (e : Nat) : Nat :=
   equationProgram (appProgram e pairTermNumProgram) (numAtProgram e)
 
 fol_theorem first_arguments_value : PRA ⊢ ∀ a b,
-    (eval firstArgumentsProgram)(pair(a, b)) = pair(numCode(a), ${num 1}) := by
+    (eval firstArgumentsProgram)(pair(a, b)) = pair((numCode a), ${num 1}) := by
   rw [firstArgumentsProgram]
   pintro a b
   prw [PRA.eval_pair (numAtProgram Primrec.Code.left) (Primrec.Code.const 1),
     num_at_program_value Primrec.Code.left, PRA.eval_left, constant_value 1]
 
 fol_theorem first_pair_term_value : PRA ⊢ ∀ a b,
-    (eval firstPairTermProgram)(pair(a, b)) = Pair.pairTermCode(numCode(a), ${num 1}) := by
+    (eval firstPairTermProgram)(pair(a, b)) = (Pair.pairTermCode (numCode a) ${num 1}) := by
   rw [firstPairTermProgram]
   pintro a b
   prw [pair_term_program_value (numAtProgram Primrec.Code.left) (Primrec.Code.const 1),
     num_at_program_value Primrec.Code.left, PRA.eval_left, constant_value 1]
 
 fol_theorem first_body_program_value (e : Nat) : PRA ⊢ ∀ a b,
-    (eval (firstBodyProgram e))(pair(a, b)) = (firstBodyAt e)(a) := by
+    (eval (firstBodyProgram e))(pair(a, b)) = (firstBodyAt e a) := by
   rw [firstBodyProgram]
   pintro a b
   prw [equation_program_value (appProgram e firstPairTermProgram)
@@ -3276,13 +3272,13 @@ fol_theorem first_body_program_value (e : Nat) : PRA ⊢ ∀ a b,
       firstArgumentsProgram, first_pair_term_value, first_arguments_value]
 
 fol_theorem first_result_program_value (e : Nat) : PRA ⊢ ∀ a b,
-    (eval (firstResultProgram e))(pair(a, b)) = (firstResultAt e)(a) := by
+    (eval (firstResultProgram e))(pair(a, b)) = (firstResultAt e a) := by
   rw [firstResultProgram]
   pintro a b
   prw [PRA.eval_comp Formula.all.code (firstBodyProgram e), first_body_program_value e]
 
 fol_theorem final_result_program_value (e : Nat) : PRA ⊢ ∀ a b,
-    (eval (finalResultProgram e))(pair(a, b)) = (finalResultAt e)(a, b) := by
+    (eval (finalResultProgram e))(pair(a, b)) = (finalResultAt e a b) := by
   rw [finalResultProgram]
   pintro a b
   prw [equation_program_value (appProgram e pairTermNumProgram) (numAtProgram e),
@@ -3295,17 +3291,17 @@ def firstProofProgram (e body p : Nat) : Nat :=
 def axiomProgram (e body p : Nat) : Nat :=
   oneProgram (firstResultProgram e) (finalResultProgram e) (firstProofProgram e body p)
 
-fol_def firstProofAt over PRA (e body p : Nat) : term of 1 := fun a =>
+fol_def firstProofAt over PRA (e body p : Nat) : term → term := fun a =>
   (eval EqualityRules.applyOne.code)(pair((eval Formula.all.code)(${num (Formula.all body)}),
-    pair((firstResultAt e)(a), ${num p})))
+    pair((firstResultAt e a), ${num p})))
 
-fol_def axiomProofAt over PRA (e body p : Nat) : term of 2 := fun a b =>
-  (eval EqualityRules.applyOne.code)(pair((firstResultAt e)(a),
-    pair((finalResultAt e)(a, b), (firstProofAt e body p)(a))))
+fol_def axiomProofAt over PRA (e body p : Nat) : term → term → term := fun a b =>
+  (eval EqualityRules.applyOne.code)(pair((firstResultAt e a),
+    pair((finalResultAt e a b), (firstProofAt e body p a))))
 
 fol_theorem first_proof_program_value (e body p : Nat) : PRA ⊢ ∀ a b,
     (eval (firstProofProgram e body p))(pair(a, b)) =
-      (firstProofAt e body p)(a) := by
+      (firstProofAt e body p a) := by
   rw [firstProofProgram]
   pintro a b
   prw [one_program_value (instanceUniversalProgram (Formula.all body)) (firstResultProgram e)
@@ -3314,7 +3310,7 @@ fol_theorem first_proof_program_value (e body p : Nat) : PRA ⊢ ∀ a b,
 
 fol_theorem axiom_program_value (e body p : Nat) : PRA ⊢ ∀ a b,
     (eval (axiomProgram e body p))(pair(a, b)) =
-      (axiomProofAt e body p)(a, b) := by
+      (axiomProofAt e body p a b) := by
   rw [axiomProgram]
   pintro a b
   prw [one_program_value (firstResultProgram e) (finalResultProgram e)
@@ -3323,42 +3319,42 @@ fol_theorem axiom_program_value (e body p : Nat) : PRA ⊢ ∀ a b,
 
 fol_theorem lower_first (e : Nat) : PRA ⊢ ∀ A t u y,
     (eval sub.code)(pair(t, (eval Formula.imp.code)(pair(A,
-      (eval Formula.all.code)((projectionAt e)(t, u, y)))))) = zero := by
+      (eval Formula.all.code)((projectionAt e t u y)))))) = zero := by
   pintro A t u y
-  papply Pair.term_le_of_lt_chain_inner[t, Pair.pairTermCode(t, u),
-    (eval Formula.imp.code)(pair(A, (eval Formula.all.code)((projectionAt e)(t, u, y))))]
+  papply Pair.term_le_of_lt_chain_inner[t, (Pair.pairTermCode t u),
+    (eval Formula.imp.code)(pair(A, (eval Formula.all.code)((projectionAt e t u y))))]
   · pexact Pair.left_lt_pair_term_inner[syntaxLanguage(), succ(zero), t, u]
-  · papply Pair.term_le_of_lt_chain_inner[Pair.pairTermCode(t, u),
-      applicationCode(${num e}, Pair.pairTermCode(t, u)),
-      (eval Formula.imp.code)(pair(A, (eval Formula.all.code)((projectionAt e)(t, u, y))))]
-    · pexact FOL.PRA.term_args_lt_app[syntaxLanguage(), evalSymbolAtLanguage(${num e}),
-        Pair.pairTermCode(t, u)]
-    · papply Pair.le_chain_inner[applicationCode(${num e}, Pair.pairTermCode(t, u)),
-        (projectionAt e)(t, u, y),
-        (eval Formula.imp.code)(pair(A, (eval Formula.all.code)((projectionAt e)(t, u, y))))]
+  · papply Pair.term_le_of_lt_chain_inner[(Pair.pairTermCode t u),
+      (applicationCode ${num e} (Pair.pairTermCode t u)),
+      (eval Formula.imp.code)(pair(A, (eval Formula.all.code)((projectionAt e t u y))))]
+    · pexact FOL.PRA.term_args_lt_app[syntaxLanguage(), (evalSymbolAtLanguage ${num e}),
+        (Pair.pairTermCode t u)]
+    · papply Pair.le_chain_inner[(applicationCode ${num e} (Pair.pairTermCode t u)),
+        (projectionAt e t u y),
+        (eval Formula.imp.code)(pair(A, (eval Formula.all.code)((projectionAt e t u y))))]
       · pexact FOL.PRA.formula_le_equal_left[syntaxLanguage(),
-          applicationCode(${num e}, Pair.pairTermCode(t, u)), y]
-      · papply Pair.term_le_of_lt_chain_inner[(projectionAt e)(t, u, y),
-          (eval Formula.all.code)((projectionAt e)(t, u, y)),
-          (eval Formula.imp.code)(pair(A, (eval Formula.all.code)((projectionAt e)(t, u, y))))]
-        · pexact Pair.body_lt_all_inner[(projectionAt e)(t, u, y)]
+          (applicationCode ${num e} (Pair.pairTermCode t u)), y]
+      · papply Pair.term_le_of_lt_chain_inner[(projectionAt e t u y),
+          (eval Formula.all.code)((projectionAt e t u y)),
+          (eval Formula.imp.code)(pair(A, (eval Formula.all.code)((projectionAt e t u y))))]
+        · pexact Pair.body_lt_all_inner[(projectionAt e t u y)]
         · pexact Pair.imp_right_le_inner[A,
-            (eval Formula.all.code)((projectionAt e)(t, u, y))]
+            (eval Formula.all.code)((projectionAt e t u y))]
 
 fol_theorem lower_second (e : Nat) : PRA ⊢ ∀ A t u y,
     (eval sub.code)(pair(u, (eval Formula.imp.code)(pair(A,
-      (projectionAt e)(t, u, y))))) = zero := by
+      (projectionAt e t u y))))) = zero := by
   pintro A t u y
-  papply Pair.term_le_of_lt_chain_inner[u, Pair.pairTermCode(t, u),
-    (eval Formula.imp.code)(pair(A, (projectionAt e)(t, u, y)))]
+  papply Pair.term_le_of_lt_chain_inner[u, (Pair.pairTermCode t u),
+    (eval Formula.imp.code)(pair(A, (projectionAt e t u y)))]
   · pexact Pair.right_lt_pair_term_inner[syntaxLanguage(), succ(zero), t, u]
-  · papply Pair.term_le_of_lt_chain_inner[Pair.pairTermCode(t, u),
-      applicationCode(${num e}, Pair.pairTermCode(t, u)),
-      (eval Formula.imp.code)(pair(A, (projectionAt e)(t, u, y)))]
-    · pexact FOL.PRA.term_args_lt_app[syntaxLanguage(), evalSymbolAtLanguage(${num e}),
-        Pair.pairTermCode(t, u)]
+  · papply Pair.term_le_of_lt_chain_inner[(Pair.pairTermCode t u),
+      (applicationCode ${num e} (Pair.pairTermCode t u)),
+      (eval Formula.imp.code)(pair(A, (projectionAt e t u y)))]
+    · pexact FOL.PRA.term_args_lt_app[syntaxLanguage(), (evalSymbolAtLanguage ${num e}),
+        (Pair.pairTermCode t u)]
     · pexact Pair.term_le_in_imp_inner[syntaxLanguage(),
-        applicationCode(${num e}, Pair.pairTermCode(t, u)), y, A]
+        (applicationCode ${num e} (Pair.pairTermCode t u)), y, A]
 
 fol_theorem isProofOf_projection_axiom (e body p : Nat) : PRA ⊢
     (projectionSubstitutions e body) →
@@ -3366,50 +3362,49 @@ fol_theorem isProofOf_projection_axiom (e body p : Nat) : PRA ⊢
     (provesProjection e (axiomProgram e body p)) := by
   pintro substitutes universal a b
   pcases substitutes with ⟨firstSubstitution, secondSubstitution⟩
-  phave firstProof : (praProofOf (firstResultAt e)(a)
-      (firstProofAt e body p)(a))
+  phave firstProof : (praProofOf (firstResultAt e a)
+      (firstProofAt e body p a))
   · papply (EqualityRules.applyOne_accepted language isAxiom.code)[
-      (eval Formula.all.code)(${num (Formula.all body)}), (firstResultAt e)(a), ${num p}]
+      (eval Formula.all.code)(${num (Formula.all body)}), (firstResultAt e a), ${num p}]
     · papply (Pair.instantiation_membership_inner language)[${num (Formula.all body)},
-        numCode(a), (firstResultAt e)(a)]
+        (numCode a), (firstResultAt e a)]
       · pexact firstSubstitution[a]
-      · pexact (lower_first e)[(eval Formula.all.code)(${num (Formula.all body)}), numCode(a),
-          ${num 1}, (eval e)(pair(numCode(a), ${num 1}))]
+      · pexact (lower_first e)[(eval Formula.all.code)(${num (Formula.all body)}), (numCode a),
+          ${num 1}, (eval e)(pair((numCode a), ${num 1}))]
     · pexact universal
-  phave initial : (praProofOf (finalResultAt e)(a, b)
-      (axiomProofAt e body p)(a, b))
-  · papply (EqualityRules.applyOne_accepted language isAxiom.code)[(firstResultAt e)(a),
-      (finalResultAt e)(a, b), (firstProofAt e body p)(a)]
-    · papply (Pair.instantiation_membership_inner language)[(firstBodyAt e)(a),
-        numCode(b), (finalResultAt e)(a, b)]
+  phave initial : (praProofOf (finalResultAt e a b)
+      (axiomProofAt e body p a b))
+  · papply (EqualityRules.applyOne_accepted language isAxiom.code)[(firstResultAt e a),
+      (finalResultAt e a b), (firstProofAt e body p a)]
+    · papply (Pair.instantiation_membership_inner language)[(firstBodyAt e a),
+        (numCode b), (finalResultAt e a b)]
       · pexact secondSubstitution[a, b]
-      · pexact (lower_second e)[(firstResultAt e)(a), numCode(a), numCode(b),
-          numCode((eval e)(pair(a, b)))]
+      · pexact (lower_second e)[(firstResultAt e a), (numCode a), (numCode b),
+          (numCode ((eval e)(pair(a, b))))]
     · pexact firstProof
   phave witness : (eval (axiomProgram e body p))(pair(a, b)) =
-      (axiomProofAt e body p)(a, b)
+      (axiomProofAt e body p a b)
   · pexact (axiom_program_value e body p)[a, b]
   pcases initial with ⟨accepted, conclusion⟩
   pconstructor
-  · ptrans praIsProof(
-      (axiomProofAt e body p)(a, b))
+  · ptrans (praIsProof (axiomProofAt e body p a b))
     · prw [witness]
     · pexact accepted
-  · ptrans (eval Proof.conclusion.code)((axiomProofAt e body p)(a, b))
+  · ptrans (eval Proof.conclusion.code)((axiomProofAt e body p a b))
     · prw [witness]
     · pexact conclusion
 
-fol_def quotedPairCode over PRA : term of 2 := fun a b =>
+fol_def quotedPairCode over PRA : term → term → term := fun a b =>
   (eval Term.app.code)(pair(${num language}, pair(${num 1}, (eval pair.code)(pair(a, b)))))
 
-fol_def quotedProjection over PRA (e : Nat) : term of 3 := fun a b y =>
-  Pair.equalCode(FOL.PRA.evalApplication(${num e}, quotedPairCode(a, b)), y)
+fol_def quotedProjection over PRA (e : Nat) : term → term → term → term := fun a b y =>
+  (Pair.equalCode (FOL.PRA.evalApplication ${num e} (quotedPairCode a b)) y)
 
-fol_def projectionEquation over PRA : term of 4 := fun e a b y =>
-  Pair.equalCode(FOL.PRA.evalApplication(e, Pair.pairCode(a, b)), y)
+fol_def projectionEquation over PRA : term → term → term → term → term := fun e a b y =>
+  (Pair.equalCode (FOL.PRA.evalApplication e (Pair.pairCode a b)) y)
 
 theorem quoted_body_value (e v : Nat) :
-    (PRA ⊢ (quotedProjection e)(${num 5}, ${num 1}, ${num (Term.var language v)}) =
+    (PRA ⊢ (quotedProjection e ${num 5} ${num 1} ${num (Term.var language v)}) =
       ${num (projectionBody e v)}) := by
   let a := Term.var language 1
   let b := Term.var language 0
@@ -3419,19 +3414,19 @@ theorem quoted_body_value (e v : Nat) :
     Evaluation.symm _ _ (num_eq_of_eq a 5 var_one_language)
   have rightVariable : (PRA ⊢ ${num 1} = ${num b}) :=
     Evaluation.symm _ _ (num_eq_of_eq b 1 var_zero_language)
-  have argument : (PRA ⊢ quotedPairCode(${num 5}, ${num 1}) = ${num ab}) := by
-    ptrans Pair.pairCode(${num a}, ${num b})
+  have argument : (PRA ⊢ (quotedPairCode ${num 5} ${num 1}) = ${num ab}) := by
+    ptrans (Pair.pairCode ${num a} ${num b})
     · prw [leftVariable, rightVariable, num_one]
     · pexact Pair.pair_value a b
-  ptrans Pair.equalCode(${num lhs}, ${num (Term.var language v)})
+  ptrans (Pair.equalCode ${num lhs} ${num (Term.var language v)})
   · prw [argument, Composition.application_value e ab]
   · have code : projectionBody e v = Formula.equal language lhs (Term.var language v) := rfl
     rw [code]
     pexact Pair.equal_value lhs (Term.var language v)
 
 theorem quoted_forall_body_value (e v : Nat) :
-    (PRA ⊢ (eval Formula.all.code)((quotedProjection e)(${num 5}, ${num 1},
-      ${num (Term.var language v)})) = ${num (Formula.all (projectionBody e v))}) := by
+    (PRA ⊢ (eval Formula.all.code)((quotedProjection e ${num 5} ${num 1} ${num (Term.var language
+        v)})) = ${num (Formula.all (projectionBody e v))}) := by
   ptrans (eval Formula.all.code)(${num (projectionBody e v)})
   · prw [quoted_body_value e v]
   · pexact Pair.all_value (projectionBody e v)
@@ -3461,68 +3456,68 @@ theorem universal_accepted (body p : Nat) :
 
 fol_theorem left_first_shifted : PRA ⊢ ∀ t,
     (eval Formula.instantiate.code)(pair(${num language}, pair((eval Formula.all.code)(
-      (quotedProjection Primrec.Code.left)(${num 5}, ${num 1}, ${num 5})), t))) =
-    (eval Formula.all.code)((quotedProjection Primrec.Code.left)(
-      NumShift.shiftOneCode(t), ${num 1},
-        NumShift.shiftOneCode(t))) := by
+      (quotedProjection Primrec.Code.left ${num 5} ${num 1} ${num 5})), t))) =
+    (eval Formula.all.code)((quotedProjection Primrec.Code.left (NumShift.shiftOneCode t) ${num 1}
+        (NumShift.shiftOneCode t))) := by
   have code : Primrec.Code.left = 2 := rfl
   rw [code]
   pintro t
   ptrans (eval Formula.instantiate.code)(pair(${num language},
-    pair((eval Formula.all.code)(projectionEquation(succ(succ(zero)),
-      succ(succ(succ(succ(succ(zero))))), succ(zero), succ(succ(succ(succ(succ(zero))))))), t)))
+    pair((eval Formula.all.code)((projectionEquation (succ(succ(zero)))
+        (succ(succ(succ(succ(succ(zero)))))) (succ(zero))
+        (succ(succ(succ(succ(succ(zero)))))))), t)))
   · prw [num_two, num_five, num_one]
-  · ptrans (eval Formula.all.code)(projectionEquation(succ(succ(zero)),
-      Pair.shiftedOne(t), succ(zero), Pair.shiftedOne(t)))
+  · ptrans (eval Formula.all.code)((projectionEquation (succ(succ(zero))) (Pair.shiftedOne t)
+      (succ(zero)) (Pair.shiftedOne t)))
     · papply Substitution.instantiate_left_first_inner[${num language}, t]
       pexact Evaluation.symm _ _ eval_language_code
     · prw [num_two, num_one]
 
 fol_theorem right_first_shifted : PRA ⊢ ∀ t,
     (eval Formula.instantiate.code)(pair(${num language}, pair((eval Formula.all.code)(
-      (quotedProjection Primrec.Code.right)(${num 5}, ${num 1}, ${num 1})), t))) =
-    (eval Formula.all.code)((quotedProjection Primrec.Code.right)(
-      NumShift.shiftOneCode(t), ${num 1}, ${num 1})) := by
+      (quotedProjection Primrec.Code.right ${num 5} ${num 1} ${num 1})), t))) =
+    (eval Formula.all.code)((quotedProjection Primrec.Code.right (NumShift.shiftOneCode t) ${num 1}
+        ${num 1})) := by
   have code : Primrec.Code.right = 3 := rfl
   rw [code]
   pintro t
   ptrans (eval Formula.instantiate.code)(pair(${num language},
-    pair((eval Formula.all.code)(projectionEquation(succ(succ(succ(zero))),
-      succ(succ(succ(succ(succ(zero))))), succ(zero), succ(zero))), t)))
+    pair((eval Formula.all.code)((projectionEquation (succ(succ(succ(zero))))
+        (succ(succ(succ(succ(succ(zero)))))) (succ(zero)) (succ(zero)))), t)))
   · prw [num_three, num_five, num_one]
-  · ptrans (eval Formula.all.code)(projectionEquation(succ(succ(succ(zero))),
-      Pair.shiftedOne(t), succ(zero), succ(zero)))
+  · ptrans (eval Formula.all.code)((projectionEquation (succ(succ(succ(zero)))) (Pair.shiftedOne t)
+      (succ(zero)) (succ(zero))))
     · papply Substitution.instantiate_right_first_inner[${num language}, t]
       pexact Evaluation.symm _ _ eval_language_code
     · prw [num_three, num_one]
 
 fol_theorem left_second_shifted : PRA ⊢ ∀ a t,
     (eval Formula.instantiate.code)(pair(${num language}, pair(
-      (quotedProjection Primrec.Code.left)(numCode(a), ${num 1}, numCode(a)), t))) =
-    (quotedProjection Primrec.Code.left)(numCode(a), shiftZeroCode(t), numCode(a)) := by
+      (quotedProjection Primrec.Code.left (numCode a) ${num 1} (numCode a)), t))) =
+    (quotedProjection Primrec.Code.left (numCode a) (shiftZeroCode t) (numCode a)) := by
   have code : Primrec.Code.left = 2 := rfl
   rw [code]
   pintro a t
   ptrans (eval Formula.instantiate.code)(pair(${num language},
-    pair(projectionEquation(succ(succ(zero)), numCode(a), succ(zero), numCode(a)), t)))
+    pair((projectionEquation (succ(succ(zero))) (numCode a) (succ(zero)) (numCode a)), t)))
   · prw [num_two, num_one]
-  · ptrans projectionEquation(succ(succ(zero)), numCode(a), shiftZeroCode(t), numCode(a))
+  · ptrans (projectionEquation (succ(succ(zero))) (numCode a) (shiftZeroCode t) (numCode a))
     · papply Substitution.instantiate_left_second_inner[${num language}, a, t]
       pexact Evaluation.symm _ _ eval_language_code
     · prw [num_two, num_one]
 
 fol_theorem right_second_shifted : PRA ⊢ ∀ a t,
     (eval Formula.instantiate.code)(pair(${num language}, pair(
-      (quotedProjection Primrec.Code.right)(numCode(a), ${num 1}, ${num 1}), t))) =
-    (quotedProjection Primrec.Code.right)(numCode(a), shiftZeroCode(t), shiftZeroCode(t)) := by
+      (quotedProjection Primrec.Code.right (numCode a) ${num 1} ${num 1}), t))) =
+    (quotedProjection Primrec.Code.right (numCode a) (shiftZeroCode t) (shiftZeroCode t)) := by
   have code : Primrec.Code.right = 3 := rfl
   rw [code]
   pintro a t
   ptrans (eval Formula.instantiate.code)(pair(${num language},
-    pair(projectionEquation(succ(succ(succ(zero))), numCode(a), succ(zero), succ(zero)), t)))
+    pair((projectionEquation (succ(succ(succ(zero)))) (numCode a) (succ(zero)) (succ(zero))), t)))
   · prw [num_three, num_one]
-  · ptrans projectionEquation(succ(succ(succ(zero))), numCode(a),
-      shiftZeroCode(t), shiftZeroCode(t))
+  · ptrans (projectionEquation (succ(succ(succ(zero)))) (numCode a) (shiftZeroCode t) (shiftZeroCode
+      t))
     · papply Substitution.instantiate_right_second_inner[${num language}, a, t]
       pexact Evaluation.symm _ _ eval_language_code
     · prw [num_three, num_one]
@@ -3535,24 +3530,23 @@ fol_theorem left_substitutions : PRA ⊢
     have formulaCode := quoted_forall_body_value Primrec.Code.left 1
     rw [variableCode] at formulaCode
     ptrans (eval Formula.instantiate.code)(pair(${num language}, pair((eval Formula.all.code)(
-      (quotedProjection Primrec.Code.left)(${num 5}, ${num 1}, ${num 5})), numCode(a))))
+      (quotedProjection Primrec.Code.left ${num 5} ${num 1} ${num 5})), (numCode a))))
     · prw [eval_const_language, formulaCode]
-    · ptrans (eval Formula.all.code)((quotedProjection Primrec.Code.left)(
-        NumShift.shiftOneCode(numCode(a)), ${num 1},
-        NumShift.shiftOneCode(numCode(a))))
-      · pexact left_first_shifted[numCode(a)]
-      · phave shift : NumShift.shiftOneCode(numCode(a)) = numCode(a)
+    · ptrans (eval Formula.all.code)((quotedProjection Primrec.Code.left (NumShift.shiftOneCode
+        (numCode a)) ${num 1} (NumShift.shiftOneCode (numCode a))))
+      · pexact left_first_shifted[(numCode a)]
+      · phave shift : (NumShift.shiftOneCode (numCode a)) = (numCode a)
         · pexact NumShift.shift_one_num[a]
         prw [shift, eval_const_language, num_one, PRA.eval_left]
   · pintro a b
     ptrans (eval Formula.instantiate.code)(pair(${num language}, pair(
-      (quotedProjection Primrec.Code.left)(numCode(a), ${num 1}, numCode(a)),
-      numCode(b))))
+      (quotedProjection Primrec.Code.left (numCode a) ${num 1} (numCode a)),
+      (numCode b))))
     · prw [eval_const_language, num_one, PRA.eval_left]
-    · ptrans (quotedProjection Primrec.Code.left)(numCode(a), shiftZeroCode(numCode(b)),
-        numCode(a))
-      · pexact left_second_shifted[a, numCode(b)]
-      · phave shift : shiftZeroCode(numCode(b)) = numCode(b)
+    · ptrans (quotedProjection Primrec.Code.left (numCode a) (shiftZeroCode (numCode b)) (numCode
+        a))
+      · pexact left_second_shifted[a, (numCode b)]
+      · phave shift : (shiftZeroCode (numCode b)) = (numCode b)
         · pexact shift_num[b]
         prw [shift, eval_const_language, num_one, PRA.eval_left]
 
@@ -3584,23 +3578,23 @@ fol_theorem right_substitutions : PRA ⊢
     have formulaCode := quoted_forall_body_value Primrec.Code.right 0
     rw [variableCode] at formulaCode
     ptrans (eval Formula.instantiate.code)(pair(${num language}, pair((eval Formula.all.code)(
-      (quotedProjection Primrec.Code.right)(${num 5}, ${num 1}, ${num 1})), numCode(a))))
+      (quotedProjection Primrec.Code.right ${num 5} ${num 1} ${num 1})), (numCode a))))
     · prw [eval_const_language, formulaCode]
-    · ptrans (eval Formula.all.code)((quotedProjection Primrec.Code.right)(
-        NumShift.shiftOneCode(numCode(a)), ${num 1}, ${num 1}))
-      · pexact right_first_shifted[numCode(a)]
-      · phave shift : NumShift.shiftOneCode(numCode(a)) = numCode(a)
+    · ptrans (eval Formula.all.code)((quotedProjection Primrec.Code.right (NumShift.shiftOneCode
+        (numCode a)) ${num 1} ${num 1}))
+      · pexact right_first_shifted[(numCode a)]
+      · phave shift : (NumShift.shiftOneCode (numCode a)) = (numCode a)
         · pexact NumShift.shift_one_num[a]
         prw [shift, eval_const_language, num_one, PRA.eval_right]
   · pintro a b
     ptrans (eval Formula.instantiate.code)(pair(${num language}, pair(
-      (quotedProjection Primrec.Code.right)(numCode(a), ${num 1}, ${num 1}),
-      numCode(b))))
+      (quotedProjection Primrec.Code.right (numCode a) ${num 1} ${num 1}),
+      (numCode b))))
     · prw [eval_const_language, num_one, PRA.eval_right]
-    · ptrans (quotedProjection Primrec.Code.right)(numCode(a), shiftZeroCode(numCode(b)),
-        shiftZeroCode(numCode(b)))
-      · pexact right_second_shifted[a, numCode(b)]
-      · phave shift : shiftZeroCode(numCode(b)) = numCode(b)
+    · ptrans (quotedProjection Primrec.Code.right (numCode a) (shiftZeroCode (numCode b))
+        (shiftZeroCode (numCode b)))
+      · pexact right_second_shifted[a, (numCode b)]
+      · phave shift : (shiftZeroCode (numCode b)) = (numCode b)
         · pexact shift_num[b]
         prw [shift, eval_const_language, num_one, PRA.eval_right]
 
@@ -3670,17 +3664,17 @@ namespace EquationCompleteness.Pairing
 
 open NumShift Composition Projection
 
-fol_def pairEquation over PRA : term of 4 := fun e f g t =>
-  equalityCode(applicationCode(e, t),
-    Pair.pairTermCode(applicationCode(f, t), applicationCode(g, t)))
+fol_def pairEquation over PRA : term → term → term → term → term := fun e f g t =>
+  (equalityCode (applicationCode e t) (Pair.pairTermCode (applicationCode f t) (applicationCode g
+      t)))
 
-fol_def quotedEquation over PRA : term of 4 := fun e f g t =>
-  Pair.equalCode(FOL.PRA.evalApplication(e, t),
-    quotedPairCode(FOL.PRA.evalApplication(f, t), FOL.PRA.evalApplication(g, t)))
+fol_def quotedEquation over PRA : term → term → term → term → term := fun e f g t =>
+  (Pair.equalCode (FOL.PRA.evalApplication e t) (quotedPairCode (FOL.PRA.evalApplication f t)
+      (FOL.PRA.evalApplication g t)))
 
-fol_def pairEquationAt over PRA : term of 4 := fun e f g t =>
-  Pair.equalCode(FOL.PRA.evalApplication(e, t),
-    Pair.pairCode(FOL.PRA.evalApplication(f, t), FOL.PRA.evalApplication(g, t)))
+fol_def pairEquationAt over PRA : term → term → term → term → term := fun e f g t =>
+  (Pair.equalCode (FOL.PRA.evalApplication e t) (Pair.pairCode (FOL.PRA.evalApplication f t)
+      (FOL.PRA.evalApplication g t)))
 
 def body (f g : Nat) : Nat :=
   let t := Term.var language 0;
@@ -3710,7 +3704,7 @@ theorem pair_universal_accepted (f g : Nat) :
       exact Pair.all_value (body f g)
 
 theorem quoted_body_value (f g : Nat) :
-    (PRA ⊢ quotedEquation(${num (Primrec.Code.pair f g)}, ${num f}, ${num g}, ${num 1}) =
+    (PRA ⊢ (quotedEquation ${num (Primrec.Code.pair f g)} ${num f} ${num g} ${num 1}) =
       ${num (body f g)}) := by
   let t := Term.var language 0
   let c := Primrec.Code.pair f g
@@ -3720,42 +3714,42 @@ theorem quoted_body_value (f g : Nat) :
   let v := Term.app language 1 (pair l r)
   have variableCode : (PRA ⊢ ${num 1} = ${num t}) :=
     Evaluation.symm _ _ (num_eq_of_eq t 1 var_zero_language)
-  have rightValue : (PRA ⊢ quotedPairCode(FOL.PRA.evalApplication(${num f}, ${num t}),
-      FOL.PRA.evalApplication(${num g}, ${num t})) = ${num v}) := by
-    ptrans Pair.pairCode(${num l}, ${num r})
+  have rightValue : (PRA ⊢ (quotedPairCode (FOL.PRA.evalApplication ${num f} ${num t})
+      (FOL.PRA.evalApplication ${num g} ${num t})) = ${num v}) := by
+    ptrans (Pair.pairCode ${num l} ${num r})
     · prw [num_one, Composition.application_value f t, Composition.application_value g t]
     · pexact Pair.pair_value l r
-  ptrans Pair.equalCode(${num u}, ${num v})
+  ptrans (Pair.equalCode ${num u} ${num v})
   · prw [variableCode, Composition.application_value c t, rightValue]
   · have code : body f g = Formula.equal language u v := rfl
     rw [code]
     pexact Pair.equal_value u v
 
 fol_theorem quoted_substitution : PRA ⊢ ∀ c f g t,
-    (eval Formula.instantiate.code)(pair(${num language}, pair(quotedEquation(c, f, g, ${num 1}),
-      t))) = quotedEquation(c, f, g, shiftZeroCode(t)) := by
+    (eval Formula.instantiate.code)(pair(${num language}, pair((quotedEquation c f g ${num 1}),
+      t))) = (quotedEquation c f g (shiftZeroCode t)) := by
   pintro c f g t
   ptrans (eval Formula.instantiate.code)(pair(${num language},
-    pair(pairEquationAt(c, f, g, succ(zero)), t)))
+    pair((pairEquationAt c f g (succ(zero))), t)))
   · prw [num_one]
-  · ptrans pairEquationAt(c, f, g, shiftZeroCode(t))
+  · ptrans (pairEquationAt c f g (shiftZeroCode t))
     · papply Substitution.instantiate_pair_equation_inner[${num language}, c, f, g, t]
       pexact Evaluation.symm _ _ eval_language_code
     · prw [num_one]
 
 fol_theorem pair_substitution_at_num (f g : Nat) : PRA ⊢ ∀ x,
     (eval Formula.instantiate.code)(pair(syntaxLanguage(),
-      pair(${num (body f g)}, numCode(x)))) =
-    pairEquation(${num (Primrec.Code.pair f g)}, ${num f}, ${num g}, numCode(x)) := by
+      pair(${num (body f g)}, (numCode x)))) =
+    (pairEquation ${num (Primrec.Code.pair f g)} ${num f} ${num g} (numCode x)) := by
   pintro x
   ptrans (eval Formula.instantiate.code)(pair(${num language}, pair(
-    quotedEquation(${num (Primrec.Code.pair f g)}, ${num f}, ${num g}, ${num 1}), numCode(x))))
+    (quotedEquation ${num (Primrec.Code.pair f g)} ${num f} ${num g} ${num 1}), (numCode x))))
   · prw [eval_const_language, quoted_body_value f g]
-  · ptrans quotedEquation(${num (Primrec.Code.pair f g)}, ${num f}, ${num g},
-      shiftZeroCode(numCode(x)))
+  · ptrans (quotedEquation ${num (Primrec.Code.pair f g)} ${num f} ${num g} (shiftZeroCode (numCode
+      x)))
     · pexact quoted_substitution[
-        ${num (Primrec.Code.pair f g)}, ${num f}, ${num g}, numCode(x)]
-    · phave shift : shiftZeroCode(numCode(x)) = numCode(x)
+        ${num (Primrec.Code.pair f g)}, ${num f}, ${num g}, (numCode x)]
+    · phave shift : (shiftZeroCode (numCode x)) = (numCode x)
       · pexact shift_num[x]
       prw [shift, eval_const_language, num_one]
 
@@ -3768,38 +3762,37 @@ def axiomInstanceProgram (f g : Nat) : Nat :=
   instanceProofProgram (equationProgram (axiomLeftProgram f g) (axiomRightProgram f g))
     (body f g) (pair_universal.witness f g)
 
-fol_def leftAt over PRA (f g : Nat) : term of 1 := fun x =>
-  applicationCode(${num (Primrec.Code.pair f g)}, numCode(x))
+fol_def leftAt over PRA (f g : Nat) : term → term := fun x =>
+  (applicationCode ${num (Primrec.Code.pair f g)} (numCode x))
 
-fol_def middleAt over PRA (f g : Nat) : term of 1 := fun x =>
-  Pair.pairTermCode(applicationCode(${num f}, numCode(x)),
-    applicationCode(${num g}, numCode(x)))
+fol_def middleAt over PRA (f g : Nat) : term → term := fun x =>
+  (Pair.pairTermCode (applicationCode ${num f} (numCode x)) (applicationCode ${num g} (numCode x)))
 
-fol_def pairAt over PRA (f g : Nat) : term of 1 := fun x =>
-  Pair.pairTermCode(numCode((eval f)(x)), numCode((eval g)(x)))
+fol_def pairAt over PRA (f g : Nat) : term → term := fun x =>
+  (Pair.pairTermCode (numCode ((eval f)(x))) (numCode ((eval g)(x))))
 
-fol_def outputAt over PRA (f g : Nat) : term of 1 := fun x =>
-  numCode(pair((eval f)(x), (eval g)(x)))
+fol_def outputAt over PRA (f g : Nat) : term → term := fun x =>
+  (numCode (pair((eval f)(x), (eval g)(x))))
 
-fol_def axiomInstanceAt over PRA (f g : Nat) : term of 1 := fun x =>
-  (instanceProofAt (body f g) (pair_universal.witness f g))(
-    pairEquation(${num (Primrec.Code.pair f g)}, ${num f}, ${num g}, numCode(x)))
+fol_def axiomInstanceAt over PRA (f g : Nat) : term → term := fun x =>
+  (instanceProofAt (body f g) (pair_universal.witness f g) (pairEquation ${num (Primrec.Code.pair f
+      g)} ${num f} ${num g} (numCode x)))
 
 fol_theorem axiom_left_value (f g : Nat) : PRA ⊢ ∀ x,
-    (eval (axiomLeftProgram f g))(x) = (leftAt f g)(x) := by
+    (eval (axiomLeftProgram f g))(x) = (leftAt f g x) := by
   rw [axiomLeftProgram]
   pintro x
   prw [app_program_value (Primrec.Code.pair f g) num.code]
 
 fol_theorem axiom_right_value (f g : Nat) : PRA ⊢ ∀ x,
-    (eval (axiomRightProgram f g))(x) = (middleAt f g)(x) := by
+    (eval (axiomRightProgram f g))(x) = (middleAt f g x) := by
   rw [axiomRightProgram]
   pintro x
   prw [pair_term_program_value (appProgram f num.code) (appProgram g num.code),
     app_program_value f num.code, app_program_value g num.code]
 
 fol_theorem axiom_instance_value (f g : Nat) : PRA ⊢ ∀ x,
-    (eval (axiomInstanceProgram f g))(x) = (axiomInstanceAt f g)(x) := by
+    (eval (axiomInstanceProgram f g))(x) = (axiomInstanceAt f g x) := by
   rw [axiomInstanceProgram]
   pintro x
   prw [instance_program (equationProgram (axiomLeftProgram f g) (axiomRightProgram f g)) (body f g)
@@ -3807,28 +3800,29 @@ fol_theorem axiom_instance_value (f g : Nat) : PRA ⊢ ∀ x,
       (axiomRightProgram f g), axiom_left_value f g, axiom_right_value f g]
 
 fol_theorem axiom_instance_accepted (f g : Nat) : PRA ⊢ ∀ x,
-    (praProofOf equalityCode((leftAt f g)(x), (middleAt f g)(x))
-      (axiomInstanceAt f g)(x)) := by
+    (praProofOf (equalityCode (leftAt f g x) (middleAt f g x))
+      (axiomInstanceAt f g x)) := by
   pintro x
   papply (praProofOf_equal_app_of_instantiate language isAxiom.code)[${num (body f g)},
-    evalSymbolAtLanguage(${num (Primrec.Code.pair f g)}), numCode(x),
-    (middleAt f g)(x), ${num (pair_universal.witness f g)}]
+    (evalSymbolAtLanguage ${num (Primrec.Code.pair f g)}), (numCode x),
+    (middleAt f g x), ${num (pair_universal.witness f g)}]
   · pexact (pair_substitution_at_num f g)[x]
   · pexact pair_universal_accepted f g
 
-fol_def pairCongruenceProof over PRA : term of 6 := fun a b c d p q =>
-  (eval EqualityRules.applyTwo.code)(pair(equalityCode(a, c),
-    pair(equalityCode(b, d),
-      pair(equalityCode(Pair.pairTermCode(a, b), Pair.pairTermCode(c, d)), pair(p, q)))))
+fol_def pairCongruenceProof over PRA : term → term → term → term → term → term → term :=
+  fun a b c d p q =>
+  (eval EqualityRules.applyTwo.code)(pair((equalityCode a c),
+    pair((equalityCode b d),
+      pair((equalityCode (Pair.pairTermCode a b) (Pair.pairTermCode c d)), pair(p, q)))))
 
 fol_theorem pair_congruence_accepted : PRA ⊢ ∀ a b c d p q,
-    praProofOf equalityCode(a, c) p → praProofOf equalityCode(b, d) q →
-    (praProofOf equalityCode(Pair.pairTermCode(a, b), Pair.pairTermCode(c, d))
-      pairCongruenceProof(a, b, c, d, p, q)) := by
+    praProofOf (equalityCode a c) p → praProofOf (equalityCode b d) q →
+    (praProofOf (equalityCode (Pair.pairTermCode a b) (Pair.pairTermCode c d))
+      (pairCongruenceProof a b c d p q)) := by
   pintro a b c d p q lhs rhs
-  papply (EqualityRules.applyTwo_accepted language isAxiom.code)[equalityCode(a, c),
-    equalityCode(b, d),
-    equalityCode(Pair.pairTermCode(a, b), Pair.pairTermCode(c, d)), p, q]
+  papply (EqualityRules.applyTwo_accepted language isAxiom.code)[(equalityCode a c),
+    (equalityCode b d),
+    (equalityCode (Pair.pairTermCode a b) (Pair.pairTermCode c d)), p, q]
   · pexact EqualityRules.pair_congruence_axiom[a, b, c, d]
   · pexact lhs
   · pexact rhs
@@ -3839,8 +3833,8 @@ def pairCongruenceProgram (a b c d p q : Nat) : Nat :=
 
 fol_theorem pair_congruence_program_value (a b c d p q : Nat) : PRA ⊢ ∀ x,
     (eval (pairCongruenceProgram a b c d p q))(x) =
-      pairCongruenceProof((eval a)(x), (eval b)(x), (eval c)(x), (eval d)(x),
-        (eval p)(x), (eval q)(x)) := by
+      (pairCongruenceProof ((eval a)(x)) ((eval b)(x)) ((eval c)(x)) ((eval d)(x)) ((eval p)(x))
+          ((eval q)(x))) := by
   rw [pairCongruenceProgram]
   pintro x
   prw [two_program_value (equationProgram a c) (equationProgram b d)
@@ -3867,37 +3861,34 @@ def pairProofProgram (f g qf qg p : Nat) : Nat :=
   transitivityProgram (axiomLeftProgram f g) (axiomRightProgram f g) (outputProgram f g)
     (axiomInstanceProgram f g) (tailProgram f g qf qg p)
 
-fol_def childProofAt over PRA (f g qf qg : Nat) : term of 1 := fun x =>
-  pairCongruenceProof(applicationCode(${num f}, numCode(x)),
-    applicationCode(${num g}, numCode(x)), numCode((eval f)(x)), numCode((eval g)(x)),
-    (eval qf)(x), (eval qg)(x))
+fol_def childProofAt over PRA (f g qf qg : Nat) : term → term := fun x =>
+  (pairCongruenceProof (applicationCode ${num f} (numCode x)) (applicationCode ${num g} (numCode x))
+      (numCode ((eval f)(x))) (numCode ((eval g)(x))) ((eval qf)(x)) ((eval qg)(x)))
 
-fol_def tailAt over PRA (f g qf qg p : Nat) : term of 1 := fun x =>
-  transitivityProof((middleAt f g)(x), (pairAt f g)(x),
-    (outputAt f g)(x), (childProofAt f g qf qg)(x),
-    (eval p)(pair((eval f)(x), (eval g)(x))))
+fol_def tailAt over PRA (f g qf qg p : Nat) : term → term := fun x =>
+  (transitivityProof (middleAt f g x) (pairAt f g x) (outputAt f g x) (childProofAt f g qf qg x)
+      ((eval p)(pair((eval f)(x), (eval g)(x)))))
 
-fol_def pairProofAt over PRA (f g qf qg p : Nat) : term of 1 := fun x =>
-  transitivityProof((leftAt f g)(x), (middleAt f g)(x),
-    (outputAt f g)(x), (axiomInstanceAt f g)(x),
-    (tailAt f g qf qg p)(x))
+fol_def pairProofAt over PRA (f g qf qg p : Nat) : term → term := fun x =>
+  (transitivityProof (leftAt f g x) (middleAt f g x) (outputAt f g x) (axiomInstanceAt f g x)
+      (tailAt f g qf qg p x))
 
 fol_theorem child_pair_value (f g : Nat) : PRA ⊢ ∀ x,
-    (eval (childPairProgram f g))(x) = (pairAt f g)(x) := by
+    (eval (childPairProgram f g))(x) = (pairAt f g x) := by
   rw [childPairProgram]
   pintro x
   prw [pair_term_program_value (numAtProgram f) (numAtProgram g),
     num_at_program_value f, num_at_program_value g]
 
 fol_theorem output_value (f g : Nat) : PRA ⊢ ∀ x,
-    (eval (outputProgram f g))(x) = (outputAt f g)(x) := by
+    (eval (outputProgram f g))(x) = (outputAt f g x) := by
   rw [outputProgram]
   pintro x
   prw [num_at_program_value (Primrec.Code.pair f g), PRA.eval_pair f g]
 
 fol_theorem child_congruence_value (f g qf qg : Nat) : PRA ⊢ ∀ x,
     (eval (childCongruenceProgram f g qf qg))(x) =
-      (childProofAt f g qf qg)(x) := by
+      (childProofAt f g qf qg x) := by
   rw [childCongruenceProgram]
   pintro x
   prw [pair_congruence_program_value (appProgram f num.code) (appProgram g num.code)
@@ -3912,7 +3903,7 @@ fol_theorem pair_witness_value (f g p : Nat) : PRA ⊢ ∀ x,
 
 fol_theorem tail_value (f g qf qg p : Nat) : PRA ⊢ ∀ x,
     (eval (tailProgram f g qf qg p))(x) =
-      (tailAt f g qf qg p)(x) := by
+      (tailAt f g qf qg p x) := by
   rw [tailProgram]
   pintro x
   prw [transitivity_program_value (axiomRightProgram f g) (childPairProgram f g)
@@ -3922,7 +3913,7 @@ fol_theorem tail_value (f g qf qg p : Nat) : PRA ⊢ ∀ x,
 
 fol_theorem pair_proof_program_value (f g qf qg p : Nat) : PRA ⊢ ∀ x,
     (eval (pairProofProgram f g qf qg p))(x) =
-      (pairProofAt f g qf qg p)(x) := by
+      (pairProofAt f g qf qg p x) := by
   rw [pairProofProgram]
   pintro x
   prw [transitivity_program_value (axiomLeftProgram f g) (axiomRightProgram f g)
@@ -3936,20 +3927,20 @@ fol_theorem provesEval_pair (p f g qf qg : Nat) : PRA ⊢ (provesPair p) →
   pintro paired hf hg x
   papply (equationProofOf_of_eq (Primrec.Code.pair f g))[x, (eval (Primrec.Code.pair f g))(x),
     (eval (pairProofProgram f g qf qg p))(x), x, pair((eval f)(x), (eval g)(x)),
-    (pairProofAt f g qf qg p)(x)]
+    (pairProofAt f g qf qg p x)]
   · prefl
   · pexact (PRA.eval_pair f g)[x]
   · pexact (pair_proof_program_value f g qf qg p)[x]
-  · papply transitivity_rule[(leftAt f g)(x), (middleAt f g)(x),
-      (outputAt f g)(x), (axiomInstanceAt f g)(x),
-      (tailAt f g qf qg p)(x)]
+  · papply transitivity_rule[(leftAt f g x), (middleAt f g x),
+      (outputAt f g x), (axiomInstanceAt f g x),
+      (tailAt f g qf qg p x)]
     · pexact (axiom_instance_accepted f g)[x]
-    · papply transitivity_rule[(middleAt f g)(x), (pairAt f g)(x),
-        (outputAt f g)(x), (childProofAt f g qf qg)(x),
+    · papply transitivity_rule[(middleAt f g x), (pairAt f g x),
+        (outputAt f g x), (childProofAt f g qf qg x),
         (eval p)(pair((eval f)(x), (eval g)(x)))]
-      · papply pair_congruence_accepted[applicationCode(${num f}, numCode(x)),
-          applicationCode(${num g}, numCode(x)), numCode((eval f)(x)),
-          numCode((eval g)(x)), (eval qf)(x), (eval qg)(x)]
+      · papply pair_congruence_accepted[(applicationCode ${num f} (numCode x)),
+          (applicationCode ${num g} (numCode x)), (numCode ((eval f)(x))),
+          (numCode ((eval g)(x))), (eval qf)(x), (eval qg)(x)]
         · pexact hf[x]
         · pexact hg[x]
       · pexact paired[(eval f)(x), (eval g)(x)]
@@ -4008,11 +3999,11 @@ def stepProofProgram (f g qg make : Nat) : Nat :=
   Primrec.Code.comp make (Primrec.Code.pair Primrec.Code.left (Primrec.Code.pair stepIndexProgram
     (Primrec.Code.pair (stepValueProgram f g) (stepResultsProgram f g qg))))
 
-fol_def previousValue over PRA (f g : Nat) : term of 2 := fun x n =>
+fol_def previousValue over PRA (f g : Nat) : term → term → term := fun x n =>
   (eval (Primrec.Code.rec f g))(pair(x, n))
 
-fol_def stepArgument over PRA (f g : Nat) : term of 2 := fun x n =>
-  pair(x, pair(n, (previousValue f g)(x, n)))
+fol_def stepArgument over PRA (f g : Nat) : term → term → term := fun x n =>
+  pair(x, pair(n, (previousValue f g x n)))
 
 fol_theorem base_proof_program_value (f qf make : Nat) : PRA ⊢ ∀ x,
     (eval (baseProofProgram f qf make))(x) =
@@ -4052,7 +4043,7 @@ fol_theorem step_previous_proof_value : PRA ⊢ ∀ x n p,
   · pexact PRA.eval_right[n, p]
 
 fol_theorem step_value (f g : Nat) : PRA ⊢ ∀ x n p,
-    (eval (stepValueProgram f g))(pair(x, pair(n, p))) = (previousValue f g)(x, n) := by
+    (eval (stepValueProgram f g))(pair(x, pair(n, p))) = (previousValue f g x n) := by
   have code : stepValueProgram f g = Primrec.Code.comp (Primrec.Code.rec f g)
       (Primrec.Code.pair Primrec.Code.left stepIndexProgram) := rfl
   rw [code]
@@ -4062,7 +4053,7 @@ fol_theorem step_value (f g : Nat) : PRA ⊢ ∀ x n p,
 
 fol_theorem step_child_input_value (f g : Nat) : PRA ⊢ ∀ x n p,
     (eval (stepChildInputProgram f g))(pair(x, pair(n, p))) =
-      (stepArgument f g)(x, n) := by
+      (stepArgument f g x n) := by
   have code : stepChildInputProgram f g = Primrec.Code.pair Primrec.Code.left
       (Primrec.Code.pair stepIndexProgram (stepValueProgram f g)) := rfl
   rw [code]
@@ -4073,7 +4064,7 @@ fol_theorem step_child_input_value (f g : Nat) : PRA ⊢ ∀ x n p,
 
 fol_theorem step_child_value (f g e : Nat) : PRA ⊢ ∀ x n p,
     (eval (Primrec.Code.comp e (stepChildInputProgram f g)))(pair(x, pair(n, p))) =
-      (eval e)((stepArgument f g)(x, n)) := by
+      (eval e)((stepArgument f g x n)) := by
   pintro x n p
   ptrans (eval e)((eval (stepChildInputProgram f g))(pair(x, pair(n, p))))
   · pexact (PRA.eval_comp e (stepChildInputProgram f g))[pair(x, pair(n, p))]
@@ -4082,8 +4073,8 @@ fol_theorem step_child_value (f g e : Nat) : PRA ⊢ ∀ x n p,
 
 fol_theorem step_results_value (f g qg : Nat) : PRA ⊢ ∀ x n p,
     (eval (stepResultsProgram f g qg))(pair(x, pair(n, p))) =
-      pair((eval g)((stepArgument f g)(x, n)),
-        pair(p, (eval qg)((stepArgument f g)(x, n)))) := by
+      pair((eval g)((stepArgument f g x n)),
+        pair(p, (eval qg)((stepArgument f g x n)))) := by
   let gv := Primrec.Code.comp g (stepChildInputProgram f g)
   let bp := Primrec.Code.comp qg (stepChildInputProgram f g)
   have code : stepResultsProgram f g qg =
@@ -4096,9 +4087,9 @@ fol_theorem step_results_value (f g qg : Nat) : PRA ⊢ ∀ x n p,
 
 fol_theorem step_proof_program_value (f g qg make : Nat) : PRA ⊢ ∀ x n p,
     (eval (stepProofProgram f g qg make))(pair(x, pair(n, p))) =
-      (eval make)(pair(x, pair(n, pair((previousValue f g)(x, n),
-        pair((eval g)((stepArgument f g)(x, n)),
-          pair(p, (eval qg)((stepArgument f g)(x, n)))))))) := by
+      (eval make)(pair(x, pair(n, pair((previousValue f g x n),
+        pair((eval g)((stepArgument f g x n)),
+          pair(p, (eval qg)((stepArgument f g x n)))))))) := by
   let rest := Primrec.Code.pair (stepValueProgram f g) (stepResultsProgram f g qg)
   have code : stepProofProgram f g qg make =
     Primrec.Code.comp make (Primrec.Code.pair Primrec.Code.left
@@ -4139,18 +4130,18 @@ fol_theorem provesEval_recursion (f g qf qg zeroProof succProof : Nat) : PRA ⊢
       pexact child
   · pintro x n p prev child
     papply (equationProofOf_of_eq (Primrec.Code.rec f g))[pair(x, succ(n)),
-      (eval g)((stepArgument f g)(x, n)),
+      (eval g)((stepArgument f g x n)),
       (eval (stepProofProgram f g qg succProof))(pair(x, pair(n, p))), pair(x, succ(n)),
-      (eval g)((stepArgument f g)(x, n)),
-      (eval succProof)(pair(x, pair(n, pair((previousValue f g)(x, n),
-        pair((eval g)((stepArgument f g)(x, n)),
-          pair(p, (eval qg)((stepArgument f g)(x, n))))))))]
+      (eval g)((stepArgument f g x n)),
+      (eval succProof)(pair(x, pair(n, pair((previousValue f g x n),
+        pair((eval g)((stepArgument f g x n)),
+          pair(p, (eval qg)((stepArgument f g x n))))))))]
     · prefl
     · prefl
     · pexact (step_proof_program_value f g qg succProof)[x, n, p]
-    · papply onSucc[x, n, (previousValue f g)(x, n),
-        (eval g)((stepArgument f g)(x, n)), p,
-        (eval qg)((stepArgument f g)(x, n))]
+    · papply onSucc[x, n, (previousValue f g x n),
+        (eval g)((stepArgument f g x n)), p,
+        (eval qg)((stepArgument f g x n))]
       · pexact prev
       · pexact child
 
@@ -4160,35 +4151,33 @@ def zeroBody (f g : Nat) : Nat :=
   fol_formula[PRA | (eval (Primrec.Code.rec f g))(pair(${Term.var language 0}, zero)) =
     (eval f)(${Term.var language 0})]
 
-fol_def baseEquationCode over PRA : term of 3 := fun c f t =>
-  Pair.equalCode(evalApplication(c, Pair.pairCode(t, zero)), evalApplication(f, t))
+fol_def baseEquationCode over PRA : term → term → term → term := fun c f t =>
+  (Pair.equalCode (evalApplication c (Pair.pairCode t zero)) (evalApplication f t))
 
-fol_def zeroEquation over PRA : term of 3 := fun c f t =>
- equalityCode(
-   applicationCode(c, Pair.pairCode(t, zero)),
-   applicationCode(f, t))
+fol_def zeroEquation over PRA : term → term → term → term := fun c f t =>
+ (equalityCode (applicationCode c (Pair.pairCode t zero)) (applicationCode f t))
 
 fol_theorem zero_le : PRA ⊢ ∀ A c f t,
-    (eval sub.code)(pair(t, (eval Formula.imp.code)(pair(A, baseEquationCode(c, f, t))))) =
+    (eval sub.code)(pair(t, (eval Formula.imp.code)(pair(A, (baseEquationCode c f t))))) =
       zero := by
   pintro A c f t
-  papply Pair.term_le_of_lt_chain_inner[t, Pair.pairCode(t, zero),
-    (eval Formula.imp.code)(pair(A, baseEquationCode(c, f, t)))]
+  papply Pair.term_le_of_lt_chain_inner[t, (Pair.pairCode t zero),
+    (eval Formula.imp.code)(pair(A, (baseEquationCode c f t)))]
   · pexact Pair.left_lt_pair_term_inner[${num language}, succ(zero), t, zero]
-  · papply Pair.term_le_of_lt_chain_inner[Pair.pairCode(t, zero),
-      evalApplication(c, Pair.pairCode(t, zero)),
-      (eval Formula.imp.code)(pair(A, baseEquationCode(c, f, t)))]
-    · pexact FOL.PRA.term_args_lt_app[${num language}, evalSymbol(c), Pair.pairCode(t, zero)]
+  · papply Pair.term_le_of_lt_chain_inner[(Pair.pairCode t zero),
+      (evalApplication c (Pair.pairCode t zero)),
+      (eval Formula.imp.code)(pair(A, (baseEquationCode c f t)))]
+    · pexact FOL.PRA.term_args_lt_app[${num language}, (evalSymbol c), (Pair.pairCode t zero)]
     · pexact Pair.term_le_in_imp_inner[${num language},
-        evalApplication(c, Pair.pairCode(t, zero)), evalApplication(f, t), A]
+        (evalApplication c (Pair.pairCode t zero)), (evalApplication f t), A]
 
 theorem pair_code_value (t u : Nat) :
-    (PRA ⊢ Pair.pairCode(${num t}, ${num u}) =
+    (PRA ⊢ (Pair.pairCode ${num t} ${num u}) =
       ${num (Term.app language 1 (pair t u))}) :=
   Pair.pair_value t u
 
 theorem zero_body_value (f g : Nat) :
-    (PRA ⊢ baseEquationCode(${num (Primrec.Code.rec f g)}, ${num f}, ${num 1}) =
+    (PRA ⊢ (baseEquationCode ${num (Primrec.Code.rec f g)} ${num f} ${num 1}) =
       ${num (zeroBody f g)}) := by
   let v := Term.var language 0
   let paired := Term.app language 1 (pair v (Term.const language 0))
@@ -4203,27 +4192,27 @@ theorem zero_body_value (f g : Nat) :
   rw [zeroCode, num_zero] at inputEq
   have leftEq :=application_value (Primrec.Code.rec f g) paired
   have rightEq :=application_value f v
-  ptrans Pair.equalCode(${num lhs}, ${num rhs})
+  ptrans (Pair.equalCode ${num lhs} ${num rhs})
   · prw [varEq, inputEq, leftEq, rightEq]
   · exact equality_value lhs rhs
 
 fol_theorem zero_substitution_at_num (f g : Nat) : PRA ⊢ ∀ x,
     (eval Formula.instantiate.code)(pair(syntaxLanguage(),
-      pair(${num (zeroBody f g)}, numCode(x)))) =
-    zeroEquation(${num (Primrec.Code.rec f g)}, ${num f}, numCode(x)) := by
+      pair(${num (zeroBody f g)}, (numCode x)))) =
+    (zeroEquation ${num (Primrec.Code.rec f g)} ${num f} (numCode x)) := by
   pintro x
   ptrans (eval Formula.instantiate.code)(pair(${num language},
-    pair(baseEquationCode(${num (Primrec.Code.rec f g)}, ${num f}, ${num 1}),
-      numCode(x))))
+    pair((baseEquationCode ${num (Primrec.Code.rec f g)} ${num f} ${num 1}),
+      (numCode x))))
   · prw [eval_const_language, zero_body_value f g]
-  · ptrans baseEquationCode(${num (Primrec.Code.rec f g)}, ${num f}, shiftZeroCode(numCode(x)))
+  · ptrans (baseEquationCode ${num (Primrec.Code.rec f g)} ${num f} (shiftZeroCode (numCode x)))
     · ptrans (eval Formula.instantiate.code)(pair(${num language}, pair(
-          baseEquationCode(${num (Primrec.Code.rec f g)}, ${num f}, succ(zero)), numCode(x))))
+          (baseEquationCode ${num (Primrec.Code.rec f g)} ${num f} (succ(zero))), (numCode x))))
       · prw [num_one]
       · papply Substitution.instantiate_rec_zero_equation_inner[${num language},
-          ${num (Primrec.Code.rec f g)}, ${num f}, numCode(x)]
+          ${num (Primrec.Code.rec f g)}, ${num f}, (numCode x)]
         pexact Evaluation.symm _ _ eval_language_code
-    · phave unchanged : shiftZeroCode(numCode(x)) = numCode(x)
+    · phave unchanged : (shiftZeroCode (numCode x)) = (numCode x)
       · pexact shift_num[x]
       prw [unchanged, eval_const_language]
 
@@ -4263,23 +4252,23 @@ theorem zero_universal_accepted (f g : Nat) :
       exact eval_num_of_evaluates Formula.all.code body (Formula.all body)
         (Formula.all.trace body) (Formula.all.computedBy body)
 
-fol_def zeroInstanceProof over PRA (f g : Nat) : term of 1 := fun x =>
-  (EquationCompleteness.instanceProofAt (zeroBody f g) (zero_universal.witness f g))(
-      zeroEquation(${num (Primrec.Code.rec f g)}, ${num f}, numCode(x)))
+fol_def zeroInstanceProof over PRA (f g : Nat) : term → term := fun x =>
+  (EquationCompleteness.instanceProofAt (zeroBody f g) (zero_universal.witness f g) (zeroEquation
+      ${num (Primrec.Code.rec f g)} ${num f} (numCode x)))
 
 theorem zero_instance_accepted (f g : Nat) :
-    (PRA ⊢ ∀ x, (praProofOf zeroEquation(${num (Primrec.Code.rec f g)}, ${num f}, numCode(x))
-      (zeroInstanceProof f g)(x))) := by
+    (PRA ⊢ ∀ x, (praProofOf (zeroEquation ${num (Primrec.Code.rec f g)} ${num f} (numCode x))
+      (zeroInstanceProof f g x))) := by
   pintro x
-  papply (isProofOf_instance language isAxiom.code)[${num (zeroBody f g)}, numCode(x),
-    zeroEquation(${num (Primrec.Code.rec f g)}, ${num f}, numCode(x)),
+  papply (isProofOf_instance language isAxiom.code)[${num (zeroBody f g)}, (numCode x),
+    (zeroEquation ${num (Primrec.Code.rec f g)} ${num f} (numCode x)),
     ${num (zero_universal.witness f g)}]
   · pexact (zero_substitution_at_num f g)[x]
-  · phave bound : (eval sub.code)(pair(numCode(x), (eval Formula.imp.code)(pair(
+  · phave bound : (eval sub.code)(pair((numCode x), (eval Formula.imp.code)(pair(
         (eval Formula.all.code)(${num (zeroBody f g)}),
-        baseEquationCode(${num (Primrec.Code.rec f g)}, ${num f}, numCode(x)))))) = zero
+        (baseEquationCode ${num (Primrec.Code.rec f g)} ${num f} (numCode x)))))) = zero
     · pexact zero_le[(eval Formula.all.code)(${num (zeroBody f g)}),
-        ${num (Primrec.Code.rec f g)}, ${num f}, numCode(x)]
+        ${num (Primrec.Code.rec f g)}, ${num f}, (numCode x)]
     prw [eval_const_language, bound]
   · pexact zero_universal_accepted f g
 
@@ -4291,14 +4280,14 @@ fol_theorem equationProofOf_conclusion_eq : PRA ⊢
 
 theorem lifted_input_accepted (e p : Nat) :
     (PRA ⊢ ∀ x n, (provesPair p) →
-      (praProofOf equalityCode(applicationCode(${num e}, numCode(pair(x, n))),
-          applicationCode(${num e}, pairTermNumAt(x, n)))
-        (liftedPairAt e p)(x, n))) := by
+      (praProofOf (equalityCode (applicationCode ${num e} (numCode (pair(x, n)))) (applicationCode
+          ${num e} (pairTermNumAt x n)))
+        (liftedPairAt e p x n))) := by
   pintro x n pairing
-  papply (congruence_accepted e)[numCode(pair(x, n)), pairTermNumAt(x, n),
-    (reversePairAt p)(x, n)]
+  papply (congruence_accepted e)[(numCode (pair(x, n))), (pairTermNumAt x n),
+    (reversePairAt p x n)]
   · pexact Projection.projection_congruence e
-  · papply reverse_accepted[pairTermNumAt(x, n), numCode(pair(x, n)), (eval p)(pair(x, n))]
+  · papply reverse_accepted[(pairTermNumAt x n), (numCode (pair(x, n))), (eval p)(pair(x, n))]
     pexact pairing[x, n]
 
 def basePairProgram : Nat := Primrec.Code.pair Primrec.Code.left Primrec.Code.zero
@@ -4328,24 +4317,21 @@ def makeZeroProgram (f g p : Nat) : Nat :=
   transitivityProgram (zeroInputProgram f g) (zeroLeftProgram f g) (numAtProgram stepIndexProgram)
     (zeroNormalizeProgram f g p) (zeroTailProgram f g)
 
-fol_def numericInput over PRA (e : Nat) : term of 2 := fun x n =>
-  applicationCode(${num e}, numCode(pair(x, n)))
+fol_def numericInput over PRA (e : Nat) : term → term → term := fun x n =>
+  (applicationCode ${num e} (numCode (pair(x, n))))
 
-fol_def baseLeftAt over PRA (f g : Nat) : term of 1 := fun x =>
-  applicationCode(${num (Primrec.Code.rec f g)}, Pair.pairTermCode(numCode(x), zero))
+fol_def baseLeftAt over PRA (f g : Nat) : term → term := fun x =>
+  (applicationCode ${num (Primrec.Code.rec f g)} (Pair.pairTermCode (numCode x) zero))
 
-fol_def baseRightAt over PRA (f : Nat) : term of 1 := fun x =>
-  applicationCode(${num f}, numCode(x))
+fol_def baseRightAt over PRA (f : Nat) : term → term := fun x =>
+  (applicationCode ${num f} (numCode x))
 
-fol_def zeroTailAt over PRA (f g : Nat) : term of 3 := fun x y a =>
-  transitivityProof((baseLeftAt f g)(x), (baseRightAt f)(x), numCode(y),
-    (zeroInstanceProof f g)(x), a)
+fol_def zeroTailAt over PRA (f g : Nat) : term → term → term → term := fun x y a =>
+  (transitivityProof (baseLeftAt f g x) (baseRightAt f x) (numCode y) (zeroInstanceProof f g x) a)
 
-fol_def makeZeroAt over PRA (f g p : Nat) : term of 3 := fun x y a =>
-  transitivityProof((numericInput (Primrec.Code.rec f g))(x, zero),
-    (baseLeftAt f g)(x), numCode(y),
-    (liftedPairAt (Primrec.Code.rec f g) p)(x, zero),
-    (zeroTailAt f g)(x, y, a))
+fol_def makeZeroAt over PRA (f g p : Nat) : term → term → term → term := fun x y a =>
+  (transitivityProof (numericInput (Primrec.Code.rec f g) x zero) (baseLeftAt f g x) (numCode y)
+      (liftedPairAt (Primrec.Code.rec f g) p x zero) (zeroTailAt f g x y a))
 
 fol_theorem base_pair_value : PRA ⊢ ∀ x y a,
     (eval basePairProgram)(pair(x, pair(y, a))) = pair(x, zero) := by
@@ -4354,27 +4340,27 @@ fol_theorem base_pair_value : PRA ⊢ ∀ x y a,
   prw [PRA.eval_pair Primrec.Code.left Primrec.Code.zero, PRA.eval_left, PRA.eval_zero]
 
 fol_theorem base_argument_value : PRA ⊢ ∀ x y a,
-    (eval baseArgumentProgram)(pair(x, pair(y, a))) = Pair.pairTermCode(numCode(x), zero) := by
+    (eval baseArgumentProgram)(pair(x, pair(y, a))) = (Pair.pairTermCode (numCode x) zero) := by
   rw [baseArgumentProgram]
   pintro x y a
   prw [pair_term_program_value (numAtProgram Primrec.Code.left) Primrec.Code.zero,
     num_at_program_value Primrec.Code.left, PRA.eval_left, PRA.eval_zero]
 
 fol_theorem zero_left_value (f g : Nat) : PRA ⊢ ∀ x y a,
-    (eval (zeroLeftProgram f g))(pair(x, pair(y, a))) = (baseLeftAt f g)(x) := by
+    (eval (zeroLeftProgram f g))(pair(x, pair(y, a))) = (baseLeftAt f g x) := by
   rw [zeroLeftProgram]
   pintro x y a
   prw [app_program_value (Primrec.Code.rec f g) baseArgumentProgram, base_argument_value]
 
 fol_theorem zero_right_value (f : Nat) : PRA ⊢ ∀ x y a,
-    (eval (zeroRightProgram f))(pair(x, pair(y, a))) = (baseRightAt f)(x) := by
+    (eval (zeroRightProgram f))(pair(x, pair(y, a))) = (baseRightAt f x) := by
   rw [zeroRightProgram]
   pintro x y a
   prw [app_program_value f (numAtProgram Primrec.Code.left),
     num_at_program_value Primrec.Code.left, PRA.eval_left]
 
 fol_theorem zero_axiom_value (f g : Nat) : PRA ⊢ ∀ x y a,
-    (eval (zeroAxiomProgram f g))(pair(x, pair(y, a))) = (zeroInstanceProof f g)(x) := by
+    (eval (zeroAxiomProgram f g))(pair(x, pair(y, a))) = (zeroInstanceProof f g x) := by
   rw [zeroAxiomProgram]
   pintro x y a
   prw [instance_program (equationProgram (zeroLeftProgram f g) (zeroRightProgram f)) (zeroBody f g)
@@ -4383,7 +4369,7 @@ fol_theorem zero_axiom_value (f g : Nat) : PRA ⊢ ∀ x y a,
 
 fol_theorem zero_input_value (f g : Nat) : PRA ⊢ ∀ x y a,
     (eval (zeroInputProgram f g))(pair(x, pair(y, a))) =
-      (numericInput (Primrec.Code.rec f g))(x, zero) := by
+      (numericInput (Primrec.Code.rec f g) x zero) := by
   rw [zeroInputProgram]
   pintro x y a
   prw [app_program_value (Primrec.Code.rec f g) (numAtProgram basePairProgram),
@@ -4391,7 +4377,7 @@ fol_theorem zero_input_value (f g : Nat) : PRA ⊢ ∀ x y a,
 
 fol_theorem zero_normalize_value (f g p : Nat) : PRA ⊢ ∀ x y a,
     (eval (zeroNormalizeProgram f g p))(pair(x, pair(y, a))) =
-      (liftedPairAt (Primrec.Code.rec f g) p)(x, zero) := by
+      (liftedPairAt (Primrec.Code.rec f g) p x zero) := by
   rw [zeroNormalizeProgram]
   pintro x y a
   ptrans (eval (liftedPairProgram (Primrec.Code.rec f g) p))(pair(x, zero))
@@ -4400,7 +4386,7 @@ fol_theorem zero_normalize_value (f g p : Nat) : PRA ⊢ ∀ x y a,
   · pexact (lifted_pair_value (Primrec.Code.rec f g) p)[x, zero]
 
 fol_theorem zero_tail_value (f g : Nat) : PRA ⊢ ∀ x y a,
-    (eval (zeroTailProgram f g))(pair(x, pair(y, a))) = (zeroTailAt f g)(x, y, a) := by
+    (eval (zeroTailProgram f g))(pair(x, pair(y, a))) = (zeroTailAt f g x y a) := by
   rw [zeroTailProgram]
   pintro x y a
   prw [transitivity_program_value (zeroLeftProgram f g) (zeroRightProgram f)
@@ -4411,7 +4397,7 @@ fol_theorem zero_tail_value (f g : Nat) : PRA ⊢ ∀ x y a,
 
 fol_theorem make_zero_value (f g p : Nat) : PRA ⊢ ∀ x y a,
     (eval (makeZeroProgram f g p))(pair(x, pair(y, a))) =
-      (makeZeroAt f g p)(x, y, a) := by
+      (makeZeroAt f g p x y a) := by
   rw [makeZeroProgram]
   pintro x y a
   prw [transitivity_program_value (zeroInputProgram f g) (zeroLeftProgram f g)
@@ -4421,15 +4407,14 @@ fol_theorem make_zero_value (f g p : Nat) : PRA ⊢ ∀ x y a,
 
 fol_theorem zero_tail_accepted (f g : Nat) : PRA ⊢ ∀ x y a,
     equationProofOf f x y a →
-    (praProofOf equalityCode((baseLeftAt f g)(x), numCode(y))
-      (zeroTailAt f g)(x, y, a)) := by
+    (praProofOf (equalityCode (baseLeftAt f g x) (numCode y))
+      (zeroTailAt f g x y a)) := by
   pintro x y a child
-  papply transitivity_rule[(baseLeftAt f g)(x), (baseRightAt f)(x),
-    numCode(y), (zeroInstanceProof f g)(x), a]
-  · papply equationProofOf_conclusion_eq[equalityCode((baseLeftAt f g)(x),
-      (baseRightAt f)(x)),
-      zeroEquation(${num (Primrec.Code.rec f g)}, ${num f}, numCode(x)),
-      (zeroInstanceProof f g)(x)]
+  papply transitivity_rule[(baseLeftAt f g x), (baseRightAt f x),
+    (numCode y), (zeroInstanceProof f g x), a]
+  · papply equationProofOf_conclusion_eq[(equalityCode (baseLeftAt f g x) (baseRightAt f x)),
+      (zeroEquation ${num (Primrec.Code.rec f g)} ${num f} (numCode x)),
+      (zeroInstanceProof f g x)]
     · prw [eval_const_language]
     · pexact (zero_instance_accepted f g)[x]
   · pexact child
@@ -4441,19 +4426,18 @@ fol_theorem make_zero_accepted (f g p : Nat) : PRA ⊢ (provesPair p) →
   pintro pairing x y a child
   papply (equationProofOf_of_eq (Primrec.Code.rec f g))[pair(x, zero), y,
     (eval (makeZeroProgram f g p))(pair(x, pair(y, a))), pair(x, zero), y,
-    (makeZeroAt f g p)(x, y, a)]
+    (makeZeroAt f g p x y a)]
   · prefl
   · prefl
   · pexact (make_zero_value f g p)[x, y, a]
-  · papply transitivity_rule[(numericInput (Primrec.Code.rec f g))(x, zero),
-      (baseLeftAt f g)(x), numCode(y),
-      (liftedPairAt (Primrec.Code.rec f g) p)(x, zero),
-      (zeroTailAt f g)(x, y, a)]
-    · papply equationProofOf_conclusion_eq[equalityCode(
-        (numericInput (Primrec.Code.rec f g))(x, zero),
-        (baseLeftAt f g)(x)), equalityCode((numericInput (Primrec.Code.rec f g))(
-          x, zero), applicationCode(${num (Primrec.Code.rec f g)}, pairTermNumAt(x, zero))),
-        (liftedPairAt (Primrec.Code.rec f g) p)(x, zero)]
+  · papply transitivity_rule[(numericInput (Primrec.Code.rec f g) x zero),
+      (baseLeftAt f g x), (numCode y),
+      (liftedPairAt (Primrec.Code.rec f g) p x zero),
+      (zeroTailAt f g x y a)]
+    · papply equationProofOf_conclusion_eq[(equalityCode (numericInput (Primrec.Code.rec f g) x
+        zero) (baseLeftAt f g x)), (equalityCode (numericInput (Primrec.Code.rec f g) x zero)
+        (applicationCode ${num (Primrec.Code.rec f g)} (pairTermNumAt x zero))),
+        (liftedPairAt (Primrec.Code.rec f g) p x zero)]
       · prw [eval_num_zero]
       · papply (lifted_input_accepted (Primrec.Code.rec f g) p)[x, zero]
         pexact pairing
@@ -4468,17 +4452,17 @@ def succBody (f g : Nat) : Nat :=
     (eval g)(pair(${Term.var language 1}, pair(${Term.var language 0},
       (eval (Primrec.Code.rec f g))(pair(${Term.var language 1}, ${Term.var language 0})))))]
 
-fol_def succLeft over PRA : term of 3 := fun c t n =>
-  evalApplication(c, Pair.pairCode(t, succCode(n)))
+fol_def succLeft over PRA : term → term → term → term := fun c t n =>
+  (evalApplication c (Pair.pairCode t (succCode n)))
 
-fol_def succRight over PRA : term of 4 := fun c g t n =>
-  evalApplication(g, Pair.pairCode(t, Pair.pairCode(n, evalApplication(c, Pair.pairCode(t, n)))))
+fol_def succRight over PRA : term → term → term → term → term := fun c g t n =>
+  (evalApplication g (Pair.pairCode t (Pair.pairCode n (evalApplication c (Pair.pairCode t n)))))
 
-fol_def stepEquationCode over PRA : term of 4 := fun c g t n =>
-  Pair.equalCode(succLeft(c, t, n), succRight(c, g, t, n))
+fol_def stepEquationCode over PRA : term → term → term → term → term := fun c g t n =>
+  (Pair.equalCode (succLeft c t n) (succRight c g t n))
 
 theorem succ_body_value (f g : Nat) :
-    (PRA ⊢ stepEquationCode(${num (Primrec.Code.rec f g)}, ${num g}, ${num 5}, ${num 1}) =
+    (PRA ⊢ (stepEquationCode ${num (Primrec.Code.rec f g)} ${num g} ${num 5} ${num 1}) =
       ${num (succBody f g)}) := by
   let v := Term.var language 1
   let w := Term.var language 0
@@ -4500,7 +4484,7 @@ theorem succ_body_value (f g : Nat) :
   have leq := application_value c input
   have prevEq := application_value c prevInput
   have req := application_value g outer
-  ptrans Pair.equalCode(${num (app c input)}, ${num (app g outer)})
+  ptrans (Pair.equalCode ${num (app c input)} ${num (app g outer)})
   · prw [stepEquationCode, Pair.equalCode]
     pcongr
     pcongr
@@ -4513,18 +4497,18 @@ theorem succ_body_value (f g : Nat) :
   · prw [Pair.equalCode]
     exact equality_value (app c input) (app g outer)
 
-fol_def succOpen over PRA (f g : Nat) : term of 1 := fun x =>
-  stepEquationCode(${num (Primrec.Code.rec f g)}, ${num g}, numCode(x), ${num 1})
+fol_def succOpen over PRA (f g : Nat) : term → term := fun x =>
+  (stepEquationCode ${num (Primrec.Code.rec f g)} ${num g} (numCode x) ${num 1})
 
-fol_def succHalf over PRA (f g : Nat) : term of 1 := fun x =>
-  (eval Formula.all.code)((succOpen f g)(x))
+fol_def succHalf over PRA (f g : Nat) : term → term := fun x =>
+  (eval Formula.all.code)((succOpen f g x))
 
-fol_def succInstance over PRA (f g : Nat) : term of 2 := fun x n =>
-  stepEquationCode(${num (Primrec.Code.rec f g)}, ${num g}, numCode(x), numCode(n))
+fol_def succInstance over PRA (f g : Nat) : term → term → term := fun x n =>
+  (stepEquationCode ${num (Primrec.Code.rec f g)} ${num g} (numCode x) (numCode n))
 
 theorem succ_quantified_body_value (f g : Nat) :
     (PRA ⊢ (eval Formula.all.code)(
-        stepEquationCode(${num (Primrec.Code.rec f g)}, ${num g}, ${num 5}, ${num 1})) =
+        (stepEquationCode ${num (Primrec.Code.rec f g)} ${num g} ${num 5} ${num 1})) =
       ${num (Formula.all (succBody f g))}) := by
   ptrans (eval Formula.all.code)(${num (succBody f g)})
   · prw [succ_body_value f g]
@@ -4532,86 +4516,86 @@ theorem succ_quantified_body_value (f g : Nat) :
 
 fol_theorem succ_first_substitution (f g : Nat) : PRA ⊢ ∀ x,
     (eval Formula.instantiate.code)(pair(syntaxLanguage(),
-      pair(${num (Formula.all (succBody f g))}, numCode(x)))) =
-    (succHalf f g)(x) := by
+      pair(${num (Formula.all (succBody f g))}, (numCode x)))) =
+    (succHalf f g x) := by
   pintro x
   ptrans (eval Formula.instantiate.code)(pair(${num language}, pair((eval Formula.all.code)(
-    stepEquationCode(${num (Primrec.Code.rec f g)}, ${num g}, ${num 5}, ${num 1})),
-    numCode(x))))
+    (stepEquationCode ${num (Primrec.Code.rec f g)} ${num g} ${num 5} ${num 1})),
+    (numCode x))))
   · prw [eval_const_language, succ_quantified_body_value f g]
   · ptrans (eval Formula.instantiate.code)(pair(${num language}, pair((eval Formula.all.code)(
-        stepEquationCode(${num (Primrec.Code.rec f g)}, ${num g},
-          succ(succ(succ(succ(succ(zero))))), succ(zero))), numCode(x))))
+        (stepEquationCode ${num (Primrec.Code.rec f g)} ${num g}
+            (succ(succ(succ(succ(succ(zero)))))) (succ(zero)))), (numCode x))))
     · prw [num_five, num_one]
-    · ptrans (eval Formula.all.code)(stepEquationCode(${num (Primrec.Code.rec f g)}, ${num g},
-          Pair.shiftedOne(numCode(x)), succ(zero)))
+    · ptrans (eval Formula.all.code)((stepEquationCode ${num (Primrec.Code.rec f g)} ${num g}
+        (Pair.shiftedOne (numCode x)) (succ(zero))))
       · papply Substitution.instantiate_rec_succ_first_inner[${num language},
-          ${num (Primrec.Code.rec f g)}, ${num g}, numCode(x)]
+          ${num (Primrec.Code.rec f g)}, ${num g}, (numCode x)]
         pexact Evaluation.symm _ _ eval_language_code
-      · phave shifted : Pair.shiftedOne(numCode(x)) = numCode(x)
+      · phave shifted : (Pair.shiftedOne (numCode x)) = (numCode x)
         · pexact Pair.shift_one_num[x]
         prw [shifted, num_one]
 
 fol_theorem succ_second_substitution (f g : Nat) : PRA ⊢ ∀ x n,
     (eval Formula.instantiate.code)(pair(syntaxLanguage(),
-      pair((succOpen f g)(x), numCode(n)))) =
-    (succInstance f g)(x, n) := by
+      pair((succOpen f g x), (numCode n)))) =
+    (succInstance f g x n) := by
   pintro x n
   ptrans (eval Formula.instantiate.code)(pair(${num language}, pair(
-    stepEquationCode(${num (Primrec.Code.rec f g)}, ${num g}, numCode(x), succ(zero)),
-    numCode(n))))
+    (stepEquationCode ${num (Primrec.Code.rec f g)} ${num g} (numCode x) (succ(zero))),
+    (numCode n))))
   · prw [eval_const_language, num_one]
-  · ptrans stepEquationCode(${num (Primrec.Code.rec f g)}, ${num g}, numCode(x),
-        shiftZeroCode(numCode(n)))
+  · ptrans (stepEquationCode ${num (Primrec.Code.rec f g)} ${num g} (numCode x) (shiftZeroCode
+      (numCode n)))
     · papply Substitution.instantiate_rec_succ_second_inner[${num language},
-        ${num (Primrec.Code.rec f g)}, ${num g}, x, numCode(n)]
+        ${num (Primrec.Code.rec f g)}, ${num g}, x, (numCode n)]
       pexact Evaluation.symm _ _ eval_language_code
     · prw [shift_num]
 
 fol_theorem parameter_lt_succ_left : PRA ⊢ ∀ c t n,
-    (eval sub.code)(pair(succ(t), succLeft(c, t, n))) = zero := by
+    (eval sub.code)(pair(succ(t), (succLeft c t n))) = zero := by
   pintro c t n
-  papply Pair.lt_chain_inner[t, Pair.pairCode(t, succCode(n)), succLeft(c, t, n)]
-  · pexact Pair.left_lt_pair_term_inner[${num language}, succ(zero), t, succCode(n)]
-  · pexact FOL.PRA.term_args_lt_app[${num language}, evalSymbol(c),
-      Pair.pairCode(t, succCode(n))]
+  papply Pair.lt_chain_inner[t, (Pair.pairCode t (succCode n)), (succLeft c t n)]
+  · pexact Pair.left_lt_pair_term_inner[${num language}, succ(zero), t, (succCode n)]
+  · pexact FOL.PRA.term_args_lt_app[${num language}, (evalSymbol c),
+      (Pair.pairCode t (succCode n))]
 
 fol_theorem index_lt_succ_left : PRA ⊢ ∀ c t n,
-    (eval sub.code)(pair(succ(n), succLeft(c, t, n))) = zero := by
+    (eval sub.code)(pair(succ(n), (succLeft c t n))) = zero := by
   pintro c t n
-  papply Pair.lt_chain_inner[n, succCode(n), succLeft(c, t, n)]
+  papply Pair.lt_chain_inner[n, (succCode n), (succLeft c t n)]
   · pexact lt_succCode[n]
-  · papply Pair.lt_chain_inner[succCode(n), Pair.pairCode(t, succCode(n)),
-      succLeft(c, t, n)]
-    · pexact Pair.right_lt_pair_term_inner[${num language}, succ(zero), t, succCode(n)]
-    · pexact FOL.PRA.term_args_lt_app[${num language}, evalSymbol(c),
-      Pair.pairCode(t, succCode(n))]
+  · papply Pair.lt_chain_inner[(succCode n), (Pair.pairCode t (succCode n)),
+      (succLeft c t n)]
+    · pexact Pair.right_lt_pair_term_inner[${num language}, succ(zero), t, (succCode n)]
+    · pexact FOL.PRA.term_args_lt_app[${num language}, (evalSymbol c),
+      (Pair.pairCode t (succCode n))]
 
 fol_theorem succ_first_le : PRA ⊢ ∀ A c g t n,
     (eval sub.code)(pair(t, (eval Formula.imp.code)(pair(A,
-      (eval Formula.all.code)(stepEquationCode(c, g, t, n)))))) = zero := by
+      (eval Formula.all.code)((stepEquationCode c g t n)))))) = zero := by
   pintro A c g t n
-  papply Pair.term_le_of_lt_chain_inner[t, succLeft(c, t, n),
-    (eval Formula.imp.code)(pair(A, (eval Formula.all.code)(stepEquationCode(c, g, t, n))))]
+  papply Pair.term_le_of_lt_chain_inner[t, (succLeft c t n),
+    (eval Formula.imp.code)(pair(A, (eval Formula.all.code)((stepEquationCode c g t n))))]
   · pexact parameter_lt_succ_left[c, t, n]
-  · papply Pair.le_chain_inner[succLeft(c, t, n), stepEquationCode(c, g, t, n),
-      (eval Formula.imp.code)(pair(A, (eval Formula.all.code)(stepEquationCode(c, g, t, n))))]
-    · pexact formula_le_equal_left[${num language}, succLeft(c, t, n), succRight(c, g, t, n)]
-    · papply Pair.term_le_of_lt_chain_inner[stepEquationCode(c, g, t, n),
-        (eval Formula.all.code)(stepEquationCode(c, g, t, n)),
-        (eval Formula.imp.code)(pair(A, (eval Formula.all.code)(stepEquationCode(c, g, t, n))))]
-      · pexact Pair.body_lt_all_inner[stepEquationCode(c, g, t, n)]
-      · pexact Pair.imp_right_le_inner[A, (eval Formula.all.code)(stepEquationCode(c, g, t, n))]
+  · papply Pair.le_chain_inner[(succLeft c t n), (stepEquationCode c g t n),
+      (eval Formula.imp.code)(pair(A, (eval Formula.all.code)((stepEquationCode c g t n))))]
+    · pexact formula_le_equal_left[${num language}, (succLeft c t n), (succRight c g t n)]
+    · papply Pair.term_le_of_lt_chain_inner[(stepEquationCode c g t n),
+        (eval Formula.all.code)((stepEquationCode c g t n)),
+        (eval Formula.imp.code)(pair(A, (eval Formula.all.code)((stepEquationCode c g t n))))]
+      · pexact Pair.body_lt_all_inner[(stepEquationCode c g t n)]
+      · pexact Pair.imp_right_le_inner[A, (eval Formula.all.code)((stepEquationCode c g t n))]
 
 fol_theorem succ_second_le : PRA ⊢ ∀ A c g t n,
-    (eval sub.code)(pair(n, (eval Formula.imp.code)(pair(A, stepEquationCode(c, g, t, n))))) =
+    (eval sub.code)(pair(n, (eval Formula.imp.code)(pair(A, (stepEquationCode c g t n))))) =
     zero := by
   pintro A c g t n
-  papply Pair.term_le_of_lt_chain_inner[n, succLeft(c, t, n),
-    (eval Formula.imp.code)(pair(A, stepEquationCode(c, g, t, n)))]
+  papply Pair.term_le_of_lt_chain_inner[n, (succLeft c t n),
+    (eval Formula.imp.code)(pair(A, (stepEquationCode c g t n)))]
   · pexact index_lt_succ_left[c, t, n]
-  · pexact Pair.term_le_in_imp_inner[${num language}, succLeft(c, t, n),
-      succRight(c, g, t, n), A]
+  · pexact Pair.term_le_in_imp_inner[${num language}, (succLeft c t n),
+      (succRight c g t n), A]
 
 fol_theorem succ_universal (f g : Nat) : PRA ⊢ ∀ x n,
     (eval (Primrec.Code.rec f g))(pair(x, succ(n))) =
@@ -4638,94 +4622,88 @@ theorem succ_universal_accepted (f g : Nat) :
     · psymm
       exact Pair.all_value body
 
-fol_def mpInstance over PRA : term of 3 := fun A B p =>
+fol_def mpInstance over PRA : term → term → term → term := fun A B p =>
   (eval Proof.mp.code)(pair(B, pair((eval Proof.axiom.code)(
     (eval Formula.imp.code)(pair((eval Formula.all.code)(A), B))), p)))
 
-fol_def succFirstProof over PRA (f g : Nat) : term of 1 := fun x =>
-  mpInstance(${num (Formula.all (succBody f g))}, (succHalf f g)(x),
-    ${num (succ_universal.witness f g)})
+fol_def succFirstProof over PRA (f g : Nat) : term → term := fun x =>
+  (mpInstance ${num (Formula.all (succBody f g))} (succHalf f g x) ${num (succ_universal.witness f
+      g)})
 
-fol_def succInstanceProof over PRA (f g : Nat) : term of 2 := fun x n =>
-  mpInstance((succOpen f g)(x), (succInstance f g)(x, n),
-    (succFirstProof f g)(x))
+fol_def succInstanceProof over PRA (f g : Nat) : term → term → term := fun x n =>
+  (mpInstance (succOpen f g x) (succInstance f g x n) (succFirstProof f g x))
 
 fol_theorem succ_first_accepted (f g : Nat) : PRA ⊢ ∀ x,
-    praProofOf (succHalf f g)(x) (succFirstProof f g)(x) := by
+    praProofOf (succHalf f g x) (succFirstProof f g x) := by
   pintro x
   papply (isProofOf_instance language isAxiom.code)[${num (Formula.all (succBody f g))},
-    numCode(x), (succHalf f g)(x), ${num (succ_universal.witness f g)}]
+    (numCode x), (succHalf f g x), ${num (succ_universal.witness f g)}]
   · pexact (succ_first_substitution f g)[x]
   · pexact succ_first_le[(eval Formula.all.code)(${num (Formula.all (succBody f g))}),
-      ${num (Primrec.Code.rec f g)}, ${num g}, numCode(x), ${num 1}]
+      ${num (Primrec.Code.rec f g)}, ${num g}, (numCode x), ${num 1}]
   · pexact succ_universal_accepted f g
 
 fol_theorem succ_instance_accepted (f g : Nat) : PRA ⊢ ∀ x n,
-    (praProofOf (succInstance f g)(x, n)
-      (succInstanceProof f g)(x, n)) := by
+    (praProofOf (succInstance f g x n)
+      (succInstanceProof f g x n)) := by
   pintro x n
-  papply (isProofOf_instance language isAxiom.code)[(succOpen f g)(x),
-    numCode(n), (succInstance f g)(x, n), (succFirstProof f g)(x)]
+  papply (isProofOf_instance language isAxiom.code)[(succOpen f g x),
+    (numCode n), (succInstance f g x n), (succFirstProof f g x)]
   · pexact (succ_second_substitution f g)[x, n]
-  · pexact succ_second_le[(succHalf f g)(x),
-      ${num (Primrec.Code.rec f g)}, ${num g}, numCode(x), numCode(n)]
+  · pexact succ_second_le[(succHalf f g x),
+      ${num (Primrec.Code.rec f g)}, ${num g}, (numCode x), (numCode n)]
   · pexact (succ_first_accepted f g)[x]
 
-fol_def reflProof over PRA : term of 1 := fun a => (eval Proof.axiom.code)(equalityCode(a, a))
+fol_def reflProof over PRA : term → term := fun a => (eval Proof.axiom.code)((equalityCode a a))
 
-fol_def priorAt over PRA (c : Nat) : term of 2 := fun x n =>
-  applicationCode(${num c}, pairTermNumAt(x, n))
+fol_def priorAt over PRA (c : Nat) : term → term → term := fun x n =>
+  (applicationCode ${num c} (pairTermNumAt x n))
 
-fol_def priorCongruence over PRA (c p : Nat) : term of 2 := fun x n =>
-  (congruenceProof c)(pairTermNumAt(x, n), numCode(pair(x, n)), (eval p)(pair(x, n)))
+fol_def priorCongruence over PRA (c p : Nat) : term → term → term := fun x n =>
+  (congruenceProof c (pairTermNumAt x n) (numCode (pair(x, n))) ((eval p)(pair(x, n))))
 
-fol_def priorProof over PRA (c p : Nat) : term of 4 := fun x n u a =>
-  transitivityProof((priorAt c)(x, n), (numericInput c)(x, n), numCode(u),
-    (priorCongruence c p)(x, n), a)
+fol_def priorProof over PRA (c p : Nat) : term → term → term → term → term := fun x n u a =>
+  (transitivityProof (priorAt c x n) (numericInput c x n) (numCode u) (priorCongruence c p x n) a)
 
-fol_def innerAt over PRA (c : Nat) : term of 2 := fun x n =>
-  Pair.pairTermCode(numCode(n), (priorAt c)(x, n))
+fol_def innerAt over PRA (c : Nat) : term → term → term := fun x n =>
+  (Pair.pairTermCode (numCode n) (priorAt c x n))
 
-fol_def innerProof over PRA (c p : Nat) : term of 4 := fun x n u a =>
-  transitivityProof((innerAt c)(x, n), pairTermNumAt(n, u), numCode(pair(n, u)),
-    Pairing.pairCongruenceProof(numCode(n), (priorAt c)(x, n), numCode(n),
-      numCode(u), reflProof(numCode(n)), (priorProof c p)(x, n, u, a)),
-    (eval p)(pair(n, u)))
+fol_def innerProof over PRA (c p : Nat) : term → term → term → term → term := fun x n u a =>
+  (transitivityProof (innerAt c x n) (pairTermNumAt n u) (numCode (pair(n, u)))
+      (Pairing.pairCongruenceProof (numCode n) (priorAt c x n) (numCode n) (numCode u) (reflProof
+      (numCode n)) (priorProof c p x n u a)) ((eval p)(pair(n, u))))
 
-fol_def outerAt over PRA (c : Nat) : term of 2 := fun x n =>
-  Pair.pairTermCode(numCode(x), (innerAt c)(x, n))
+fol_def outerAt over PRA (c : Nat) : term → term → term := fun x n =>
+  (Pair.pairTermCode (numCode x) (innerAt c x n))
 
-fol_def outerProof over PRA (c p : Nat) : term of 4 := fun x n u a =>
-  transitivityProof((outerAt c)(x, n), pairTermNumAt(x, pair(n, u)),
-    numCode(pair(x, pair(n, u))),
-    Pairing.pairCongruenceProof(numCode(x), (innerAt c)(x, n), numCode(x),
-      numCode(pair(n, u)), reflProof(numCode(x)), (innerProof c p)(x, n, u, a)),
-    (eval p)(pair(x, pair(n, u))))
+fol_def outerProof over PRA (c p : Nat) : term → term → term → term → term := fun x n u a =>
+  (transitivityProof (outerAt c x n) (pairTermNumAt x (pair(n, u))) (numCode (pair(x, pair(n, u))))
+      (Pairing.pairCongruenceProof (numCode x) (innerAt c x n) (numCode x) (numCode (pair(n, u)))
+      (reflProof (numCode x)) (innerProof c p x n u a)) ((eval p)(pair(x, pair(n, u)))))
 
-fol_def stepLeftAt over PRA (c : Nat) : term of 2 := fun x n =>
-  applicationCode(${num c},
-    Pair.pairTermCode(numCode(x), Pair.successorTermCode(numCode(n))))
+fol_def stepLeftAt over PRA (c : Nat) : term → term → term := fun x n =>
+  (applicationCode ${num c} (Pair.pairTermCode (numCode x) (Pair.successorTermCode (numCode n))))
 
-fol_def stepRightAt over PRA (c g : Nat) : term of 2 := fun x n =>
-  applicationCode(${num g}, (outerAt c)(x, n))
+fol_def stepRightAt over PRA (c g : Nat) : term → term → term := fun x n =>
+  (applicationCode ${num g} (outerAt c x n))
 
-fol_def stepTailAt over PRA (c g p : Nat) : term of 6 := fun x n u y a b =>
-  transitivityProof((stepRightAt c g)(x, n),
-    applicationCode(${num g}, numCode(pair(x, pair(n, u)))), numCode(y),
-    (congruenceProof g)((outerAt c)(x, n), numCode(pair(x, pair(n, u))),
-      (outerProof c p)(x, n, u, a)), b)
+fol_def stepTailAt over PRA (c g p : Nat) : term → term → term → term → term → term → term :=
+  fun x n u y a b =>
+  (transitivityProof (stepRightAt c g x n) (applicationCode ${num g} (numCode (pair(x, pair(n,
+      u))))) (numCode y) (congruenceProof g (outerAt c x n) (numCode (pair(x, pair(n, u))))
+      (outerProof c p x n u a)) b)
 
-fol_def stepViaAxiom over PRA (f g p : Nat) : term of 6 := fun x n u y a b =>
-  transitivityProof((stepLeftAt (Primrec.Code.rec f g))(x, n),
-    (stepRightAt (Primrec.Code.rec f g) g)(x, n), numCode(y),
-    (succInstanceProof f g)(x, n),
-    (stepTailAt (Primrec.Code.rec f g) g p)(x, n, u, y, a, b))
+fol_def stepViaAxiom over PRA (f g p : Nat) : term → term → term → term → term → term → term :=
+  fun x n u y a b =>
+  (transitivityProof (stepLeftAt (Primrec.Code.rec f g) x n) (stepRightAt (Primrec.Code.rec f g) g x
+      n) (numCode y) (succInstanceProof f g x n) (stepTailAt (Primrec.Code.rec f g) g p x n u y a
+      b))
 
-fol_def makeSuccAt over PRA (f g p : Nat) : term of 6 := fun x n u y a b =>
-  transitivityProof((numericInput (Primrec.Code.rec f g))(x, succ(n)),
-    (stepLeftAt (Primrec.Code.rec f g))(x, n), numCode(y),
-    (liftedPairAt (Primrec.Code.rec f g) p)(x, succ(n)),
-    (stepViaAxiom f g p)(x, n, u, y, a, b))
+fol_def makeSuccAt over PRA (f g p : Nat) : term → term → term → term → term → term → term :=
+  fun x n u y a b =>
+  (transitivityProof (numericInput (Primrec.Code.rec f g) x (succ(n))) (stepLeftAt (Primrec.Code.rec
+      f g) x n) (numCode y) (liftedPairAt (Primrec.Code.rec f g) p x (succ(n))) (stepViaAxiom f g p
+      x n u y a b))
 
 theorem reflexivity_is_logical : ∀ L t, isLogicalAxiom L (Formula.equal L t t) = 1 := by
   intro L t
@@ -4752,41 +4730,41 @@ theorem isProofOf_equal_refl (L : Nat) (T : Nat → Nat) : ∀ t,
 derive_fol_pra (public := true) isProofOf_equal_refl as reflexivity_proof_accepted
 
 fol_theorem refl_proof_accepted : PRA ⊢ ∀ a,
-    praProofOf equalityCode(a, a) reflProof(a) := by
+    praProofOf (equalityCode a a) (reflProof a) := by
   pexact reflexivity_proof_accepted language isAxiom.code
 
 fol_theorem step_congruence_accepted (e : Nat) : PRA ⊢ ∀ a b h,
-    praProofOf equalityCode(a, b) h →
-    (praProofOf equalityCode(applicationCode(${num e}, a), applicationCode(${num e}, b))
-      (congruenceProof e)(a, b, h)) := by
+    praProofOf (equalityCode a b) h →
+    (praProofOf (equalityCode (applicationCode ${num e} a) (applicationCode ${num e} b))
+      (congruenceProof e a b h)) := by
   papply congruence_accepted e
   pexact projection_congruence e
 
 fol_theorem prior_accepted (c p : Nat) : PRA ⊢ ∀ x n u a,
     (provesPair p) → equationProofOf c pair(x, n) u a →
-    (praProofOf equalityCode((priorAt c)(x, n), numCode(u))
-      (priorProof c p)(x, n, u, a)) := by
+    (praProofOf (equalityCode (priorAt c x n) (numCode u))
+      (priorProof c p x n u a)) := by
   pintro x n u a pairing previous
-  papply transitivity_rule[(priorAt c)(x, n), (numericInput c)(x, n), numCode(u),
-    (priorCongruence c p)(x, n), a]
-  · papply (step_congruence_accepted c)[pairTermNumAt(x, n), numCode(pair(x, n)),
+  papply transitivity_rule[(priorAt c x n), (numericInput c x n), (numCode u),
+    (priorCongruence c p x n), a]
+  · papply (step_congruence_accepted c)[(pairTermNumAt x n), (numCode (pair(x, n))),
       (eval p)(pair(x, n))]
     pexact pairing[x, n]
   · pexact previous
 
 fol_theorem inner_accepted (c p : Nat) : PRA ⊢ ∀ x n u a,
     (provesPair p) → equationProofOf c pair(x, n) u a →
-    (praProofOf equalityCode((innerAt c)(x, n), numCode(pair(n, u)))
-      (innerProof c p)(x, n, u, a)) := by
+    (praProofOf (equalityCode (innerAt c x n) (numCode (pair(n, u))))
+      (innerProof c p x n u a)) := by
   pintro x n u a pairing previous
-  papply transitivity_rule[(innerAt c)(x, n), pairTermNumAt(n, u), numCode(pair(n, u)),
-    Pairing.pairCongruenceProof(numCode(n), (priorAt c)(x, n), numCode(n),
-      numCode(u), reflProof(numCode(n)), (priorProof c p)(x, n, u, a)),
+  papply transitivity_rule[(innerAt c x n), (pairTermNumAt n u), (numCode (pair(n, u))),
+    (Pairing.pairCongruenceProof (numCode n) (priorAt c x n) (numCode n) (numCode u) (reflProof
+        (numCode n)) (priorProof c p x n u a)),
     (eval p)(pair(n, u))]
-  · papply Pairing.pair_congruence_accepted[numCode(n), (priorAt c)(x, n),
-      numCode(n), numCode(u), reflProof(numCode(n)),
-      (priorProof c p)(x, n, u, a)]
-    · pexact refl_proof_accepted[numCode(n)]
+  · papply Pairing.pair_congruence_accepted[(numCode n), (priorAt c x n),
+      (numCode n), (numCode u), (reflProof (numCode n)),
+      (priorProof c p x n u a)]
+    · pexact refl_proof_accepted[(numCode n)]
     · papply (prior_accepted c p)[x, n, u, a]
       · pexact pairing
       · pexact previous
@@ -4794,18 +4772,18 @@ fol_theorem inner_accepted (c p : Nat) : PRA ⊢ ∀ x n u a,
 
 fol_theorem outer_accepted (c p : Nat) : PRA ⊢ ∀ x n u a,
     (provesPair p) → equationProofOf c pair(x, n) u a →
-    (praProofOf equalityCode((outerAt c)(x, n), numCode(pair(x, pair(n, u))))
-      (outerProof c p)(x, n, u, a)) := by
+    (praProofOf (equalityCode (outerAt c x n) (numCode (pair(x, pair(n, u)))))
+      (outerProof c p x n u a)) := by
   pintro x n u a pairing previous
-  papply transitivity_rule[(outerAt c)(x, n), pairTermNumAt(x, pair(n, u)),
-    numCode(pair(x, pair(n, u))),
-    Pairing.pairCongruenceProof(numCode(x), (innerAt c)(x, n), numCode(x),
-      numCode(pair(n, u)), reflProof(numCode(x)), (innerProof c p)(x, n, u, a)),
+  papply transitivity_rule[(outerAt c x n), (pairTermNumAt x (pair(n, u))),
+    (numCode (pair(x, pair(n, u)))),
+    (Pairing.pairCongruenceProof (numCode x) (innerAt c x n) (numCode x) (numCode (pair(n, u)))
+        (reflProof (numCode x)) (innerProof c p x n u a)),
     (eval p)(pair(x, pair(n, u)))]
-  · papply Pairing.pair_congruence_accepted[numCode(x), (innerAt c)(x, n),
-      numCode(x), numCode(pair(n, u)), reflProof(numCode(x)),
-      (innerProof c p)(x, n, u, a)]
-    · pexact refl_proof_accepted[numCode(x)]
+  · papply Pairing.pair_congruence_accepted[(numCode x), (innerAt c x n),
+      (numCode x), (numCode (pair(n, u))), (reflProof (numCode x)),
+      (innerProof c p x n u a)]
+    · pexact refl_proof_accepted[(numCode x)]
     · papply (inner_accepted c p)[x, n, u, a]
       · pexact pairing
       · pexact previous
@@ -4814,15 +4792,14 @@ fol_theorem outer_accepted (c p : Nat) : PRA ⊢ ∀ x n u a,
 fol_theorem step_tail_accepted (c g p : Nat) : PRA ⊢ ∀ x n u y a b,
     (provesPair p) → equationProofOf c pair(x, n) u a →
     equationProofOf g pair(x, pair(n, u)) y b →
-    (praProofOf equalityCode((stepRightAt c g)(x, n), numCode(y))
-      (stepTailAt c g p)(x, n, u, y, a, b)) := by
+    (praProofOf (equalityCode (stepRightAt c g x n) (numCode y))
+      (stepTailAt c g p x n u y a b)) := by
   pintro x n u y a b pairing previous child
-  papply transitivity_rule[(stepRightAt c g)(x, n),
-    applicationCode(${num g}, numCode(pair(x, pair(n, u)))), numCode(y),
-    (congruenceProof g)((outerAt c)(x, n), numCode(pair(x, pair(n, u))),
-      (outerProof c p)(x, n, u, a)), b]
-  · papply (step_congruence_accepted g)[(outerAt c)(x, n), numCode(pair(x, pair(n, u))),
-      (outerProof c p)(x, n, u, a)]
+  papply transitivity_rule[(stepRightAt c g x n),
+    (applicationCode ${num g} (numCode (pair(x, pair(n, u))))), (numCode y),
+    (congruenceProof g (outerAt c x n) (numCode (pair(x, pair(n, u)))) (outerProof c p x n u a)), b]
+  · papply (step_congruence_accepted g)[(outerAt c x n), (numCode (pair(x, pair(n, u)))),
+      (outerProof c p x n u a)]
     papply (outer_accepted c p)[x, n, u, a]
     · pexact pairing
     · pexact previous
@@ -4831,16 +4808,16 @@ fol_theorem step_tail_accepted (c g p : Nat) : PRA ⊢ ∀ x n u y a b,
 fol_theorem step_via_axiom_accepted (f g p : Nat) : PRA ⊢ ∀ x n u y a b,
     (provesPair p) → equationProofOf (Primrec.Code.rec f g) pair(x, n) u a →
     equationProofOf g pair(x, pair(n, u)) y b →
-    (praProofOf equalityCode((stepLeftAt (Primrec.Code.rec f g))(x, n), numCode(y))
-      (stepViaAxiom f g p)(x, n, u, y, a, b)) := by
+    (praProofOf (equalityCode (stepLeftAt (Primrec.Code.rec f g) x n) (numCode y))
+      (stepViaAxiom f g p x n u y a b)) := by
   let c := Primrec.Code.rec f g
   pintro x n u y a b pairing previous child
-  papply transitivity_rule[(stepLeftAt c)(x, n), (stepRightAt c g)(x, n),
-    numCode(y), (succInstanceProof f g)(x, n),
-    (stepTailAt c g p)(x, n, u, y, a, b)]
-  · papply equationProofOf_conclusion_eq[equalityCode((stepLeftAt c)(x, n),
-      (stepRightAt c g)(x, n)), (succInstance f g)(x, n),
-      (succInstanceProof f g)(x, n)]
+  papply transitivity_rule[(stepLeftAt c x n), (stepRightAt c g x n),
+    (numCode y), (succInstanceProof f g x n),
+    (stepTailAt c g p x n u y a b)]
+  · papply equationProofOf_conclusion_eq[(equalityCode (stepLeftAt c x n) (stepRightAt c g x n)),
+      (succInstance f g x n),
+      (succInstanceProof f g x n)]
     · prw [eval_const_language]
     · pexact (succ_instance_accepted f g)[x, n]
   · papply (step_tail_accepted c g p)[x, n, u, y, a, b]
@@ -4849,58 +4826,62 @@ fol_theorem step_via_axiom_accepted (f g p : Nat) : PRA ⊢ ∀ x n u y a b,
     · pexact child
 
 fol_theorem step_successor_num : PRA ⊢ ∀ n,
-    Pair.successorTermCode(numCode(n)) = numCode(succ(n)) := by
+    (Pair.successorTermCode (numCode n)) = (numCode (succ(n))) := by
   pintro n
-  ptrans (eval Term.app.code)(pair(${num language}, pair(zero, numCode(n))))
+  ptrans (eval Term.app.code)(pair(${num language}, pair(zero, (numCode n))))
   · prw [eval_const_language]
   · psymm
     pexact num_succ_code[n]
 
 fol_theorem step_input_accepted (c p : Nat) : PRA ⊢ ∀ x n,
     (provesPair p) →
-    (praProofOf equalityCode((numericInput c)(x, succ(n)), (stepLeftAt c)(x, n))
-      (liftedPairAt c p)(x, succ(n))) := by
+    (praProofOf (equalityCode (numericInput c x (succ(n))) (stepLeftAt c x n))
+      (liftedPairAt c p x (succ(n)))) := by
   pintro x n pairing
-  papply equationProofOf_conclusion_eq[equalityCode((numericInput c)(x, succ(n)),
-    (stepLeftAt c)(x, n)), equalityCode((numericInput c)(x, succ(n)),
-    applicationCode(${num c}, pairTermNumAt(x, succ(n)))),
-    (liftedPairAt c p)(x, succ(n))]
+  papply equationProofOf_conclusion_eq[(equalityCode (numericInput c x (succ(n))) (stepLeftAt c x
+      n)), (equalityCode (numericInput c x (succ(n))) (applicationCode ${num c} (pairTermNumAt x
+      (succ(n))))),
+    (liftedPairAt c p x (succ(n)))]
   · prw [step_successor_num]
   · papply (lifted_input_accepted c p)[x, succ(n)]
     pexact pairing
 
-fol_def acceptedStepInput over PRA (c p : Nat) : formula of 2 := fun x n =>
-  (praProofOf equalityCode((numericInput c)(x, succ(n)), (stepLeftAt c)(x, n))
-    (liftedPairAt c p)(x, succ(n)))
+fol_def acceptedStepInput over PRA (c p : Nat) : term → term → formula := fun x n =>
+  (praProofOf (equalityCode (numericInput c x (succ(n))) (stepLeftAt c x n))
+    (liftedPairAt c p x (succ(n))))
 
-fol_def acceptedStepAxiom over PRA (f g p : Nat) : formula of 6 := fun x n u y a b =>
-  (praProofOf equalityCode((stepLeftAt (Primrec.Code.rec f g))(x, n), numCode(y))
-    (stepViaAxiom f g p)(x, n, u, y, a, b))
+fol_def acceptedStepAxiom over PRA (f g p : Nat) :
+    term → term → term → term → term → term → formula :=
+  fun x n u y a b =>
+  (praProofOf (equalityCode (stepLeftAt (Primrec.Code.rec f g) x n) (numCode y))
+    (stepViaAxiom f g p x n u y a b))
 
-fol_def acceptedStepResult over PRA (f g p : Nat) : formula of 6 := fun x n u y a b =>
+fol_def acceptedStepResult over PRA (f g p : Nat) :
+    term → term → term → term → term → term → formula :=
+  fun x n u y a b =>
   (equationProofOf (Primrec.Code.rec f g) pair(x, succ(n)) y
-    (makeSuccAt f g p)(x, n, u, y, a, b))
+    (makeSuccAt f g p x n u y a b))
 
 fol_theorem open_step_input (f g p : Nat) : PRA ⊢ free b a y u n x |
     (provesPair p) →
-    (acceptedStepInput (Primrec.Code.rec f g) p)(x, n) := by
+    (acceptedStepInput (Primrec.Code.rec f g) p x n) := by
   pexact (step_input_accepted (Primrec.Code.rec f g) p)[x, n]
 
 fol_theorem open_step_axiom (f g p : Nat) : PRA ⊢ free b a y u n x |
     (provesPair p) →
     equationProofOf (Primrec.Code.rec f g) pair(x, n) u a →
     equationProofOf g pair(x, pair(n, u)) y b →
-    (acceptedStepAxiom f g p)(x, n, u, y, a, b) := by
+    (acceptedStepAxiom f g p x n u y a b) := by
   pexact (step_via_axiom_accepted f g p)[x, n, u, y, a, b]
 
 fol_theorem open_step_trans (f g p : Nat) : PRA ⊢ free b a y u n x |
-    (acceptedStepInput (Primrec.Code.rec f g) p)(x, n) →
-    (acceptedStepAxiom f g p)(x, n, u, y, a, b) →
-    (acceptedStepResult f g p)(x, n, u, y, a, b) := by
+    (acceptedStepInput (Primrec.Code.rec f g) p x n) →
+    (acceptedStepAxiom f g p x n u y a b) →
+    (acceptedStepResult f g p x n u y a b) := by
   let c := Primrec.Code.rec f g
-  pexact transitivity_rule[(numericInput c)(x, succ(n)), (stepLeftAt c)(x, n),
-    numCode(y), (liftedPairAt c p)(x, succ(n)),
-    (stepViaAxiom f g p)(x, n, u, y, a, b)]
+  pexact transitivity_rule[(numericInput c x (succ(n))), (stepLeftAt c x n),
+    (numCode y), (liftedPairAt c p x (succ(n))),
+    (stepViaAxiom f g p x n u y a b)]
 
 fol_theorem combine_implications (H P Q U V C : Nat) : PRA ⊢
     (${H} → ${U}) → (${H} → ${P} → ${Q} → ${V}) → (${U} → ${V} → ${C}) →
@@ -4934,13 +4915,13 @@ theorem close_step_formula (A : Nat) : Provable language isAxiom A →
 
 /-! #### Correctness of the recursion step -/
 
-fol_def packedStep over PRA : term of 6 := fun x n u y a b =>
+fol_def packedStep over PRA : term → term → term → term → term → term → term := fun x n u y a b =>
   pair(x, pair(n, pair(u, pair(y, pair(a, b)))))
 
 def afterIndexProgram : Nat := Primrec.Code.comp Primrec.Code.right Primrec.Code.right
 
 fol_theorem after_index_value : PRA ⊢ ∀ x n u y a b,
-    (eval afterIndexProgram)(packedStep(x, n, u, y, a, b)) = pair(u, pair(y, pair(a, b))) := by
+    (eval afterIndexProgram)((packedStep x n u y a b)) = pair(u, pair(y, pair(a, b))) := by
   rw [afterIndexProgram]
   pintro x n u y a b
   prw [PRA.eval_comp Primrec.Code.right Primrec.Code.right, PRA.eval_right]
@@ -4948,7 +4929,7 @@ fol_theorem after_index_value : PRA ⊢ ∀ x n u y a b,
 def afterPreviousProgram : Nat := Primrec.Code.comp Primrec.Code.right afterIndexProgram
 
 fol_theorem after_previous_value : PRA ⊢ ∀ x n u y a b,
-    (eval afterPreviousProgram)(packedStep(x, n, u, y, a, b)) = pair(y, pair(a, b)) := by
+    (eval afterPreviousProgram)((packedStep x n u y a b)) = pair(y, pair(a, b)) := by
   rw [afterPreviousProgram]
   pintro x n u y a b
   prw [PRA.eval_comp Primrec.Code.right afterIndexProgram, after_index_value, PRA.eval_right]
@@ -4956,7 +4937,7 @@ fol_theorem after_previous_value : PRA ⊢ ∀ x n u y a b,
 def afterOutputProgram : Nat := Primrec.Code.comp Primrec.Code.right afterPreviousProgram
 
 fol_theorem after_output_value : PRA ⊢ ∀ x n u y a b,
-    (eval afterOutputProgram)(packedStep(x, n, u, y, a, b)) = pair(a, b) := by
+    (eval afterOutputProgram)((packedStep x n u y a b)) = pair(a, b) := by
   rw [afterOutputProgram]
   pintro x n u y a b
   prw [PRA.eval_comp Primrec.Code.right afterPreviousProgram, after_previous_value, PRA.eval_right]
@@ -4964,7 +4945,7 @@ fol_theorem after_output_value : PRA ⊢ ∀ x n u y a b,
 def previousResultFieldProgram : Nat := Primrec.Code.comp Primrec.Code.left afterIndexProgram
 
 fol_theorem previous_result_field_value : PRA ⊢ ∀ x n u y a b,
-    (eval previousResultFieldProgram)(packedStep(x, n, u, y, a, b)) = u := by
+    (eval previousResultFieldProgram)((packedStep x n u y a b)) = u := by
   rw [previousResultFieldProgram]
   pintro x n u y a b
   prw [PRA.eval_comp Primrec.Code.left afterIndexProgram, after_index_value, PRA.eval_left]
@@ -4972,7 +4953,7 @@ fol_theorem previous_result_field_value : PRA ⊢ ∀ x n u y a b,
 def outputFieldProgram : Nat := Primrec.Code.comp Primrec.Code.left afterPreviousProgram
 
 fol_theorem output_field_value : PRA ⊢ ∀ x n u y a b,
-    (eval outputFieldProgram)(packedStep(x, n, u, y, a, b)) = y := by
+    (eval outputFieldProgram)((packedStep x n u y a b)) = y := by
   rw [outputFieldProgram]
   pintro x n u y a b
   prw [PRA.eval_comp Primrec.Code.left afterPreviousProgram, after_previous_value, PRA.eval_left]
@@ -4980,7 +4961,7 @@ fol_theorem output_field_value : PRA ⊢ ∀ x n u y a b,
 def previousProofFieldProgram : Nat := Primrec.Code.comp Primrec.Code.left afterOutputProgram
 
 fol_theorem previous_proof_field_value : PRA ⊢ ∀ x n u y a b,
-    (eval previousProofFieldProgram)(packedStep(x, n, u, y, a, b)) = a := by
+    (eval previousProofFieldProgram)((packedStep x n u y a b)) = a := by
   rw [previousProofFieldProgram]
   pintro x n u y a b
   prw [PRA.eval_comp Primrec.Code.left afterOutputProgram, after_output_value, PRA.eval_left]
@@ -4988,7 +4969,7 @@ fol_theorem previous_proof_field_value : PRA ⊢ ∀ x n u y a b,
 def childProofFieldProgram : Nat := Primrec.Code.comp Primrec.Code.right afterOutputProgram
 
 fol_theorem child_proof_field_value : PRA ⊢ ∀ x n u y a b,
-    (eval childProofFieldProgram)(packedStep(x, n, u, y, a, b)) = b := by
+    (eval childProofFieldProgram)((packedStep x n u y a b)) = b := by
   rw [childProofFieldProgram]
   pintro x n u y a b
   prw [PRA.eval_comp Primrec.Code.right afterOutputProgram, after_output_value, PRA.eval_right]
@@ -4996,7 +4977,7 @@ fol_theorem child_proof_field_value : PRA ⊢ ∀ x n u y a b,
 def parameterNumProgram : Nat := numAtProgram Primrec.Code.left
 
 fol_theorem parameter_num_value : PRA ⊢ ∀ x n u y a b,
-    (eval parameterNumProgram)(packedStep(x, n, u, y, a, b)) = numCode(x) := by
+    (eval parameterNumProgram)((packedStep x n u y a b)) = (numCode x) := by
   rw [parameterNumProgram]
   pintro x n u y a b
   prw [num_at_program_value Primrec.Code.left, PRA.eval_left]
@@ -5004,7 +4985,7 @@ fol_theorem parameter_num_value : PRA ⊢ ∀ x n u y a b,
 def indexNumProgram : Nat := numAtProgram stepIndexProgram
 
 fol_theorem index_num_value : PRA ⊢ ∀ x n u y a b,
-    (eval indexNumProgram)(packedStep(x, n, u, y, a, b)) = numCode(n) := by
+    (eval indexNumProgram)((packedStep x n u y a b)) = (numCode n) := by
   rw [indexNumProgram]
   pintro x n u y a b
   prw [num_at_program_value stepIndexProgram, step_index_value]
@@ -5012,7 +4993,7 @@ fol_theorem index_num_value : PRA ⊢ ∀ x n u y a b,
 def previousNumProgram : Nat := numAtProgram previousResultFieldProgram
 
 fol_theorem previous_num_value : PRA ⊢ ∀ x n u y a b,
-    (eval previousNumProgram)(packedStep(x, n, u, y, a, b)) = numCode(u) := by
+    (eval previousNumProgram)((packedStep x n u y a b)) = (numCode u) := by
   rw [previousNumProgram]
   pintro x n u y a b
   prw [num_at_program_value previousResultFieldProgram, previous_result_field_value]
@@ -5020,7 +5001,7 @@ fol_theorem previous_num_value : PRA ⊢ ∀ x n u y a b,
 def outputNumProgram : Nat := numAtProgram outputFieldProgram
 
 fol_theorem output_num_value : PRA ⊢ ∀ x n u y a b,
-    (eval outputNumProgram)(packedStep(x, n, u, y, a, b)) = numCode(y) := by
+    (eval outputNumProgram)((packedStep x n u y a b)) = (numCode y) := by
   rw [outputNumProgram]
   pintro x n u y a b
   prw [num_at_program_value outputFieldProgram, output_field_value]
@@ -5028,7 +5009,7 @@ fol_theorem output_num_value : PRA ⊢ ∀ x n u y a b,
 def nextIndexProgram : Nat := Primrec.Code.comp Primrec.Code.succ stepIndexProgram
 
 fol_theorem next_index_value : PRA ⊢ ∀ x n u y a b,
-    (eval nextIndexProgram)(packedStep(x, n, u, y, a, b)) = succ(n) := by
+    (eval nextIndexProgram)((packedStep x n u y a b)) = succ(n) := by
   rw [nextIndexProgram]
   pintro x n u y a b
   prw [PRA.eval_comp Primrec.Code.succ stepIndexProgram, step_index_value, PRA.eval_succ]
@@ -5036,7 +5017,7 @@ fol_theorem next_index_value : PRA ⊢ ∀ x n u y a b,
 def previousPairInputProgram : Nat := Primrec.Code.pair Primrec.Code.left stepIndexProgram
 
 fol_theorem previous_pair_input_value : PRA ⊢ ∀ x n u y a b,
-    (eval previousPairInputProgram)(packedStep(x, n, u, y, a, b)) = pair(x, n) := by
+    (eval previousPairInputProgram)((packedStep x n u y a b)) = pair(x, n) := by
   rw [previousPairInputProgram]
   pintro x n u y a b
   prw [PRA.eval_pair Primrec.Code.left stepIndexProgram, PRA.eval_left, step_index_value]
@@ -5044,7 +5025,7 @@ fol_theorem previous_pair_input_value : PRA ⊢ ∀ x n u y a b,
 def nextPairInputProgram : Nat := Primrec.Code.pair Primrec.Code.left nextIndexProgram
 
 fol_theorem next_pair_input_value : PRA ⊢ ∀ x n u y a b,
-    (eval nextPairInputProgram)(packedStep(x, n, u, y, a, b)) = pair(x, succ(n)) := by
+    (eval nextPairInputProgram)((packedStep x n u y a b)) = pair(x, succ(n)) := by
   rw [nextPairInputProgram]
   pintro x n u y a b
   prw [PRA.eval_pair Primrec.Code.left nextIndexProgram, PRA.eval_left, next_index_value]
@@ -5052,7 +5033,7 @@ fol_theorem next_pair_input_value : PRA ⊢ ∀ x n u y a b,
 def innerPairInputProgram : Nat := Primrec.Code.pair stepIndexProgram previousResultFieldProgram
 
 fol_theorem inner_pair_input_value : PRA ⊢ ∀ x n u y a b,
-    (eval innerPairInputProgram)(packedStep(x, n, u, y, a, b)) = pair(n, u) := by
+    (eval innerPairInputProgram)((packedStep x n u y a b)) = pair(n, u) := by
   rw [innerPairInputProgram]
   pintro x n u y a b
   prw [PRA.eval_pair stepIndexProgram previousResultFieldProgram, step_index_value,
@@ -5061,7 +5042,7 @@ fol_theorem inner_pair_input_value : PRA ⊢ ∀ x n u y a b,
 def outerPairInputProgram : Nat := Primrec.Code.pair Primrec.Code.left innerPairInputProgram
 
 fol_theorem outer_pair_input_value : PRA ⊢ ∀ x n u y a b,
-    (eval outerPairInputProgram)(packedStep(x, n, u, y, a, b)) = pair(x, pair(n, u)) := by
+    (eval outerPairInputProgram)((packedStep x n u y a b)) = pair(x, pair(n, u)) := by
   rw [outerPairInputProgram]
   pintro x n u y a b
   prw [PRA.eval_pair Primrec.Code.left innerPairInputProgram, PRA.eval_left,
@@ -5070,7 +5051,7 @@ fol_theorem outer_pair_input_value : PRA ⊢ ∀ x n u y a b,
 def priorPairProgram : Nat := pairTermProgram parameterNumProgram indexNumProgram
 
 fol_theorem prior_pair_value : PRA ⊢ ∀ x n u y a b,
-    (eval priorPairProgram)(packedStep(x, n, u, y, a, b)) = pairTermNumAt(x, n) := by
+    (eval priorPairProgram)((packedStep x n u y a b)) = (pairTermNumAt x n) := by
   rw [priorPairProgram]
   pintro x n u y a b
   prw [pair_term_program_value parameterNumProgram indexNumProgram, parameter_num_value,
@@ -5079,7 +5060,7 @@ fol_theorem prior_pair_value : PRA ⊢ ∀ x n u y a b,
 def priorNumberProgram : Nat := numAtProgram previousPairInputProgram
 
 fol_theorem prior_number_value : PRA ⊢ ∀ x n u y a b,
-    (eval priorNumberProgram)(packedStep(x, n, u, y, a, b)) = numCode(pair(x, n)) := by
+    (eval priorNumberProgram)((packedStep x n u y a b)) = (numCode (pair(x, n))) := by
   rw [priorNumberProgram]
   pintro x n u y a b
   prw [num_at_program_value previousPairInputProgram, previous_pair_input_value]
@@ -5087,7 +5068,7 @@ fol_theorem prior_number_value : PRA ⊢ ∀ x n u y a b,
 def nextNumberProgram : Nat := numAtProgram nextPairInputProgram
 
 fol_theorem next_number_value : PRA ⊢ ∀ x n u y a b,
-    (eval nextNumberProgram)(packedStep(x, n, u, y, a, b)) = numCode(pair(x, succ(n))) := by
+    (eval nextNumberProgram)((packedStep x n u y a b)) = (numCode (pair(x, succ(n)))) := by
   rw [nextNumberProgram]
   pintro x n u y a b
   prw [num_at_program_value nextPairInputProgram, next_pair_input_value]
@@ -5095,7 +5076,7 @@ fol_theorem next_number_value : PRA ⊢ ∀ x n u y a b,
 def innerNumberProgram : Nat := numAtProgram innerPairInputProgram
 
 fol_theorem inner_number_program_value : PRA ⊢ ∀ x n u y a b,
-    (eval innerNumberProgram)(packedStep(x, n, u, y, a, b)) = numCode(pair(n, u)) := by
+    (eval innerNumberProgram)((packedStep x n u y a b)) = (numCode (pair(n, u))) := by
   rw [innerNumberProgram]
   pintro x n u y a b
   prw [num_at_program_value innerPairInputProgram, inner_pair_input_value]
@@ -5103,7 +5084,7 @@ fol_theorem inner_number_program_value : PRA ⊢ ∀ x n u y a b,
 def outerNumberProgram : Nat := numAtProgram outerPairInputProgram
 
 fol_theorem outer_number_program_value : PRA ⊢ ∀ x n u y a b,
-    (eval outerNumberProgram)(packedStep(x, n, u, y, a, b)) = numCode(pair(x, pair(n, u))) := by
+    (eval outerNumberProgram)((packedStep x n u y a b)) = (numCode (pair(x, pair(n, u)))) := by
   rw [outerNumberProgram]
   pintro x n u y a b
   prw [num_at_program_value outerPairInputProgram, outer_pair_input_value]
@@ -5123,15 +5104,15 @@ def stepEquationProgram (e g t n : Nat) : Nat :=
   equationProgram (successorApplicationProgram e t n) (stepApplicationProgram e g t n)
 
 fol_theorem previous_application_value (e t n : Nat) : PRA ⊢ ∀ x,
-    (eval (previousApplicationProgram e t n))(x) = applicationCode(${num e},
-      Pair.pairTermCode((eval t)(x), (eval n)(x))) := by
+    (eval (previousApplicationProgram e t n))(x) = (applicationCode ${num e} (Pair.pairTermCode
+        ((eval t)(x)) ((eval n)(x)))) := by
   rw [previousApplicationProgram]
   pintro x
   prw [app_program_value e (pairTermProgram t n), pair_term_program_value t n]
 
 fol_theorem successor_application_value (e t n : Nat) : PRA ⊢ ∀ x,
-    (eval (successorApplicationProgram e t n))(x) = applicationCode(${num e},
-      Pair.pairTermCode((eval t)(x), Pair.successorTermCode((eval n)(x)))) := by
+    (eval (successorApplicationProgram e t n))(x) = (applicationCode ${num e} (Pair.pairTermCode
+        ((eval t)(x)) (Pair.successorTermCode ((eval n)(x))))) := by
   rw [successorApplicationProgram]
   pintro x
   prw [app_program_value e (pairTermProgram t (Pair.successorTermProgram n)),
@@ -5139,32 +5120,32 @@ fol_theorem successor_application_value (e t n : Nat) : PRA ⊢ ∀ x,
     Pair.successor_term_program_value n]
 
 fol_theorem inner_argument_value (e t n : Nat) : PRA ⊢ ∀ x,
-    (eval (innerArgumentProgram e t n))(x) = Pair.pairTermCode((eval n)(x),
-      applicationCode(${num e}, Pair.pairTermCode((eval t)(x), (eval n)(x)))) := by
+    (eval (innerArgumentProgram e t n))(x) = (Pair.pairTermCode ((eval n)(x)) (applicationCode
+        ${num e} (Pair.pairTermCode ((eval t)(x)) ((eval n)(x))))) := by
   rw [innerArgumentProgram]
   pintro x
   prw [pair_term_program_value n (previousApplicationProgram e t n),
     previous_application_value e t n]
 
 fol_theorem outer_argument_value (e t n : Nat) : PRA ⊢ ∀ x,
-    (eval (outerArgumentProgram e t n))(x) = Pair.pairTermCode((eval t)(x),
-      Pair.pairTermCode((eval n)(x),
-        applicationCode(${num e}, Pair.pairTermCode((eval t)(x), (eval n)(x))))) := by
+    (eval (outerArgumentProgram e t n))(x) = (Pair.pairTermCode ((eval t)(x)) (Pair.pairTermCode
+        ((eval n)(x)) (applicationCode ${num e} (Pair.pairTermCode ((eval t)(x))
+        ((eval n)(x)))))) := by
   rw [outerArgumentProgram]
   pintro x
   prw [pair_term_program_value t (innerArgumentProgram e t n), inner_argument_value e t n]
 
 fol_theorem step_application_value (e g t n : Nat) : PRA ⊢ ∀ x,
-    (eval (stepApplicationProgram e g t n))(x) = applicationCode(${num g},
-      Pair.pairTermCode((eval t)(x), Pair.pairTermCode((eval n)(x),
-        applicationCode(${num e}, Pair.pairTermCode((eval t)(x), (eval n)(x)))))) := by
+    (eval (stepApplicationProgram e g t n))(x) = (applicationCode ${num g} (Pair.pairTermCode
+        ((eval t)(x)) (Pair.pairTermCode ((eval n)(x)) (applicationCode ${num e} (Pair.pairTermCode
+        ((eval t)(x)) ((eval n)(x))))))) := by
   rw [stepApplicationProgram]
   pintro x
   prw [app_program_value g (outerArgumentProgram e t n), outer_argument_value e t n]
 
 fol_theorem step_equation_program_value (e g t n : Nat) : PRA ⊢ ∀ x,
     (eval (stepEquationProgram e g t n))(x) =
-      stepEquationCode(${num e}, ${num g}, (eval t)(x), (eval n)(x)) := by
+      (stepEquationCode ${num e} ${num g} ((eval t)(x)) ((eval n)(x))) := by
   rw [stepEquationProgram]
   pintro x
   prw [equation_program_value (successorApplicationProgram e t n)
@@ -5178,8 +5159,8 @@ def fullAxiomProgram (f g : Nat) : Nat :=
   stepEquationProgram (Primrec.Code.rec f g) g parameterNumProgram indexNumProgram
 
 fol_theorem open_axiom_program_value (f g : Nat) : PRA ⊢ ∀ x n u y a b,
-    (eval (openAxiomProgram f g))(packedStep(x, n, u, y, a, b)) =
-      (succOpen f g)(x) := by
+    (eval (openAxiomProgram f g))((packedStep x n u y a b)) =
+      (succOpen f g x) := by
   rw [openAxiomProgram]
   pintro x n u y a b
   prw [step_equation_program_value (Primrec.Code.rec f g) g parameterNumProgram
@@ -5187,8 +5168,8 @@ fol_theorem open_axiom_program_value (f g : Nat) : PRA ⊢ ∀ x n u y a b,
     parameter_num_value, constant_value 1]
 
 fol_theorem full_axiom_program_value (f g : Nat) : PRA ⊢ ∀ x n u y a b,
-    (eval (fullAxiomProgram f g))(packedStep(x, n, u, y, a, b)) =
-      (succInstance f g)(x, n) := by
+    (eval (fullAxiomProgram f g))((packedStep x n u y a b)) =
+      (succInstance f g x n) := by
   rw [fullAxiomProgram]
   pintro x n u y a b
   prw [step_equation_program_value (Primrec.Code.rec f g) g parameterNumProgram indexNumProgram,
@@ -5199,8 +5180,8 @@ def firstAxiomProgram (f g : Nat) : Nat :=
     (Formula.all (succBody f g)) (succ_universal.witness f g)
 
 fol_theorem first_axiom_program_value (f g : Nat) : PRA ⊢ ∀ x n u y a b,
-    (eval (firstAxiomProgram f g))(packedStep(x, n, u, y, a, b)) =
-      (succFirstProof f g)(x) := by
+    (eval (firstAxiomProgram f g))((packedStep x n u y a b)) =
+      (succFirstProof f g x) := by
   rw [firstAxiomProgram]
   pintro x n u y a b
   prw [instance_program (Primrec.Code.comp Formula.all.code (openAxiomProgram f g))
@@ -5228,7 +5209,7 @@ fol_theorem dynamic_axiom_leaf_value (a b : Nat) : PRA ⊢ ∀ x,
 
 fol_theorem dynamic_instance_value (a b p : Nat) : PRA ⊢ ∀ x,
     (eval (dynamicInstanceProgram a b p))(x) =
-      mpInstance((eval a)(x), (eval b)(x), (eval p)(x)) := by
+      (mpInstance ((eval a)(x)) ((eval b)(x)) ((eval p)(x))) := by
   rw [dynamicInstanceProgram]
   pintro x
   prw [eval_comp_pair Proof.mp.code b (Primrec.Code.pair (dynamicAxiomLeafProgram a b) p),
@@ -5238,8 +5219,8 @@ def successorAxiomProgram (f g : Nat) : Nat :=
   dynamicInstanceProgram (openAxiomProgram f g) (fullAxiomProgram f g) (firstAxiomProgram f g)
 
 fol_theorem successor_axiom_program_value (f g : Nat) : PRA ⊢ ∀ x n u y a b,
-    (eval (successorAxiomProgram f g))(packedStep(x, n, u, y, a, b)) =
-      (succInstanceProof f g)(x, n) := by
+    (eval (successorAxiomProgram f g))((packedStep x n u y a b)) =
+      (succInstanceProof f g x n) := by
   rw [successorAxiomProgram]
   pintro x n u y a b
   prw [dynamic_instance_value (openAxiomProgram f g) (fullAxiomProgram f g)
@@ -5249,7 +5230,7 @@ fol_theorem successor_axiom_program_value (f g : Nat) : PRA ⊢ ∀ x n u y a b,
 def reflexivityProgram (a : Nat) : Nat := Primrec.Code.comp Proof.axiom.code (equationProgram a a)
 
 fol_theorem reflexivity_program_value (a : Nat) : PRA ⊢ ∀ x,
-    (eval (reflexivityProgram a))(x) = reflProof((eval a)(x)) := by
+    (eval (reflexivityProgram a))(x) = (reflProof ((eval a)(x))) := by
   rw [reflexivityProgram]
   pintro x
   prw [PRA.eval_comp Proof.axiom.code (equationProgram a a), equation_program_value a a]
@@ -5258,8 +5239,8 @@ def priorExpressionProgram (c : Nat) : Nat :=
   previousApplicationProgram c parameterNumProgram indexNumProgram
 
 fol_theorem prior_expression_value (c : Nat) : PRA ⊢ ∀ x n u y a b,
-    (eval (priorExpressionProgram c))(packedStep(x, n, u, y, a, b)) =
-      (priorAt c)(x, n) := by
+    (eval (priorExpressionProgram c))((packedStep x n u y a b)) =
+      (priorAt c x n) := by
   rw [priorExpressionProgram]
   pintro x n u y a b
   prw [previous_application_value c parameterNumProgram indexNumProgram, parameter_num_value,
@@ -5269,8 +5250,8 @@ def priorNumericApplicationProgram (c : Nat) : Nat :=
   appProgram c priorNumberProgram
 
 fol_theorem prior_numeric_application_value (c : Nat) : PRA ⊢ ∀ x n u y a b,
-    (eval (priorNumericApplicationProgram c))(packedStep(x, n, u, y, a, b)) =
-      (numericInput c)(x, n) := by
+    (eval (priorNumericApplicationProgram c))((packedStep x n u y a b)) =
+      (numericInput c x n) := by
   rw [priorNumericApplicationProgram]
   pintro x n u y a b
   prw [app_program_value c priorNumberProgram, prior_number_value]
@@ -5280,8 +5261,8 @@ def priorCongruenceProgram (c p : Nat) : Nat :=
     (Primrec.Code.comp p previousPairInputProgram)
 
 fol_theorem prior_congruence_program_value (c p : Nat) : PRA ⊢ ∀ x n u y a b,
-    (eval (priorCongruenceProgram c p))(packedStep(x, n, u, y, a, b)) =
-      (priorCongruence c p)(x, n) := by
+    (eval (priorCongruenceProgram c p))((packedStep x n u y a b)) =
+      (priorCongruence c p x n) := by
   rw [priorCongruenceProgram]
   pintro x n u y a b
   prw [congruence_program_value c priorPairProgram priorNumberProgram
@@ -5294,8 +5275,8 @@ def priorProofProgram (c p : Nat) : Nat :=
     previousNumProgram (priorCongruenceProgram c p) previousProofFieldProgram
 
 fol_theorem prior_proof_program_value (c p : Nat) : PRA ⊢ ∀ x n u y a b,
-    (eval (priorProofProgram c p))(packedStep(x, n, u, y, a, b)) =
-      (priorProof c p)(x, n, u, a) := by
+    (eval (priorProofProgram c p))((packedStep x n u y a b)) =
+      (priorProof c p x n u a) := by
   rw [priorProofProgram]
   pintro x n u y a b
   prw [transitivity_program_value (priorExpressionProgram c)
@@ -5308,8 +5289,8 @@ def innerExpressionProgram (c : Nat) : Nat :=
   innerArgumentProgram c parameterNumProgram indexNumProgram
 
 fol_theorem inner_expression_value (c : Nat) : PRA ⊢ ∀ x n u y a b,
-    (eval (innerExpressionProgram c))(packedStep(x, n, u, y, a, b)) =
-      (innerAt c)(x, n) := by
+    (eval (innerExpressionProgram c))((packedStep x n u y a b)) =
+      (innerAt c x n) := by
   rw [innerExpressionProgram]
   pintro x n u y a b
   prw [inner_argument_value c parameterNumProgram indexNumProgram, parameter_num_value,
@@ -5319,8 +5300,8 @@ def innerMiddleProgram : Nat :=
   pairTermProgram indexNumProgram previousNumProgram
 
 fol_theorem inner_middle_program_value : PRA ⊢ ∀ x n u y a b,
-    (eval innerMiddleProgram)(packedStep(x, n, u, y, a, b)) =
-      pairTermNumAt(n, u) := by
+    (eval innerMiddleProgram)((packedStep x n u y a b)) =
+      (pairTermNumAt n u) := by
   rw [innerMiddleProgram]
   pintro x n u y a b
   prw [pair_term_program_value indexNumProgram previousNumProgram, index_num_value,
@@ -5331,9 +5312,9 @@ def innerCongruenceProgram (c p : Nat) : Nat :=
     indexNumProgram previousNumProgram (reflexivityProgram indexNumProgram) (priorProofProgram c p)
 
 fol_theorem inner_congruence_program_value (c p : Nat) : PRA ⊢ ∀ x n u y a b,
-    (eval (innerCongruenceProgram c p))(packedStep(x, n, u, y, a, b)) =
-      Pairing.pairCongruenceProof(numCode(n), (priorAt c)(x, n), numCode(n),
-      numCode(u), reflProof(numCode(n)), (priorProof c p)(x, n, u, a)) := by
+    (eval (innerCongruenceProgram c p))((packedStep x n u y a b)) =
+      (Pairing.pairCongruenceProof (numCode n) (priorAt c x n) (numCode n) (numCode u) (reflProof
+          (numCode n)) (priorProof c p x n u a)) := by
   rw [innerCongruenceProgram]
   pintro x n u y a b
   prw [Pairing.pair_congruence_program_value indexNumProgram (priorExpressionProgram c)
@@ -5347,8 +5328,8 @@ def innerProofProgram (c p : Nat) : Nat :=
     (innerCongruenceProgram c p) (Primrec.Code.comp p innerPairInputProgram)
 
 fol_theorem inner_proof_program_value (c p : Nat) : PRA ⊢ ∀ x n u y a b,
-    (eval (innerProofProgram c p))(packedStep(x, n, u, y, a, b)) =
-      (innerProof c p)(x, n, u, a) := by
+    (eval (innerProofProgram c p))((packedStep x n u y a b)) =
+      (innerProof c p x n u a) := by
   rw [innerProofProgram]
   pintro x n u y a b
   prw [transitivity_program_value (innerExpressionProgram c) innerMiddleProgram innerNumberProgram
@@ -5361,8 +5342,8 @@ def outerExpressionProgram (c : Nat) : Nat :=
   outerArgumentProgram c parameterNumProgram indexNumProgram
 
 fol_theorem outer_expression_value (c : Nat) : PRA ⊢ ∀ x n u y a b,
-    (eval (outerExpressionProgram c))(packedStep(x, n, u, y, a, b)) =
-      (outerAt c)(x, n) := by
+    (eval (outerExpressionProgram c))((packedStep x n u y a b)) =
+      (outerAt c x n) := by
   rw [outerExpressionProgram]
   pintro x n u y a b
   prw [outer_argument_value c parameterNumProgram indexNumProgram, parameter_num_value,
@@ -5372,8 +5353,8 @@ def outerMiddleProgram : Nat :=
   pairTermProgram parameterNumProgram innerNumberProgram
 
 fol_theorem outer_middle_program_value : PRA ⊢ ∀ x n u y a b,
-    (eval outerMiddleProgram)(packedStep(x, n, u, y, a, b)) =
-      pairTermNumAt(x, pair(n, u)) := by
+    (eval outerMiddleProgram)((packedStep x n u y a b)) =
+      (pairTermNumAt x (pair(n, u))) := by
   rw [outerMiddleProgram]
   pintro x n u y a b
   prw [pair_term_program_value parameterNumProgram innerNumberProgram, parameter_num_value,
@@ -5384,10 +5365,9 @@ def outerCongruenceProgram (c p : Nat) : Nat :=
     innerNumberProgram (reflexivityProgram parameterNumProgram) (innerProofProgram c p)
 
 fol_theorem outer_congruence_program_value (c p : Nat) : PRA ⊢ ∀ x n u y a b,
-    (eval (outerCongruenceProgram c p))(packedStep(x, n, u, y, a, b)) =
-      Pairing.pairCongruenceProof(numCode(x), (innerAt c)(x, n), numCode(x),
-      numCode(pair(n, u)), reflProof(numCode(x)),
-      (innerProof c p)(x, n, u, a)) := by
+    (eval (outerCongruenceProgram c p))((packedStep x n u y a b)) =
+      (Pairing.pairCongruenceProof (numCode x) (innerAt c x n) (numCode x) (numCode (pair(n, u)))
+          (reflProof (numCode x)) (innerProof c p x n u a)) := by
   rw [outerCongruenceProgram]
   pintro x n u y a b
   prw [Pairing.pair_congruence_program_value parameterNumProgram (innerExpressionProgram c)
@@ -5403,14 +5383,14 @@ def outerProofProgram (c p : Nat) : Nat :=
 theorem transitivityProof_congr : ∀ a b c p q u v w r s,
     (PRA ⊢ ${a} = u) → (PRA ⊢ ${b} = v) → (PRA ⊢ ${c} = w) →
     (PRA ⊢ ${p} = r) → (PRA ⊢ ${q} = s) →
-    (PRA ⊢ transitivityProof(${a}, ${b}, ${c}, ${p}, ${q}) =
-      transitivityProof(${u}, ${v}, ${w}, ${r}, ${s})) := by
+    (PRA ⊢ (transitivityProof ${a} ${b} ${c} ${p} ${q}) =
+      (transitivityProof ${u} ${v} ${w} ${r} ${s})) := by
   intro a b c p q u v w r s ha hb hc hp hq
   prw [ha, hb, hc, hp, hq]
 
 fol_theorem outer_proof_program_value (c p : Nat) : PRA ⊢ ∀ x n u y a b,
-    (eval (outerProofProgram c p))(packedStep(x, n, u, y, a, b)) =
-      (outerProof c p)(x, n, u, a) := by
+    (eval (outerProofProgram c p))((packedStep x n u y a b)) =
+      (outerProof c p x n u a) := by
   rw [outerProofProgram]
   let x := Term.var language 5
   let n := Term.var language 4
@@ -5418,29 +5398,29 @@ fol_theorem outer_proof_program_value (c p : Nat) : PRA ⊢ ∀ x n u y a b,
   let y := Term.var language 2
   let a := Term.var language 1
   let b := Term.var language 0
-  let input := fol_term[PRA | packedStep(${x}, ${n}, ${u}, ${y}, ${a}, ${b})]
+  let input := fol_term[PRA | (packedStep ${x} ${n} ${u} ${y} ${a} ${b})]
   have shape : (PRA ⊢ (eval (transitivityProgram (outerExpressionProgram c) outerMiddleProgram
         outerNumberProgram (outerCongruenceProgram c p)
         (Primrec.Code.comp p outerPairInputProgram)))(${input}) =
-      transitivityProof((eval (outerExpressionProgram c))(${input}),
-        (eval outerMiddleProgram)(${input}), (eval outerNumberProgram)(${input}),
-        (eval (outerCongruenceProgram c p))(${input}),
-        (eval (Primrec.Code.comp p outerPairInputProgram))(${input}))) := by
+      (transitivityProof ((eval (outerExpressionProgram c))(${input}))
+          ((eval outerMiddleProgram)(${input})) ((eval outerNumberProgram)(${input}))
+          ((eval (outerCongruenceProgram c p))(${input}))
+          ((eval (Primrec.Code.comp p outerPairInputProgram))(${input})))) := by
     pexact (transitivity_program_value
         (outerExpressionProgram c) outerMiddleProgram outerNumberProgram
         (outerCongruenceProgram c p) (Primrec.Code.comp p outerPairInputProgram))[${input}]
-  have lhs : (PRA ⊢ (eval (outerExpressionProgram c))(${input}) = (outerAt c)(${x}, ${n})) := by
+  have lhs : (PRA ⊢ (eval (outerExpressionProgram c))(${input}) = (outerAt c ${x} ${n})) := by
     pexact (outer_expression_value c)[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
   have middle : (PRA ⊢ (eval outerMiddleProgram)(${input}) =
-      pairTermNumAt(${x}, pair(${n}, ${u}))) := by
+      (pairTermNumAt ${x} (pair(${n}, ${u})))) := by
     pexact outer_middle_program_value[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
   have rhs : (PRA ⊢ (eval outerNumberProgram)(${input}) =
-      numCode(pair(${x}, pair(${n}, ${u})))) := by
+      (numCode (pair(${x}, pair(${n}, ${u}))))) := by
     pexact outer_number_program_value[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
   have major : (PRA ⊢ (eval (outerCongruenceProgram c p))(${input}) =
-      Pairing.pairCongruenceProof(numCode(${x}), (innerAt c)(${x}, ${n}),
-        numCode(${x}), numCode(pair(${n}, ${u})), reflProof(numCode(${x})),
-        (innerProof c p)(${x}, ${n}, ${u}, ${a}))) := by
+      (Pairing.pairCongruenceProof (numCode ${x}) (innerAt c ${x} ${n}) (numCode ${x}) (numCode
+          (pair(${n}, ${u}))) (reflProof (numCode ${x})) (innerProof c p ${x} ${n} ${u}
+          ${a}))) := by
     pexact (outer_congruence_program_value c p)[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
   have minor : (PRA ⊢ (eval (Primrec.Code.comp p outerPairInputProgram))(${input}) =
       (eval p)(pair(${x}, pair(${n}, ${u})))) := by
@@ -5458,28 +5438,28 @@ theorem eval_transitivity_program_congr (a b c p q : Nat) : ∀ x u v w r s,
     (PRA ⊢ (eval c)(${x}) = w) → (PRA ⊢ (eval p)(${x}) = r) →
     (PRA ⊢ (eval q)(${x}) = s) →
     (PRA ⊢ (eval (transitivityProgram a b c p q))(${x}) =
-      transitivityProof(${u}, ${v}, ${w}, ${r}, ${s})) := by
+      (transitivityProof ${u} ${v} ${w} ${r} ${s})) := by
   intro x u v w r s ha hb hc hp hq
   have shape : (PRA ⊢ (eval (transitivityProgram a b c p q))(${x}) =
-      transitivityProof((eval a)(${x}), (eval b)(${x}), (eval c)(${x}),
-        (eval p)(${x}), (eval q)(${x}))) := by
+      (transitivityProof ((eval a)(${x})) ((eval b)(${x})) ((eval c)(${x})) ((eval p)(${x}))
+          ((eval q)(${x})))) := by
     pexact (transitivity_program_value a b c p q)[${x}]
   exact Evaluation.trans _ _ _ shape (transitivityProof_congr _ _ _ _ _ _ _ _ _ _ ha hb hc hp hq)
 
 theorem congruenceProof_congr (e : Nat) : ∀ a b p u v q,
     (PRA ⊢ ${a} = u) → (PRA ⊢ ${b} = v) → (PRA ⊢ ${p} = q) →
-    (PRA ⊢ (congruenceProof e)(${a}, ${b}, ${p}) =
-      (congruenceProof e)(${u}, ${v}, ${q})) := by
+    (PRA ⊢ (congruenceProof e ${a} ${b} ${p}) =
+      (congruenceProof e ${u} ${v} ${q})) := by
   intro a b p u v q ha hb hp
   prw [ha, hb, hp]
 
 theorem eval_congruence_program_congr (e a b p : Nat) : ∀ x u v q,
     (PRA ⊢ (eval a)(${x}) = u) → (PRA ⊢ (eval b)(${x}) = v) →
     (PRA ⊢ (eval p)(${x}) = q) →
-    (PRA ⊢ (eval (congruenceProgram e a b p))(${x}) = (congruenceProof e)(${u}, ${v}, ${q})) := by
+    (PRA ⊢ (eval (congruenceProgram e a b p))(${x}) = (congruenceProof e ${u} ${v} ${q})) := by
   intro x u v q ha hb hp
   have shape : (PRA ⊢ (eval (congruenceProgram e a b p))(${x}) =
-      (congruenceProof e)((eval a)(${x}), (eval b)(${x}), (eval p)(${x}))) := by
+      (congruenceProof e ((eval a)(${x})) ((eval b)(${x})) ((eval p)(${x})))) := by
     pexact (congruence_program_value e a b p)[${x}]
   exact Evaluation.trans _ _ _ shape (congruenceProof_congr e _ _ _ _ _ _ ha hb hp)
 
@@ -5487,8 +5467,8 @@ def stepLeftProgram (c : Nat) : Nat :=
   successorApplicationProgram c parameterNumProgram indexNumProgram
 
 fol_theorem step_left_program_value (c : Nat) : PRA ⊢ ∀ x n u y a b,
-    (eval (stepLeftProgram c))(packedStep(x, n, u, y, a, b)) =
-      (stepLeftAt c)(x, n) := by
+    (eval (stepLeftProgram c))((packedStep x n u y a b)) =
+      (stepLeftAt c x n) := by
   rw [stepLeftProgram]
   pintro x n u y a b
   prw [successor_application_value c parameterNumProgram indexNumProgram, parameter_num_value,
@@ -5498,8 +5478,8 @@ def stepRightProgram (c g : Nat) : Nat :=
   stepApplicationProgram c g parameterNumProgram indexNumProgram
 
 fol_theorem step_right_program_value (c g : Nat) : PRA ⊢ ∀ x n u y a b,
-    (eval (stepRightProgram c g))(packedStep(x, n, u, y, a, b)) =
-      (stepRightAt c g)(x, n) := by
+    (eval (stepRightProgram c g))((packedStep x n u y a b)) =
+      (stepRightAt c g x n) := by
   rw [stepRightProgram]
   pintro x n u y a b
   prw [step_application_value c g parameterNumProgram indexNumProgram, parameter_num_value,
@@ -5509,8 +5489,8 @@ def stepChildApplicationProgram (g : Nat) : Nat :=
   appProgram g outerNumberProgram
 
 fol_theorem step_child_application_value (g : Nat) : PRA ⊢ ∀ x n u y a b,
-    (eval (stepChildApplicationProgram g))(packedStep(x, n, u, y, a, b)) =
-      applicationCode(${num g}, numCode(pair(x, pair(n, u)))) := by
+    (eval (stepChildApplicationProgram g))((packedStep x n u y a b)) =
+      (applicationCode ${num g} (numCode (pair(x, pair(n, u))))) := by
   rw [stepChildApplicationProgram]
   pintro x n u y a b
   prw [app_program_value g outerNumberProgram, outer_number_program_value]
@@ -5519,9 +5499,9 @@ def stepCongruenceProgram (c g p : Nat) : Nat :=
   congruenceProgram g (outerExpressionProgram c) outerNumberProgram (outerProofProgram c p)
 
 fol_theorem step_congruence_program_value (c g p : Nat) : PRA ⊢ ∀ x n u y a b,
-    (eval (stepCongruenceProgram c g p))(packedStep(x, n, u, y, a, b)) =
-      (congruenceProof g)((outerAt c)(x, n), numCode(pair(x, pair(n, u))),
-      (outerProof c p)(x, n, u, a)) := by
+    (eval (stepCongruenceProgram c g p))((packedStep x n u y a b)) =
+      (congruenceProof g (outerAt c x n) (numCode (pair(x, pair(n, u)))) (outerProof c p x n u
+          a)) := by
   rw [stepCongruenceProgram]
   let x := Term.var language 5
   let n := Term.var language 4
@@ -5529,15 +5509,15 @@ fol_theorem step_congruence_program_value (c g p : Nat) : PRA ⊢ ∀ x n u y a 
   let y := Term.var language 2
   let a := Term.var language 1
   let b := Term.var language 0
-  let input := fol_term[PRA | packedStep(${x}, ${n}, ${u}, ${y}, ${a}, ${b})]
+  let input := fol_term[PRA | (packedStep ${x} ${n} ${u} ${y} ${a} ${b})]
   have lhs : (PRA ⊢ (eval (outerExpressionProgram c))(${input}) =
-      (outerAt c)(${x}, ${n})) := by
+      (outerAt c ${x} ${n})) := by
     pexact (outer_expression_value c)[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
   have rhs : (PRA ⊢ (eval outerNumberProgram)(${input}) =
-      numCode(pair(${x}, pair(${n}, ${u})))) := by
+      (numCode (pair(${x}, pair(${n}, ${u}))))) := by
     pexact outer_number_program_value[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
   have proofValue : (PRA ⊢ (eval (outerProofProgram c p))(${input}) =
-      (outerProof c p)(${x}, ${n}, ${u}, ${a})) := by
+      (outerProof c p ${x} ${n} ${u} ${a})) := by
     pexact (outer_proof_program_value c p)[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
   have result := eval_congruence_program_congr g (outerExpressionProgram c) outerNumberProgram
     (outerProofProgram c p) input _ _ _ lhs rhs proofValue
@@ -5549,8 +5529,8 @@ def stepTailProgram (c g p : Nat) : Nat :=
     (stepCongruenceProgram c g p) childProofFieldProgram
 
 fol_theorem step_tail_program_value (c g p : Nat) : PRA ⊢ ∀ x n u y a b,
-    (eval (stepTailProgram c g p))(packedStep(x, n, u, y, a, b)) =
-      (stepTailAt c g p)(x, n, u, y, a, b) := by
+    (eval (stepTailProgram c g p))((packedStep x n u y a b)) =
+      (stepTailAt c g p x n u y a b) := by
   rw [stepTailProgram]
   let x := Term.var language 5
   let n := Term.var language 4
@@ -5558,20 +5538,19 @@ fol_theorem step_tail_program_value (c g p : Nat) : PRA ⊢ ∀ x n u y a b,
   let y := Term.var language 2
   let a := Term.var language 1
   let b := Term.var language 0
-  let input := fol_term[PRA | packedStep(${x}, ${n}, ${u}, ${y}, ${a}, ${b})]
+  let input := fol_term[PRA | (packedStep ${x} ${n} ${u} ${y} ${a} ${b})]
   have lhs : (PRA ⊢ (eval (stepRightProgram c g))(${input}) =
-      (stepRightAt c g)(${x}, ${n})) := by
+      (stepRightAt c g ${x} ${n})) := by
     pexact (step_right_program_value c g)[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
   have middle : (PRA ⊢ (eval (stepChildApplicationProgram g))(${input}) =
-      applicationCode(${num g}, numCode(pair(${x}, pair(${n}, ${u}))))) := by
+      (applicationCode ${num g} (numCode (pair(${x}, pair(${n}, ${u})))))) := by
     pexact (step_child_application_value g)[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
   have rhs : (PRA ⊢ (eval outputNumProgram)(${input}) =
-      numCode(${y})) := by
+      (numCode ${y})) := by
     pexact output_num_value[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
   have major : (PRA ⊢ (eval (stepCongruenceProgram c g p))(${input}) =
-      (congruenceProof g)((outerAt c)(${x}, ${n}),
-        numCode(pair(${x}, pair(${n}, ${u}))),
-        (outerProof c p)(${x}, ${n}, ${u}, ${a}))) := by
+      (congruenceProof g (outerAt c ${x} ${n}) (numCode (pair(${x}, pair(${n}, ${u})))) (outerProof
+          c p ${x} ${n} ${u} ${a}))) := by
     pexact (step_congruence_program_value c g p)[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
   have minor : (PRA ⊢ (eval childProofFieldProgram)(${input}) =
       ${b}) := by
@@ -5589,8 +5568,8 @@ def stepViaAxiomProgram (f g p : Nat) : Nat :=
     (successorAxiomProgram f g) (stepTailProgram (Primrec.Code.rec f g) g p)
 
 fol_theorem step_via_axiom_program_value (f g p : Nat) : PRA ⊢ ∀ x n u y a b,
-    (eval (stepViaAxiomProgram f g p))(packedStep(x, n, u, y, a, b)) =
-      (stepViaAxiom f g p)(x, n, u, y, a, b) := by
+    (eval (stepViaAxiomProgram f g p))((packedStep x n u y a b)) =
+      (stepViaAxiom f g p x n u y a b) := by
   rw [stepViaAxiomProgram]
   let x := Term.var language 5
   let n := Term.var language 4
@@ -5598,21 +5577,21 @@ fol_theorem step_via_axiom_program_value (f g p : Nat) : PRA ⊢ ∀ x n u y a b
   let y := Term.var language 2
   let a := Term.var language 1
   let b := Term.var language 0
-  let input := fol_term[PRA | packedStep(${x}, ${n}, ${u}, ${y}, ${a}, ${b})]
+  let input := fol_term[PRA | (packedStep ${x} ${n} ${u} ${y} ${a} ${b})]
   have lhs : (PRA ⊢ (eval (stepLeftProgram (Primrec.Code.rec f g)))(${input}) =
-      (stepLeftAt (Primrec.Code.rec f g))(${x}, ${n})) := by
+      (stepLeftAt (Primrec.Code.rec f g) ${x} ${n})) := by
     pexact (step_left_program_value (Primrec.Code.rec f g))[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
   have middle : (PRA ⊢ (eval (stepRightProgram (Primrec.Code.rec f g) g))(${input}) =
-      (stepRightAt (Primrec.Code.rec f g) g)(${x}, ${n})) := by
+      (stepRightAt (Primrec.Code.rec f g) g ${x} ${n})) := by
     pexact (step_right_program_value (Primrec.Code.rec f g) g)[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
   have rhs : (PRA ⊢ (eval outputNumProgram)(${input}) =
-      numCode(${y})) := by
+      (numCode ${y})) := by
     pexact output_num_value[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
   have major : (PRA ⊢ (eval (successorAxiomProgram f g))(${input}) =
-      (succInstanceProof f g)(${x}, ${n})) := by
+      (succInstanceProof f g ${x} ${n})) := by
     pexact (successor_axiom_program_value f g)[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
   have minor : (PRA ⊢ (eval (stepTailProgram (Primrec.Code.rec f g) g p))(${input}) =
-      (stepTailAt (Primrec.Code.rec f g) g p)(${x}, ${n}, ${u}, ${y}, ${a}, ${b})) := by
+      (stepTailAt (Primrec.Code.rec f g) g p ${x} ${n} ${u} ${y} ${a} ${b})) := by
     pexact (step_tail_program_value (Primrec.Code.rec f g) g p)[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
   have result := eval_transitivity_program_congr (stepLeftProgram (Primrec.Code.rec f g))
     (stepRightProgram (Primrec.Code.rec f g) g) outputNumProgram (successorAxiomProgram f g)
@@ -5624,8 +5603,8 @@ def nextNumericApplicationProgram (c : Nat) : Nat :=
   appProgram c nextNumberProgram
 
 fol_theorem next_numeric_application_value (c : Nat) : PRA ⊢ ∀ x n u y a b,
-    (eval (nextNumericApplicationProgram c))(packedStep(x, n, u, y, a, b)) =
-      (numericInput c)(x, succ(n)) := by
+    (eval (nextNumericApplicationProgram c))((packedStep x n u y a b)) =
+      (numericInput c x (succ(n))) := by
   rw [nextNumericApplicationProgram]
   pintro x n u y a b
   prw [app_program_value c nextNumberProgram, next_number_value]
@@ -5634,8 +5613,8 @@ def nextNormalizeProgram (c p : Nat) : Nat :=
   Primrec.Code.comp (liftedPairProgram c p) nextPairInputProgram
 
 fol_theorem next_normalize_value (c p : Nat) : PRA ⊢ ∀ x n u y a b,
-    (eval (nextNormalizeProgram c p))(packedStep(x, n, u, y, a, b)) =
-      (liftedPairAt c p)(x, succ(n)) := by
+    (eval (nextNormalizeProgram c p))((packedStep x n u y a b)) =
+      (liftedPairAt c p x (succ(n))) := by
   rw [nextNormalizeProgram]
   pintro x n u y a b
   ptrans (eval (liftedPairProgram c p))(pair(x, succ(n)))
@@ -5649,8 +5628,8 @@ def makeSuccProgram (f g p : Nat) : Nat :=
     (nextNormalizeProgram (Primrec.Code.rec f g) p) (stepViaAxiomProgram f g p)
 
 fol_theorem make_succ_value (f g p : Nat) : PRA ⊢ ∀ x n u y a b,
-    (eval (makeSuccProgram f g p))(packedStep(x, n, u, y, a, b)) =
-      (makeSuccAt f g p)(x, n, u, y, a, b) := by
+    (eval (makeSuccProgram f g p))((packedStep x n u y a b)) =
+      (makeSuccAt f g p x n u y a b) := by
   rw [makeSuccProgram]
   let x := Term.var language 5
   let n := Term.var language 4
@@ -5658,22 +5637,22 @@ fol_theorem make_succ_value (f g p : Nat) : PRA ⊢ ∀ x n u y a b,
   let y := Term.var language 2
   let a := Term.var language 1
   let b := Term.var language 0
-  let input := fol_term[PRA | packedStep(${x}, ${n}, ${u}, ${y}, ${a}, ${b})]
+  let input := fol_term[PRA | (packedStep ${x} ${n} ${u} ${y} ${a} ${b})]
   have lhs : (PRA ⊢ (eval (nextNumericApplicationProgram (Primrec.Code.rec f g)))(${input}) =
-      (numericInput (Primrec.Code.rec f g))(${x}, succ(${n}))) := by
+      (numericInput (Primrec.Code.rec f g) ${x} (succ(${n})))) := by
     pexact (next_numeric_application_value (Primrec.Code.rec f g))[
       ${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
   have middle : (PRA ⊢ (eval (stepLeftProgram (Primrec.Code.rec f g)))(${input}) =
-      (stepLeftAt (Primrec.Code.rec f g))(${x}, ${n})) := by
+      (stepLeftAt (Primrec.Code.rec f g) ${x} ${n})) := by
     pexact (step_left_program_value (Primrec.Code.rec f g))[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
   have rhs : (PRA ⊢ (eval outputNumProgram)(${input}) =
-      numCode(${y})) := by
+      (numCode ${y})) := by
     pexact output_num_value[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
   have major : (PRA ⊢ (eval (nextNormalizeProgram (Primrec.Code.rec f g) p))(${input}) =
-      (liftedPairAt (Primrec.Code.rec f g) p)(${x}, succ(${n}))) := by
+      (liftedPairAt (Primrec.Code.rec f g) p ${x} (succ(${n})))) := by
     pexact (next_normalize_value (Primrec.Code.rec f g) p)[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
   have minor : (PRA ⊢ (eval (stepViaAxiomProgram f g p))(${input}) =
-      (stepViaAxiom f g p)(${x}, ${n}, ${u}, ${y}, ${a}, ${b})) := by
+      (stepViaAxiom f g p ${x} ${n} ${u} ${y} ${a} ${b})) := by
     pexact (step_via_axiom_program_value f g p)[${x}, ${n}, ${u}, ${y}, ${a}, ${b}]
   have result := eval_transitivity_program_congr
     (nextNumericApplicationProgram (Primrec.Code.rec f g))
@@ -5694,25 +5673,28 @@ fol_theorem replace_proof_accepted (e : Nat) : PRA ⊢ ∀ x y p q,
   psubst same
   pexact h
 
-fol_def stepValueEquality over PRA (f g p : Nat) : formula of 6 := fun x n u y a b =>
-  (eval (makeSuccProgram f g p))(packedStep(x, n, u, y, a, b)) =
-    (makeSuccAt f g p)(x, n, u, y, a, b)
+fol_def stepValueEquality over PRA (f g p : Nat) :
+    term → term → term → term → term → term → formula :=
+  fun x n u y a b =>
+  (eval (makeSuccProgram f g p))((packedStep x n u y a b)) =
+    (makeSuccAt f g p x n u y a b)
 
-fol_def stepProofOf over PRA (f g p : Nat) : formula of 6 := fun x n u y a b =>
+fol_def stepProofOf over PRA (f g p : Nat) : term → term → term → term → term → term → formula :=
+  fun x n u y a b =>
   (equationProofOf (Primrec.Code.rec f g) pair(x, succ(n)) y
-    (eval (makeSuccProgram f g p))(packedStep(x, n, u, y, a, b)))
+    (eval (makeSuccProgram f g p))((packedStep x n u y a b)))
 
 fol_theorem open_step_value (f g p : Nat) : PRA ⊢ free b a y u n x |
-    (stepValueEquality f g p)(x, n, u, y, a, b) := by
+    (stepValueEquality f g p x n u y a b) := by
   pexact (make_succ_value f g p)[x, n, u, y, a, b]
 
 fol_theorem open_step_transport (f g p : Nat) : PRA ⊢ free b a y u n x |
-    (stepValueEquality f g p)(x, n, u, y, a, b) →
-    (acceptedStepResult f g p)(x, n, u, y, a, b) →
-    (stepProofOf f g p)(x, n, u, y, a, b) := by
+    (stepValueEquality f g p x n u y a b) →
+    (acceptedStepResult f g p x n u y a b) →
+    (stepProofOf f g p x n u y a b) := by
   pexact (replace_proof_accepted (Primrec.Code.rec f g))[pair(x, succ(n)), y,
-    (eval (makeSuccProgram f g p))(packedStep(x, n, u, y, a, b)),
-    (makeSuccAt f g p)(x, n, u, y, a, b)]
+    (eval (makeSuccProgram f g p))((packedStep x n u y a b)),
+    (makeSuccAt f g p x n u y a b)]
 
 fol_theorem transport_implications (P Q C D : Nat) : PRA ⊢
     (${C} → ${D}) → (${P} → ${Q} → ${C}) → ${P} → ${Q} → ${D} := by
@@ -5739,13 +5721,10 @@ theorem make_succ_accepted (f g p : Nat) :
   let H := fol_formula[PRA | (provesPair p)]
   let P := fol_formula[PRA | equationProofOf c pair(${x}, ${n}) ${u} ${a}]
   let Q := fol_formula[PRA | equationProofOf g pair(${x}, pair(${n}, ${u})) ${y} ${b}]
-  let U := fol_formula[PRA | (acceptedStepInput c p)(${x}, ${n})]
-  let V := fol_formula[PRA | (acceptedStepAxiom f g p)(
-    ${x}, ${n}, ${u}, ${y}, ${a}, ${b})]
-  let C := fol_formula[PRA | (acceptedStepResult f g p)(
-    ${x}, ${n}, ${u}, ${y}, ${a}, ${b})]
-  let D := fol_formula[PRA | (stepProofOf f g p)(
-    ${x}, ${n}, ${u}, ${y}, ${a}, ${b})]
+  let U := fol_formula[PRA | (acceptedStepInput c p ${x} ${n})]
+  let V := fol_formula[PRA | (acceptedStepAxiom f g p ${x} ${n} ${u} ${y} ${a} ${b})]
+  let C := fol_formula[PRA | (acceptedStepResult f g p ${x} ${n} ${u} ${y} ${a} ${b})]
+  let D := fol_formula[PRA | (stepProofOf f g p ${x} ${n} ${u} ${y} ${a} ${b})]
   have certified := combine_accepted H P Q U V C
     (open_step_input f g p) (open_step_axiom f g p) (open_step_trans f g p)
   have previous := Provable.mp language isAxiom _ _ certified pairing
@@ -5842,7 +5821,7 @@ by applying `num` to the input and output. Both the input and the output are var
 first-order PRA. -/
 theorem equation_complete (f : Nat) :
     (PRA ⊢ ∀ x y, (eval f)(x) = y →
-      (pr language isAxiom.code (evalEquationNum(${num f}, x, y)))) := by
+      (pr language isAxiom.code ((evalEquationNum ${num f} x y)))) := by
   rcases EquationCompleteness.equationProofPair_exists f with ⟨c, valid⟩
   exact EquationCompleteness.pr_evalEquationNum_of_pair f c valid
 
@@ -5946,7 +5925,7 @@ theorem eval_conclusion_program_code :
   rw [num_zero] at h
   exact h
 
-fol_def evalVarZeroEquation over PRA : term of 2 := fun e rhs =>
+fol_def evalVarZeroEquation over PRA : term → term → term := fun e rhs =>
   (eval Formula.equal.code)(pair((eval language.code)(zero), pair(
     (eval Term.app.code)(pair((eval language.code)(zero), pair(
       (eval Language.functionFamilyMember.code)(pair((eval language.code)(zero), pair(zero, e))),
@@ -5954,16 +5933,14 @@ fol_def evalVarZeroEquation over PRA : term of 2 := fun e rhs =>
 
 fol_theorem proofOf_num_eq_conj (L T : Nat) : PRA ⊢ ∀ a,
     (eval (proofOf.code L T))(pair((eval num.code)(a), succ(zero))) = (eval Formula.conj.code)(pair(
-      evalEquation(${num (FOL.isProof.code L T)}, ${num 1},
-        NumShift.numCode(succ(zero))),
-      evalEquation(${num FOL.Proof.conclusion.code}, ${num 1},
-        NumShift.numCode(a)))) := by
+      (evalEquation ${num (FOL.isProof.code L T)} ${num 1} (NumShift.numCode (succ(zero)))),
+      (evalEquation ${num FOL.Proof.conclusion.code} ${num 1} (NumShift.numCode a)))) := by
   pintro a
   ptrans (eval Formula.conj.code)(pair(
-    evalVarZeroEquation((eval (FOL.isProof.code.code L T))(zero),
-      NumShift.numCode(succ(zero))),
-    evalVarZeroEquation((eval Proof.conclusion.code.code)(zero), NumShift.numCode(a))))
-  · pexact (proofOf_eq_conj_inner L T)[NumShift.numCode(a)]
+    (evalVarZeroEquation ((eval (FOL.isProof.code.code L T))(zero)) (NumShift.numCode
+        (succ(zero)))),
+    (evalVarZeroEquation ((eval Proof.conclusion.code.code)(zero)) (NumShift.numCode a))))
+  · pexact (proofOf_eq_conj_inner L T)[(NumShift.numCode a)]
   · prw [evalVarZeroEquation, evalEquation, evalApplication, evalSymbol,
         eval_isProof_program_code L T, eval_language_code, eval_term_var_zero,
         eval_conclusion_program_code]
@@ -5993,22 +5970,22 @@ derive_fol_pra instantiate_conj_eval_num as instantiate_conj_eval_num_inner
 fol_theorem instantiate_conj_evalEquation : PRA ⊢ ∀ e y f z p,
     (eval Formula.instantiate.code)(pair(${num language}, pair(
       (eval Formula.conj.code)(pair(
-        evalEquation(e, ${num 1}, numCode(y)),
-        evalEquation(f, ${num 1}, numCode(z)))), numCode(p)))) =
+        (evalEquation e ${num 1} (numCode y)),
+        (evalEquation f ${num 1} (numCode z)))), (numCode p)))) =
     (eval Formula.conj.code)(pair(
-      evalEquation(e, numCode(p), numCode(y)),
-      evalEquation(f, numCode(p), numCode(z)))) := by
+      (evalEquation e (numCode p) (numCode y)),
+      (evalEquation f (numCode p) (numCode z)))) := by
   pintro e y f z p
   ptrans (eval Formula.instantiate.code)(pair(${num language}, pair(
     (eval Formula.conj.code)(pair(
-      evalEquation(e, succ(zero), numCode(y)),
-      evalEquation(f, succ(zero), numCode(z)))), numCode(p))))
+      (evalEquation e (succ(zero)) (numCode y)),
+      (evalEquation f (succ(zero)) (numCode z)))), (numCode p))))
   · prw [evalEquation, evalApplication, num_one]
   · papply instantiate_conj_eval_num_inner[${num language}, e, y, f, z, p]
     pexact Evaluation.symm _ _ eval_language_code
 
 fol_theorem evalEquation_numCode_eq : PRA ⊢ ∀ k p y,
-    evalEquation(k, numCode(p), numCode(y)) = evalEquationNum(k, p, y) := by
+    (evalEquation k (numCode p) (numCode y)) = (evalEquationNum k p y) := by
   pintro k p y
   prw [evalEquation, evalApplication, evalSymbol, evalEquationNum, evalSymbolAtLanguage,
     syntaxLanguage, eval_const_language]
@@ -6016,24 +5993,22 @@ fol_theorem evalEquation_numCode_eq : PRA ⊢ ∀ k p y,
 fol_theorem instantiate_conj_isProof_conclusion (L T : Nat) : PRA ⊢ ∀ a p,
     (eval Formula.instantiate.code)(pair(syntaxLanguage(), pair(
       (eval Formula.conj.code)(pair(
-        evalEquation(${num (FOL.isProof.code L T)}, ${num 1},
-          NumShift.numCode(succ(zero))),
-        evalEquation(${num FOL.Proof.conclusion.code}, ${num 1},
-          NumShift.numCode(a)))), numCode(p)))) =
+        (evalEquation ${num (FOL.isProof.code L T)} ${num 1} (NumShift.numCode (succ(zero)))),
+        (evalEquation ${num FOL.Proof.conclusion.code} ${num 1} (NumShift.numCode a)))), (numCode
+            p)))) =
     (eval Formula.conj.code)(pair(
-      evalEquationNum(${num (FOL.isProof.code L T)}, p, succ(zero)),
-      evalEquationNum(${num FOL.Proof.conclusion.code}, p, a))) := by
+      (evalEquationNum ${num (FOL.isProof.code L T)} p (succ(zero))),
+      (evalEquationNum ${num FOL.Proof.conclusion.code} p a))) := by
   pintro a p
   ptrans (eval Formula.instantiate.code)(pair(${num language}, pair(
     (eval Formula.conj.code)(pair(
-      evalEquation(${num (FOL.isProof.code L T)}, ${num 1},
-        NumShift.numCode(succ(zero))),
-      evalEquation(${num FOL.Proof.conclusion.code}, ${num 1},
-        NumShift.numCode(a)))), numCode(p))))
+      (evalEquation ${num (FOL.isProof.code L T)} ${num 1} (NumShift.numCode (succ(zero)))),
+      (evalEquation ${num FOL.Proof.conclusion.code} ${num 1} (NumShift.numCode a)))), (numCode
+          p))))
   · prw [syntaxLanguage, eval_const_language]
   · ptrans (eval Formula.conj.code)(pair(
-      evalEquation(${num (FOL.isProof.code L T)}, numCode(p), numCode(succ(zero))),
-      evalEquation(${num FOL.Proof.conclusion.code}, numCode(p), numCode(a))))
+      (evalEquation ${num (FOL.isProof.code L T)} (numCode p) (numCode (succ(zero)))),
+      (evalEquation ${num FOL.Proof.conclusion.code} (numCode p) (numCode a))))
     · pexact instantiate_conj_evalEquation[
         ${num (FOL.isProof.code L T)}, succ(zero), ${num FOL.Proof.conclusion.code}, a, p]
     · prw [evalEquation_numCode_eq]
@@ -6053,40 +6028,37 @@ theorem pr_pr (L T : Nat) :
   pintro a h
   pcases h with ⟨p, accepted, conclusion⟩
   phave valid : (pr language isAxiom.code
-      (evalEquationNum(${num (FOL.isProof.code L T)}, p, succ(zero))))
+      ((evalEquationNum ${num (FOL.isProof.code L T)} p (succ(zero)))))
   · papply proofTest[p, succ(zero)]
     pexact accepted
   phave concluded : (pr language isAxiom.code
-      (evalEquationNum(${num FOL.Proof.conclusion.code}, p, a)))
+      ((evalEquationNum ${num FOL.Proof.conclusion.code} p a)))
   · papply reader[p, a]
     pexact conclusion
   phave instanceEq :
       (eval Formula.instantiate.code)(pair(syntaxLanguage(), pair(
         (eval (proofOf.code L T))(pair((eval num.code)(a), succ(zero))),
-        NumShift.numCode(p)))) =
+        (NumShift.numCode p)))) =
       (eval Formula.conj.code)(pair(
-        evalEquationNum(${num (FOL.isProof.code L T)}, p, succ(zero)),
-        evalEquationNum(${num FOL.Proof.conclusion.code}, p, a)))
+        (evalEquationNum ${num (FOL.isProof.code L T)} p (succ(zero))),
+        (evalEquationNum ${num FOL.Proof.conclusion.code} p a)))
   · ptrans (eval Formula.instantiate.code)(pair(syntaxLanguage(), pair(
       (eval Formula.conj.code)(pair(
-        evalEquation(${num (FOL.isProof.code L T)}, ${num 1},
-          NumShift.numCode(succ(zero))),
-        evalEquation(${num FOL.Proof.conclusion.code}, ${num 1},
-          NumShift.numCode(a)))), NumShift.numCode(p))))
+        (evalEquation ${num (FOL.isProof.code L T)} ${num 1} (NumShift.numCode (succ(zero)))),
+        (evalEquation ${num FOL.Proof.conclusion.code} ${num 1} (NumShift.numCode
+            a)))), (NumShift.numCode p))))
     · phave body : (eval (proofOf.code L T))(pair((eval num.code)(a), succ(zero))) =
         (eval Formula.conj.code)(pair(
-          evalEquation(${num (FOL.isProof.code L T)}, ${num 1},
-            NumShift.numCode(succ(zero))),
-          evalEquation(${num FOL.Proof.conclusion.code}, ${num 1},
-            NumShift.numCode(a))))
+          (evalEquation ${num (FOL.isProof.code L T)} ${num 1} (NumShift.numCode (succ(zero)))),
+          (evalEquation ${num FOL.Proof.conclusion.code} ${num 1} (NumShift.numCode a))))
       · pexact bodyEquation[a]
       prw [body]
     · pexact (instantiate_conj_isProof_conclusion L T)[a, p]
   phave sentenceProof : (pr language isAxiom.code
       ((eval Formula.ex.code)((eval (proofOf.code L T))(pair((eval num.code)(a), succ(zero))))))
   · papply (pr_ex_of_conj_equal_app language isAxiom.code)[
-      evalSymbolAtLanguage(${num (FOL.isProof.code L T)}), NumShift.numCode(p),
-      NumShift.numCode(succ(zero)), evalEquationNum(${num FOL.Proof.conclusion.code}, p, a),
+      (evalSymbolAtLanguage ${num (FOL.isProof.code L T)}), (NumShift.numCode p),
+      (NumShift.numCode (succ(zero))), (evalEquationNum ${num FOL.Proof.conclusion.code} p a),
       (eval (proofOf.code L T))(pair((eval num.code)(a), succ(zero)))]
     · pexact instanceEq
     · pexact valid

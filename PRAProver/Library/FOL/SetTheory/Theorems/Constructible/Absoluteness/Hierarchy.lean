@@ -37,18 +37,18 @@ open Formula
 
 /-- The level formula interpreted in L, with the level in slot 0 and its index in slot 1. -/
 def constructibleLevelInL : Nat :=
-  relativize (L (Term.var language 0)) (constructibleLevel (Term.var language 1)
+  relativize L (constructibleLevel (Term.var language 1)
     (Term.var language 0))
 
 /-- Use `P` as the level formula after restricting its quantifiers to L. -/
 fol_def levelAgreement over SetTheory (P : formula of 2) : formula :=
-  ∀ i a, L(i) → L(a) → constructibleLevel(i, a) → P(i, a)
+  ∀ i a, L(i) → L(a) → (constructibleLevel i a) → P(i, a)
 
 /-- Downward agreement for the actual level formula used to define L. -/
 def constructibleLevelAgreement : Nat := levelAgreement constructibleLevelInL
 
 fol_def levelLocation over SetTheory : formula :=
-  ∀ x, L(x) → ∃ i a, L(i) ∧ L(a) ∧ constructibleLevel(i, a) ∧ x ∈ a
+  ∀ x, L(x) → ∃ i a, L(i) ∧ L(a) ∧ (constructibleLevel i a) ∧ x ∈ a
 
 fol_def levelWitness over SetTheory (P : formula of 2) : formula :=
   ∀ x, L(x) → ¬ ∀ i, L(i) → ¬ ¬ ∀ a, L(a) → ¬ (P(i, a) ∧ x ∈ a)
@@ -57,7 +57,7 @@ theorem subst_constructibleLevelInL (f : Nat → Nat) :
     f 0 = Term.var language 0 → f 1 = Term.var language 1 →
     subst f language constructibleLevelInL = constructibleLevelInL := by
   intro zero one
-  let C := L (Term.var language 0)
+  let C := L
   let A := constructibleLevel (Term.var language 1) (Term.var language 0)
   have same : subst f language A = A := by
     change subst f language (constructibleLevel (Term.var language 1) (Term.var language 0)) = A
@@ -81,24 +81,24 @@ theorem subst_levelContextSubst_constructibleLevelInL : ∀ n,
   exact subst_constructibleLevelInL (levelContextSubst n) zero one
 
 theorem constructibleLevelAgreement_eq :
-    constructibleLevelAgreement = all (all (imp (L (Term.var language 1))
-      (imp (L (Term.var language 0)) (imp (constructibleLevel (Term.var language 1)
+    constructibleLevelAgreement = all (all (imp (Formula.subst (consSubst (Term.var language 1) (shiftSubst language 0)) language L)
+      (imp L (imp (constructibleLevel (Term.var language 1)
         (Term.var language 0)) constructibleLevelInL)))) := by
-  change all (all (imp (L (Term.var language 1)) (imp (L (Term.var language 0))
+  change all (all (imp (Formula.subst (consSubst (Term.var language 1) (shiftSubst language 0)) language L) (imp L
     (imp (constructibleLevel (Term.var language 1) (Term.var language 0))
       (subst (levelContextSubst 2) language constructibleLevelInL))))) = _
   rw [subst_levelContextSubst_constructibleLevelInL 2]
 
 theorem levelWitness_eq : ∀ P,
-    levelWitness P = all (imp (L (Term.var language 0))
-      (existsInClass (L (Term.var language 0)) (existsInClass (L (Term.var language 0))
+    levelWitness P = all (imp L
+      (existsInClass L (existsInClass L
         (conj (subst (levelContextSubst 3) language P)
           (rel language language.mem (pair (Term.var language 2) (Term.var language 0))))))) :=
   fun P => rfl
 
 theorem levelWitness_constructibleLevelInL :
-    levelWitness constructibleLevelInL = relativize (L (Term.var language 0)) vEqualsL := by
-  let C := L (Term.var language 0)
+    levelWitness constructibleLevelInL = relativize L vEqualsL := by
+  let C := L
   let member := rel language language.mem (pair (Term.var language 2) (Term.var language 0))
   let sentence := fun P => all (imp C (existsInClass C (existsInClass C (conj P member))))
   have hL : levelWitness constructibleLevelInL = all (imp C levelWitnessInL) :=
@@ -115,11 +115,11 @@ namespace FOL.ZF
 open SetTheory Formula
 
 fol_theorem level_witness_of_agreement (P : formula of 2) :
-    ZF ⊢ (∀ x, L(x) → ∃ i a, L(i) ∧ L(a) ∧ constructibleLevel(i, a) ∧ x ∈ a) →
-      (∀ i a, L(i) → L(a) → constructibleLevel(i, a) → P(i, a)) →
+    ZF ⊢ (∀ x, L(x) → ∃ i a, L(i) ∧ L(a) ∧ (constructibleLevel i a) ∧ x ∈ a) →
+      (∀ i a, L(i) → L(a) → (constructibleLevel i a) → P(i, a)) →
       ∀ x, L(x) → ¬ ∀ i, L(i) → ¬ ¬ ∀ a, L(a) → ¬ (P(i, a) ∧ x ∈ a) := by
   pintro locate agree x hx none
-  phave located : ∃ i a, L(i) ∧ L(a) ∧ constructibleLevel(i, a) ∧ x ∈ a
+  phave located : ∃ i a, L(i) ∧ L(a) ∧ (constructibleLevel i a) ∧ x ∈ a
   · papply locate[x]
     pexact hx
   pcases located with ⟨i, a, hi, ha, level, member⟩
@@ -139,7 +139,7 @@ fol_theorem level_witness_of_agreement (P : formula of 2) :
 of V = L with every quantifier restricted to L. -/
 theorem relativize_vEqualsL_of_level_agreement :
     Provable language isAxiom constructibleLevelAgreement →
-    Provable language isAxiom (relativize (L (Term.var language 0)) vEqualsL) := by
+    Provable language isAxiom (relativize L vEqualsL) := by
   intro agreement
   have locate : Provable language isAxiom levelLocation := exists_constructible_level_of_L
   have implication : Provable language isAxiom (imp levelLocation
@@ -168,16 +168,16 @@ namespace FOL.SetTheory
 open Formula OrdinalRelativization
 
 /-- The assertion of level existence at a given ordinal. -/
-fol_def levelExistsAt over SetTheory : formula of 1 := fun i =>
-  ordinal(i) → ∃ a, constructibleLevel(i, a)
+fol_def levelExistsAt over SetTheory : term → formula := fun i =>
+  (ordinal i) → ∃ a, (constructibleLevel i a)
 
-fol_def levelExistence over SetTheory : formula := ∀ i, levelExistsAt(i)
+fol_def levelExistence over SetTheory : formula := ∀ i, (levelExistsAt i)
 
 fol_def internalLevelExistence over SetTheory (P : formula of 2) : formula :=
-  ∀ i, L(i) → ordinalInL(i) → ¬ ∀ a, L(a) → ¬ P(i, a)
+  ∀ i, L(i) → (ordinalInL i) → ¬ ∀ a, L(a) → ¬ P(i, a)
 
 fol_def internalLevelCorrect over SetTheory (P : formula of 2) : formula :=
-  ∀ i a, L(i) → L(a) → P(i, a) → constructibleLevel(i, a)
+  ∀ i a, L(i) → L(a) → P(i, a) → (constructibleLevel i a)
 
 theorem closed_levelExistence : Closed language levelExistence := by
   let v := Term.var language
@@ -193,10 +193,10 @@ theorem closed_levelExistence : Closed language levelExistence := by
   exact h
 
 theorem relativize_levelExistence :
-    relativize (L (Term.var language 0)) levelExistence =
+    relativize L levelExistence =
       internalLevelExistence constructibleLevelInL := by
   let v := Term.var language
-  let C := L (v 0)
+  let C := L
   let A := constructibleLevel (v 1) (v 0)
   have shape : levelExistence = all (imp (ordinal (v 0)) (ex A)) := by
     rw [levelExistence, levelExistsAt, Term.shift_var language 1 0, zero_add]
@@ -225,10 +225,10 @@ level computes the ambient hierarchy correctly. -/
 fol_theorem levelAgreement_of_internal_levels (P : formula of 2) : ZF ⊢
     (internalLevelExistence P) → (internalLevelCorrect P) → (levelAgreement P) := by
   pintro existsLevel correct i a hi ha ambient
-  phave oi : ordinal(i)
+  phave oi : (ordinal i)
   · pcases ambient with ⟨oi, _⟩
     pexact oi
-  phave oiL : ordinalInL(i)
+  phave oiL : (ordinalInL i)
   · papply ordinal_iff_in_L_forall[i]
     · pexact hi
     · pexact oi
@@ -245,7 +245,7 @@ fol_theorem levelAgreement_of_internal_levels (P : formula of 2) : ZF ⊢
       · pexact hb
       · pexact internal
   pcases found with ⟨b, hb, internal⟩
-  phave alsoAmbient : constructibleLevel(i, b)
+  phave alsoAmbient : (constructibleLevel i b)
   · papply correct[i, b]
     · pexact hi
     · pexact hb
@@ -265,19 +265,19 @@ namespace FOL.SetTheory
 
 open Formula RelativizedFormulas
 
-fol_def levelSequenceInL over SetTheory : formula of 2 := fun h length =>
-  ${functionOnInL h length} ∧ ∀ᴸ i b, i ∈ length → valueAtInL(h, i, b) →
-    (emptyInL(i) → emptyInL(b)) ∧
-    (∀ᴸ j a, successorInL(j, i) → valueAtInL(h, j, a) → definablePowersetInL(a, b)) ∧
-    (limitOrdinalInL(i) → iUnionInL(h, i, b))
+fol_def levelSequenceInL over SetTheory : term → term → formula := fun h length =>
+  ${functionOnInL h length} ∧ ∀ᴸ i b, i ∈ length → (valueAtInL h i b) →
+    ((emptyInL i) → (emptyInL b)) ∧
+    (∀ᴸ j a, (successorInL j i) → (valueAtInL h j a) → (definablePowersetInL a b)) ∧
+    ((limitOrdinalInL i) → (iUnionInL h i b))
 
 theorem levelSequence_terms : ∀ h length,
     relativize guard (levelSequence h length) = levelSequenceInL h length := by
   intro h length
   relativize_definition
 
-fol_def hierarchyLevelInL over SetTheory : formula of 2 := fun i a =>
-  ${ordinalInL i} ∧ ∃ᴸ d h, successorInL(i, d) ∧ levelSequenceInL(h, d) ∧ valueAtInL(h, i, a)
+fol_def hierarchyLevelInL over SetTheory : term → term → formula := fun i a =>
+  ${ordinalInL i} ∧ ∃ᴸ d h, (successorInL i d) ∧ (levelSequenceInL h d) ∧ (valueAtInL h i a)
 
 theorem constructibleLevel_terms : ∀ i a,
     relativize guard (constructibleLevel i a) = hierarchyLevelInL i a := by
@@ -285,14 +285,14 @@ theorem constructibleLevel_terms : ∀ i a,
   relativize_definition
 
 fol_def hierarchyLevelCorrectInL over SetTheory : formula :=
-  ${all (all (imp (L (Term.var language 1)) (imp (L (Term.var language 0))
+  ${all (all (imp (Formula.subst (consSubst (Term.var language 1) (shiftSubst language 0)) language L) (imp L
     (imp (hierarchyLevelInL (Term.var language 1) (Term.var language 0))
       (constructibleLevel (Term.var language 1) (Term.var language 0))))))}
 
 theorem internalLevelCorrect_eq : internalLevelCorrect constructibleLevelInL =
     hierarchyLevelCorrectInL := by
   let v := Term.var language
-  let C := fun A => all (all (imp (L (v 1)) (imp (L (v 0))
+  let C := fun A => all (all (imp (Formula.subst (consSubst (v 1) (shiftSubst language 0)) language L) (imp L
     (imp A (constructibleLevel (v 1) (v 0))))))
   change C (subst (levelContextSubst 2) language constructibleLevelInL) =
     C (hierarchyLevelInL (v 1) (v 0))
@@ -308,11 +308,11 @@ open SetTheory
 /-- Once the successor operation agrees, an internal sequence satisfies the three defining
 equations of the hierarchy on its whole domain. -/
 fol_theorem levelSequence_of_in_L : ZF ⊢ definablePowersetCorrectInL → ∀ h d,
-    L(h) → L(d) → levelSequenceInL(h, d) → levelSequence(h, d) := by
+    L(h) → L(d) → (levelSequenceInL h d) → (levelSequence h d) := by
   pintro powers h d lh ld sequence
   pcases sequence with ⟨graph, stages⟩
   pconstructor
-  · phave comparison : functionOn(h, d) ↔ functionOnInL(h, d)
+  · phave comparison : (functionOn h d) ↔ (functionOnInL h d)
     · papply functionOn_iff_in_L_forall[h, d]
       · pexact lh
       · pexact ld
@@ -325,21 +325,21 @@ fol_theorem levelSequence_of_in_L : ZF ⊢ definablePowersetCorrectInL → ∀ h
     · pexact lh
     · pexact lookup
   pcases coords with ⟨li, lb⟩
-  phave atI : ∀ b, L(b) → i ∈ d → valueAtInL(h, i, b) →
-      (emptyInL(i) → emptyInL(b)) ∧
-        (∀ j, L(j) → ∀ a, L(a) → successorInL(j, i) → valueAtInL(h, j, a) →
-          definablePowersetInL(a, b)) ∧
-        (limitOrdinalInL(i) → iUnionInL(h, i, b))
+  phave atI : ∀ b, L(b) → i ∈ d → (valueAtInL h i b) →
+      ((emptyInL i) → (emptyInL b)) ∧
+        (∀ j, L(j) → ∀ a, L(a) → (successorInL j i) → (valueAtInL h j a) →
+          (definablePowersetInL a b)) ∧
+        ((limitOrdinalInL i) → (iUnionInL h i b))
   · papply stages[i]
     pexact li
-  phave rules : (emptyInL(i) → emptyInL(b)) ∧
-      (∀ j, L(j) → ∀ a, L(a) → successorInL(j, i) → valueAtInL(h, j, a) →
-        definablePowersetInL(a, b)) ∧
-      (limitOrdinalInL(i) → iUnionInL(h, i, b))
+  phave rules : ((emptyInL i) → (emptyInL b)) ∧
+      (∀ j, L(j) → ∀ a, L(a) → (successorInL j i) → (valueAtInL h j a) →
+        (definablePowersetInL a b)) ∧
+      ((limitOrdinalInL i) → (iUnionInL h i b))
   · papply atI[b]
     · pexact lb
     · pexact index
-    · phave comparison : valueAt(h, i, b) ↔ valueAtInL(h, i, b)
+    · phave comparison : (valueAt h i b) ↔ (valueAtInL h i b)
       · papply valueAt_iff_in_L_forall[h, i, b]
         · pexact lh
         · pexact li
@@ -350,10 +350,10 @@ fol_theorem levelSequence_of_in_L : ZF ⊢ definablePowersetCorrectInL → ∀ h
   pcases rules with ⟨zero, step, limit⟩
   pconstructor
   · pintro empty
-    phave output : empty(b) ↔ emptyInL(b)
+    phave output : (empty b) ↔ (emptyInL b)
     · papply empty_iff_in_L[b]
       pexact lb
-    phave input : empty(i) ↔ emptyInL(i)
+    phave input : (empty i) ↔ (emptyInL i)
     · papply empty_iff_in_L[i]
       pexact li
     pcases output with ⟨_, fromL⟩
@@ -372,20 +372,20 @@ fol_theorem levelSequence_of_in_L : ZF ⊢ definablePowersetCorrectInL → ∀ h
     papply powers[a, b]
     · pexact la
     · pexact lb
-    · phave atJ : ∀ a, L(a) → successorInL(j, i) → valueAtInL(h, j, a) →
-          definablePowersetInL(a, b)
+    · phave atJ : ∀ a, L(a) → (successorInL j i) → (valueAtInL h j a) →
+          (definablePowersetInL a b)
       · papply step[j]
         pexact lj
       papply atJ[a]
       · pexact la
-      · phave comparison : successor(j, i) ↔ successorInL(j, i)
+      · phave comparison : (successor j i) ↔ (successorInL j i)
         · papply successor_iff_in_L[j, i]
           · pexact lj
           · pexact li
         pcases comparison with ⟨toL, _⟩
         papply toL
         pexact succ
-      · phave comparison : valueAt(h, j, a) ↔ valueAtInL(h, j, a)
+      · phave comparison : (valueAt h j a) ↔ (valueAtInL h j a)
         · papply valueAt_iff_in_L_forall[h, j, a]
           · pexact lh
           · pexact lj
@@ -409,7 +409,7 @@ fol_theorem hierarchyLevelCorrect_of_definablePowersetCorrect : ZF ⊢
   pintro powers i a li la level
   pcases level with ⟨oi, sequence⟩
   pconstructor
-  · phave comparison : ordinal(i) ↔ ordinalInL(i)
+  · phave comparison : (ordinal i) ↔ (ordinalInL i)
     · papply ordinal_iff_in_L_forall[i]
       pexact li
     pcases comparison with ⟨_, fromL⟩
@@ -426,7 +426,7 @@ fol_theorem hierarchyLevelCorrect_of_definablePowersetCorrect : ZF ⊢
     pexists d
     pexists h
     pconstructor
-    · phave comparison : successor(i, d) ↔ successorInL(i, d)
+    · phave comparison : (successor i d) ↔ (successorInL i d)
       · papply successor_iff_in_L[i, d]
         · pexact li
         · pexact ld
@@ -434,14 +434,14 @@ fol_theorem hierarchyLevelCorrect_of_definablePowersetCorrect : ZF ⊢
       papply fromL
       pexact step
     pconstructor
-    · phave sound : ∀ h d, L(h) → L(d) → levelSequenceInL(h, d) → levelSequence(h, d)
+    · phave sound : ∀ h d, L(h) → L(d) → (levelSequenceInL h d) → (levelSequence h d)
       · papply levelSequence_of_in_L
         pexact powers
       papply sound[h, d]
       · pexact lh
       · pexact ld
       · pexact stages
-    · phave comparison : valueAt(h, i, a) ↔ valueAtInL(h, i, a)
+    · phave comparison : (valueAt h i a) ↔ (valueAtInL h i a)
       · papply valueAt_iff_in_L_forall[h, i, a]
         · pexact lh
         · pexact li

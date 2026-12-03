@@ -31,14 +31,14 @@ namespace SetTheory
 /-- The graph f sends each x in d to the set of images of members of x that lie in h.
 The domain d lies in h and contains those members for all its inputs. -/
 fol_def collapseRecursion over SetTheory : formula of 3 := fun h d f =>
-  subset(d, h) ∧ functionOn(f, d) ∧
+  (subset d h) ∧ (functionOn f d) ∧
     (∀ x y, x ∈ d → y ∈ h → y ∈ x → y ∈ d) ∧
-    ∀ x a, x ∈ d → valueAt(f, x, a) →
-      ∀ b, b ∈ a ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt(f, y, b)
+    ∀ x a, x ∈ d → (valueAt f x a) →
+      ∀ b, b ∈ a ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ (valueAt f y b)
 
 /-- A local collapse value is given by any closed partial graph containing its input. -/
 fol_def collapseValue over SetTheory : formula of 3 := fun h x a =>
-  ∃ d f, collapseRecursion(h, d, f) ∧ valueAt(f, x, a)
+  ∃ d f, collapseRecursion(h, d, f) ∧ (valueAt f x a)
 
 end SetTheory
 
@@ -48,14 +48,14 @@ open SetTheory
 
 fol_theorem collapseRecursion_agree : ZF ⊢ ∀ h d e f g,
     collapseRecursion(h, d, f) → collapseRecursion(h, e, g) →
-    ∀ x a b, valueAt(f, x, a) → valueAt(g, x, b) → a = b := by
+    ∀ x a b, (valueAt f x a) → (valueAt g x b) → a = b := by
   pintro h d e f g hf hg
   pcases hf with ⟨dh, fd, dc, fe⟩
   pcases hg with ⟨eh, ge, ec, gye⟩
   phave agree : ∀ x, x ∈ h →
-      ∀ a b, valueAt(f, x, a) → valueAt(g, x, b) → a = b
+      ∀ a b, (valueAt f x a) → (valueAt g x b) → a = b
   · papply (mem_induction_on (fun x =>
-      ∀ a b, valueAt(f, x, a) → valueAt(g, x, b) → a = b))[h]
+      ∀ a b, (valueAt f x a) → (valueAt g x b) → a = b))[h]
     pintro x xh ih a b fa gb
     phave xd : x ∈ d
     · papply mem_of_valueAt[f, d, x, a]
@@ -65,11 +65,11 @@ fol_theorem collapseRecursion_agree : ZF ⊢ ∀ h d e f g,
     · papply mem_of_valueAt[g, e, x, b]
       · pexact ge
       · pexact gb
-    phave fmem : ∀ c, c ∈ a ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt(f, y, c)
+    phave fmem : ∀ c, c ∈ a ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ (valueAt f y c)
     · papply fe[x, a]
       · pexact xd
       · pexact fa
-    phave gmem : ∀ c, c ∈ b ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt(g, y, c)
+    phave gmem : ∀ c, c ∈ b ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ (valueAt g y c)
     · papply gye[x, b]
       · pexact xe
       · pexact gb
@@ -77,7 +77,7 @@ fol_theorem collapseRecursion_agree : ZF ⊢ ∀ h d e f g,
     pintro c
     pconstructor
     · pintro ca
-      phave ex : ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt(f, y, c)
+      phave ex : ∃ y, y ∈ h ∧ y ∈ x ∧ (valueAt f y c)
       · papply fmem[c]
         pexact ca
       pcases ex with ⟨y, yh, yx, fy⟩
@@ -86,12 +86,12 @@ fol_theorem collapseRecursion_agree : ZF ⊢ ∀ h d e f g,
         · pexact xe
         · pexact yh
         · pexact yx
-      phave entry : ∃ v, valueAt(g, y, v) ∧ ∀ w, valueAt(g, y, w) → w = v
+      phave entry : ∃ v, (valueAt g y v) ∧ ∀ w, (valueAt g y w) → w = v
       · pcases ge with ⟨_, total⟩
         papply total[y]
         pexact ye
       pcases entry with ⟨v, gy, _⟩
-      phave prev : ∀ u w, valueAt(f, y, u) → valueAt(g, y, w) → u = w
+      phave prev : ∀ u w, (valueAt f y u) → (valueAt g y w) → u = w
       · papply ih[y]
         · pexact yx
         · pexact yh
@@ -108,7 +108,7 @@ fol_theorem collapseRecursion_agree : ZF ⊢ ∀ h d e f g,
         · pexact yx
         · pexact gy
     · pintro cb
-      phave ex : ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt(g, y, c)
+      phave ex : ∃ y, y ∈ h ∧ y ∈ x ∧ (valueAt g y c)
       · papply gmem[c]
         pexact cb
       pcases ex with ⟨y, yh, yx, gy⟩
@@ -117,12 +117,12 @@ fol_theorem collapseRecursion_agree : ZF ⊢ ∀ h d e f g,
         · pexact xd
         · pexact yh
         · pexact yx
-      phave entry : ∃ v, valueAt(f, y, v) ∧ ∀ w, valueAt(f, y, w) → w = v
+      phave entry : ∃ v, (valueAt f y v) ∧ ∀ w, (valueAt f y w) → w = v
       · pcases fd with ⟨_, total⟩
         papply total[y]
         pexact yd
       pcases entry with ⟨v, fy, _⟩
-      phave prev : ∀ u w, valueAt(f, y, u) → valueAt(g, y, w) → u = w
+      phave prev : ∀ u w, (valueAt f y u) → (valueAt g y w) → u = w
       · papply ih[y]
         · pexact yx
         · pexact yh
@@ -145,7 +145,7 @@ fol_theorem collapseRecursion_agree : ZF ⊢ ∀ h d e f g,
     papply mem_of_valueAt[f, d, x, a]
     · pexact fd
     · pexact fa
-  phave atX : ∀ u v, valueAt(f, x, u) → valueAt(g, x, v) → u = v
+  phave atX : ∀ u v, (valueAt f x u) → (valueAt g x v) → u = v
   · papply agree[x]
     pexact xh
   papply atX[a, b]
@@ -156,15 +156,15 @@ fol_theorem collapseRecursion_collect : ZF ⊢ ∀ h, ∃ d f, collapseRecursion
     ∀ x, x ∈ d ↔ x ∈ h ∧ ∃ a, collapseValue(h, x, a) := by
   pintro h
   pcases (separate (fun h x => ∃ a, collapseValue(h, x, a)))[h] with ⟨d, hd⟩
-  phave dh : subset(d, h)
+  phave dh : (subset d h)
   · pintro x xd
     phave hx : x ∈ h ∧ ∃ a, collapseValue(h, x, a)
     · papply hd[x]
       pexact xd
     pcases hx with ⟨xh, _⟩
     pexact xh
-  phave existsGraph : ∃ f, functionOn(f, d) ∧ ∀ x a,
-      valueAt(f, x, a) ↔ collapseValue(h, x, a) ∧ x ∈ d
+  phave existsGraph : ∃ f, (functionOn f d) ∧ ∀ x a,
+      (valueAt f x a) ↔ collapseValue(h, x, a) ∧ x ∈ d
   · papply (functionGraph_exists (fun x a => collapseValue(h, x, a)))[d]
     pintro x xd
     phave hx : x ∈ h ∧ ∃ a, collapseValue(h, x, a)
@@ -184,7 +184,7 @@ fol_theorem collapseRecursion_collect : ZF ⊢ ∀ h, ∃ d f, collapseRecursion
       · pexact ka
   pcases existsGraph with ⟨f, hf, values⟩
   phave localValues : ∀ s k, collapseRecursion(h, s, k) → ∀ y b,
-      valueAt(k, y, b) → valueAt(f, y, b)
+      (valueAt k y b) → (valueAt f y b)
   · pintro s k hk y b kb
     phave witness : collapseValue(h, y, b)
     · pexists s
@@ -227,7 +227,7 @@ fol_theorem collapseRecursion_collect : ZF ⊢ ∀ h, ∃ d f, collapseRecursion
               · pexact ka
             · pexact yh
             · pexact yx
-          phave entry : ∃ b, valueAt(k, y, b) ∧ ∀ c, valueAt(k, y, c) → c = b
+          phave entry : ∃ b, (valueAt k y b) ∧ ∀ c, (valueAt k y c) → c = b
           · pcases ks with ⟨_, total⟩
             papply total[y]
             pexact ys
@@ -254,17 +254,17 @@ fol_theorem collapseRecursion_collect : ZF ⊢ ∀ h, ∃ d f, collapseRecursion
           · papply mem_of_valueAt[k, s, x, a]
             · pexact ks
             · pexact ka
-          phave members : ∀ b, b ∈ a ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt(k, y, b)
+          phave members : ∀ b, b ∈ a ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ (valueAt k y b)
           · papply rec[x, a]
             · pexact xs
             · pexact ka
-          phave includes : ∀ y b, valueAt(k, y, b) → valueAt(f, y, b)
+          phave includes : ∀ y b, (valueAt k y b) → (valueAt f y b)
           · papply localValues[s, k]
             pexact hk
           pintro b
           pconstructor
           · pintro ba
-            phave preds : ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt(k, y, b)
+            phave preds : ∃ y, y ∈ h ∧ y ∈ x ∧ (valueAt k y b)
             · papply members[b]
               pexact ba
             pcases preds with ⟨y, yh, yx, kb⟩
@@ -282,12 +282,12 @@ fol_theorem collapseRecursion_collect : ZF ⊢ ∀ h, ∃ d f, collapseRecursion
               · pexact xs
               · pexact yh
               · pexact yx
-            phave entry : ∃ c, valueAt(k, y, c) ∧ ∀ v, valueAt(k, y, v) → v = c
+            phave entry : ∃ c, (valueAt k y c) ∧ ∀ v, (valueAt k y v) → v = c
             · pcases ks with ⟨_, total⟩
               papply total[y]
               pexact ys
             pcases entry with ⟨c, kc, _⟩
-            phave fc : valueAt(f, y, c)
+            phave fc : (valueAt f y c)
             · papply includes[y, c]
               pexact kc
             phave eq : b = c
@@ -311,7 +311,7 @@ fol_theorem collapseRecursion_collect : ZF ⊢ ∀ h, ∃ d f, collapseRecursion
 fol_theorem collapseRecursion_extend : ZF ⊢ ∀ h d f x a,
     collapseRecursion(h, d, f) → x ∈ h → x ∉ d →
     (∀ y, y ∈ h → y ∈ x → y ∈ d) →
-    (∀ b, b ∈ a ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt(f, y, b)) →
+    (∀ b, b ∈ a ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ (valueAt f y b)) →
     collapseValue(h, x, a) := by
   pintro h d f x a hf xh noX pred amem
   pcases hf with ⟨dh, fd, closed, rec⟩
@@ -324,15 +324,15 @@ fol_theorem collapseRecursion_extend : ZF ⊢ ∀ h d f x a,
     · psubst eq
       pexact xh
   pcases domain with ⟨e, he⟩
-  phave graph : ∃ g, functionOn(g, e) ∧ ∀ z b, valueAt(g, z, b) ↔
-      (valueAt(f, z, b) ∨ z = x ∧ b = a) ∧ z ∈ e
-  · papply (functionGraph_exists (fun z b => valueAt(f, z, b) ∨ z = x ∧ b = a))[e]
+  phave graph : ∃ g, (functionOn g e) ∧ ∀ z b, (valueAt g z b) ↔
+      ((valueAt f z b) ∨ z = x ∧ b = a) ∧ z ∈ e
+  · papply (functionGraph_exists (fun z b => (valueAt f z b) ∨ z = x ∧ b = a))[e]
     pintro z ze
     phave hz : z ∈ d ∨ z = x
     · papply he[z]
       pexact ze
     pcases hz with zd | eq
-    · phave entry : ∃ b, valueAt(f, z, b) ∧ ∀ c, valueAt(f, z, c) → c = b
+    · phave entry : ∃ b, (valueAt f z b) ∧ ∀ c, (valueAt f z c) → c = b
       · pcases fd with ⟨_, total⟩
         papply total[z]
         pexact zd
@@ -367,11 +367,11 @@ fol_theorem collapseRecursion_extend : ZF ⊢ ∀ h d f x a,
         · pcases new with ⟨_, ca⟩
           pexact ca
   pcases graph with ⟨g, ge, values⟩
-  phave unchanged : ∀ z b, z ∈ d → (valueAt(g, z, b) ↔ valueAt(f, z, b))
+  phave unchanged : ∀ z b, z ∈ d → ((valueAt g z b) ↔ (valueAt f z b))
   · pintro z b zd
     pconstructor
     · pintro gb
-      phave gb' : (valueAt(f, z, b) ∨ z = x ∧ b = a) ∧ z ∈ e
+      phave gb' : ((valueAt f z b) ∨ z = x ∧ b = a) ∧ z ∈ e
       · papply values[z, b]
         pexact gb
       pcases gb' with ⟨cases, _⟩
@@ -390,7 +390,7 @@ fol_theorem collapseRecursion_extend : ZF ⊢ ∀ h d f x a,
       · papply he[z]
         pleft
         pexact zd
-  phave ga : valueAt(g, x, a)
+  phave ga : (valueAt g x a)
   · papply values[x, a]
     pconstructor
     · pright
@@ -446,9 +446,9 @@ fol_theorem collapseRecursion_extend : ZF ⊢ ∀ h d f x a,
               papply pred[y]
               · pexact yh
               · pexact yz
-          phave oldMembers : ∀ c, c ∈ b ↔ ∃ y, y ∈ h ∧ y ∈ z ∧ valueAt(f, y, c)
+          phave oldMembers : ∀ c, c ∈ b ↔ ∃ y, y ∈ h ∧ y ∈ z ∧ (valueAt f y c)
           · pcases hz with zd | eq
-            · phave same : valueAt(g, z, b) ↔ valueAt(f, z, b)
+            · phave same : (valueAt g z b) ↔ (valueAt f z b)
               · papply unchanged[z, b]
                 pexact zd
               papply rec[z, b]
@@ -469,11 +469,11 @@ fol_theorem collapseRecursion_extend : ZF ⊢ ∀ h d f x a,
           pintro c
           pconstructor
           · pintro cb
-            phave old : ∃ y, y ∈ h ∧ y ∈ z ∧ valueAt(f, y, c)
+            phave old : ∃ y, y ∈ h ∧ y ∈ z ∧ (valueAt f y c)
             · papply oldMembers[c]
               pexact cb
             pcases old with ⟨y, yh, yz, fc⟩
-            phave same : valueAt(g, y, c) ↔ valueAt(f, y, c)
+            phave same : (valueAt g y c) ↔ (valueAt f y c)
             · papply unchanged[y, c]
               papply oldPred[y]
               · pexact yh
@@ -487,7 +487,7 @@ fol_theorem collapseRecursion_extend : ZF ⊢ ∀ h d f x a,
                 pexact fc
           · pintro new
             pcases new with ⟨y, yh, yz, gc⟩
-            phave same : valueAt(g, y, c) ↔ valueAt(f, y, c)
+            phave same : (valueAt g y c) ↔ (valueAt f y c)
             · papply unchanged[y, c]
               papply oldPred[y]
               · pexact yh
@@ -502,10 +502,10 @@ fol_theorem collapseRecursion_extend : ZF ⊢ ∀ h d f x a,
                 pexact gc
   · pexact ga
 
-fol_theorem function_range_exists_of_subset : ZF ⊢ ∀ f d e, functionOn(f, d) →
-    subset(e, d) → ∃ a, ∀ b, b ∈ a ↔ ∃ y, y ∈ e ∧ valueAt(f, y, b) := by
+fol_theorem function_range_exists_of_subset : ZF ⊢ ∀ f d e, (functionOn f d) →
+    (subset e d) → ∃ a, ∀ b, b ∈ a ↔ ∃ y, y ∈ e ∧ (valueAt f y b) := by
   pintro f d e fd ed
-  papply (replacement (fun e y b => valueAt(f, y, b)))[e]
+  papply (replacement (fun e y b => (valueAt f y b)))[e]
   pintro y ye
   pcases fd with ⟨_, total⟩
   papply total[y]
@@ -519,7 +519,7 @@ fol_theorem collapseRecursion_exists : ZF ⊢ ∀ h, ∃ f, collapseRecursion(h,
   phave data : collapseRecursion(h, d, f)
   · pexact hf
   pcases data with ⟨dh, fd, _, _⟩
-  phave complete : subset(h, d)
+  phave complete : (subset h d)
   · papply (mem_induction_on (fun x => x ∈ d))[h]
     pintro x xh prev
     pcontradiction
@@ -527,7 +527,7 @@ fol_theorem collapseRecursion_exists : ZF ⊢ ∀ h, ∃ f, collapseRecursion(h,
     phave domain : ∃ e, ∀ y, y ∈ e ↔ y ∈ h ∧ y ∈ x
     · papply (separate (fun h y => y ∈ x))[h]
     pcases domain with ⟨e, he⟩
-    phave ed : subset(e, d)
+    phave ed : (subset e d)
     · pintro y ye
       phave hy : y ∈ h ∧ y ∈ x
       · papply he[y]
@@ -536,7 +536,7 @@ fol_theorem collapseRecursion_exists : ZF ⊢ ∀ h, ∃ f, collapseRecursion(h,
       papply prev[y]
       · pexact yx
       · pexact yh
-    phave range : ∃ a, ∀ b, b ∈ a ↔ ∃ y, y ∈ e ∧ valueAt(f, y, b)
+    phave range : ∃ a, ∀ b, b ∈ a ↔ ∃ y, y ∈ e ∧ (valueAt f y b)
     · papply function_range_exists_of_subset[f, d, e]
       · pexact fd
       · pexact ed
@@ -553,7 +553,7 @@ fol_theorem collapseRecursion_exists : ZF ⊢ ∀ h, ∃ f, collapseRecursion(h,
       · pintro b
         pconstructor
         · pintro ba
-          phave ex : ∃ y, y ∈ e ∧ valueAt(f, y, b)
+          phave ex : ∃ y, y ∈ e ∧ (valueAt f y b)
           · papply ha[b]
             pexact ba
           pcases ex with ⟨y, ye, fb⟩
@@ -596,17 +596,17 @@ fol_theorem collapseRecursion_exists : ZF ⊢ ∀ h, ∃ f, collapseRecursion(h,
 /-- If sets in h are determined by their members in h, the recursive collapse is injective. -/
 fol_theorem collapseRecursion_injective : ZF ⊢ ∀ h f, collapseRecursion(h, h, f) →
     (∀ x y, x ∈ h → y ∈ h → (∀ z, z ∈ h → (z ∈ x ↔ z ∈ y)) → x = y) →
-    ∀ x, x ∈ h → ∀ y a, y ∈ h → valueAt(f, x, a) → valueAt(f, y, a) → x = y := by
+    ∀ x, x ∈ h → ∀ y a, y ∈ h → (valueAt f x a) → (valueAt f y a) → x = y := by
   pintro h f hf ext
   pcases hf with ⟨_, graph, _, rec⟩
   papply (mem_induction_on (fun x =>
-    ∀ y a, y ∈ h → valueAt(f, x, a) → valueAt(f, y, a) → x = y))[h]
+    ∀ y a, y ∈ h → (valueAt f x a) → (valueAt f y a) → x = y))[h]
   pintro x xh ih y a yh fx fy
-  phave xMembers : ∀ b, b ∈ a ↔ ∃ z, z ∈ h ∧ z ∈ x ∧ valueAt(f, z, b)
+  phave xMembers : ∀ b, b ∈ a ↔ ∃ z, z ∈ h ∧ z ∈ x ∧ (valueAt f z b)
   · papply rec[x, a]
     · pexact xh
     · pexact fx
-  phave yMembers : ∀ b, b ∈ a ↔ ∃ z, z ∈ h ∧ z ∈ y ∧ valueAt(f, z, b)
+  phave yMembers : ∀ b, b ∈ a ↔ ∃ z, z ∈ h ∧ z ∈ y ∧ (valueAt f z b)
   · papply rec[y, a]
     · pexact yh
     · pexact fy
@@ -614,7 +614,7 @@ fol_theorem collapseRecursion_injective : ZF ⊢ ∀ h f, collapseRecursion(h, h
   · pexact xh
   · pexact yh
   · pintro z zh
-    phave entry : ∃ b, valueAt(f, z, b) ∧ ∀ c, valueAt(f, z, c) → c = b
+    phave entry : ∃ b, (valueAt f z b) ∧ ∀ c, (valueAt f z c) → c = b
     · pcases graph with ⟨_, total⟩
       papply total[z]
       pexact zh
@@ -629,11 +629,11 @@ fol_theorem collapseRecursion_injective : ZF ⊢ ∀ h f, collapseRecursion(h, h
         · pconstructor
           · pexact zx
           · pexact fz
-      phave preds : ∃ t, t ∈ h ∧ t ∈ y ∧ valueAt(f, t, b)
+      phave preds : ∃ t, t ∈ h ∧ t ∈ y ∧ (valueAt f t b)
       · papply yMembers[b]
         pexact atA
       pcases preds with ⟨t, th, ty, ft⟩
-      phave prev : ∀ u c, u ∈ h → valueAt(f, z, c) → valueAt(f, u, c) → z = u
+      phave prev : ∀ u c, u ∈ h → (valueAt f z c) → (valueAt f u c) → z = u
       · papply ih[z]
         · pexact zx
         · pexact zh
@@ -653,11 +653,11 @@ fol_theorem collapseRecursion_injective : ZF ⊢ ∀ h f, collapseRecursion(h, h
         · pconstructor
           · pexact zy
           · pexact fz
-      phave preds : ∃ t, t ∈ h ∧ t ∈ x ∧ valueAt(f, t, b)
+      phave preds : ∃ t, t ∈ h ∧ t ∈ x ∧ (valueAt f t b)
       · papply xMembers[b]
         pexact atA
       pcases preds with ⟨t, th, tx, ft⟩
-      phave prev : ∀ u c, u ∈ h → valueAt(f, t, c) → valueAt(f, u, c) → t = u
+      phave prev : ∀ u c, u ∈ h → (valueAt f t c) → (valueAt f u c) → t = u
       · papply ih[t]
         · pexact tx
         · pexact th
@@ -674,15 +674,15 @@ fol_theorem collapseRecursion_injective : ZF ⊢ ∀ h f, collapseRecursion(h, h
 under the collapse map. -/
 fol_theorem collapseRecursion_mem_iff : ZF ⊢ ∀ h f, collapseRecursion(h, h, f) →
     (∀ x y, x ∈ h → y ∈ h → (∀ z, z ∈ h → (z ∈ x ↔ z ∈ y)) → x = y) →
-    ∀ x y a b, x ∈ h → y ∈ h → valueAt(f, x, a) → valueAt(f, y, b) →
+    ∀ x y a b, x ∈ h → y ∈ h → (valueAt f x a) → (valueAt f y b) →
       (x ∈ y ↔ a ∈ b) := by
   pintro h f hf ext x y a b xh yh fx fy
-  phave inj : ∀ x, x ∈ h → ∀ y a, y ∈ h → valueAt(f, x, a) → valueAt(f, y, a) → x = y
+  phave inj : ∀ x, x ∈ h → ∀ y a, y ∈ h → (valueAt f x a) → (valueAt f y a) → x = y
   · papply collapseRecursion_injective[h, f]
     · pexact hf
     · pexact ext
   pcases hf with ⟨_, _, _, rec⟩
-  phave members : ∀ c, c ∈ b ↔ ∃ z, z ∈ h ∧ z ∈ y ∧ valueAt(f, z, c)
+  phave members : ∀ c, c ∈ b ↔ ∃ z, z ∈ h ∧ z ∈ y ∧ (valueAt f z c)
   · papply rec[y, b]
     · pexact yh
     · pexact fy
@@ -696,11 +696,11 @@ fol_theorem collapseRecursion_mem_iff : ZF ⊢ ∀ h f, collapseRecursion(h, h, 
       · pexact xy
       · pexact fx
   · pintro ab
-    phave preds : ∃ z, z ∈ h ∧ z ∈ y ∧ valueAt(f, z, a)
+    phave preds : ∃ z, z ∈ h ∧ z ∈ y ∧ (valueAt f z a)
     · papply members[a]
       pexact ab
     pcases preds with ⟨z, zh, zy, fz⟩
-    phave atX : ∀ u c, u ∈ h → valueAt(f, x, c) → valueAt(f, u, c) → x = u
+    phave atX : ∀ u c, u ∈ h → (valueAt f x c) → (valueAt f u c) → x = u
     · papply inj[x]
       pexact xh
     phave eq : x = z
@@ -714,10 +714,10 @@ fol_theorem collapseRecursion_mem_iff : ZF ⊢ ∀ h f, collapseRecursion(h, h, 
 /-- The range of a recursive collapse is a transitive set. -/
 fol_theorem collapseRecursion_transitive_range : ZF ⊢ ∀ h f,
     collapseRecursion(h, h, f) →
-    ∃ m, transitive(m) ∧ ∀ a, a ∈ m ↔ ∃ x, x ∈ h ∧ valueAt(f, x, a) := by
+    ∃ m, (transitive m) ∧ ∀ a, a ∈ m ↔ ∃ x, x ∈ h ∧ (valueAt f x a) := by
   pintro h f hf
   pcases hf with ⟨_, graph, _, rec⟩
-  phave range : ∃ m, ∀ a, a ∈ m ↔ ∃ x, x ∈ h ∧ valueAt(f, x, a)
+  phave range : ∃ m, ∀ a, a ∈ m ↔ ∃ x, x ∈ h ∧ (valueAt f x a)
   · papply function_range_exists_of_subset[f, h, h]
     · pexact graph
     · pintro x xh
@@ -726,15 +726,15 @@ fol_theorem collapseRecursion_transitive_range : ZF ⊢ ∀ h f,
   pexists m
   pconstructor
   · pintro a b am ba
-    phave preimage : ∃ x, x ∈ h ∧ valueAt(f, x, a)
+    phave preimage : ∃ x, x ∈ h ∧ (valueAt f x a)
     · papply hm[a]
       pexact am
     pcases preimage with ⟨x, xh, fa⟩
-    phave members : ∀ c, c ∈ a ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt(f, y, c)
+    phave members : ∀ c, c ∈ a ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ (valueAt f y c)
     · papply rec[x, a]
       · pexact xh
       · pexact fa
-    phave preds : ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt(f, y, b)
+    phave preds : ∃ y, y ∈ h ∧ y ∈ x ∧ (valueAt f y b)
     · papply members[b]
       pexact ba
     pcases preds with ⟨y, yh, _, fb⟩
@@ -747,7 +747,7 @@ fol_theorem collapseRecursion_transitive_range : ZF ⊢ ∀ h f,
 
 /-- Witnesses in h that distinguish elements of h give extensionality for membership on h. -/
 fol_theorem extensionalOn_of_separating_witnesses : ZF ⊢ ∀ m h,
-    transitive(m) → subset(h, m) →
+    (transitive m) → (subset h m) →
     (∀ x y, x ∈ h → y ∈ h → (∃ z, z ∈ m ∧
       (z ∈ x ∧ z ∉ y ∨ z ∈ y ∧ z ∉ x)) →
       ∃ z, z ∈ h ∧ (z ∈ x ∧ z ∉ y ∨ z ∈ y ∧ z ∉ x)) →
@@ -813,14 +813,14 @@ fol_theorem extensionalOn_of_separating_witnesses : ZF ⊢ ∀ m h,
 The graph f implements an isomorphism to the transitive set m. -/
 fol_theorem mostowski_collapse : ZF ⊢ ∀ h,
     (∀ x y, x ∈ h → y ∈ h → (∀ z, z ∈ h → (z ∈ x ↔ z ∈ y)) → x = y) →
-    ∃ f m, collapseRecursion(h, h, f) ∧ transitive(m) ∧
-      (∀ a, a ∈ m ↔ ∃ x, x ∈ h ∧ valueAt(f, x, a)) ∧
-      (∀ x, x ∈ h → ∀ y a, y ∈ h → valueAt(f, x, a) → valueAt(f, y, a) → x = y) ∧
-      ∀ x y a b, x ∈ h → y ∈ h → valueAt(f, x, a) → valueAt(f, y, b) →
+    ∃ f m, collapseRecursion(h, h, f) ∧ (transitive m) ∧
+      (∀ a, a ∈ m ↔ ∃ x, x ∈ h ∧ (valueAt f x a)) ∧
+      (∀ x, x ∈ h → ∀ y a, y ∈ h → (valueAt f x a) → (valueAt f y a) → x = y) ∧
+      ∀ x y a b, x ∈ h → y ∈ h → (valueAt f x a) → (valueAt f y b) →
         (x ∈ y ↔ a ∈ b) := by
   pintro h ext
   pcases collapseRecursion_exists[h] with ⟨f, hf⟩
-  phave range : ∃ m, transitive(m) ∧ ∀ a, a ∈ m ↔ ∃ x, x ∈ h ∧ valueAt(f, x, a)
+  phave range : ∃ m, (transitive m) ∧ ∀ a, a ∈ m ↔ ∃ x, x ∈ h ∧ (valueAt f x a)
   · papply collapseRecursion_transitive_range[h, f]
     pexact hf
   pcases range with ⟨m, tm, hm⟩
@@ -842,8 +842,8 @@ fol_theorem mostowski_collapse : ZF ⊢ ∀ h,
 
 /-- An injective recursive collapse is a bijection from its domain to its range. -/
 fol_theorem equinumerous_of_collapse : ZF ⊢ ∀ h f m, collapseRecursion(h, h, f) →
-    (∀ a, a ∈ m ↔ ∃ x, x ∈ h ∧ valueAt(f, x, a)) →
-    (∀ x, x ∈ h → ∀ y a, y ∈ h → valueAt(f, x, a) → valueAt(f, y, a) → x = y) →
+    (∀ a, a ∈ m ↔ ∃ x, x ∈ h ∧ (valueAt f x a)) →
+    (∀ x, x ∈ h → ∀ y a, y ∈ h → (valueAt f x a) → (valueAt f y a) → x = y) →
     equinumerous(h, m) := by
   pintro h f m collapse range injective
   pcases collapse with ⟨_, graph, _, _⟩
@@ -858,7 +858,7 @@ fol_theorem equinumerous_of_collapse : ZF ⊢ ∀ h f m, collapseRecursion(h, h,
       · pexact hx
       · pexact hxa
     · pintro a ha
-      phave preimage : ∃ x, x ∈ h ∧ valueAt(f, x, a)
+      phave preimage : ∃ x, x ∈ h ∧ (valueAt f x a)
       · papply range[a]
         pexact ha
       pcases preimage with ⟨x, hx, hxa⟩
@@ -868,7 +868,7 @@ fol_theorem equinumerous_of_collapse : ZF ⊢ ∀ h f m, collapseRecursion(h, h,
       · pconstructor
         · pexact hxa
         · pintro y hy hya
-          phave first : ∀ z b, z ∈ h → valueAt(f, y, b) → valueAt(f, z, b) → y = z
+          phave first : ∀ z b, z ∈ h → (valueAt f y b) → (valueAt f z b) → y = z
           · papply injective[y]
             pexact hy
           papply first[x, a]
@@ -889,24 +889,24 @@ fol_theorem equinumerous_of_collapse : ZF ⊢ ∀ h f m, collapseRecursion(h, h,
 
 /-- The image of a transitive set is transitive under a recursive collapse. -/
 fol_theorem collapseRecursion_transitive_of_transitive : ZF ⊢ ∀ h f x a,
-    collapseRecursion(h, h, f) → x ∈ h → transitive(x) → valueAt(f, x, a) →
-    transitive(a) := by
+    collapseRecursion(h, h, f) → x ∈ h → (transitive x) → (valueAt f x a) →
+    (transitive a) := by
   pintro h f x a hf xh tx fa
   pcases hf with ⟨_, _, _, rec⟩
-  phave aMembers : ∀ b, b ∈ a ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt(f, y, b)
+  phave aMembers : ∀ b, b ∈ a ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ (valueAt f y b)
   · papply rec[x, a]
     · pexact xh
     · pexact fa
   pintro b c ba cb
-  phave bPreimage : ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt(f, y, b)
+  phave bPreimage : ∃ y, y ∈ h ∧ y ∈ x ∧ (valueAt f y b)
   · papply aMembers[b]
     pexact ba
   pcases bPreimage with ⟨y, yh, yx, fb⟩
-  phave bMembers : ∀ v, v ∈ b ↔ ∃ z, z ∈ h ∧ z ∈ y ∧ valueAt(f, z, v)
+  phave bMembers : ∀ v, v ∈ b ↔ ∃ z, z ∈ h ∧ z ∈ y ∧ (valueAt f z v)
   · papply rec[y, b]
     · pexact yh
     · pexact fb
-  phave cPreimage : ∃ z, z ∈ h ∧ z ∈ y ∧ valueAt(f, z, c)
+  phave cPreimage : ∃ z, z ∈ h ∧ z ∈ y ∧ (valueAt f z c)
   · papply bMembers[c]
     pexact cb
   pcases cPreimage with ⟨z, zh, zy, fc⟩
@@ -922,8 +922,8 @@ fol_theorem collapseRecursion_transitive_of_transitive : ZF ⊢ ∀ h f x a,
 
 /-- The image of an ordinal is an ordinal. -/
 fol_theorem collapseRecursion_ordinal_of_ordinal : ZF ⊢ ∀ h f x a,
-    collapseRecursion(h, h, f) → x ∈ h → ordinal(x) → valueAt(f, x, a) →
-    ordinal(a) := by
+    collapseRecursion(h, h, f) → x ∈ h → (ordinal x) → (valueAt f x a) →
+    (ordinal a) := by
   pintro h f x a hf xh ox fa
   pcases ox with ⟨tx, xt⟩
   pconstructor
@@ -933,9 +933,9 @@ fol_theorem collapseRecursion_ordinal_of_ordinal : ZF ⊢ ∀ h f x a,
     · pexact tx
     · pexact fa
   · pintro b ba
-    phave bPreimage : ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt(f, y, b)
+    phave bPreimage : ∃ y, y ∈ h ∧ y ∈ x ∧ (valueAt f y b)
     · pcases hf with ⟨_, _, _, rec⟩
-      phave members : ∀ v, v ∈ a ↔ ∃ z, z ∈ h ∧ z ∈ x ∧ valueAt(f, z, v)
+      phave members : ∀ v, v ∈ a ↔ ∃ z, z ∈ h ∧ z ∈ x ∧ (valueAt f z v)
       · papply rec[x, a]
         · pexact xh
         · pexact fa
@@ -952,22 +952,22 @@ fol_theorem collapseRecursion_ordinal_of_ordinal : ZF ⊢ ∀ h f x a,
 /-- If both an input and its successor belong to the domain, the collapse preserves their
 successor relation. -/
 fol_theorem collapseRecursion_successor : ZF ⊢ ∀ h f x y a b,
-    collapseRecursion(h, h, f) → x ∈ h → y ∈ h → successor(x, y) →
-    valueAt(f, x, a) → valueAt(f, y, b) → successor(a, b) := by
+    collapseRecursion(h, h, f) → x ∈ h → y ∈ h → (successor x y) →
+    (valueAt f x a) → (valueAt f y b) → (successor a b) := by
   pintro h f x y a b hf xh yh step fa fb
   pcases hf with ⟨_, graph, _, rec⟩
-  phave aMembers : ∀ c, c ∈ a ↔ ∃ z, z ∈ h ∧ z ∈ x ∧ valueAt(f, z, c)
+  phave aMembers : ∀ c, c ∈ a ↔ ∃ z, z ∈ h ∧ z ∈ x ∧ (valueAt f z c)
   · papply rec[x, a]
     · pexact xh
     · pexact fa
-  phave bMembers : ∀ c, c ∈ b ↔ ∃ z, z ∈ h ∧ z ∈ y ∧ valueAt(f, z, c)
+  phave bMembers : ∀ c, c ∈ b ↔ ∃ z, z ∈ h ∧ z ∈ y ∧ (valueAt f z c)
   · papply rec[y, b]
     · pexact yh
     · pexact fb
   pintro c
   pconstructor
   · pintro cb
-    phave earlier : ∃ z, z ∈ h ∧ z ∈ y ∧ valueAt(f, z, c)
+    phave earlier : ∃ z, z ∈ h ∧ z ∈ y ∧ (valueAt f z c)
     · papply bMembers[c]
       pexact cb
     pcases earlier with ⟨z, zh, zy, fc⟩
@@ -992,7 +992,7 @@ fol_theorem collapseRecursion_successor : ZF ⊢ ∀ h f x y a b,
       · pexact fa
   · pintro cases
     pcases cases with ca | eq
-    · phave earlier : ∃ z, z ∈ h ∧ z ∈ x ∧ valueAt(f, z, c)
+    · phave earlier : ∃ z, z ∈ h ∧ z ∈ x ∧ (valueAt f z c)
       · papply aMembers[c]
         pexact ca
       pcases earlier with ⟨z, zh, zx, fc⟩
@@ -1017,16 +1017,16 @@ fol_theorem collapseRecursion_successor : ZF ⊢ ∀ h f x y a b,
 
 /-- A recursive collapse fixes every set in a transitive subset of its domain. -/
 fol_theorem collapseRecursion_fixes_transitive_subset : ZF ⊢ ∀ h f t,
-    collapseRecursion(h, h, f) → transitive(t) → subset(t, h) →
-    ∀ x, x ∈ t → ∀ a, valueAt(f, x, a) → a = x := by
+    collapseRecursion(h, h, f) → (transitive t) → (subset t h) →
+    ∀ x, x ∈ t → ∀ a, (valueAt f x a) → a = x := by
   pintro h f t hf tt th
   pcases hf with ⟨_, graph, _, rec⟩
-  papply (mem_induction_on (fun x => ∀ a, valueAt(f, x, a) → a = x))[t]
+  papply (mem_induction_on (fun x => ∀ a, (valueAt f x a) → a = x))[t]
   pintro x xt ih a fa
   phave xh : x ∈ h
   · papply th[x]
     pexact xt
-  phave members : ∀ b, b ∈ a ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt(f, y, b)
+  phave members : ∀ b, b ∈ a ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ (valueAt f y b)
   · papply rec[x, a]
     · pexact xh
     · pexact fa
@@ -1034,7 +1034,7 @@ fol_theorem collapseRecursion_fixes_transitive_subset : ZF ⊢ ∀ h f t,
   pintro b
   pconstructor
   · pintro ba
-    phave ex : ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt(f, y, b)
+    phave ex : ∃ y, y ∈ h ∧ y ∈ x ∧ (valueAt f y b)
     · papply members[b]
       pexact ba
     pcases ex with ⟨y, _, yx, fy⟩
@@ -1042,7 +1042,7 @@ fol_theorem collapseRecursion_fixes_transitive_subset : ZF ⊢ ∀ h f t,
     · papply tt[x, y]
       · pexact xt
       · pexact yx
-    phave prev : ∀ c, valueAt(f, y, c) → c = y
+    phave prev : ∀ c, (valueAt f y c) → c = y
     · papply ih[y]
       · pexact yx
       · pexact yt
@@ -1059,12 +1059,12 @@ fol_theorem collapseRecursion_fixes_transitive_subset : ZF ⊢ ∀ h f t,
     phave bh : b ∈ h
     · papply th[b]
       pexact bt
-    phave entry : ∃ c, valueAt(f, b, c) ∧ ∀ v, valueAt(f, b, v) → v = c
+    phave entry : ∃ c, (valueAt f b c) ∧ ∀ v, (valueAt f b v) → v = c
     · pcases graph with ⟨_, total⟩
       papply total[b]
       pexact bh
     pcases entry with ⟨c, fb, _⟩
-    phave prev : ∀ v, valueAt(f, b, v) → v = b
+    phave prev : ∀ v, (valueAt f b v) → v = b
     · papply ih[b]
       · pexact bx
       · pexact bt
@@ -1083,16 +1083,16 @@ fol_theorem collapseRecursion_fixes_transitive_subset : ZF ⊢ ∀ h f t,
 /-- A recursive collapse fixes any member of its domain whose elements lie
 in a transitive subset of the domain. -/
 fol_theorem collapseRecursion_fixes_subset : ZF ⊢ ∀ h f t x a,
-    collapseRecursion(h, h, f) → transitive(t) → subset(t, h) →
-    x ∈ h → subset(x, t) → valueAt(f, x, a) → a = x := by
+    collapseRecursion(h, h, f) → (transitive t) → (subset t h) →
+    x ∈ h → (subset x t) → (valueAt f x a) → a = x := by
   pintro h f t x a hf tt th xh xt fa
-  phave fixed : ∀ y, y ∈ t → ∀ b, valueAt(f, y, b) → b = y
+  phave fixed : ∀ y, y ∈ t → ∀ b, (valueAt f y b) → b = y
   · papply collapseRecursion_fixes_transitive_subset[h, f, t]
     · pexact hf
     · pexact tt
     · pexact th
   pcases hf with ⟨_, graph, _, rec⟩
-  phave members : ∀ b, b ∈ a ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt(f, y, b)
+  phave members : ∀ b, b ∈ a ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ (valueAt f y b)
   · papply rec[x, a]
     · pexact xh
     · pexact fa
@@ -1100,12 +1100,12 @@ fol_theorem collapseRecursion_fixes_subset : ZF ⊢ ∀ h f t x a,
   pintro b
   pconstructor
   · pintro ba
-    phave ex : ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt(f, y, b)
+    phave ex : ∃ y, y ∈ h ∧ y ∈ x ∧ (valueAt f y b)
     · papply members[b]
       pexact ba
     pcases ex with ⟨y, _, yx, fy⟩
     phave eq : b = y
-    · phave atY : ∀ c, valueAt(f, y, c) → c = y
+    · phave atY : ∀ c, (valueAt f y c) → c = y
       · papply fixed[y]
         papply xt[y]
         pexact yx
@@ -1120,13 +1120,13 @@ fol_theorem collapseRecursion_fixes_subset : ZF ⊢ ∀ h f t x a,
     phave bh : b ∈ h
     · papply th[b]
       pexact bt
-    phave entry : ∃ c, valueAt(f, b, c) ∧ ∀ v, valueAt(f, b, v) → v = c
+    phave entry : ∃ c, (valueAt f b c) ∧ ∀ v, (valueAt f b v) → v = c
     · pcases graph with ⟨_, total⟩
       papply total[b]
       pexact bh
     pcases entry with ⟨c, fb, _⟩
     phave eq : c = b
-    · phave atB : ∀ v, valueAt(f, b, v) → v = b
+    · phave atB : ∀ v, (valueAt f b v) → v = b
       · papply fixed[b]
         pexact bt
       papply atB[c]
@@ -1142,17 +1142,17 @@ fol_theorem collapseRecursion_fixes_subset : ZF ⊢ ∀ h f t x a,
 
 /-- If the domain contains the empty set, only the empty ordinal collapses to the empty set. -/
 fol_theorem collapseRecursion_empty_iff : ZF ⊢ ∀ h f i j,
-    collapseRecursion(h, h, f) → (∃ e, e ∈ h ∧ empty(e)) →
-    i ∈ h → ordinal(i) → valueAt(f, i, j) → (empty(i) ↔ empty(j)) := by
+    collapseRecursion(h, h, f) → (∃ e, e ∈ h ∧ (empty e)) →
+    i ∈ h → (ordinal i) → (valueAt f i j) → ((empty i) ↔ (empty j)) := by
   pintro h f i j hf seed hi oi value
   pcases hf with ⟨_, graph, _, rec⟩
-  phave members : ∀ b, b ∈ j ↔ ∃ x, x ∈ h ∧ x ∈ i ∧ valueAt(f, x, b)
+  phave members : ∀ b, b ∈ j ↔ ∃ x, x ∈ h ∧ x ∈ i ∧ (valueAt f x b)
   · papply rec[i, j]
     · pexact hi
     · pexact value
   pconstructor
   · pintro empty b hj
-    phave preimage : ∃ x, x ∈ h ∧ x ∈ i ∧ valueAt(f, x, b)
+    phave preimage : ∃ x, x ∈ h ∧ x ∈ i ∧ (valueAt f x b)
     · papply members[b]
       pexact hj
     pcases preimage with ⟨x, _, hx, _⟩
@@ -1173,7 +1173,7 @@ fol_theorem collapseRecursion_empty_iff : ZF ⊢ ∀ h f i j,
     · papply eEmpty[x]
       prw [same]
       pexact hxi
-    · phave atE : ∃ b, valueAt(f, e, b) ∧ ∀ c, valueAt(f, e, c) → c = b
+    · phave atE : ∃ b, (valueAt f e b) ∧ ∀ c, (valueAt f e c) → c = b
       · pcases graph with ⟨_, total⟩
         papply total[e]
         pexact he
@@ -1190,47 +1190,47 @@ fol_theorem collapseRecursion_empty_iff : ZF ⊢ ∀ h f i j,
 /-- The images of the ordinal inputs form a limit ordinal contained in the collapse. -/
 fol_theorem exists_collapse_ordinal_height : ZF ⊢ ∀ h f m,
     collapseRecursion(h, h, f) →
-    (∀ i j, i ∈ h → valueAt(f, i, j) → j ∈ m) →
-    (∃ e, e ∈ h ∧ empty(e)) →
-    (∀ i j, i ∈ h → ordinal(i) → successor(i, j) → j ∈ h) →
-    ∃ d, limitOrdinal(d) ∧ subset(d, m) ∧
-      ∀ j, j ∈ d ↔ ∃ i, i ∈ h ∧ ordinal(i) ∧ valueAt(f, i, j) := by
+    (∀ i j, i ∈ h → (valueAt f i j) → j ∈ m) →
+    (∃ e, e ∈ h ∧ (empty e)) →
+    (∀ i j, i ∈ h → (ordinal i) → (successor i j) → j ∈ h) →
+    ∃ d, (limitOrdinal d) ∧ (subset d m) ∧
+      ∀ j, j ∈ d ↔ ∃ i, i ∈ h ∧ (ordinal i) ∧ (valueAt f i j) := by
   pintro h f m hf into seed closed
-  phave height : ∃ d, ∀ j, j ∈ d ↔ ∃ i, i ∈ h ∧ ordinal(i) ∧ valueAt(f, i, j)
+  phave height : ∃ d, ∀ j, j ∈ d ↔ ∃ i, i ∈ h ∧ (ordinal i) ∧ (valueAt f i j)
   · papply (separate_bounded_predicate
-      (fun j => ∃ i, i ∈ h ∧ ordinal(i) ∧ valueAt(f, i, j)))[m]
+      (fun j => ∃ i, i ∈ h ∧ (ordinal i) ∧ (valueAt f i j)))[m]
     pintro j hj
     pcases hj with ⟨i, hi, _, hij⟩
     papply into[i, j]
     · pexact hi
     · pexact hij
   pcases height with ⟨d, members⟩
-  phave sub : subset(d, m)
+  phave sub : (subset d m)
   · pintro j hj
-    phave preimage : ∃ i, i ∈ h ∧ ordinal(i) ∧ valueAt(f, i, j)
+    phave preimage : ∃ i, i ∈ h ∧ (ordinal i) ∧ (valueAt f i j)
     · papply members[j]
       pexact hj
     pcases preimage with ⟨i, hi, _, hij⟩
     papply into[i, j]
     · pexact hi
     · pexact hij
-  phave graph : functionOn(f, h)
+  phave graph : (functionOn f h)
   · pcases hf with ⟨_, graph, _, _⟩
     pexact graph
-  phave total : ∀ i, i ∈ h → ∃ j, valueAt(f, i, j) ∧ ∀ k, valueAt(f, i, k) → k = j
+  phave total : ∀ i, i ∈ h → ∃ j, (valueAt f i j) ∧ ∀ k, (valueAt f i k) → k = j
   · pcases graph with ⟨_, total⟩
     pexact total
-  phave ordinalD : ordinal(d)
+  phave ordinalD : (ordinal d)
   · pconstructor
     · pintro j k hj hk
-      phave preimage : ∃ i, i ∈ h ∧ ordinal(i) ∧ valueAt(f, i, j)
+      phave preimage : ∃ i, i ∈ h ∧ (ordinal i) ∧ (valueAt f i j)
       · papply members[j]
         pexact hj
       pcases preimage with ⟨i, hi, oi, hij⟩
-      phave earlier : ∃ t, t ∈ h ∧ t ∈ i ∧ valueAt(f, t, k)
-      · phave inImage : k ∈ j ↔ ∃ t, t ∈ h ∧ t ∈ i ∧ valueAt(f, t, k)
+      phave earlier : ∃ t, t ∈ h ∧ t ∈ i ∧ (valueAt f t k)
+      · phave inImage : k ∈ j ↔ ∃ t, t ∈ h ∧ t ∈ i ∧ (valueAt f t k)
         · pcases hf with ⟨_, _, _, rec⟩
-          phave atI : ∀ b, b ∈ j ↔ ∃ t, t ∈ h ∧ t ∈ i ∧ valueAt(f, t, b)
+          phave atI : ∀ b, b ∈ j ↔ ∃ t, t ∈ h ∧ t ∈ i ∧ (valueAt f t b)
           · papply rec[i, j]
             · pexact hi
             · pexact hij
@@ -1248,11 +1248,11 @@ fol_theorem exists_collapse_ordinal_height : ZF ⊢ ∀ h f m,
           · pexact ti
         · pexact tk
     · pintro j hj
-      phave preimage : ∃ i, i ∈ h ∧ ordinal(i) ∧ valueAt(f, i, j)
+      phave preimage : ∃ i, i ∈ h ∧ (ordinal i) ∧ (valueAt f i j)
       · papply members[j]
         pexact hj
       pcases preimage with ⟨i, hi, oi, hij⟩
-      phave oj : ordinal(j)
+      phave oj : (ordinal j)
       · papply collapseRecursion_ordinal_of_ordinal[h, f, i, j]
         · pexact hf
         · pexact hi
@@ -1266,7 +1266,7 @@ fol_theorem exists_collapse_ordinal_height : ZF ⊢ ∀ h f m,
     · pexact ordinalD
     · pconstructor
       · pcases seed with ⟨e, eh, empty⟩
-        phave first : ∃ j, valueAt(f, e, j) ∧ ∀ k, valueAt(f, e, k) → k = j
+        phave first : ∃ j, (valueAt f e j) ∧ ∀ k, (valueAt f e k) → k = j
         · papply total[e]
           pexact eh
         pcases first with ⟨j, ej, _⟩
@@ -1281,7 +1281,7 @@ fol_theorem exists_collapse_ordinal_height : ZF ⊢ ∀ h f m,
           · pexact ej
       · pintro pred
         pcases pred with ⟨j, step⟩
-        phave preimage : ∃ i, i ∈ h ∧ ordinal(i) ∧ valueAt(f, i, j)
+        phave preimage : ∃ i, i ∈ h ∧ (ordinal i) ∧ (valueAt f i j)
         · papply members[j]
           papply successor_mem_self[j, d]
           pexact step
@@ -1292,7 +1292,7 @@ fol_theorem exists_collapse_ordinal_height : ZF ⊢ ∀ h f m,
           · pexact ih
           · pexact oi
           · pexact next
-        phave atT : ∃ b, valueAt(f, t, b) ∧ ∀ k, valueAt(f, t, k) → k = b
+        phave atT : ∃ b, (valueAt f t b) ∧ ∀ k, (valueAt f t k) → k = b
         · papply total[t]
           pexact th
         pcases atT with ⟨b, tb, _⟩

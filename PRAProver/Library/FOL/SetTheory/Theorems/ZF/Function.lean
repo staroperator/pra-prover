@@ -32,28 +32,28 @@ open SetTheory
 
 namespace ZF
 
-fol_theorem unorderedPair_exists : ZF ⊢ ∀ x y, ∃ p, unorderedPair(x, y, p) := by
+fol_theorem unorderedPair_exists : ZF ⊢ ∀ x y, ∃ p, (unorderedPair x y p) := by
   pexact ZF.pairing
 
-fol_theorem unorderedPair_mem_left : ZF ⊢ ∀ x y p, unorderedPair(x, y, p) → x ∈ p := by
+fol_theorem unorderedPair_mem_left : ZF ⊢ ∀ x y p, (unorderedPair x y p) → x ∈ p := by
   pintro x y p h
   papply h[x]
   pleft
   prefl
 
-fol_theorem unorderedPair_mem_right : ZF ⊢ ∀ x y p, unorderedPair(x, y, p) → y ∈ p := by
+fol_theorem unorderedPair_mem_right : ZF ⊢ ∀ x y p, (unorderedPair x y p) → y ∈ p := by
   pintro x y p h
   papply h[y]
   pright
   prefl
 
-fol_theorem unorderedPair_mem_cases : ZF ⊢ ∀ x y p u, unorderedPair(x, y, p) →
+fol_theorem unorderedPair_mem_cases : ZF ⊢ ∀ x y p u, (unorderedPair x y p) →
     u ∈ p → u = x ∨ u = y := by
   pintro x y p u h hu
   papply h[u]
   pexact hu
 
-fol_theorem unorderedPair_self_mem : ZF ⊢ ∀ x p u, unorderedPair(x, x, p) →
+fol_theorem unorderedPair_self_mem : ZF ⊢ ∀ x p u, (unorderedPair x x p) →
     u ∈ p → u = x := by
   pintro x p u h hu
   phave cases : u = x ∨ u = x
@@ -64,7 +64,7 @@ fol_theorem unorderedPair_self_mem : ZF ⊢ ∀ x p u, unorderedPair(x, x, p) �
     · pexact he
     · pexact he
 
-fol_theorem orderedPair_exists : ZF ⊢ ∀ x y, ∃ p, orderedPair(x, y, p) := by
+fol_theorem orderedPair_exists : ZF ⊢ ∀ x y, ∃ p, (orderedPair x y p) := by
   pintro x y
   pcases unorderedPair_exists[x, x] with ⟨s, hs⟩
   pcases unorderedPair_exists[x, y] with ⟨t, ht⟩
@@ -79,7 +79,7 @@ fol_theorem orderedPair_exists : ZF ⊢ ∀ x y, ∃ p, orderedPair(x, y, p) := 
     · pexact ht
     · pexact hp
 
-fol_theorem orderedPair_left_iff : ZF ⊢ ∀ x y p u, orderedPair(x, y, p) →
+fol_theorem orderedPair_left_iff : ZF ⊢ ∀ x y p u, (orderedPair x y p) →
     ((∀ s, s ∈ p → u ∈ s) ↔ u = x) := by
   pintro x y p u hp
   prw [orderedPair] at hp
@@ -106,7 +106,7 @@ fol_theorem orderedPair_left_iff : ZF ⊢ ∀ x y p u, orderedPair(x, y, p) →
         papply unorderedPair_mem_left[x, y, t]
         pexact ht
 
-fol_theorem orderedPair_mem_iff : ZF ⊢ ∀ x y p u, orderedPair(x, y, p) →
+fol_theorem orderedPair_mem_iff : ZF ⊢ ∀ x y p u, (orderedPair x y p) →
     ((∃ s, s ∈ p ∧ u ∈ s) ↔ u = x ∨ u = y) := by
   pintro x y p u hp
   prw [orderedPair] at hp
@@ -144,8 +144,8 @@ fol_theorem orderedPair_mem_iff : ZF ⊢ ∀ x y p u, orderedPair(x, y, p) →
       pexact hu
 
 /-- Equal Kuratowski pairs have equal first and equal second coordinates. -/
-fol_theorem orderedPair_inj : ZF ⊢ ∀ x y u v p, orderedPair(x, y, p) →
-    orderedPair(u, v, p) → x = u ∧ y = v := by
+fol_theorem orderedPair_inj : ZF ⊢ ∀ x y u v p, (orderedPair x y p) →
+    (orderedPair u v p) → x = u ∧ y = v := by
   pintro x y u v p hp hq
   phave ex : x = u
   · phave hleft : (∀ s, s ∈ p → x ∈ s) ↔ x = x
@@ -189,8 +189,8 @@ fol_theorem orderedPair_inj : ZF ⊢ ∀ x y u v p, orderedPair(x, y, p) →
               pexact ev
         · pexact ey
 
-fol_theorem valueAt_of_orderedPair : ZF ⊢ ∀ h a x p, p ∈ h → orderedPair(a, x, p) →
-    valueAt(h, a, x) := by
+fol_theorem valueAt_of_orderedPair : ZF ⊢ ∀ h a x p, p ∈ h → (orderedPair a x p) →
+    (valueAt h a x) := by
   pintro h a x p hp hpair
   prw [valueAt]
   pexists p
@@ -198,11 +198,11 @@ fol_theorem valueAt_of_orderedPair : ZF ⊢ ∀ h a x p, p ∈ h → orderedPair
   · pexact hp
   · pexact hpair
 
-fol_theorem mem_of_valueAt : ZF ⊢ ∀ p m j y, functionOn(p, m) → valueAt(p, j, y) → j ∈ m := by
+fol_theorem mem_of_valueAt : ZF ⊢ ∀ p m j y, (functionOn p m) → (valueAt p j y) → j ∈ m := by
   pintro p m j y graph value
   pcases graph with ⟨entries, _⟩
   pcases value with ⟨q, hq, pair⟩
-  phave coords : ∃ k v, k ∈ m ∧ orderedPair(k, v, q)
+  phave coords : ∃ k v, k ∈ m ∧ (orderedPair k v q)
   · papply entries[q]
     pexact hq
   pcases coords with ⟨k, v, hk, other⟩
@@ -214,11 +214,11 @@ fol_theorem mem_of_valueAt : ZF ⊢ ∀ p m j y, functionOn(p, m) → valueAt(p,
   psubst same
   pexact hk
 
-fol_theorem valueAt_unique : ZF ⊢ ∀ h d i a b, functionOn(h, d) → i ∈ d →
-    valueAt(h, i, a) → valueAt(h, i, b) → a = b := by
+fol_theorem valueAt_unique : ZF ⊢ ∀ h d i a b, (functionOn h d) → i ∈ d →
+    (valueAt h i a) → (valueAt h i b) → a = b := by
   pintro h d i a b hfun hi ha hb
   pcases hfun with ⟨_, total⟩
-  phave entry : ∃ x, valueAt(h, i, x) ∧ ∀ z, valueAt(h, i, z) → z = x
+  phave entry : ∃ x, (valueAt h i x) ∧ ∀ z, (valueAt h i z) → z = x
   · papply total[i]
     pexact hi
   · pcases entry with ⟨x, _, unique⟩
@@ -230,8 +230,8 @@ fol_theorem valueAt_unique : ZF ⊢ ∀ h d i a b, functionOn(h, d) → i ∈ d 
       pexact hb
 
 fol_theorem valueAt_unorderedPair_cases : ZF ⊢
-    ∀ h a b x y p q i z, unorderedPair(p, q, h) → orderedPair(a, x, p) →
-      orderedPair(b, y, q) → valueAt(h, i, z) →
+    ∀ h a b x y p q i z, (unorderedPair p q h) → (orderedPair a x p) →
+      (orderedPair b y q) → (valueAt h i z) →
       i = a ∧ z = x ∨ i = b ∧ z = y := by
   pintro h a b x y p q i z hh hp hq hz
   prw [valueAt] at hz
@@ -253,8 +253,8 @@ fol_theorem valueAt_unorderedPair_cases : ZF ⊢
         pexact hq
 
 /-- Two entries form a graph when their values agree if their inputs coincide. -/
-fol_theorem functionOn_unorderedPair : ZF ⊢ ∀ a b d x y, unorderedPair(a, b, d) →
-    (a = b → x = y) → ∃ h, functionOn(h, d) ∧ valueAt(h, a, x) ∧ valueAt(h, b, y) := by
+fol_theorem functionOn_unorderedPair : ZF ⊢ ∀ a b d x y, (unorderedPair a b d) →
+    (a = b → x = y) → ∃ h, (functionOn h d) ∧ (valueAt h a x) ∧ (valueAt h b y) := by
   pintro a b d x y hd agree
   pcases orderedPair_exists[a, x] with ⟨p, hp⟩
   pcases orderedPair_exists[b, y] with ⟨q, hq⟩
@@ -265,17 +265,17 @@ fol_theorem functionOn_unorderedPair : ZF ⊢ ∀ a b d x y, unorderedPair(a, b,
   · phave hb : b ∈ d
     · papply unorderedPair_mem_right[a, b, d]
       pexact hd
-    · phave hx : valueAt(h, a, x)
+    · phave hx : (valueAt h a x)
       · papply valueAt_of_orderedPair[h, a, x, p]
         · papply unorderedPair_mem_left[p, q, h]
           pexact hh
         · pexact hp
-      · phave hy : valueAt(h, b, y)
+      · phave hy : (valueAt h b y)
         · papply valueAt_of_orderedPair[h, b, y, q]
           · papply unorderedPair_mem_right[p, q, h]
             pexact hh
           · pexact hq
-        · phave entries : ∀ i z, valueAt(h, i, z) →
+        · phave entries : ∀ i z, (valueAt h i z) →
               i = a ∧ z = x ∨ i = b ∧ z = y
           · pintro i z hz
             papply valueAt_unorderedPair_cases[h, a, b, x, y, p, q, i, z]
@@ -345,10 +345,10 @@ fol_theorem functionOn_unorderedPair : ZF ⊢ ∀ a b d x y, unorderedPair(a, b,
               · pexact hx
               · pexact hy
 
-fol_theorem functionOn_successor_empty : ZF ⊢ ∀ e one x, empty(e) →
-    successor(e, one) → ∃ h, functionOn(h, one) ∧ valueAt(h, e, x) := by
+fol_theorem functionOn_successor_empty : ZF ⊢ ∀ e one x, (empty e) →
+    (successor e one) → ∃ h, (functionOn h one) ∧ (valueAt h e x) := by
   pintro e one x he hone
-  phave pairs : unorderedPair(e, e, one)
+  phave pairs : (unorderedPair e e one)
   · prw [unorderedPair]
     pintro i
     phave hmem : i ∈ one ↔ i = e
@@ -365,7 +365,7 @@ fol_theorem functionOn_successor_empty : ZF ⊢ ∀ e one x, empty(e) →
         pcases cases with eq | eq
         · pexact eq
         · pexact eq
-  · phave graph : ∃ h, functionOn(h, one) ∧ valueAt(h, e, x) ∧ valueAt(h, e, x)
+  · phave graph : ∃ h, (functionOn h one) ∧ (valueAt h e x) ∧ (valueAt h e x)
     · papply functionOn_unorderedPair[e, e, one, x, x]
       · pexact pairs
       · pintro eq
@@ -376,9 +376,9 @@ fol_theorem functionOn_successor_empty : ZF ⊢ ∀ e one x, empty(e) →
       · pexact hh
       · pexact hx
 
-fol_theorem functionOn_successor_successor_empty : ZF ⊢ ∀ e one two x y, empty(e) →
-    successor(e, one) → successor(one, two) →
-      ∃ h, functionOn(h, two) ∧ valueAt(h, e, x) ∧ valueAt(h, one, y) := by
+fol_theorem functionOn_successor_successor_empty : ZF ⊢ ∀ e one two x y, (empty e) →
+    (successor e one) → (successor one two) →
+      ∃ h, (functionOn h two) ∧ (valueAt h e x) ∧ (valueAt h one y) := by
   pintro e one two x y he hone htwo
   papply functionOn_unorderedPair[e, one, two, x, y]
   · prw [unorderedPair]
@@ -406,8 +406,8 @@ open SetTheory
 
 /-! ## Inclusion of function graphs -/
 
-fol_theorem unorderedPair_unique : ZF ⊢ ∀ x y p q, unorderedPair(x, y, p) →
-    unorderedPair(x, y, q) → p = q := by
+fol_theorem unorderedPair_unique : ZF ⊢ ∀ x y p q, (unorderedPair x y p) →
+    (unorderedPair x y q) → p = q := by
   pintro x y p q hp hq
   papply ZF.extensionality[p, q]
   pintro t
@@ -421,8 +421,8 @@ fol_theorem unorderedPair_unique : ZF ⊢ ∀ x y p q, unorderedPair(x, y, p) �
     papply hq[t]
     pexact ht
 
-fol_theorem orderedPair_unique : ZF ⊢ ∀ x y p q, orderedPair(x, y, p) →
-    orderedPair(x, y, q) → p = q := by
+fol_theorem orderedPair_unique : ZF ⊢ ∀ x y p q, (orderedPair x y p) →
+    (orderedPair x y q) → p = q := by
   pintro x y p q hp hq
   pcases hp with ⟨s, t, hs, ht, hp⟩
   pcases hq with ⟨u, v, hu, hv, hq⟩
@@ -440,8 +440,8 @@ fol_theorem orderedPair_unique : ZF ⊢ ∀ x y p q, orderedPair(x, y, p) →
         pexact hp
       · pexact hq
 
-fol_theorem mem_graph_of_valueAt : ZF ⊢ ∀ h i a p, valueAt(h, i, a) →
-    orderedPair(i, a, p) → p ∈ h := by
+fol_theorem mem_graph_of_valueAt : ZF ⊢ ∀ h i a p, (valueAt h i a) →
+    (orderedPair i a p) → p ∈ h := by
   pintro h i a p value hp
   pcases value with ⟨q, hq, pair⟩
   phave eq : p = q
@@ -451,11 +451,11 @@ fol_theorem mem_graph_of_valueAt : ZF ⊢ ∀ h i a p, valueAt(h, i, a) →
   · psubst eq
     pexact hq
 
-fol_theorem graph_subset_of_values : ZF ⊢ ∀ h k d, functionOn(h, d) →
-    (∀ i a, i ∈ d → valueAt(h, i, a) → valueAt(k, i, a)) → ∀ p, p ∈ h → p ∈ k := by
+fol_theorem graph_subset_of_values : ZF ⊢ ∀ h k d, (functionOn h d) →
+    (∀ i a, i ∈ d → (valueAt h i a) → (valueAt k i a)) → ∀ p, p ∈ h → p ∈ k := by
   pintro h k d graph values p hp
   pcases graph with ⟨pairs, _⟩
-  phave coordinates : ∃ i a, i ∈ d ∧ orderedPair(i, a, p)
+  phave coordinates : ∃ i a, i ∈ d ∧ (orderedPair i a p)
   · papply pairs[p]
     pexact hp
   · pcases coordinates with ⟨i, a, hi, pair⟩
@@ -471,17 +471,17 @@ fol_theorem graph_subset_of_values : ZF ⊢ ∀ h k d, functionOn(h, d) →
 
 fol_theorem functionGraph_exists (P : formula of 2) : ZF ⊢ ∀ d,
     (∀ i, i ∈ d → ∃ a, P(i, a) ∧ ∀ b, P(i, b) → b = a) →
-    ∃ h, functionOn(h, d) ∧ ∀ i a, valueAt(h, i, a) ↔ P(i, a) ∧ i ∈ d := by
+    ∃ h, (functionOn h d) ∧ ∀ i a, (valueAt h i a) ↔ P(i, a) ∧ i ∈ d := by
   pintro d total
   phave replacePairs :
-      (∀ i, i ∈ d → ∃ p, (∃ a, P(i, a) ∧ orderedPair(i, a, p)) ∧
-        ∀ q, (∃ a, P(i, a) ∧ orderedPair(i, a, q)) → q = p) →
+      (∀ i, i ∈ d → ∃ p, (∃ a, P(i, a) ∧ (orderedPair i a p)) ∧
+        ∀ q, (∃ a, P(i, a) ∧ (orderedPair i a q)) → q = p) →
       ∃ h, ∀ p, p ∈ h ↔
-        ∃ i, i ∈ d ∧ ∃ a, P(i, a) ∧ orderedPair(i, a, p)
+        ∃ i, i ∈ d ∧ ∃ a, P(i, a) ∧ (orderedPair i a p)
   · pexact (ZF.replacement
-      (fun domain i p => ∃ a, P(i, a) ∧ orderedPair(i, a, p)))[d]
+      (fun domain i p => ∃ a, P(i, a) ∧ (orderedPair i a p)))[d]
   phave graph : ∃ h, ∀ p, p ∈ h ↔
-      ∃ i, i ∈ d ∧ ∃ a, P(i, a) ∧ orderedPair(i, a, p)
+      ∃ i, i ∈ d ∧ ∃ a, P(i, a) ∧ (orderedPair i a p)
   · papply replacePairs
     pintro i hi
     phave entry : ∃ a, P(i, a) ∧ ∀ b, P(i, b) → b = a
@@ -506,12 +506,12 @@ fol_theorem functionGraph_exists (P : formula of 2) : ZF ⊢ ∀ d,
         pexact hq
       · pexact hp
   pcases graph with ⟨h, entries⟩
-  phave values : ∀ i a, valueAt(h, i, a) ↔ P(i, a) ∧ i ∈ d
+  phave values : ∀ i a, (valueAt h i a) ↔ P(i, a) ∧ i ∈ d
   · pintro i a
     pconstructor
     · pintro value
       pcases value with ⟨p, hp, pair⟩
-      phave entry : ∃ j, j ∈ d ∧ ∃ b, P(j, b) ∧ orderedPair(j, b, p)
+      phave entry : ∃ j, j ∈ d ∧ ∃ b, P(j, b) ∧ (orderedPair j b p)
       · papply entries[p]
         pexact hp
       pcases entry with ⟨j, hj, b, hb, other⟩
@@ -543,7 +543,7 @@ fol_theorem functionGraph_exists (P : formula of 2) : ZF ⊢ ∀ d,
   pconstructor
   · pconstructor
     · pintro p hp
-      phave entry : ∃ i, i ∈ d ∧ ∃ a, P(i, a) ∧ orderedPair(i, a, p)
+      phave entry : ∃ i, i ∈ d ∧ ∃ a, P(i, a) ∧ (orderedPair i a p)
       · papply entries[p]
         pexact hp
       pcases entry with ⟨i, hi, a, _, pair⟩
@@ -584,20 +584,20 @@ open SetTheory
 
 /-- Restrict a graph on `d` to a subset `f`, preserving its value at each input in `f`. -/
 fol_theorem ZF.functionOn_restrict : ZF ⊢
-    ∀ h d f, functionOn(h, d) → subset(f, d) →
-      ∃ k, functionOn(k, f) ∧ ∀ x a, valueAt(k, x, a) ↔ x ∈ f ∧ valueAt(h, x, a) := by
+    ∀ h d f, (functionOn h d) → (subset f d) →
+      ∃ k, (functionOn k f) ∧ ∀ x a, (valueAt k x a) ↔ x ∈ f ∧ (valueAt h x a) := by
   pintro h d f hh sub
   phave separated : ∃ k, ∀ p,
-      p ∈ k ↔ p ∈ h ∧ ∃ x a, x ∈ f ∧ orderedPair(x, a, p)
-  · papply (ZF.separate (fun g p => ∃ x a, x ∈ f ∧ orderedPair(x, a, p)))[h]
+      p ∈ k ↔ p ∈ h ∧ ∃ x a, x ∈ f ∧ (orderedPair x a p)
+  · papply (ZF.separate (fun g p => ∃ x a, x ∈ f ∧ (orderedPair x a p)))[h]
   · pcases separated with ⟨k, hk⟩
-    phave values : ∀ x a, valueAt(k, x, a) ↔ x ∈ f ∧ valueAt(h, x, a)
+    phave values : ∀ x a, (valueAt k x a) ↔ x ∈ f ∧ (valueAt h x a)
     · pintro x a
       prw [valueAt]
       pconstructor
       · pintro hv
         pcases hv with ⟨p, hpk, pair⟩
-        phave member : p ∈ h ∧ ∃ y b, y ∈ f ∧ orderedPair(y, b, p)
+        phave member : p ∈ h ∧ ∃ y b, y ∈ f ∧ (orderedPair y b p)
         · papply hk[p]
           pexact hpk
         · pcases member with ⟨hph, y, b, hyf, other⟩
@@ -633,13 +633,13 @@ fol_theorem ZF.functionOn_restrict : ZF ⊢
         prw [functionOn]
         pconstructor
         · pintro p hpk
-          phave member : p ∈ h ∧ ∃ x a, x ∈ f ∧ orderedPair(x, a, p)
+          phave member : p ∈ h ∧ ∃ x a, x ∈ f ∧ (orderedPair x a p)
           · papply hk[p]
             pexact hpk
           · pcases member with ⟨hph, hf⟩
             pexact hf
         · pintro x hxf
-          phave existsValue : ∃ y, valueAt(h, x, y) ∧ ∀ z, valueAt(h, x, z) → z = y
+          phave existsValue : ∃ y, (valueAt h x y) ∧ ∀ z, (valueAt h x z) → z = y
           · papply unique[x]
             papply sub[x]
             pexact hxf
@@ -652,7 +652,7 @@ fol_theorem ZF.functionOn_restrict : ZF ⊢
               · pexact hy
             · pintro z hz
               papply hyUnique[z]
-              phave hzInGraph : x ∈ f ∧ valueAt(h, x, z)
+              phave hzInGraph : x ∈ f ∧ (valueAt h x z)
               · papply values[x, z]
                 pexact hz
               · pcases hzInGraph with ⟨hzf, hzh⟩
@@ -665,9 +665,9 @@ namespace ZF
 
 /-- Extend a graph on `d` to its successor by assigning `b` to the new input `d`. -/
 fol_theorem functionOn_append : ZF ⊢
-    ∀ h d f b, functionOn(h, d) → d ∉ d → successor(d, f) →
-      ∃ k, functionOn(k, f) ∧
-        (∀ i a, i ∈ d → (valueAt(k, i, a) ↔ valueAt(h, i, a))) ∧ valueAt(k, d, b) := by
+    ∀ h d f b, (functionOn h d) → d ∉ d → (successor d f) →
+      ∃ k, (functionOn k f) ∧
+        (∀ i a, i ∈ d → ((valueAt k i a) ↔ (valueAt h i a))) ∧ (valueAt k d b) := by
   pintro h d f b graph fresh succ
   pcases orderedPair_exists[d, b] with ⟨p, hp⟩
   phave adjoin : ∃ k, ∀ q, q ∈ k ↔ q ∈ h ∨ q = p
@@ -718,7 +718,7 @@ fol_theorem functionOn_append : ZF ⊢
           pleft
           pexact new
   · pcases adjoin with ⟨k, hk⟩
-    phave values : ∀ i a, valueAt(k, i, a) ↔ valueAt(h, i, a) ∨ i = d ∧ a = b
+    phave values : ∀ i a, (valueAt k i a) ↔ (valueAt h i a) ∨ i = d ∧ a = b
     · pintro i a
       pconstructor
       · pintro value
@@ -752,11 +752,11 @@ fol_theorem functionOn_append : ZF ⊢
             prefl
           · pexact hp
     · pcases graph with ⟨entries, total⟩
-      phave agrees : ∀ i a, i ∈ d → (valueAt(k, i, a) ↔ valueAt(h, i, a))
+      phave agrees : ∀ i a, i ∈ d → ((valueAt k i a) ↔ (valueAt h i a))
       · pintro i a hi
         pconstructor
         · pintro value
-          phave cases : valueAt(h, i, a) ∨ i = d ∧ a = b
+          phave cases : (valueAt h i a) ∨ i = d ∧ a = b
           · papply values[i, a]
             pexact value
           · pcases cases with old | ⟨ei, _⟩
@@ -771,7 +771,7 @@ fol_theorem functionOn_append : ZF ⊢
           papply values[i, a]
           pleft
           pexact old
-      · phave valueNew : valueAt(k, d, b)
+      · phave valueNew : (valueAt k d b)
         · papply values[d, b]
           pright
           pconstructor
@@ -785,7 +785,7 @@ fol_theorem functionOn_append : ZF ⊢
               · papply hk[q]
                 pexact hq
               · pcases member with old | eq
-                · phave coords : ∃ i a, i ∈ d ∧ orderedPair(i, a, q)
+                · phave coords : ∃ i a, i ∈ d ∧ (orderedPair i a q)
                   · papply entries[q]
                     pexact old
                   · pcases coords with ⟨i, a, hi, pair⟩
@@ -808,7 +808,7 @@ fol_theorem functionOn_append : ZF ⊢
               · papply succ[i]
                 pexact hi
               · pcases input with old | eq
-                · phave entry : ∃ a, valueAt(h, i, a) ∧ ∀ z, valueAt(h, i, z) → z = a
+                · phave entry : ∃ a, (valueAt h i a) ∧ ∀ z, (valueAt h i z) → z = a
                   · papply total[i]
                     pexact old
                   · pcases entry with ⟨a, ha, unique⟩
@@ -827,12 +827,12 @@ fol_theorem functionOn_append : ZF ⊢
                   pconstructor
                   · pexact valueNew
                   · pintro z hz
-                    phave cases : valueAt(h, d, z) ∨ d = d ∧ z = b
+                    phave cases : (valueAt h d z) ∨ d = d ∧ z = b
                     · papply values[d, z]
                       pexact hz
                     · pcases cases with old | ⟨_, ez⟩
                       · pcases old with ⟨q, hq, pair⟩
-                        phave coords : ∃ i a, i ∈ d ∧ orderedPair(i, a, q)
+                        phave coords : ∃ i a, i ∈ d ∧ (orderedPair i a q)
                         · papply entries[q]
                           pexact hq
                         · pcases coords with ⟨i, a, hi, other⟩
@@ -860,7 +860,7 @@ fol_theorem exists_cartesianProduct : ZF ⊢ ∀ a b, ∃ p, cartesianProduct(a,
   pcases ZF.powerSet[u] with ⟨p, hp⟩
   pcases ZF.powerSet[p] with ⟨q, hq⟩
   papply (separate_bounded_predicate
-    (fun c => ∃ x y, x ∈ a ∧ y ∈ b ∧ orderedPair(x, y, c)))[q]
+    (fun c => ∃ x y, x ∈ a ∧ y ∈ b ∧ (orderedPair x y c)))[q]
   pintro c described
   pcases described with ⟨x, y, hx, hy, pair⟩
   phave xu : x ∈ u
@@ -908,15 +908,15 @@ fol_theorem exists_cartesianProduct : ZF ⊢ ∀ a b, ∃ p, cartesianProduct(a,
       pexact yu
 
 /-- The union of the values of a graph on a set exists. -/
-fol_theorem iUnion_exists : ZF ⊢ ∀ h d, functionOn(h, d) →
-    ∃ b, iUnion(h, d, b) := by
+fol_theorem iUnion_exists : ZF ⊢ ∀ h d, (functionOn h d) →
+    ∃ b, (iUnion h d b) := by
   pintro h d graph
   pcases graph with ⟨_, total⟩
-  phave range : ∃ r, ∀ a, a ∈ r ↔ ∃ i, i ∈ d ∧ valueAt(h, i, a)
+  phave range : ∃ r, ∀ a, a ∈ r ↔ ∃ i, i ∈ d ∧ (valueAt h i a)
   · phave collect : (∀ i, i ∈ d →
-          ∃ a, valueAt(h, i, a) ∧ ∀ z, valueAt(h, i, z) → z = a) →
-        ∃ r, ∀ a, a ∈ r ↔ ∃ i, i ∈ d ∧ valueAt(h, i, a)
-    · pexact (ZF.replacement (fun domain input output => valueAt(h, input, output)))[d]
+          ∃ a, (valueAt h i a) ∧ ∀ z, (valueAt h i z) → z = a) →
+        ∃ r, ∀ a, a ∈ r ↔ ∃ i, i ∈ d ∧ (valueAt h i a)
+    · pexact (ZF.replacement (fun domain input output => (valueAt h input output)))[d]
     · papply collect
       pexact total
   pcases range with ⟨r, hr⟩
@@ -929,7 +929,7 @@ fol_theorem iUnion_exists : ZF ⊢ ∀ h d, functionOn(h, d) →
     · papply hb[x]
       pexact hx
     pcases containing with ⟨a, ha, hxa⟩
-    phave index : ∃ i, i ∈ d ∧ valueAt(h, i, a)
+    phave index : ∃ i, i ∈ d ∧ (valueAt h i a)
     · papply hr[a]
       pexact ha
     pcases index with ⟨i, hi, value⟩

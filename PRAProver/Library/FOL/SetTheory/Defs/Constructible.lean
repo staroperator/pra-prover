@@ -25,21 +25,21 @@ namespace FOL
 namespace SetTheory
 
 /-- The graph h gives the levels indexed by the members of the ordinal length. -/
-fol_def levelSequence over SetTheory : formula of 2 := fun h length =>
-  functionOn(h, length) ∧ ∀ beta b, beta ∈ length → valueAt(h, beta, b) →
-    (empty(beta) → empty(b)) ∧
-     (∀ i a, successor(i, beta) → valueAt(h, i, a) → definablePowerset(a, b)) ∧
-     (limitOrdinal(beta) → iUnion(h, beta, b))
+fol_def levelSequence over SetTheory : term → term → formula := fun h length =>
+  (functionOn h length) ∧ ∀ beta b, beta ∈ length → (valueAt h beta b) →
+    ((empty beta) → (empty b)) ∧
+     (∀ i a, (successor i beta) → (valueAt h i a) → (definablePowerset a b)) ∧
+     ((limitOrdinal beta) → (iUnion h beta b))
 
 /-- A sequence of length alpha + 1 witnesses the construction up to and including level alpha. -/
-fol_def constructibleLevel over SetTheory : formula of 2 := fun alpha a =>
-  ordinal(alpha) ∧ ∃ length h, successor(alpha, length) ∧
-    levelSequence(h, length) ∧ valueAt(h, alpha, a)
+fol_def constructibleLevel over SetTheory : term → term → formula := fun alpha a =>
+  (ordinal alpha) ∧ ∃ length h, (successor alpha length) ∧
+    (levelSequence h length) ∧ (valueAt h alpha a)
 
 /-- Gödel's constructible universe `L`: a set `x` is constructible if it belongs to `L_alpha`
 for some ordinal `alpha`. -/
 fol_def L over SetTheory : formula of 1 := fun x =>
-  ∃ alpha a, constructibleLevel(alpha, a) ∧ x ∈ a
+  ∃ alpha a, (constructibleLevel alpha a) ∧ x ∈ a
 
 /-- The axiom of constructibility (`V = L`), stating that every set belongs to `L`. -/
 fol_def vEqualsL over SetTheory : formula := ∀ x, L(x)

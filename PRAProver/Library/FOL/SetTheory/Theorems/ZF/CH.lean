@@ -64,7 +64,7 @@ fol_theorem continuumHypothesisAt_of_equinumerous : ZF ⊢ ∀ a b, continuumHyp
 fol_theorem continuumHypothesisAt_of_powerset_bound : ZF ⊢
     ∀ k s, (∀ a, ∃ j, cardinal(j) ∧ equinumerous(j, a)) →
       successorCardinal(k, s) →
-      (∀ p, powerset(k, p) → injectsInto(p, s)) → continuumHypothesisAt(k) := by
+      (∀ p, (powerset k p) → injectsInto(p, s)) → continuumHypothesisAt(k) := by
   pintro k s representatives next bound p b power kb bp
   phave representative : ∃ j, cardinal(j) ∧ equinumerous(j, b)
   · pexact representatives[b]

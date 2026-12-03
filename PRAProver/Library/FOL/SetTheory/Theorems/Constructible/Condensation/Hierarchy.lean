@@ -31,12 +31,12 @@ namespace SetTheory
 
 /-- The tagged queries for an ordinal successor and a predecessor. -/
 fol_def condensationOrdinalQuery over SetTheory : formula of 2 := fun x y =>
-  (combineWitnessQueries (fun i j => successor(i, j)) (fun j i => successor(i, j)))(x, y)
+  (combineWitnessQueries (fun i j => (successor i j)) (fun j i => (successor i j)) x y)
 
 /-- The tagged queries for a constructible level and a least constructible rank. -/
 fol_def condensationLevelQuery over SetTheory : formula of 2 := fun x y =>
-  (combineWitnessQueries (fun i a => constructibleLevel(i, a))
-    (fun a i => constructibleRank(a, i)))(x, y)
+  (combineWitnessQueries (fun i a => (constructibleLevel i a))
+    (fun a i => constructibleRank(a, i)) x y)
 
 /-- A witness distinguishes the first set from the second by belonging only to the first. -/
 fol_def condensationDifferenceQuery over SetTheory : formula of 2 := fun x y =>
@@ -46,15 +46,15 @@ fol_def condensationDifferenceQuery over SetTheory : formula of 2 := fun x y =>
 fol_def condensationStageQuery over SetTheory : formula of 2 := fun x y =>
   (combineWitnessQueries (fun p z => condensationOrdinalQuery(p, z))
     (fun p z => (combineWitnessQueries (fun t v => condensationLevelQuery(t, v))
-      (fun t v => condensationDifferenceQuery(t, v)))(p, z)))(x, y)
+      (fun t v => condensationDifferenceQuery(t, v)) p z)) x y)
 
 /-- The hull contains zero, successors and predecessors, and the stages and ranks it needs.
 Membership on the hull distinguishes its members. -/
 fol_def condensationStageClosed over SetTheory : formula of 1 := fun h =>
-  (∃ z, z ∈ h ∧ empty(z)) ∧
-  (∀ i j, i ∈ h → ordinal(i) → successor(i, j) → j ∈ h) ∧
-  (∀ i j, j ∈ h → successor(i, j) → i ∈ h) ∧
-  (∀ i, i ∈ h → ordinal(i) → ∃ a, a ∈ h ∧ constructibleLevel(i, a)) ∧
+  (∃ z, z ∈ h ∧ (empty z)) ∧
+  (∀ i j, i ∈ h → (ordinal i) → (successor i j) → j ∈ h) ∧
+  (∀ i j, j ∈ h → (successor i j) → i ∈ h) ∧
+  (∀ i, i ∈ h → (ordinal i) → ∃ a, a ∈ h ∧ (constructibleLevel i a)) ∧
   (∀ x, x ∈ h → ∃ i, i ∈ h ∧ constructibleRank(x, i)) ∧
   ∀ x y, x ∈ h → y ∈ h → (∀ z, z ∈ h → (z ∈ x ↔ z ∈ y)) → x = y
 
@@ -135,10 +135,10 @@ open SetTheory
 
 /-- Separate witness requirements give all the ordinal and level witnesses. -/
 fol_theorem stage_closure_of_witnesses : ZFL ⊢ ∀ h z,
-    pairClosed(h) → z ∈ h → empty(z) →
-    (hullWitnessClosed (fun i j => successor(i, j)))(h) →
-    (hullWitnessClosed (fun j i => successor(i, j)))(h) →
-    (hullWitnessClosed (fun i a => constructibleLevel(i, a)))(h) →
+    pairClosed(h) → z ∈ h → (empty z) →
+    (hullWitnessClosed (fun i j => (successor i j)))(h) →
+    (hullWitnessClosed (fun j i => (successor i j)))(h) →
+    (hullWitnessClosed (fun i a => (constructibleLevel i a)))(h) →
     (hullWitnessClosed (fun a i => constructibleRank(a, i)))(h) →
     (hullWitnessClosed (fun p z => condensationDifferenceQuery(p, z)))(h) →
     condensationStageClosed(h) := by
@@ -149,8 +149,8 @@ fol_theorem stage_closure_of_witnesses : ZFL ⊢ ∀ h z,
     · pexact hz
     · pexact empty
   · pconstructor
-    · phave closed : ∀ i j, i ∈ h → successor(i, j) → j ∈ h
-      · papply (ZF.mem_of_hullWitnessClosed_unique (fun i j => successor(i, j)))[h]
+    · phave closed : ∀ i j, i ∈ h → (successor i j) → j ∈ h
+      · papply (ZF.mem_of_hullWitnessClosed_unique (fun i j => (successor i j)))[h]
         · pexact next
         · pexact ZF.successor_unique
       pintro i j hi oi step
@@ -158,8 +158,8 @@ fol_theorem stage_closure_of_witnesses : ZFL ⊢ ∀ h z,
       · pexact hi
       · pexact step
     · pconstructor
-      · phave closed : ∀ j i, j ∈ h → successor(i, j) → i ∈ h
-        · papply (ZF.mem_of_hullWitnessClosed_unique (fun j i => successor(i, j)))[h]
+      · phave closed : ∀ j i, j ∈ h → (successor i j) → i ∈ h
+        · papply (ZF.mem_of_hullWitnessClosed_unique (fun j i => (successor i j)))[h]
           · pexact previous
           · pintro j i k first second
             papply ZF.successor_inj[i, k, j]
@@ -193,11 +193,11 @@ fol_theorem stage_closure_of_witnesses : ZFL ⊢ ∀ h z,
 
 /-- One packed query ensures the ordinal, level, rank, and extensionality conditions. -/
 fol_theorem stage_closure_of_query : ZFL ⊢ ∀ h z o,
-    pairClosed(h) → z ∈ h → o ∈ h → empty(z) → successor(z, o) →
+    pairClosed(h) → z ∈ h → o ∈ h → (empty z) → (successor z o) →
     (hullWitnessClosed (fun u y => condensationStageQuery(u, y)))(h) →
     condensationStageClosed(h) := by
   pintro h z o pairs hz ho empty succ closed
-  phave nonempty : ¬ empty(o)
+  phave nonempty : ¬ (empty o)
   · pintro denied
     papply denied[z]
     papply ZF.successor_mem_self[z, o]
@@ -205,11 +205,11 @@ fol_theorem stage_closure_of_query : ZFL ⊢ ∀ h z o,
   phave decoded : (hullWitnessClosed (fun p z => condensationOrdinalQuery(p, z)))(h) ∧
       (hullWitnessClosed (fun p z => (combineWitnessQueries
         (fun t v => condensationLevelQuery(t, v))
-        (fun t v => condensationDifferenceQuery(t, v)))(p, z)))(h)
+        (fun t v => condensationDifferenceQuery(t, v)) p z)))(h)
   · papply (ZF.witnessClosed_of_combineWitnessQueries
       (fun p z => condensationOrdinalQuery(p, z))
       (fun p z => (combineWitnessQueries (fun t v => condensationLevelQuery(t, v))
-        (fun t v => condensationDifferenceQuery(t, v)))(p, z)))[h, z, o]
+        (fun t v => condensationDifferenceQuery(t, v)) p z)))[h, z, o]
     · pexact pairs
     · pexact hz
     · pexact ho
@@ -217,10 +217,10 @@ fol_theorem stage_closure_of_query : ZFL ⊢ ∀ h z o,
     · pexact nonempty
     · pexact closed
   pcases decoded with ⟨ordinalQueries, remaining⟩
-  phave decodedOrdinal : (hullWitnessClosed (fun i j => successor(i, j)))(h) ∧
-      (hullWitnessClosed (fun j i => successor(i, j)))(h)
+  phave decodedOrdinal : (hullWitnessClosed (fun i j => (successor i j)))(h) ∧
+      (hullWitnessClosed (fun j i => (successor i j)))(h)
   · papply (ZF.witnessClosed_of_combineWitnessQueries
-      (fun i j => successor(i, j)) (fun j i => successor(i, j)))[h, z, o]
+      (fun i j => (successor i j)) (fun j i => (successor i j)))[h, z, o]
     · pexact pairs
     · pexact hz
     · pexact ho
@@ -239,10 +239,10 @@ fol_theorem stage_closure_of_query : ZFL ⊢ ∀ h z o,
     · pexact nonempty
     · pexact remaining
   pcases decodedRemaining with ⟨levelQueries, differenceQuery⟩
-  phave decodedLevel : (hullWitnessClosed (fun i a => constructibleLevel(i, a)))(h) ∧
+  phave decodedLevel : (hullWitnessClosed (fun i a => (constructibleLevel i a)))(h) ∧
       (hullWitnessClosed (fun a i => constructibleRank(a, i)))(h)
   · papply (ZF.witnessClosed_of_combineWitnessQueries
-      (fun i a => constructibleLevel(i, a)) (fun a i => constructibleRank(a, i)))[h, z, o]
+      (fun i a => (constructibleLevel i a)) (fun a i => constructibleRank(a, i)))[h, z, o]
     · pexact pairs
     · pexact hz
     · pexact ho
@@ -268,23 +268,23 @@ open SetTheory
 
 /-- A member of a limit level has its least constructible rank below the limit. -/
 fol_theorem constructibleRank_mem_of_mem_limit_level : ZF ⊢ ∀ x i j a,
-    constructibleRank(x, i) → limitOrdinal(j) → constructibleLevel(j, a) →
+    constructibleRank(x, i) → (limitOrdinal j) → (constructibleLevel j a) →
     x ∈ a → i ∈ j := by
   pintro x i j a ir limit level hx
   pcases ir with ⟨atI, minimal⟩
-  phave oi : ordinal(i)
+  phave oi : (ordinal i)
   · pcases atI with ⟨b, atLevel, _⟩
     pcases atLevel with ⟨ord, _⟩
     pexact ord
-  phave membership : ∀ y, y ∈ a ↔ ∃ k c, k ∈ j ∧ constructibleLevel(k, c) ∧ y ∈ c
+  phave membership : ∀ y, y ∈ a ↔ ∃ k c, k ∈ j ∧ (constructibleLevel k c) ∧ y ∈ c
   · papply mem_limit_level_iff[j, a]
     · pexact limit
     · pexact level
-  phave earlier : ∃ k c, k ∈ j ∧ constructibleLevel(k, c) ∧ x ∈ c
+  phave earlier : ∃ k c, k ∈ j ∧ (constructibleLevel k c) ∧ x ∈ c
   · papply membership[x]
     pexact hx
   pcases earlier with ⟨k, c, kj, atK, hc⟩
-  phave ok : ordinal(k)
+  phave ok : (ordinal k)
   · pcases atK with ⟨ord, _⟩
     pexact ord
   phave cmp : i ∈ k ∨ i = k ∨ k ∈ i
@@ -309,7 +309,7 @@ fol_theorem constructibleRank_mem_of_mem_limit_level : ZF ⊢ ∀ x i j a,
 
 /-- A hull containing ranks and levels covers its members by levels that it witnesses. -/
 fol_theorem stage_cover_of_rank : ZF ⊢ ∀ h, condensationStageClosed(h) →
-    ∀ x, x ∈ h → ∃ i a, i ∈ h ∧ a ∈ h ∧ constructibleLevel(i, a) ∧ x ∈ a := by
+    ∀ x, x ∈ h → ∃ i a, i ∈ h ∧ a ∈ h ∧ (constructibleLevel i a) ∧ x ∈ a := by
   pintro h closed x hx
   pcases closed with ⟨_, _, _, levels, ranks, _⟩
   phave rank : ∃ i, i ∈ h ∧ constructibleRank(x, i)
@@ -317,10 +317,10 @@ fol_theorem stage_cover_of_rank : ZF ⊢ ∀ h, condensationStageClosed(h) →
     pexact hx
   pcases rank with ⟨i, ih, atI, _⟩
   pcases atI with ⟨b, levelB, xb⟩
-  phave oi : ordinal(i)
+  phave oi : (ordinal i)
   · pcases levelB with ⟨ord, _⟩
     pexact ord
-  phave existsLevel : ∃ a, a ∈ h ∧ constructibleLevel(i, a)
+  phave existsLevel : ∃ a, a ∈ h ∧ (constructibleLevel i a)
   · papply levels[i]
     · pexact ih
     · pexact oi
@@ -342,8 +342,8 @@ fol_theorem stage_cover_of_rank : ZF ⊢ ∀ h, condensationStageClosed(h) →
 
 /-- At a limit, the same construction finds a witnessed level strictly below the limit. -/
 fol_theorem limit_stage_cover_of_rank : ZF ⊢ ∀ h j b x,
-    condensationStageClosed(h) → limitOrdinal(j) → constructibleLevel(j, b) →
-    x ∈ h → x ∈ b → ∃ i a, i ∈ h ∧ i ∈ j ∧ a ∈ h ∧ constructibleLevel(i, a) ∧ x ∈ a := by
+    condensationStageClosed(h) → (limitOrdinal j) → (constructibleLevel j b) →
+    x ∈ h → x ∈ b → ∃ i a, i ∈ h ∧ i ∈ j ∧ a ∈ h ∧ (constructibleLevel i a) ∧ x ∈ a := by
   pintro h j b x closed limit level hx xb
   pcases closed with ⟨_, _, _, levels, ranks, _⟩
   phave rank : ∃ i, i ∈ h ∧ constructibleRank(x, i)
@@ -358,10 +358,10 @@ fol_theorem limit_stage_cover_of_rank : ZF ⊢ ∀ h j b x,
     · pexact xb
   pcases ri with ⟨atI, _⟩
   pcases atI with ⟨c, levelC, xc⟩
-  phave oi : ordinal(i)
+  phave oi : (ordinal i)
   · pcases levelC with ⟨ord, _⟩
     pexact ord
-  phave existsLevel : ∃ a, a ∈ h ∧ constructibleLevel(i, a)
+  phave existsLevel : ∃ a, a ∈ h ∧ (constructibleLevel i a)
   · papply levels[i]
     · pexact ih
     · pexact oi
@@ -394,16 +394,16 @@ fol_theorem limit_stage_cover_of_rank : ZF ⊢ ∀ h j b x,
 
 /-- A relation satisfying the zero, successor and limit equations determines the initial
 constructible hierarchy. -/
-fol_theorem levelSequence_exists_of_relation (R : formula of 2) : ZF ⊢ ∀ d, ordinal(d) →
+fol_theorem levelSequence_exists_of_relation (R : formula of 2) : ZF ⊢ ∀ d, (ordinal d) →
     (∀ i, i ∈ d → ∃ a, R(i, a) ∧ ∀ b, R(i, b) → b = a) →
-    (∀ i a, i ∈ d → R(i, a) → empty(i) → empty(a)) →
-    (∀ i j a b, i ∈ d → j ∈ d → R(i, a) → R(j, b) → successor(i, j) →
-      definablePowerset(a, b)) →
-    (∀ j b, j ∈ d → R(j, b) → limitOrdinal(j) →
+    (∀ i a, i ∈ d → R(i, a) → (empty i) → (empty a)) →
+    (∀ i j a b, i ∈ d → j ∈ d → R(i, a) → R(j, b) → (successor i j) →
+      (definablePowerset a b)) →
+    (∀ j b, j ∈ d → R(j, b) → (limitOrdinal j) →
       ∀ x, x ∈ b ↔ ∃ i a, i ∈ j ∧ R(i, a) ∧ x ∈ a) →
-    ∃ h, levelSequence(h, d) ∧ ∀ i a, valueAt(h, i, a) ↔ R(i, a) ∧ i ∈ d := by
+    ∃ h, (levelSequence h d) ∧ ∀ i a, (valueAt h i a) ↔ R(i, a) ∧ i ∈ d := by
   pintro d ord total zero next limit
-  phave sequence : ∃ h, functionOn(h, d) ∧ ∀ i a, valueAt(h, i, a) ↔ R(i, a) ∧ i ∈ d
+  phave sequence : ∃ h, (functionOn h d) ∧ ∀ i a, (valueAt h i a) ↔ R(i, a) ∧ i ∈ d
   · papply (functionGraph_exists R)[d]
     pexact total
   pcases sequence with ⟨h, graph, values⟩
@@ -479,18 +479,18 @@ fol_theorem levelSequence_exists_of_relation (R : formula of 2) : ZF ⊢ ∀ d, 
 /-- At a limit height, the union of stages satisfying the constructible recursion is the
 level at that height. Each earlier stage is its corresponding level. -/
 fol_theorem constructibleLevel_of_stage_relation (R : formula of 2) : ZF ⊢ ∀ d m,
-    limitOrdinal(d) →
+    (limitOrdinal d) →
     (∀ i, i ∈ d → ∃ a, R(i, a) ∧ ∀ b, R(i, b) → b = a) →
-    (∀ i a, i ∈ d → R(i, a) → empty(i) → empty(a)) →
-    (∀ i j a b, i ∈ d → j ∈ d → R(i, a) → R(j, b) → successor(i, j) →
-      definablePowerset(a, b)) →
-    (∀ j b, j ∈ d → R(j, b) → limitOrdinal(j) →
+    (∀ i a, i ∈ d → R(i, a) → (empty i) → (empty a)) →
+    (∀ i j a b, i ∈ d → j ∈ d → R(i, a) → R(j, b) → (successor i j) →
+      (definablePowerset a b)) →
+    (∀ j b, j ∈ d → R(j, b) → (limitOrdinal j) →
       ∀ x, x ∈ b ↔ ∃ i a, i ∈ j ∧ R(i, a) ∧ x ∈ a) →
     (∀ x, x ∈ m ↔ ∃ i a, i ∈ d ∧ R(i, a) ∧ x ∈ a) →
-    constructibleLevel(d, m) ∧ ∀ i a, i ∈ d → R(i, a) → constructibleLevel(i, a) := by
+    (constructibleLevel d m) ∧ ∀ i a, i ∈ d → R(i, a) → (constructibleLevel i a) := by
   pintro d m hLimit total zero next limit cover
   pcases hLimit with ⟨ord, inhabited, noPredecessor⟩
-  phave graph : ∃ h, levelSequence(h, d) ∧ ∀ i a, valueAt(h, i, a) ↔ R(i, a) ∧ i ∈ d
+  phave graph : ∃ h, (levelSequence h d) ∧ ∀ i a, (valueAt h i a) ↔ R(i, a) ∧ i ∈ d
   · papply (levelSequence_exists_of_relation R)[d]
     · pexact ord
     · pexact total
@@ -500,7 +500,7 @@ fol_theorem constructibleLevel_of_stage_relation (R : formula of 2) : ZF ⊢ ∀
   pcases graph with ⟨h, seq, values⟩
   pconstructor
   · pcases successor_exists[d] with ⟨f, succ⟩
-    phave extended : ∃ k, levelSequence(k, f) ∧ valueAt(k, d, m)
+    phave extended : ∃ k, (levelSequence k f) ∧ (valueAt k d m)
     · papply levelSequence_append[h, d, f, m]
       · pexact ord
       · pexact seq
@@ -573,7 +573,7 @@ namespace SetTheory
 
 /-- The image b of the constructible level at an ordinal in h, whose image is j. -/
 fol_def collapsedLevel over SetTheory : formula of 4 := fun h f j b =>
-  ∃ i a, i ∈ h ∧ a ∈ h ∧ constructibleLevel(i, a) ∧ valueAt(f, i, j) ∧ valueAt(f, a, b)
+  ∃ i a, i ∈ h ∧ a ∈ h ∧ (constructibleLevel i a) ∧ (valueAt f i j) ∧ (valueAt f a b)
 
 end SetTheory
 
@@ -587,19 +587,19 @@ definable power set of each level in the hull. -/
 fol_theorem exists_level_of_condensation_hull : ZF ⊢ ∀ h f m,
     collapseRecursion(h, h, f) →
     (∀ x y, x ∈ h → y ∈ h → (∀ z, z ∈ h → (z ∈ x ↔ z ∈ y)) → x = y) →
-    (∀ y, y ∈ m ↔ ∃ x, x ∈ h ∧ valueAt(f, x, y)) →
-    (∃ e, e ∈ h ∧ empty(e)) →
-    (∀ i j, i ∈ h → ordinal(i) → successor(i, j) → j ∈ h) →
-    (∀ i j, i ∈ h → ordinal(i) → successor(j, i) → j ∈ h) →
-    (∀ i, i ∈ h → ordinal(i) → ∃ a, a ∈ h ∧ constructibleLevel(i, a)) →
+    (∀ y, y ∈ m ↔ ∃ x, x ∈ h ∧ (valueAt f x y)) →
+    (∃ e, e ∈ h ∧ (empty e)) →
+    (∀ i j, i ∈ h → (ordinal i) → (successor i j) → j ∈ h) →
+    (∀ i j, i ∈ h → (ordinal i) → (successor j i) → j ∈ h) →
+    (∀ i, i ∈ h → (ordinal i) → ∃ a, a ∈ h ∧ (constructibleLevel i a)) →
     (∀ x, x ∈ h → ∃ i a, i ∈ h ∧ a ∈ h ∧ constructibleRank(x, i) ∧
-      constructibleLevel(i, a) ∧ x ∈ a) →
-    (∀ a b u v, a ∈ h → b ∈ h → definablePowerset(a, b) → valueAt(f, a, u) →
-      valueAt(f, b, v) → definablePowerset(u, v)) →
-    ∃ d, constructibleLevel(d, m) ∧ subset(d, m) := by
+      (constructibleLevel i a) ∧ x ∈ a) →
+    (∀ a b u v, a ∈ h → b ∈ h → (definablePowerset a b) → (valueAt f a u) →
+      (valueAt f b v) → (definablePowerset u v)) →
+    ∃ d, (constructibleLevel d m) ∧ (subset d m) := by
   pintro h f m hf ext range seed succClosed predClosed levels covers powerTransfer
-  phave height : ∃ d, limitOrdinal(d) ∧ subset(d, m) ∧
-      ∀ j, j ∈ d ↔ ∃ i, i ∈ h ∧ ordinal(i) ∧ valueAt(f, i, j)
+  phave height : ∃ d, (limitOrdinal d) ∧ (subset d m) ∧
+      ∀ j, j ∈ d ↔ ∃ i, i ∈ h ∧ (ordinal i) ∧ (valueAt f i j)
   · papply exists_collapse_ordinal_height[h, f, m]
     · pexact hf
     · pintro i j hi hij
@@ -611,20 +611,20 @@ fol_theorem exists_level_of_condensation_hull : ZF ⊢ ∀ h f m,
     · pexact seed
     · pexact succClosed
   pcases height with ⟨d, dLimit, dm, indices⟩
-  phave graph : functionOn(f, h)
+  phave graph : (functionOn f h)
   · pcases hf with ⟨_, graph, _, _⟩
     pexact graph
-  phave total : ∀ x, x ∈ h → ∃ y, valueAt(f, x, y) ∧ ∀ z, valueAt(f, x, z) → z = y
+  phave total : ∀ x, x ∈ h → ∃ y, (valueAt f x y) ∧ ∀ z, (valueAt f x z) → z = y
   · pcases graph with ⟨_, total⟩
     pexact total
-  phave inj : ∀ x y b, x ∈ h → y ∈ h → valueAt(f, x, b) → valueAt(f, y, b) → x = y
+  phave inj : ∀ x y b, x ∈ h → y ∈ h → (valueAt f x b) → (valueAt f y b) → x = y
   · phave guarded : ∀ x, x ∈ h → ∀ y b, y ∈ h →
-        valueAt(f, x, b) → valueAt(f, y, b) → x = y
+        (valueAt f x b) → (valueAt f y b) → x = y
     · papply collapseRecursion_injective[h, f]
       · pexact hf
       · pexact ext
     · pintro x y b hx hy hxb hyb
-      phave fixed : ∀ t v, t ∈ h → valueAt(f, x, v) → valueAt(f, t, v) → x = t
+      phave fixed : ∀ t v, t ∈ h → (valueAt f x v) → (valueAt f t v) → x = t
       · papply guarded[x]
         pexact hx
       papply fixed[y, b]
@@ -632,16 +632,16 @@ fol_theorem exists_level_of_condensation_hull : ZF ⊢ ∀ h f m,
       · pexact hxb
       · pexact hyb
   phave membershipIff : ∀ x y a b, x ∈ h → y ∈ h →
-      valueAt(f, x, a) → valueAt(f, y, b) → (x ∈ y ↔ a ∈ b)
+      (valueAt f x a) → (valueAt f y b) → (x ∈ y ↔ a ∈ b)
   · papply collapseRecursion_mem_iff[h, f]
     · pexact hf
     · pexact ext
-  phave members : ∀ x a, x ∈ h → valueAt(f, x, a) →
-      ∀ b, b ∈ a ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt(f, y, b)
+  phave members : ∀ x a, x ∈ h → (valueAt f x a) →
+      ∀ b, b ∈ a ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ (valueAt f y b)
   · pcases hf with ⟨_, _, _, rec⟩
     pexact rec
-  phave levelImages : ∀ i a u v, i ∈ h → a ∈ h → constructibleLevel(i, a) →
-      valueAt(f, i, u) → valueAt(f, a, v) → collapsedLevel(h, f, u, v)
+  phave levelImages : ∀ i a u v, i ∈ h → a ∈ h → (constructibleLevel i a) →
+      (valueAt f i u) → (valueAt f a v) → collapsedLevel(h, f, u, v)
   · pintro i a u v hi ha lev fi fa
     pexists i
     pexists a
@@ -657,16 +657,16 @@ fol_theorem exists_level_of_condensation_hull : ZF ⊢ ∀ h f m,
   phave stageTotal : ∀ j, j ∈ d → ∃ b, collapsedLevel(h, f, j, b) ∧
       ∀ v, collapsedLevel(h, f, j, v) → v = b
   · pintro j hj
-    phave preimage : ∃ i, i ∈ h ∧ ordinal(i) ∧ valueAt(f, i, j)
+    phave preimage : ∃ i, i ∈ h ∧ (ordinal i) ∧ (valueAt f i j)
     · papply indices[j]
       pexact hj
     pcases preimage with ⟨i, hi, oi, fij⟩
-    phave lev : ∃ a, a ∈ h ∧ constructibleLevel(i, a)
+    phave lev : ∃ a, a ∈ h ∧ (constructibleLevel i a)
     · papply levels[i]
       · pexact hi
       · pexact oi
     pcases lev with ⟨a, ha, levelA⟩
-    phave image : ∃ b, valueAt(f, a, b) ∧ ∀ v, valueAt(f, a, v) → v = b
+    phave image : ∃ b, (valueAt f a b) ∧ ∀ v, (valueAt f a v) → v = b
     · papply total[a]
       pexact ha
     pcases image with ⟨b, fab, unique⟩
@@ -694,14 +694,14 @@ fol_theorem exists_level_of_condensation_hull : ZF ⊢ ∀ h f m,
       papply unique[v]
       prw [← eqA]
       pexact fcv
-  phave zero : ∀ j b, j ∈ d → collapsedLevel(h, f, j, b) → empty(j) → empty(b)
+  phave zero : ∀ j b, j ∈ d → collapsedLevel(h, f, j, b) → (empty j) → (empty b)
   · pintro j b hj image empty
     pcases image with ⟨i, a, ih, ah, lev, fij, fab⟩
-    phave oi : ordinal(i)
+    phave oi : (ordinal i)
     · pcases lev with ⟨ord, _⟩
       pexact ord
-    phave emptyI : empty(i)
-    · phave iffEmpty : empty(i) ↔ empty(j)
+    phave emptyI : (empty i)
+    · phave iffEmpty : (empty i) ↔ (empty j)
       · papply collapseRecursion_empty_iff[h, f, i, j]
         · pexact hf
         · pexact seed
@@ -724,11 +724,11 @@ fol_theorem exists_level_of_condensation_hull : ZF ⊢ ∀ h f m,
     psubst bj
     pexact empty
   phave next : ∀ j k u v, j ∈ d → k ∈ d → collapsedLevel(h, f, j, u) →
-      collapsedLevel(h, f, k, v) → successor(j, k) → definablePowerset(u, v)
+      collapsedLevel(h, f, k, v) → (successor j k) → (definablePowerset u v)
   · pintro j k u v hj hk first second step
     pcases first with ⟨i, a, ih, ah, levelA, fij, fau⟩
     pcases second with ⟨t, b, th, bh, levelB, ftk, fbv⟩
-    phave oi : ordinal(i)
+    phave oi : (ordinal i)
     · pcases levelA with ⟨ord, _⟩
       pexact ord
     pcases successor_exists[i] with ⟨s, nextS⟩
@@ -737,7 +737,7 @@ fol_theorem exists_level_of_condensation_hull : ZF ⊢ ∀ h f m,
       · pexact ih
       · pexact oi
       · pexact nextS
-    phave image : ∃ q, valueAt(f, s, q) ∧ ∀ w, valueAt(f, s, w) → w = q
+    phave image : ∃ q, (valueAt f s q) ∧ ∀ w, (valueAt f s w) → w = q
     · papply total[s]
       pexact sh
     pcases image with ⟨q, fsq, _⟩
@@ -768,26 +768,26 @@ fol_theorem exists_level_of_condensation_hull : ZF ⊢ ∀ h f m,
       · pexact levelB
     · pexact fau
     · pexact fbv
-  phave unions : ∀ j b, j ∈ d → collapsedLevel(h, f, j, b) → limitOrdinal(j) →
+  phave unions : ∀ j b, j ∈ d → collapsedLevel(h, f, j, b) → (limitOrdinal j) →
       ∀ y, y ∈ b ↔ ∃ k v, k ∈ j ∧ collapsedLevel(h, f, k, v) ∧ y ∈ v
   · pintro j b hj atJ limitJ
     pcases atJ with ⟨i, a, ih, ah, levelA, fij, fab⟩
-    phave oi : ordinal(i)
+    phave oi : (ordinal i)
     · pcases levelA with ⟨ord, _⟩
       pexact ord
-    phave limitI : limitOrdinal(i)
+    phave limitI : (limitOrdinal i)
     · pconstructor
       · pexact oi
       · pconstructor
         · pcontradiction
           pintro noMember
-          phave emptyI : empty(i)
+          phave emptyI : (empty i)
           · pintro t ti
             papply noMember
             pexists t
             pexact ti
           papply empty_not_limitOrdinal[j]
-          · phave iffEmpty : empty(i) ↔ empty(j)
+          · phave iffEmpty : (empty i) ↔ (empty j)
             · papply collapseRecursion_empty_iff[h, f, i, j]
               · pexact hf
               · pexact seed
@@ -804,7 +804,7 @@ fol_theorem exists_level_of_condensation_hull : ZF ⊢ ∀ h f m,
             · pexact ih
             · pexact oi
             · pexact step
-          phave image : ∃ k, valueAt(f, s, k) ∧ ∀ v, valueAt(f, s, v) → v = k
+          phave image : ∃ k, (valueAt f s k) ∧ ∀ v, (valueAt f s v) → v = k
           · papply total[s]
             pexact sh
           pcases image with ⟨k, fsk, _⟩
@@ -817,19 +817,19 @@ fol_theorem exists_level_of_condensation_hull : ZF ⊢ ∀ h f m,
             · pexact fsk
             · pexact fij
           · pexact limitJ
-    phave preimages : ∀ y, y ∈ b ↔ ∃ x, x ∈ h ∧ x ∈ a ∧ valueAt(f, x, y)
+    phave preimages : ∀ y, y ∈ b ↔ ∃ x, x ∈ h ∧ x ∈ a ∧ (valueAt f x y)
     · papply members[a, b]
       · pexact ah
       · pexact fab
     pintro y
     pconstructor
     · pintro hy
-      phave preimage : ∃ x, x ∈ h ∧ x ∈ a ∧ valueAt(f, x, y)
+      phave preimage : ∃ x, x ∈ h ∧ x ∈ a ∧ (valueAt f x y)
       · papply preimages[y]
         pexact hy
       pcases preimage with ⟨x, xh, xa, fxy⟩
       phave rankCover : ∃ t c, t ∈ h ∧ c ∈ h ∧ constructibleRank(x, t) ∧
-          constructibleLevel(t, c) ∧ x ∈ c
+          (constructibleLevel t c) ∧ x ∈ c
       · papply covers[x]
         pexact xh
       pcases rankCover with ⟨t, c, th, ch, rank, levelC, xc⟩
@@ -839,10 +839,10 @@ fol_theorem exists_level_of_condensation_hull : ZF ⊢ ∀ h f m,
         · pexact limitI
         · pexact levelA
         · pexact xa
-      phave tImage : ∃ k, valueAt(f, t, k) ∧ ∀ z, valueAt(f, t, z) → z = k
+      phave tImage : ∃ k, (valueAt f t k) ∧ ∀ z, (valueAt f t z) → z = k
       · papply total[t]
         pexact th
-      phave cImage : ∃ v, valueAt(f, c, v) ∧ ∀ z, valueAt(f, c, z) → z = v
+      phave cImage : ∃ v, (valueAt f c v) ∧ ∀ z, (valueAt f c z) → z = v
       · papply total[c]
         pexact ch
       pcases tImage with ⟨k, ftk, _⟩
@@ -850,7 +850,7 @@ fol_theorem exists_level_of_condensation_hull : ZF ⊢ ∀ h f m,
       pexists k
       pexists v
       pconstructor
-      · phave ordinalMembers : ∀ q, q ∈ j ↔ ∃ z, z ∈ h ∧ z ∈ i ∧ valueAt(f, z, q)
+      · phave ordinalMembers : ∀ q, q ∈ j ↔ ∃ z, z ∈ h ∧ z ∈ i ∧ (valueAt f z q)
         · papply members[i, j]
           · pexact ih
           · pexact fij
@@ -868,7 +868,7 @@ fol_theorem exists_level_of_condensation_hull : ZF ⊢ ∀ h f m,
           · pexact levelC
           · pexact ftk
           · pexact fcv
-        · phave setMembers : ∀ q, q ∈ v ↔ ∃ z, z ∈ h ∧ z ∈ c ∧ valueAt(f, z, q)
+        · phave setMembers : ∀ q, q ∈ v ↔ ∃ z, z ∈ h ∧ z ∈ c ∧ (valueAt f z q)
           · papply members[c, v]
             · pexact ch
             · pexact fcv
@@ -891,21 +891,21 @@ fol_theorem exists_level_of_condensation_hull : ZF ⊢ ∀ h f m,
           · pexact fij
         · papply agrees
           pexact kj
-      phave setMembers : ∀ q, q ∈ v ↔ ∃ z, z ∈ h ∧ z ∈ c ∧ valueAt(f, z, q)
+      phave setMembers : ∀ q, q ∈ v ↔ ∃ z, z ∈ h ∧ z ∈ c ∧ (valueAt f z q)
       · papply members[c, v]
         · pexact ch
         · pexact fcv
-      phave preimage : ∃ x, x ∈ h ∧ x ∈ c ∧ valueAt(f, x, y)
+      phave preimage : ∃ x, x ∈ h ∧ x ∈ c ∧ (valueAt f x y)
       · papply setMembers[y]
         pexact yv
       pcases preimage with ⟨x, xh, xc, fxy⟩
-      phave earlierLevels : ∀ t c, t ∈ i → constructibleLevel(t, c) → ∀ q, q ∈ c → q ∈ a
-      · phave all : ∀ b, constructibleLevel(i, b) → transitive(b) ∧
-            ∀ t c, t ∈ i → constructibleLevel(t, c) → ∀ q, q ∈ c → q ∈ b
+      phave earlierLevels : ∀ t c, t ∈ i → (constructibleLevel t c) → ∀ q, q ∈ c → q ∈ a
+      · phave all : ∀ b, (constructibleLevel i b) → (transitive b) ∧
+            ∀ t c, t ∈ i → (constructibleLevel t c) → ∀ q, q ∈ c → q ∈ b
         · papply constructibleLevel_transitive_mono[i]
           pexact oi
-        phave atA : transitive(a) ∧
-            ∀ t c, t ∈ i → constructibleLevel(t, c) → ∀ q, q ∈ c → q ∈ a
+        phave atA : (transitive a) ∧
+            ∀ t c, t ∈ i → (constructibleLevel t c) → ∀ q, q ∈ c → q ∈ a
         · papply all[a]
           pexact levelA
         pcases atA with ⟨_, earlier⟩
@@ -926,19 +926,19 @@ fol_theorem exists_level_of_condensation_hull : ZF ⊢ ∀ h f m,
   · pintro y
     pconstructor
     · pintro ym
-      phave preimage : ∃ x, x ∈ h ∧ valueAt(f, x, y)
+      phave preimage : ∃ x, x ∈ h ∧ (valueAt f x y)
       · papply range[y]
         pexact ym
       pcases preimage with ⟨x, xh, fxy⟩
       phave rankCover : ∃ i a, i ∈ h ∧ a ∈ h ∧ constructibleRank(x, i) ∧
-          constructibleLevel(i, a) ∧ x ∈ a
+          (constructibleLevel i a) ∧ x ∈ a
       · papply covers[x]
         pexact xh
       pcases rankCover with ⟨i, a, ih, ah, _, levelA, xa⟩
-      phave atI : ∃ j, valueAt(f, i, j) ∧ ∀ k, valueAt(f, i, k) → k = j
+      phave atI : ∃ j, (valueAt f i j) ∧ ∀ k, (valueAt f i k) → k = j
       · papply total[i]
         pexact ih
-      phave atA : ∃ b, valueAt(f, a, b) ∧ ∀ c, valueAt(f, a, c) → c = b
+      phave atA : ∃ b, (valueAt f a b) ∧ ∀ c, (valueAt f a c) → c = b
       · papply total[a]
         pexact ah
       pcases atI with ⟨j, fij, _⟩
@@ -961,7 +961,7 @@ fol_theorem exists_level_of_condensation_hull : ZF ⊢ ∀ h f m,
           · pexact levelA
           · pexact fij
           · pexact fab
-        · phave setMembers : ∀ q, q ∈ b ↔ ∃ z, z ∈ h ∧ z ∈ a ∧ valueAt(f, z, q)
+        · phave setMembers : ∀ q, q ∈ b ↔ ∃ z, z ∈ h ∧ z ∈ a ∧ (valueAt f z q)
           · papply members[a, b]
             · pexact ah
             · pexact fab
@@ -975,11 +975,11 @@ fol_theorem exists_level_of_condensation_hull : ZF ⊢ ∀ h f m,
     · pintro earlier
       pcases earlier with ⟨j, b, jd, atJ, yb⟩
       pcases atJ with ⟨i, a, ih, ah, levelA, fij, fab⟩
-      phave setMembers : ∀ q, q ∈ b ↔ ∃ z, z ∈ h ∧ z ∈ a ∧ valueAt(f, z, q)
+      phave setMembers : ∀ q, q ∈ b ↔ ∃ z, z ∈ h ∧ z ∈ a ∧ (valueAt f z q)
       · papply members[a, b]
         · pexact ah
         · pexact fab
-      phave preimage : ∃ z, z ∈ h ∧ z ∈ a ∧ valueAt(f, z, y)
+      phave preimage : ∃ z, z ∈ h ∧ z ∈ a ∧ (valueAt f z y)
       · papply setMembers[y]
         pexact yb
       pcases preimage with ⟨z, zh, _, fzy⟩
@@ -988,8 +988,8 @@ fol_theorem exists_level_of_condensation_hull : ZF ⊢ ∀ h f m,
       pconstructor
       · pexact zh
       · pexact fzy
-  phave identified : constructibleLevel(d, m) ∧
-      ∀ j b, j ∈ d → collapsedLevel(h, f, j, b) → constructibleLevel(j, b)
+  phave identified : (constructibleLevel d m) ∧
+      ∀ j b, j ∈ d → collapsedLevel(h, f, j, b) → (constructibleLevel j b)
   · papply (constructibleLevel_of_stage_relation (fun j b => collapsedLevel(h, f, j, b)))[d, m]
     · pexact dLimit
     · pexact stageTotal

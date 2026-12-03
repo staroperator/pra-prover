@@ -25,17 +25,17 @@ open SetTheory
 /-- If every subset of an infinite cardinal k belongs to L at the successor cardinal,
 and that level injects into the successor cardinal, then GCH holds. -/
 fol_theorem GCH_of_level_bounds : ZFC ⊢
-    (∀ k s a x, infinite(k) → successorCardinal(k, s) → constructibleLevel(s, a) →
-      subset(x, k) → x ∈ a) →
-    (∀ k s a, infinite(k) → successorCardinal(k, s) → constructibleLevel(s, a) →
+    (∀ k s a x, infinite(k) → successorCardinal(k, s) → (constructibleLevel s a) →
+      (subset x k) → x ∈ a) →
+    (∀ k s a, infinite(k) → successorCardinal(k, s) → (constructibleLevel s a) →
       injectsInto(a, s)) → GCH := by
   pintro contains levelBound
   papply ZFC.GCH_of_powerset_bound
   pintro k s p inf next power
-  phave os : ordinal(s)
+  phave os : (ordinal s)
   · pcases next with ⟨_, ⟨o, _⟩, _, _⟩
     pexact o
-  phave level : ∃ a, constructibleLevel(s, a)
+  phave level : ∃ a, (constructibleLevel s a)
   · papply ZF.exists_level[s]
     pexact os
   pcases level with ⟨a, ha⟩
@@ -61,25 +61,25 @@ open SetTheory
 
 /-- Every subset of an infinite cardinal κ belongs to the constructible level at κ⁺. -/
 fol_theorem subset_mem_successor_cardinal_level : ZFL ⊢ ∀ k s a x,
-    infinite(k) → successorCardinal(k, s) → constructibleLevel(s, a) →
-    subset(x, k) → x ∈ a := by
+    infinite(k) → successorCardinal(k, s) → (constructibleLevel s a) →
+    (subset x k) → x ∈ a := by
   pintro k s a x inf next level xk
-  phave hull : ∃ h, x ∈ h ∧ subset(k, h) ∧ injectsInto(h, k) ∧
+  phave hull : ∃ h, x ∈ h ∧ (subset k h) ∧ injectsInto(h, k) ∧
       condensationStageClosed(h) ∧ condensationSuccessorClosed(h)
   · papply exists_condensation_hull[k, x]
     · pcases next with ⟨ck, _⟩
       pexact ck
     · pexact inf
   pcases hull with ⟨h, xh, kh, small, stages, definitions⟩
-  phave collapse : ∃ f m, collapseRecursion(h, h, f) ∧ transitive(m) ∧
-      (∀ b, b ∈ m ↔ ∃ y, y ∈ h ∧ valueAt(f, y, b)) ∧
-      (∀ y, y ∈ h → ∀ z b, z ∈ h → valueAt(f, y, b) → valueAt(f, z, b) → y = z) ∧
-      ∀ y z b c, y ∈ h → z ∈ h → valueAt(f, y, b) → valueAt(f, z, c) → (y ∈ z ↔ b ∈ c)
+  phave collapse : ∃ f m, collapseRecursion(h, h, f) ∧ (transitive m) ∧
+      (∀ b, b ∈ m ↔ ∃ y, y ∈ h ∧ (valueAt f y b)) ∧
+      (∀ y, y ∈ h → ∀ z b, z ∈ h → (valueAt f y b) → (valueAt f z b) → y = z) ∧
+      ∀ y z b c, y ∈ h → z ∈ h → (valueAt f y b) → (valueAt f z c) → (y ∈ z ↔ b ∈ c)
   · papply ZF.mostowski_collapse[h]
     pcases stages with ⟨_, _, _, _, _, ext⟩
     pexact ext
   pcases collapse with ⟨f, m, rec, _, range, inj, _⟩
-  phave condensed : ∃ d, constructibleLevel(d, m) ∧ subset(d, m)
+  phave condensed : ∃ d, (constructibleLevel d m) ∧ (subset d m)
   · papply ZF.exists_constructibleLevel_of_collapse[h, f, m]
     · pexact stages
     · pexact definitions

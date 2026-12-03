@@ -21,45 +21,47 @@ namespace FOL
 namespace SetTheory
 
 /-- The numerical zero is the empty ordinal. -/
-fol_def natZero over SetTheory : formula of 1 := fun z =>
-  empty(z)
+fol_def natZero over SetTheory : term → formula := fun z =>
+  (empty z)
 
-/-- `finiteHistory(z, b, n, y, d, h)` gives the graph h on indices z through n,
+/-- `finiteHistory z b n y d h` gives the graph h on indices z through n,
 with domain d equal to the successor of n. Its finite ordinal values start at b and end at y. -/
-fol_def finiteHistory over SetTheory : formula of 6 := fun z b n y d h =>
-  natZero(z) ∧ successor(n, d) ∧ functionOn(h, d) ∧ z ∈ d ∧ valueAt(h, z, b) ∧ valueAt(h, n, y) ∧
-    ∀ i u, i ∈ d → valueAt(h, i, u) → finiteOrdinal(u)
+fol_def finiteHistory over SetTheory : term → term → term → term → term → term → formula :=
+  fun z b n y d h =>
+  (natZero z) ∧ (successor n d) ∧ (functionOn h d) ∧ z ∈ d ∧ (valueAt h z b) ∧ (valueAt h n y) ∧
+    ∀ i u, i ∈ d → (valueAt h i u) → (finiteOrdinal u)
 
-/-- `(finiteRecursion step)(b, n, y)` starts at b, takes n steps and ends at y.
+/-- `finiteRecursion step b n y` starts at b, takes n steps and ends at y.
 The step formula takes the index, the value at that index and the next value. -/
-fol_def finiteRecursion over SetTheory (step : formula of 3) : formula of 3 := fun b n y =>
-  finiteOrdinal(n) ∧ ∃ z d h,
-    finiteHistory(z, b, n, y, d, h) ∧
-    ∀ i j u v, j ∈ d → successor(i, j) → valueAt(h, i, u) → valueAt(h, j, v) → step(i, u, v)
+fol_def finiteRecursion over SetTheory (step : formula of 3) : term → term → term → formula :=
+  fun b n y =>
+  (finiteOrdinal n) ∧ ∃ z d h,
+    (finiteHistory z b n y d h) ∧
+    ∀ i j u v, j ∈ d → (successor i j) → (valueAt h i u) → (valueAt h j v) → step(i, u, v)
 
-/-- `natAdd(a, b, c)` starts at a and applies successor b times to reach c. -/
-fol_def natAdd over SetTheory : formula of 3 := fun a b c =>
-  (finiteRecursion (fun i u v => successor(u, v)))(a, b, c)
+/-- `natAdd a b c` starts at a and applies successor b times to reach c. -/
+fol_def natAdd over SetTheory : term → term → term → formula := fun a b c =>
+  (finiteRecursion (fun i u v => (successor u v)) a b c)
 
-/-- `natMul(a, b, c)` starts at zero and adds a at each of b steps to reach c. -/
-fol_def natMul over SetTheory : formula of 3 := fun a b c =>
-  finiteOrdinal(a) ∧ ∃ z, natZero(z) ∧ (finiteRecursion (fun i u v => natAdd(u, a, v)))(z, b, c)
+/-- `natMul a b c` starts at zero and adds a at each of b steps to reach c. -/
+fol_def natMul over SetTheory : term → term → term → formula := fun a b c =>
+  (finiteOrdinal a) ∧ ∃ z, (natZero z) ∧ (finiteRecursion (fun i u v => (natAdd u a v)) z b c)
 
-/-- `natTriangular(n, t)` gives the sum t of the integers from 1 through n. -/
-fol_def natTriangular over SetTheory : formula of 2 := fun n t =>
-  ∃ z, natZero(z) ∧
-    (finiteRecursion (fun i u v => ∃ k, successor(i, k) ∧ natAdd(u, k, v)))(z, n, t)
+/-- `natTriangular n t` gives the sum t of the integers from 1 through n. -/
+fol_def natTriangular over SetTheory : term → term → formula := fun n t =>
+  ∃ z, (natZero z) ∧
+    (finiteRecursion (fun i u v => ∃ k, (successor i k) ∧ (natAdd u k v)) z n t)
 
-/-- `natPair(i, j, p)` says that p is the (i + j)-th triangular number plus i. -/
-fol_def natPair over SetTheory : formula of 3 := fun i j p =>
-  ∃ n t, natAdd(i, j, n) ∧ natTriangular(n, t) ∧ natAdd(t, i, p)
+/-- `natPair i j p` says that p is the (i + j)-th triangular number plus i. -/
+fol_def natPair over SetTheory : term → term → term → formula := fun i j p =>
+  ∃ n t, (natAdd i j n) ∧ (natTriangular n t) ∧ (natAdd t i p)
 
 /-- A numeral successor is the successor of a set satisfying the predecessor formula. -/
-fol_def natNumStep over SetTheory (P : formula of 1) : formula of 1 := fun n =>
-  ∃ m, P(m) ∧ successor(m, n)
+fol_def natNumStep over SetTheory (P : formula of 1) : term → formula := fun n =>
+  ∃ m, P(m) ∧ (successor m n)
 
 /-- The unary formula for the finite von Neumann ordinal at the given numerical index. -/
-fol_def natNum over SetTheory (k : Nat) : formula of 1 := fun n =>
+fol_def natNum over SetTheory (k : Nat) : term → formula := fun n =>
   ${primrec (natZero (Term.var language 0))
     (fun _ P => natNumStep P (Term.var language 0)) k}[n]
 

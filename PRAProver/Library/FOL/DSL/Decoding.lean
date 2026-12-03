@@ -68,11 +68,14 @@ partial def freePositions (closed : Array DefinitionInfo) (t : Term) (depth : Na
   | .definition name parameters, args =>
     match closed.find? (·.name == name) with
     | some d =>
-      -- Without a substitution theorem, every argument may carry positions of the scope.
+      -- The places of the definition are the first positions of the scope, and its arguments
+      -- mention the positions after them. Without a substitution theorem, every argument may
+      -- carry positions of the scope.
+      let outside (count : Nat) := if count == 0 then 0 else count + d.resultArity - depth
       (parameters ++ args).zipIdx.foldl (fun n (value, i) =>
         if let some p := d.syntaxAt? i then
-          max n (freePositions closed value (depth + p.arity))
-        else if d.substitution.isNone then max n (freePositions closed value depth)
+          max n (outside (freePositions closed value p.arity))
+        else if d.substitution.isNone then max n (outside (freePositions closed value))
         else n) (d.resultArity - depth)
     | none => args.foldl (fun n a => max n (freePositions closed a depth)) 0
   | _, _ => args.foldl (fun n a => max n (freePositions closed a depth)) 0
@@ -80,7 +83,30 @@ partial def freePositions (closed : Array DefinitionInfo) (t : Term) (depth : Na
 /-- The definitions that stay closed when terms and formulas are read in the current scope. -/
 def closedDefinitions : CommandElabM (Array DefinitionInfo) := do
   if ← opensDefinitions then return #[]
-  return (definitions.getState (← getEnv)).filter fun d => d.isFormula || d.resultArity == 0
+  return (definitions.getState (← getEnv)).filter fun d =>
+    d.isFormula || d.resultArity == 0 || d.substitution.isSome
+
+/-- The parts of a definition with places in its standard form: the definition, its inputs,
+and one value for each place, where value `i` fills place `i`. The standard form is the
+definition itself, whose places are the first variables of the scope, or
+`subst (consSubst aₙ … (shiftSubst L 0)) L (D vs)`. The second component tells whether the
+places are the variables of the scope. -/
+def filledDefinition? (formula : Bool) (value : Term) :
+    CommandElabM (Option (DefinitionInfo × List Term × Option (List Term))) := do
+  let usable (d : DefinitionInfo) := d.isFormula == formula && d.resultArity > 0 &&
+    d.substitution.isSome && !d.syntaxParameters.any (fun p => p.isFormula || p.arity > 0)
+  if let some (d, values) ← definitionApplication? value then
+    return if usable d then some (d, values, none) else none
+  let name := if formula then `FOL.Formula.subst else `FOL.Term.subst
+  let (.definition head [f], [language, body]) := getAppFnArgs value | return none
+  unless head == name do return none
+  let some (d, values) ← definitionApplication? body | return none
+  unless usable d do return none
+  let identity (t : Term) := pure (t, Core.Proof.forallElim .eqRefl t)
+  let some substitution ← normalizeSubstitution identity language f | return none
+  unless substitution.substitution.offset == 0 &&
+      substitution.substitution.values.length == d.resultArity do return none
+  return some (d, values, some substitution.substitution.values)
 
 partial def readTerm (L : LanguageInfo) (bound free : List Name) (input : Term)
     (fuel? : Option Nat := none) : CommandElabM TermView := do
@@ -126,16 +152,37 @@ partial def readTerm (L : LanguageInfo) (bound free : List Name) (input : Term)
         if reduced.value != value then
           return ← readTerm L bound free reduced.value (some (fuel - 1))
         return .code language value []
-      if d.substitution.isSome && !d.syntaxParameters.any (fun p => p.isFormula || p.arity > 0) then
+      if d.resultArity == 0 && d.substitution.isSome &&
+          !d.syntaxParameters.any (fun p => p.isFormula || p.arity > 0) then
         let terms := d.termPositions.map fun i => values[i]!
         let variables := d.termPositions.zipIdx.foldl (fun values (position, i) =>
           values.set position (applyDefinition `FOL.Term.var [language, numeral i])) values
         let arguments ← terms.mapM (readTerm L bound free · (some (fuel - 1)))
         return .code language (d.apply variables) arguments
-      return .code language value ((bound ++ free).map TermView.var)
+      if d.resultArity == 0 || (← filledDefinition? false value).isNone then
+        return .code language value ((bound ++ free).map TermView.var)
   let reduced ← (calculate value).run' {}
   if reduced.value != value then
     return ← readTerm L bound free reduced.value (some (fuel - 1))
+  -- A definition with places shows the terms that fill its places, then its term arguments.
+  if let some (d, values, filled) ← filledDefinition? false value then
+    let language := languageTerm L
+    let count := d.resultArity
+    let terms := d.termPositions.map fun i => values[i]!
+    let variables := d.termPositions.zipIdx.foldl (fun values (position, i) =>
+      values.set position (applyDefinition `FOL.Term.var [language, numeral i])) values
+    match filled with
+    | some places =>
+      let arguments ← (places ++ terms).mapM (readTerm L bound free · (some (fuel - 1)))
+      return .code language (d.apply variables) arguments
+    | none =>
+      -- The term arguments of the definition itself mention the scope after its places.
+      let scope := bound ++ free
+      let places := (List.range count).map fun i =>
+        TermView.var (scope[i]?.getD (positionName (i - bound.length)))
+      let arguments ← terms.mapM
+        (readTerm L (bound.drop count) (free.drop (count - bound.length)) · (some (fuel - 1)))
+      return .code language (d.apply variables) (places ++ arguments)
   if ← isRegisteredClosedTerm (languageTerm L) value then
     return .code (languageTerm L) value []
   if let .definition n _ := head then
@@ -180,7 +227,7 @@ partial def readFormula (L : LanguageInfo) (bound free : List Name) (input : Ter
   -- Explicit term arguments give closed definitions a substitution context of their own. A
   -- definition without a substitution theorem keeps the whole scope as its context.
   if let some (d, values) ← definitionApplication? value then
-    if d.isFormula then
+    if d.isFormula && d.resultArity == 0 then
       if d.substitution.isNone || d.syntaxParameters.any (fun p => p.isFormula || p.arity > 0) then
         return .code (languageTerm L) value ((bound ++ free).map TermView.var)
       let terms := d.termPositions.map fun i => values[i]!
@@ -188,8 +235,29 @@ partial def readFormula (L : LanguageInfo) (bound free : List Name) (input : Ter
         values.set position (applyDefinition `FOL.Term.var [languageTerm L, numeral i])) values
       let arguments ← terms.mapM (readTerm L bound free ·)
       return .code (languageTerm L) (d.apply variables) arguments
+    if d.isFormula && (← filledDefinition? true value).isNone then
+      return .code (languageTerm L) value ((bound ++ free).map TermView.var)
   let reduced ← (calculate value).run' {}
   if reduced.value != value then return ← readFormula L bound free reduced.value (some (fuel - 1))
+  -- A definition with places shows the terms that fill its places, then its term arguments.
+  if let some (d, values, filled) ← filledDefinition? true value then
+    let language := languageTerm L
+    let count := d.resultArity
+    let terms := d.termPositions.map fun i => values[i]!
+    let variables := d.termPositions.zipIdx.foldl (fun values (position, i) =>
+      values.set position (applyDefinition `FOL.Term.var [language, numeral i])) values
+    match filled with
+    | some places =>
+      let arguments ← (places ++ terms).mapM (readTerm L bound free ·)
+      return .code language (d.apply variables) arguments
+    | none =>
+      -- The term arguments of the definition itself mention the scope after its places.
+      let scope := bound ++ free
+      let places := (List.range count).map fun i =>
+        TermView.var (scope[i]?.getD (positionName (i - bound.length)))
+      let arguments ← terms.mapM
+        (readTerm L (bound.drop count) (free.drop (count - bound.length)) ·)
+      return .code language (d.apply variables) (places ++ arguments)
   if let .definition `FOL.Formula.subst [f] := head then
     if let [language, body] := args then
       let identity (t : Term) := pure (t, Core.Proof.forallElim .eqRefl t)

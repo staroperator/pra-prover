@@ -49,20 +49,20 @@ open SetTheory
 /-- The `L`-relativization of a formula guarded by `L`-membership premises for its free variables.
 For a closed sentence, the guard prefix is empty. -/
 def ZFL.openInL : Nat → Nat := fun A =>
-  guardedFormula (L (Term.var language 0)) A
+  guardedFormula L A
 
 theorem ZFL.openInL_of_closed : ∀ A, Formula.Closed language A →
-    ZFL.openInL A = relativize (L (Term.var language 0)) A := by
+    ZFL.openInL A = relativize L A := by
   intro A closed
   have n : Formula.bound language A = 0 := closed
   rw [ZFL.openInL, guardedFormula, n, guarded_zero]
 
 /-- A ZF proof of an unguarded relativization lifts under the free-variable `L`-guards. -/
 theorem ZFL.openInL_of_provable_relativize : ∀ A,
-    Provable language ZF.isAxiom (relativize (L (Term.var language 0)) A) →
+    Provable language ZF.isAxiom (relativize L A) →
     Provable language ZF.isAxiom (ZFL.openInL A) := by
   rintro A ⟨p, proof⟩
-  let C := L (Term.var language 0)
+  let C := L
   let n := Formula.bound language A
   exact ⟨guardOpenLift C n (relativize C A) p,
     guardOpenLift_correct ZF.isAxiom C n (relativize C A) p proof⟩
@@ -166,7 +166,7 @@ theorem ZF.relativizeSeparationProof_correct
     (∀ p, let n := bound language (ZF.separation.formula p);
       let d := formulaDescription (conj (ZF.separation.member 0 1) p);
       IsProofOf language ZF.isAxiom (sectionRowsTarget (atLevel d)
-        (relativize (L (Term.var language 0)) p) (ex (packedCoordinate n))) (rows p)) →
+        (relativize L p) (ex (packedCoordinate n))) (rows p)) →
     (∀ p prepend adequacy,
       IsProofOf language ZF.isAxiom
         (imp (prependGuard (S (bound language (ZF.separation.formula p))))
@@ -313,7 +313,7 @@ theorem ZF.provable_in_L_of_separation (sep : Nat → Nat) :
     (∀ p, IsProofOf language ZF.isAxiom (ZFL.openInL (ZF.separation.formula p)) (sep p)) →
     ∀ A, Provable language ZF.isAxiom A → Provable language ZF.isAxiom (ZFL.openInL A) := by
   rintro separation A ⟨p, hp⟩
-  let C := L (Term.var language 0)
+  let C := L
   rcases ZF.constructible_inhabited with ⟨inhabited, hi⟩
   rcases ZF.constructibleRangeBounds_provable with ⟨bounds, hb⟩
   let rep := ZF.replacement.proofOfSeparation sep inhabited bounds
@@ -356,13 +356,13 @@ theorem ZF.provable_in_L : ∀ A,
 /-- Every closed sentence provable in ZF has its `L`-relativization provable in ZF. -/
 theorem ZF.relativize_of_provable : ∀ A, Closed language A →
     Provable language ZF.isAxiom A →
-    Provable language ZF.isAxiom (relativize (L (Term.var language 0)) A) := by
+    Provable language ZF.isAxiom (relativize L A) := by
   intro A closed proof
   exact eq_subst (fun B => Provable language ZF.isAxiom B) (ZFL.openInL_of_closed A closed)
     (ZF.provable_in_L A proof)
 
 theorem ZF.relativize_of_provable_eq : ∀ A B, Closed language A →
-    relativize (L (Term.var language 0)) A = B →
+    relativize L A = B →
     Provable language ZF.isAxiom A → Provable language ZF.isAxiom B := by
   intro A B closed code proof
   exact eq_subst (fun q => Provable language ZF.isAxiom q) code
@@ -425,7 +425,7 @@ theorem ZF.constructibleLevelAgreement_provable :
 
 /-- ZF proves the axiom of constructibility `V = L` relativized to `L`. -/
 theorem ZF.relativize_vEqualsL :
-    Provable language ZF.isAxiom (relativize (L (Term.var language 0)) vEqualsL) :=
+    Provable language ZF.isAxiom (relativize L vEqualsL) :=
   ZF.relativize_vEqualsL_of_level_agreement ZF.constructibleLevelAgreement_provable
 
 end FOL
@@ -475,33 +475,33 @@ theorem extendAxiom_correct (view zf : Nat → Nat) : ∀ vl,
 /-- Translate a closed ZFL derivation into a ZF derivation of its `L`-relativization using a
 translation of the parent ZF axioms and a proof code for `(V = L)^L`. -/
 theorem translate_correct_of_ZF (zf : Nat → Nat) : ∀ inhabited vl,
-    IsProofOf language ZF.isAxiom (Formula.ex (L (Term.var language 0))) inhabited →
+    IsProofOf language ZF.isAxiom (Formula.ex L) inhabited →
     (∀ A, ZF.isAxiom A = 1 → IsProofOf language ZF.isAxiom (openInL A) (zf A)) →
     IsProofOf language ZF.isAxiom (openInL vEqualsL) vl →
     ∀ A p, Formula.Closed language A → IsProofOf language isAxiom A p →
-      IsProofOf language ZF.isAxiom (relativize (L (Term.var language 0)) A)
+      IsProofOf language ZF.isAxiom (relativize L A)
         (translateProof ZF.isAxiom (extendAxiom zf vl)
-          (L (Term.var language 0)) inhabited p) := by
+          L inhabited p) := by
   intro inhabited vl hi parent hv A p closed hp
   have checked := translateProof_correct isAxiom ZF.isAxiom (extendAxiom zf vl)
-    (L (Term.var language 0)) inhabited bound_L hi (extendAxiom_correct openInL zf vl
+    L inhabited bound_L hi (extendAxiom_correct openInL zf vl
       parent hv) A p hp
   exact eq_subst
     (fun B => IsProofOf language ZF.isAxiom B
-      (translateProof ZF.isAxiom (extendAxiom zf vl) (L (Term.var language 0)) inhabited p))
+      (translateProof ZF.isAxiom (extendAxiom zf vl) L inhabited p))
     (openInL_of_closed A closed) checked
 
 /-- Translate closed ZFL sentences into ZF from uniform Separation proofs in L. -/
 theorem relativize_of_provable_of_separation (sep : Nat → Nat) :
     (∀ p, IsProofOf language ZF.isAxiom (openInL (ZF.separation.formula p)) (sep p)) →
     ∀ A, Formula.Closed language A → Provable language isAxiom A →
-      Provable language ZF.isAxiom (relativize (L (Term.var language 0)) A) := by
+      Provable language ZF.isAxiom (relativize L A) := by
   intro separation
   rcases ZF.constructible_inhabited with ⟨inhabited, hi⟩
   rcases ZF.constructibleRangeBounds_provable with ⟨bounds, hb⟩
   rcases ZF.exists_translateSingleAxiom_in_L with ⟨ext, emp, pair, union, power, inf, found, hf⟩
   rcases ZF.relativize_vEqualsL with ⟨vl, hvl⟩
-  let C := L (Term.var language 0)
+  let C := L
   let single := ZF.translateSingleAxiom ext emp pair union power inf found
   let rep := ZF.replacement.proofOfSeparation sep inhabited bounds
   have replacement := ZF.replacement.proofOfSeparation_correct sep inhabited bounds hi hb separation
@@ -516,7 +516,7 @@ theorem relativize_of_provable_of_separation (sep : Nat → Nat) :
 /-- Every closed sentence provable in `ZF + V = L` has its `L`-relativization provable in `ZF`. -/
 theorem relativize_of_provable : ∀ A, Formula.Closed language A →
     Provable language isAxiom A →
-    Provable language ZF.isAxiom (relativize (L (Term.var language 0)) A) := by
+    Provable language ZF.isAxiom (relativize L A) := by
   obtain_witness
     implications, impCorrect from SetTheory.Reflection.impRule_provable
     universals, allCorrect from SetTheory.Reflection.allRule_provable
@@ -549,7 +549,7 @@ theorem consistent_of_ZF :
   intro consistent contradiction
   have falseInL := relativize_of_provable Formula.falsum (Formula.bound_falsum language)
     contradiction
-  rw [relativize_falsum (L (Term.var language 0))] at falseInL
+  rw [relativize_falsum L] at falseInL
   exact consistent falseInL
 
 end FOL.ZFL
