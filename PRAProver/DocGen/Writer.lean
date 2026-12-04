@@ -16,23 +16,26 @@ namespace PRAProver.DocGen
 
 open Lean Surface
 
-private unsafe def hasDeclarations (owner : Name) : IO Bool := do
-  let (data, region) ← readModuleData (← findOLean owner)
-  try
-    IO.ofExcept (CoreEnvironment.hasModuleDeclarations data owner)
-  finally
-    region.free
-
 private def writeData (directory : System.FilePath) (owner : Name)
-    (docs entries : Array Json) : IO Unit := do
+    (imports : Array Import) (docs entries : Array Json) : IO Unit := do
   IO.FS.createDirAll directory
   let path := directory / s!"{owner}.json"
   let temporary := path.addExtension "tmp"
   IO.FS.writeFile temporary (Json.mkObj [
     ("module", toJson owner.toString),
+    ("imports", toJson (imports.map (·.module.toString))),
     ("moduleDocs", .arr docs),
     ("declarations", .arr entries)]).compress
   IO.FS.rename temporary path
+
+private unsafe def writeIfEmpty (directory : System.FilePath) (owner : Name) : IO Bool := do
+  let (data, region) ← readModuleData (← findOLean owner)
+  try
+    if ← IO.ofExcept (CoreEnvironment.hasModuleDeclarations data owner) then return false
+    writeData directory owner data.imports #[] #[]
+    return true
+  finally
+    region.free
 
 private def moduleComments (docs : Array Lean.ModuleDoc) (starts : Array (Option Position)) :
     Array Json := Id.run do
@@ -58,9 +61,7 @@ module comments between declarations. Parser and notation extensions are initial
 imports reuse cached Core admission. -/
 public unsafe def writeModule (directory : System.FilePath) (owner : Name) : IO Unit := do
   initSearchPath (← findSysroot)
-  unless ← hasDeclarations owner do
-    writeData directory owner #[] #[]
-    return
+  if ← writeIfEmpty directory owner then return
   enableInitializersExecution
   let env ← importModules #[{ module := owner }] {} (loadExts := true)
   let mut declarations := #[]
@@ -102,6 +103,8 @@ public unsafe def writeModule (directory : System.FilePath) (owner : Name) : IO 
       ("bodyCode", toJson bodyCode),
       ("sourceLine", toJson (start.map (·.line))),
       ("doc", toJson info.doc?)])
-  writeData directory owner (moduleComments ((getModuleDoc? env owner).getD #[]) starts) entries
+  let some idx := env.getModuleIdx? owner | throw (IO.userError s!"missing module: {owner}")
+  writeData directory owner env.header.moduleData[idx]!.imports
+    (moduleComments ((getModuleDoc? env owner).getD #[]) starts) entries
 
 end PRAProver.DocGen

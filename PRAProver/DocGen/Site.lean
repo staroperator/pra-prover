@@ -228,24 +228,71 @@ private partial def moduleTree (paths : Array (List String × String)) (current 
         heading ++ "</summary>" ++ moduleTree children current ++ "</details></li>")
   return "<ul>" ++ String.join items.toList ++ "</ul>"
 
-private def navigation (modules : Array ModuleData) (current : String := "") : String :=
-  "<nav class=\"modules\" aria-label=\"Modules\"><details class=\"module-index\" open>" ++
+private abbrev ModuleImports := Std.HashMap String (Array String)
+
+/-- Follow imports through modules with no page until each path reaches a documented module. -/
+private def documentedImports (imports : ModuleImports) (documented : Std.HashSet String)
+    (owner : String) : Array String := Id.run do
+  let mut pending := imports.getD owner #[]
+  let mut seen : Std.HashSet String := {owner}
+  let mut result := #[]
+  while let some name := pending.back? do
+    pending := pending.pop
+    if seen.contains name then continue
+    seen := seen.insert name
+    if documented.contains name then
+      result := result.push name
+    else
+      pending := pending ++ imports.getD name #[]
+  return result
+
+private def importList (title : String) (owners : Array String) : String :=
+  let label := s!"{title} ({owners.size})"
+  if owners.isEmpty then s!"<div class=\"import-list muted\">{label}</div>"
+  else
+    let items := (owners.qsort (· < ·)).toList.map fun owner =>
+      "<li>" ++ link (pageName owner) owner ++ "</li>"
+    s!"<details class=\"import-list\"><summary>{label}</summary><ul>" ++
+      String.join items ++ "</ul></details>"
+
+private def navigation (modules : Array ModuleData) (current : String := "")
+    (relations : String := "") : String :=
+  "<nav class=\"modules\" aria-label=\"Modules\">" ++ relations ++
+    "<details class=\"module-index\" open>" ++
     "<summary>Modules</summary><div class=\"module-tree\">" ++
     moduleTree (modules.map fun m => (m.owner.splitOn ".", m.owner)) current ++
     "</div></details></nav>"
 
-private def shell (title nav body toc : String) : String :=
+private def sitePage (title content : String) (dependencies : Bool := false)
+    (graphModule : Option String := none) : String :=
+  let graphHref := "dependencies.html" ++ (graphModule.map (fun m => "#module=" ++ url m)).getD ""
+  let tab := fun (href label : String) (active : Bool) =>
+    let current := if active then " aria-current=\"true\"" else ""
+    s!"<a href=\"{escape href}\"{current}>{escape label}</a>"
   "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">" ++
   "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" ++
   s!"<title>{escape title} · PRA Library</title>" ++
   "<link rel=\"stylesheet\" href=\"style.css\"></head><body>" ++
   "<header><a class=\"brand\" href=\"index.html\">PRA Library</a>" ++
-  "<span class=\"subtitle\">Definitions &amp; theorems</span>" ++
-  "<a href=\"index.html#search\">Search</a></header><div class=\"layout\">" ++
-  nav ++ "<main id=\"content\">" ++ body ++ "</main>" ++
+  "<nav class=\"site-tabs\" aria-label=\"Library sections\">" ++
+  tab "index.html" "Definitions & theorems" (!dependencies) ++
+  tab graphHref "Module dependencies" dependencies ++ "</nav>" ++
+  "<a href=\"index.html#search\">Search</a></header>" ++ content ++ "</body></html>"
+
+private def shell (title nav body toc : String) (graphModule : Option String := none) : String :=
+  sitePage title (graphModule := graphModule) <| "<div class=\"layout\">" ++ nav ++
+  "<main id=\"content\">" ++ body ++ "</main>" ++
   "<nav class=\"toc\" aria-label=\"On this page\"><h2>On this page</h2>" ++
   link "#content" "Return to top" ++ toc ++
-  "</nav></div></body></html>"
+  "</nav></div>"
+
+private def dependencyPage (imports : ModuleImports) : String :=
+  let graph := Json.mkObj (imports.toList.map fun (name, deps) => (name, toJson deps))
+  sitePage "Module dependencies" (dependencies := true) <|
+    "<main class=\"dependency-map\"><h1>Module dependencies</h1>" ++
+    "<noscript>Enable JavaScript to explore the map.</noscript>" ++
+    s!"<div id=\"module-graph\" data-imports=\"{escape graph.compress}\"></div>" ++
+    "<script src=\"dependencies.js\"></script></main>"
 
 private def entryHtml (links : Links) (sourceFile : Option String) (entry : Entry) : String :=
   let source := sourceFile.map (fun file =>
@@ -289,7 +336,7 @@ private def writeModulePage (dir : System.FilePath) (nav : String) (links : Link
   let count := s!"<p class=\"muted\">{m.entries.size} PRA declarations</p>"
   let body := "<div class=\"breadcrumb\">Library / Module</div>" ++
     s!"<h1>{escape m.owner}</h1>" ++ count ++ String.join parts.toList
-  IO.FS.writeFile (dir / pageName m.owner) (shell m.owner nav body toc)
+  IO.FS.writeFile (dir / pageName m.owner) (shell m.owner nav body toc (some m.owner))
 
 private def fileStamp (path : System.FilePath) : IO Json := do
   let info ← path.metadata
@@ -297,10 +344,12 @@ private def fileStamp (path : System.FilePath) : IO Json := do
   return toJson #[path.fileName.getD "", toString info.byteSize,
     toString info.modified.sec, toString info.modified.nsec]
 
+private def siteAssets := ["style.css", "search.js", "dependencies.js"]
+
 private def siteInputs (dataDir assets : System.FilePath) (owners : List String)
     (sourceUrlBase : Option String) : IO Json := do
   let inputs ← owners.mapM fun owner => fileStamp (dataDir / s!"{owner}.json")
-  let assets ← ["style.css", "search.js"].mapM fun (name : String) => do
+  let assets ← siteAssets.mapM fun (name : String) => do
     return toJson (name, hash (← IO.FS.readFile (assets / name)))
   return Json.mkObj [
     ("renderer", toJson (hash (include_str "Site.lean"))),
@@ -336,6 +385,7 @@ public def writeSite (dataDir directory assets : System.FilePath) (owners : List
     IO.println s!"PRA docs are up to date: {directory / "index.html"}"
     return
   let mut modules := #[]
+  let mut imports : ModuleImports := {}
   for owner in owners do
     let raw ← IO.FS.readFile (dataDir / s!"{owner}.json")
     let parsed := do
@@ -344,8 +394,11 @@ public def writeSite (dataDir directory assets : System.FilePath) (owners : List
       unless found == owner do throw s!"module mismatch: expected {owner}, found {found}"
       let entries ← json.getObjValAs? (Array Entry) "declarations"
       let docs ← json.getObjValAs? (Array ModuleComment) "moduleDocs"
-      return { owner, entries, docs : ModuleData }
-    let m ← IO.ofExcept parsed
+      let direct ← json.getObjValAs? (Array String) "imports" |>.mapError fun err =>
+        s!"invalid import data for {owner}: {err}; regenerate the module documentation data"
+      return ({ owner, entries, docs : ModuleData }, direct)
+    let (m, direct) ← IO.ofExcept parsed
+    imports := imports.insert owner direct
     unless m.entries.isEmpty do modules := modules.push m
   let mut links : Links := {}
   for m in modules do
@@ -354,6 +407,14 @@ public def writeSite (dataDir directory assets : System.FilePath) (owners : List
       if links.contains name then throw (IO.userError s!"duplicate PRA declaration: {name}")
       links := links.insert name (pageName m.owner ++ "#" ++ url (anchor name))
   let nav := navigation modules
+  let documented := Std.HashSet.ofArray (modules.map (·.owner))
+  let mut visibleImports : ModuleImports := {}
+  let mut importedBy : ModuleImports := {}
+  for m in modules do
+    let deps := documentedImports imports documented m.owner
+    visibleImports := visibleImports.insert m.owner deps
+    for dep in deps do
+      importedBy := importedBy.insert dep ((importedBy.getD dep #[]).push m.owner)
   let temporary := directory.addExtension "next"
   if ← temporary.pathExists then IO.FS.removeDirAll temporary
   IO.FS.createDirAll temporary
@@ -362,7 +423,9 @@ public def writeSite (dataDir directory assets : System.FilePath) (owners : List
   let mut definitions := 0
   let mut theorems := 0
   for m in modules do
-    writeModulePage temporary (navigation modules m.owner) links sourceUrlBase m
+    let relations := importList "Imports" (visibleImports.getD m.owner #[]) ++
+      importList "Imported by" (importedBy.getD m.owner #[])
+    writeModulePage temporary (navigation modules m.owner relations) links sourceUrlBase m
     for e in m.entries do
       if e.kind == "theorem" then theorems := theorems + 1
       else definitions := definitions + 1
@@ -385,10 +448,11 @@ public def writeSite (dataDir directory assets : System.FilePath) (owners : List
     "<script src=\"declarations.js\"></script><script src=\"search.js\"></script>"
   IO.FS.writeFile (temporary / "index.html")
     (shell "Index" nav body (link "#modules" "Modules"))
+  IO.FS.writeFile (temporary / "dependencies.html") (dependencyPage visibleImports)
   IO.FS.writeFile (temporary / "manifest.json") (Json.mkObj [
     ("modules", .arr manifest), ("definitions", toJson definitions),
     ("theorems", toJson theorems)]).pretty
-  for asset in ["style.css", "search.js"] do
+  for asset in siteAssets do
     IO.FS.writeFile (temporary / asset) (← IO.FS.readFile (assets / asset))
   IO.FS.writeFile (temporary / ".nojekyll") ""
   if ← directory.pathExists then IO.FS.removeDirAll directory

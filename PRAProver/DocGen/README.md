@@ -9,6 +9,12 @@ lake build PRAProver:docs
 Open `.lake/build/doc/index.html`. Navigation uses relative links and name search runs in the
 browser.
 
+The **Module dependencies** tab opens the full graph from the index. From a module page, it
+opens that module's direct imports and importers. Select **Overview** to return to the full graph,
+a namespace to see its modules, or a module to see its neighbors.
+Arrows point from prerequisite to importer. Namespace views omit an arrow when
+another path in the same view connects its endpoints. A selected module shows every direct import.
+
 To add a `source` link beside each declaration, pass the URL of the source tree. For example,
 this builds links to the current commit on GitHub:
 
@@ -43,8 +49,13 @@ between declarations according to their source positions. Docstrings and module 
 Markdown paragraphs, headings, lists, blockquotes, emphasis, links, inline code, and fenced code
 blocks. Raw HTML is escaped.
 
-The left sidebar shows the module tree; the right sidebar lists the page's declarations. Search
-covers every declaration in the site. `manifest.json` records the module and declaration counts.
+The left sidebar shows the module tree. On a module page, **Imports** lists the first module
+with PRA declarations on each Lean import path. For example, if `A` imports a tactic module
+that imports `B`, the page for `A` lists `B` once, even if several paths reach it. **Imported by**
+links back from `B` to each module that lists it. Both lists use alphabetical order.
+
+The right sidebar lists the page's declarations. Search covers every declaration in the site.
+`manifest.json` records the module and declaration counts.
 
 The printer reconstructs expressions from Core syntax. It uses fresh binder names and named implicit
 schema arguments. Registered binary notation displays fully applied definitions with their symbols,
@@ -55,8 +66,10 @@ declarations included in the site, including references displayed as notation sy
 ## Implementation
 
 Lake builds the `praDocGen` executable for extraction and site assembly. Extraction reads the
-target's `.olean` export first. An empty declaration list produces an empty data file; a populated
-module loads its imports for notation, docstrings, and declaration context.
+target's `.olean` file for its direct imports and PRA export. A module with no PRA declarations
+writes its import list immediately. A populated module loads its imports for notation, docstrings,
+and declaration context. When assembling a site by hand, include the modules with empty exports
+so the generator can follow their imports.
 
 - `Pretty.lean` reconstructs signatures and definition bodies from Core syntax. Its `Context`,
   `CodeSpan`, and `render` interfaces carry global reference identities through formatting.
@@ -67,4 +80,5 @@ module loads its imports for notation, docstrings, and declaration context.
 - `Site.lean` renders Markdown, resolves links, and writes pages, navigation, the search index,
   and the manifest.
 - `Driver.lean` dispatches build operations; `Main.lean` is the executable's entry point.
-- `style.css` and `search.js` provide layout and search.
+- `style.css` supplies both site themes. `search.js` handles declaration search, and
+  `dependencies.js` draws the module graph.
