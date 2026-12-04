@@ -17,7 +17,7 @@ namespace FOL
 namespace SetTheory
 
 fol_def valueAtPair over SetTheory : formula of 4 := fun f x y z =>
-  ∃ k, (orderedPair x y k) ∧ (valueAt f k z)
+  ∃ k, orderedPair x y k ∧ valueAt f k z
 
 end SetTheory
 
@@ -40,7 +40,7 @@ fol_theorem exists_valueAtPair : ZF ⊢ ∀ a b c d f x y, cartesianProduct(a, b
     · pconstructor
       · pexact hy
       · pexact pair
-  phave value : ∃ z, (valueAt f k z) ∧ ∀ t, (valueAt f k t) → t = z
+  phave value : ∃ z, valueAt f k z ∧ ∀ t, valueAt f k t → t = z
   · papply total[k]
     pexact kc
   pcases value with ⟨z, kz, _⟩
@@ -54,7 +54,7 @@ fol_theorem exists_valueAtPair : ZF ⊢ ∀ a b c d f x y, cartesianProduct(a, b
     · pexact pair
     · pexact kz
 
-fol_theorem valueAtPair_unique : ZF ⊢ ∀ f c x y s t, (functionOn f c) →
+fol_theorem valueAtPair_unique : ZF ⊢ ∀ f c x y s t, functionOn f c →
     valueAtPair(f, x, y, s) → valueAtPair(f, x, y, t) → s = t := by
   pintro f c x y s t graph first second
   pcases first with ⟨k, pk, ks⟩
@@ -95,13 +95,13 @@ fol_theorem valueAtPair_inj : ZF ⊢ ∀ f c d x y u v s, injectiveGraph(f, c, d
 
 /-! ## Comparing a power set with a covering set -/
 
-fol_theorem exists_row_disjoint_from_image : ZF ⊢ ∀ a p c d f k, (powerset a p) →
-    (functionOn f a) → injectiveGraph(k, c, d) → ∃ s, s ∈ p ∧
-      ∀ x t y, x ∈ a → valueAtPair(k, s, t, y) → ¬ (valueAt f x y) := by
+fol_theorem exists_row_disjoint_from_image : ZF ⊢ ∀ a p c d f k, powerset a p →
+    functionOn f a → injectiveGraph(k, c, d) → ∃ s, s ∈ p ∧
+      ∀ x t y, x ∈ a → valueAtPair(k, s, t, y) → ¬ valueAt f x y := by
   pintro a p c d f k power graph embedding
-  phave diagonal : ∃ s, (subset s a) ∧
-      ∀ x, x ∈ a → ¬ ∃ t y, valueAtPair(k, s, t, y) ∧ (valueAt f x y)
-  · papply (exists_subset_omitted (fun x s => ∃ t y, valueAtPair(k, s, t, y) ∧ (valueAt f x y)))[a]
+  phave diagonal : ∃ s, subset s a ∧
+      ∀ x, x ∈ a → ¬ ∃ t y, valueAtPair(k, s, t, y) ∧ valueAt f x y
+  · papply (exists_subset_omitted (fun x s => ∃ t y, valueAtPair(k, s, t, y) ∧ valueAt f x y))[a]
     pintro x u v hx first second
     pcases first with ⟨t, y, kt, fy⟩
     pcases second with ⟨z, b, kz, fb⟩
@@ -125,7 +125,7 @@ fol_theorem exists_row_disjoint_from_image : ZF ⊢ ∀ a p c d f k, (powerset a
   · papply power[s]
     pexact sub
   · pintro x t y hx kt fy
-    phave denied : ¬ ∃ v z, valueAtPair(k, s, v, z) ∧ (valueAt f x z)
+    phave denied : ¬ ∃ v z, valueAtPair(k, s, v, z) ∧ valueAt f x z
     · papply absent[x]
       pexact hx
     papply denied
@@ -137,19 +137,19 @@ fol_theorem exists_row_disjoint_from_image : ZF ⊢ ∀ a p c d f k, (powerset a
 
 /-- Suppose the image of a function on a and the image of an injection on h cover d.
 If pairs of subsets of a inject into d, all subsets of a inject into h. -/
-fol_theorem powerset_injectsInto_of_cover : ZF ⊢ ∀ a p c d h f g, (powerset a p) →
-    cartesianProduct(p, p, c) → (functionOn f a) → injectiveGraph(g, h, d) →
-    (∀ y, y ∈ d → (∃ x, x ∈ a ∧ (valueAt f x y)) ∨ (∃ v, v ∈ h ∧ (valueAt g v y))) →
+fol_theorem powerset_injectsInto_of_cover : ZF ⊢ ∀ a p c d h f g, powerset a p →
+    cartesianProduct(p, p, c) → functionOn f a → injectiveGraph(g, h, d) →
+    (∀ y, y ∈ d → (∃ x, x ∈ a ∧ valueAt f x y) ∨ (∃ v, v ∈ h ∧ valueAt g v y)) →
     injectsInto(c, d) → injectsInto(p, h) := by
   pintro a p c d h f g power product graph embedding cover injection
   pcases injection with ⟨k, pairs⟩
-  phave row : ∃ s, s ∈ p ∧ ∀ x t y, x ∈ a → valueAtPair(k, s, t, y) → ¬ (valueAt f x y)
+  phave row : ∃ s, s ∈ p ∧ ∀ x t y, x ∈ a → valueAtPair(k, s, t, y) → ¬ valueAt f x y
   · papply exists_row_disjoint_from_image[a, p, c, d, f, k]
     · pexact power
     · pexact graph
     · pexact pairs
   pcases row with ⟨s, hs, absent⟩
-  phave total : ∀ t, t ∈ p → ∃ v, v ∈ h ∧ ∃ y, valueAtPair(k, s, t, y) ∧ (valueAt g v y)
+  phave total : ∀ t, t ∈ p → ∃ v, v ∈ h ∧ ∃ y, valueAtPair(k, s, t, y) ∧ valueAt g v y
   · pintro t ht
     phave value : ∃ y, y ∈ d ∧ valueAtPair(k, s, t, y)
     · papply exists_valueAtPair[p, p, c, d, k, s, t]
@@ -158,7 +158,7 @@ fol_theorem powerset_injectsInto_of_cover : ZF ⊢ ∀ a p c d h f g, (powerset 
       · pexact hs
       · pexact ht
     pcases value with ⟨y, hy, ky⟩
-    phave cases : (∃ x, x ∈ a ∧ (valueAt f x y)) ∨ (∃ v, v ∈ h ∧ (valueAt g v y))
+    phave cases : (∃ x, x ∈ a ∧ valueAt f x y) ∨ (∃ v, v ∈ h ∧ valueAt g v y)
     · papply cover[y]
       pexact hy
     pcases cases with first | second
@@ -176,14 +176,14 @@ fol_theorem powerset_injectsInto_of_cover : ZF ⊢ ∀ a p c d h f g, (powerset 
         pconstructor
         · pexact ky
         · pexact gv
-  phave kg : (functionOn k c)
+  phave kg : functionOn k c
   · pcases pairs with ⟨domain, _⟩
     pexact domain
   pcases embedding with ⟨gg, _, ginj⟩
   papply (injectsInto_of_relation (fun t v => v ∈ h ∧ ∃ y, valueAtPair(k, s, t, y) ∧
-    (valueAt g v y)))[p, h]
+    valueAt g v y))[p, h]
   · pintro t ht
-    phave found : ∃ v, v ∈ h ∧ ∃ y, valueAtPair(k, s, t, y) ∧ (valueAt g v y)
+    phave found : ∃ v, v ∈ h ∧ ∃ y, valueAtPair(k, s, t, y) ∧ valueAt g v y
     · papply total[t]
       pexact ht
     pcases found with ⟨v, hv, y, ky, gv⟩

@@ -40,7 +40,7 @@ namespace Q
 open Arithmetic
 
 fol_theorem leastWitness_of_finiteDisj (p n : Nat) : Q ⊢
-    (finiteDisj n ${p}) → (leastWitness ${p}) := by
+    finiteDisj n ${p} → leastWitness ${p} := by
   sigma_induction n with
   | zero =>
     rw [finiteDisj_zero]
@@ -53,12 +53,12 @@ fol_theorem leastWitness_of_finiteDisj (p n : Nat) : Q ⊢
     pintro h
     pcontradiction
     pintro hn
-    phave earlier : ¬ (finiteDisj k ${p})
+    phave earlier : ¬ finiteDisj k ${p}
     · pintro he
       papply hn
       papply ih
       passumption
-    · phave forbidden : ¬ (boundedAny k p)
+    · phave forbidden : ¬ boundedAny k p
       · pintro hb
         papply earlier
         papply bounded
@@ -78,7 +78,7 @@ fol_theorem leastWitness_of_finiteDisj (p n : Nat) : Q ⊢
             · passumption
 
 fol_theorem leastWitness_of_boundedAny (p n : Nat) : Q ⊢
-    (boundedAny n p) → (leastWitness ${p}) := by
+    boundedAny n p → leastWitness ${p} := by
   pintro h
   papply leastWitness_of_finiteDisj p n
   papply boundedAny_iff_finiteDisj n p
@@ -86,7 +86,7 @@ fol_theorem leastWitness_of_boundedAny (p n : Nat) : Q ⊢
 
 fol_theorem eq_num_of_minGraph_of_le (p : formula of 3) (a b w : Nat) : Q ⊢
     p(${num w}, ${num a}, ${num b}) → (∀ t y, t ≤ ${num w} → p(t, ${num a}, y) → y = ${num b})
-    → ∀ y, (minGraph p y ${num a}) → y = ${num b} := by
+    → ∀ y, minGraph p y ${num a} → y = ${num b} := by
   have alternatives := Provable.gen language isAxiom _ (le_or_gt_num w)
   pintro actual correct y h
   pcases h with ⟨t, ht⟩
@@ -108,7 +108,7 @@ fol_theorem eq_num_of_minGraph_of_le (p : formula of 3) (a b w : Nat) : Q ⊢
         · passumption
 
 fol_theorem minGraph_exists_of_num (p : formula of 3) (a b w : Nat) : Q ⊢
-    p(${num w}, ${num a}, ${num b}) → ∃ y, (minGraph p y ${num a}) := by
+    p(${num w}, ${num a}, ${num b}) → ∃ y, minGraph p y ${num a} := by
   have least := leastWitness_of_boundedAny (fol_formula[Arithmetic |
       ∃ y, ${Formula.subst (liftSubst (shiftSubst language 1) language 3) language p}
         [${Term.var language 0}, ${num a}, y]]) (S w)
@@ -142,15 +142,15 @@ fol_theorem minGraph_exists_of_num (p : formula of 3) (a b w : Nat) : Q ⊢
 
 fol_theorem minGraph_num_iff_of_le (p : formula of 3) (a b w : Nat) : Q ⊢
     p(${num w}, ${num a}, ${num b}) → (∀ t y, t ≤ ${num w} → p(t, ${num a}, y) → y = ${num b})
-    → ∀ y, (minGraph p y ${num a}) ↔ y = ${num b} := by
+    → ∀ y, minGraph p y ${num a} ↔ y = ${num b} := by
   have output := eq_num_of_minGraph_of_le p a b w
   have existence := minGraph_exists_of_num p a b w
   pintro actual correct
-  phave all : ∀ y, (minGraph p y ${num a}) → y = ${num b}
+  phave all : ∀ y, minGraph p y ${num a} → y = ${num b}
   · papply output
     · passumption
     · passumption
-  · phave witnesses : ∃ v, (minGraph p v ${num a})
+  · phave witnesses : ∃ v, minGraph p v ${num a}
     · papply existence
       passumption
     · pintro y
@@ -171,7 +171,7 @@ fol_theorem minGraph_num_iff_of_le (p : formula of 3) (a b w : Nat) : Q ⊢
 /-- A verified least numeral witness determines every output of the selected graph. -/
 fol_theorem minGraph_num_iff (p : formula of 3) (a w b : Nat) : Q ⊢
     (∀ y, p(${num w}, ${num a}, y) ↔ y = ${num b}) →
-    (∀ u z, u < ${num w} → ¬ p(u, ${num a}, z)) → ∀ y, (minGraph p y ${num a}) ↔ y =
+    (∀ u z, u < ${num w} → ¬ p(u, ${num a}, z)) → ∀ y, minGraph p y ${num a} ↔ y =
     ${num b} := by
   have alternatives := FOL.Provable.gen language isAxiom _ (ne_num_iff w)
   pintro actual earlier y
@@ -219,7 +219,7 @@ open Arithmetic
 
 /-- A total witnessed graph remains total after selecting its least witness. -/
 fol_theorem minGraph_total (p : formula of 3) : PA ⊢
-    (∀ x, ∃ t y, p(t, x, y)) → ∀ x, ∃ y, (minGraph p y x) := by
+    (∀ x, ∃ t y, p(t, x, y)) → ∀ x, ∃ y, minGraph p y x := by
   pintro total x
   phave selected : ∃ t, (∃ y, p(t, x, y)) ∧
       ∀ u, u < t → ¬ ∃ z, p(u, x, z)
@@ -240,8 +240,8 @@ fol_theorem minGraph_total (p : formula of 3) : PA ⊢
 
 /-- Uniqueness across all witnesses implies uniqueness for the selected graph. -/
 fol_theorem minGraph_unique (p : formula of 3) : PA ⊢
-    (∀ x y z t u, p(t, x, y) → p(u, x, z) → y = z) → ∀ x y z, (minGraph p y x) →
-    (minGraph p z x) → y = z := by
+    (∀ x y z t u, p(t, x, y) → p(u, x, z) → y = z) → ∀ x y z, minGraph p y x →
+    minGraph p z x → y = z := by
   pintro unique x y z hy hz
   pcases hy with ⟨t, ht⟩
   pcases ht with ⟨valueY, minimalY⟩

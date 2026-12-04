@@ -100,22 +100,22 @@ namespace FOL.ZF
 open SetTheory
 
 /-- Placing `x` in front of `e` sets coordinate zero to `x`. -/
-fol_theorem coordinateValue_zero_of_orderedPair : ZF ⊢ ∀ x e t, (orderedPair x e t) →
-    (coordinateValue 0 t x) := by
+fol_theorem coordinateValue_zero_of_orderedPair : ZF ⊢ ∀ x e t, orderedPair x e t →
+    coordinateValue 0 t x := by
   pintro x e t pair u
   papply packedCoordinate_zero_iff_of_orderedPair[x, e, t, u]
   pexact pair
 
 fol_theorem coordinateValue_zero_under_pair : ZF ⊢ free t x e |
-    (orderedPair x e t) → (coordinateValue 0 t x) := by
+    orderedPair x e t → coordinateValue 0 t x := by
   papply coordinateValue_zero_of_orderedPair[x, e, t]
 
 /-- Prepending an element shifts each specified value one coordinate higher. -/
 fol_theorem packedTail_value_of_orderedPair (P : formula of 2) : ZF ⊢
-    ∀ x e t y, (orderedPair x e t) → (∀ u, P(e, u) ↔ u = y) →
-      ∀ u, (packedTail P t u) ↔ u = y := by
+    ∀ x e t y, orderedPair x e t → (∀ u, P(e, u) ↔ u = y) →
+      ∀ u, packedTail P t u ↔ u = y := by
   pintro x e t y pair old u
-  phave step : (packedTail P t u) ↔ P(e, u)
+  phave step : packedTail P t u ↔ P(e, u)
   · papply (packedTail_iff_of_orderedPair P)[x, e, t, u]
     pexact pair
   pconstructor
@@ -129,8 +129,8 @@ fol_theorem packedTail_value_of_orderedPair (P : formula of 2) : ZF ⊢
     pexact equal
 
 fol_theorem packedTail_value_under_pair (P : formula of 2) : ZF ⊢ free t x e y |
-    (orderedPair x e t) → (∀ u, P(e, u) ↔ u = y) →
-      ∀ u, (packedTail P t u) ↔ u = y := by
+    orderedPair x e t → (∀ u, P(e, u) ↔ u = y) →
+      ∀ u, packedTail P t u ↔ u = y := by
   papply (packedTail_value_of_orderedPair P)[x, e, t, y]
 
 fol_theorem packed_imp_iff (G : formula) (P Q R S : formula) : ZF ⊢
@@ -156,8 +156,8 @@ fol_theorem packed_imp_iff (G : formula) (P Q R S : formula) : ZF ⊢
 
 /-- A fixed premise may supply the body agreement needed to compare the quantifiers. -/
 fol_theorem packed_all_iff (G : formula) (P R : formula of 1) : ZF ⊢ free t |
-    (G → ∀ x f, L(x) → (orderedPair x t f) → (P(f) ↔ R(x))) →
-    G → ((allPackedL P t) ↔ ∀ x, L(x) → R(x)) := by
+    (G → ∀ x f, L(x) → orderedPair x t f → (P(f) ↔ R(x))) →
+    G → (allPackedL P t ↔ ∀ x, L(x) → R(x)) := by
   pintro body guard
   papply (allPackedL_iff_of_orderedPair P R)[t]
   papply body
@@ -950,12 +950,12 @@ fol_def sectionPacking over SetTheory (G : formula of 2) : formula :=
 fol_def sectionTest over SetTheory (G : formula of 2) (H D : formula of 1)
     (P : formula of 2) : formula :=
   ∀ d t, G(d, t) → D(t) ∧
-    ∀ x f, (orderedPair x t f) → (H(f) ↔ x ∈ d ∧ P(d, x))
+    ∀ x f, orderedPair x t f → (H(f) ↔ x ∈ d ∧ P(d, x))
 
 fol_def sectionParameterWitness over SetTheory (H D : formula of 1) (P : formula of 2) :
     formula :=
   ∀ d, L(d) → ∃ t, L(t) ∧ D(t) ∧
-    ∀ x f, (orderedPair x t f) → (H(f) ↔ x ∈ d ∧ P(d, x))
+    ∀ x f, orderedPair x t f → (H(f) ↔ x ∈ d ∧ P(d, x))
 
 end FOL.SetTheory
 
@@ -964,8 +964,8 @@ namespace FOL.ZF
 open SetTheory
 
 fol_theorem sectionParameterWitness_of_packing (G : formula of 2) (H D : formula of 1)
-    (P : formula of 2) : ZF ⊢ (sectionTest G H D P) → (sectionPacking G) →
-    (sectionParameterWitness H D P) := by
+    (P : formula of 2) : ZF ⊢ sectionTest G H D P → sectionPacking G →
+    sectionParameterWitness H D P := by
   pintro test packed d ld
   phave found : ∃ t, L(t) ∧ G(d, t)
   · papply packed[d]
@@ -994,7 +994,7 @@ fol_theorem packTuple_empty : ZF ⊢ ∃ t, L(t) ∧ (⊥ → ⊥) := by
     pexact h
 
 fol_theorem packTuple_of_prepend (P Q : formula of 1) : ZF ⊢ free x |
-    (∀ e t, (orderedPair x e t) → P(e) → Q(t)) →
+    (∀ e t, orderedPair x e t → P(e) → Q(t)) →
     (∃ e, L(e) ∧ P(e)) → L(x) → ∃ t, L(t) ∧ Q(t) := by
   pintro transfer existing lx
   pcases existing with ⟨e, le, pe⟩

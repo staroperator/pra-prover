@@ -625,19 +625,19 @@ namespace FOL.ZF
 open SetTheory
 
 fol_theorem separationSection_of_reflecting_rows (H D : formula of 1) (Q P : formula of 2) :
-    ZF ⊢ (reflectingLevels H Q) → (sectionRowsTarget Q P D) →
-      (sectionParameterWitness H D P) → (separationSection P) := by
+    ZF ⊢ reflectingLevels H Q → sectionRowsTarget Q P D →
+      sectionParameterWitness H D P → separationSection P := by
   pintro reflect rows parameters d ld
   phave tuple : ∃ t, L(t) ∧ D(t) ∧
-      ∀ x f, (orderedPair x t f) → (H(f) ↔ x ∈ d ∧ P(d, x))
+      ∀ x f, orderedPair x t f → (H(f) ↔ x ∈ d ∧ P(d, x))
   · papply parameters[d]
     pexact ld
   pcases tuple with ⟨t, lt, deep, test⟩
   pcases ZF.pairing[d, t] with ⟨pair, members⟩
-  phave found : ∃ i a, (limitOrdinal i) ∧ (constructibleLevel i a) ∧
+  phave found : ∃ i a, limitOrdinal i ∧ constructibleLevel i a ∧
       (∀ x, x ∈ pair → x ∈ a) ∧ ∀ f, f ∈ a → (H(f) ↔ Q(a, f))
   · phave cover : ∀ s, (∀ x, x ∈ s → L(x)) →
-        ∃ i a, (limitOrdinal i) ∧ (constructibleLevel i a) ∧ (∀ x, x ∈ s → x ∈ a) ∧
+        ∃ i a, limitOrdinal i ∧ constructibleLevel i a ∧ (∀ x, x ∈ s → x ∈ a) ∧
           ∀ f, f ∈ a → (H(f) ↔ Q(a, f))
     · papply (exists_reflecting_level_covering H Q)
       pexact reflect

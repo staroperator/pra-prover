@@ -19,7 +19,7 @@ namespace SetTheory
 
 /-- Every size between a set and its power set equals one of the two endpoint sizes. -/
 fol_def continuumHypothesisAt over SetTheory : formula of 1 := fun a =>
-  ∀ p b, (powerset a p) → injectsInto(a, b) → injectsInto(b, p) →
+  ∀ p b, powerset a p → injectsInto(a, b) → injectsInto(b, p) →
     equinumerous(a, b) ∨ equinumerous(b, p)
 
 /-- No set has size strictly between ω and its power set. -/

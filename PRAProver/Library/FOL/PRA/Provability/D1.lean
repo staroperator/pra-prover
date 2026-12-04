@@ -274,7 +274,7 @@ Here `T` is a first-order theory in language `L` whose axioms are encoded by the
 with computation trace witness `tr`. -/
 theorem pr_of_provable (L : Nat) (T : Nat → Nat) (e : Nat) (tr : Nat → Nat) :
     Primrec.ComputedBy T e tr → ∀ a, FOL.Provable L T a →
-      (PRA ⊢ (pr L e ${num a})) := by
+      (PRA ⊢ pr L e ${num a}) := by
   intro computes a h
   rcases h with ⟨p, hp, ha⟩
   have verifier := FOL.isProof.computedBy L e T tr computes p

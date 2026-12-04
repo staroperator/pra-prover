@@ -17,30 +17,30 @@ namespace ZF
 open SetTheory
 
 /-- Addition at a successor index ends with one successor step. -/
-fol_theorem natAdd_at_successor : ZF ⊢ ∀ a i j v, (successor i j) → (natAdd a j v) →
-    ∃ u, (natAdd a i u) ∧ (successor u v) := by
+fol_theorem natAdd_at_successor : ZF ⊢ ∀ a i j v, successor i j → natAdd a j v →
+    ∃ u, natAdd a i u ∧ successor u v := by
   pintro a i j v next add
-  phave fa : (finiteOrdinal a)
+  phave fa : finiteOrdinal a
   · papply finiteOrdinal_of_natAdd_left[a, j, v]
     pexact add
-  phave fj : (finiteOrdinal j)
+  phave fj : finiteOrdinal j
   · pcases add with ⟨finite, _⟩
     pexact finite
-  phave fi : (finiteOrdinal i)
+  phave fi : finiteOrdinal i
   · papply finiteOrdinal_of_mem[j, i]
     · pexact fj
     · papply successor_mem_self[i, j]
       pexact next
-  phave predecessor : ∃ u, (finiteOrdinal u) ∧ (natAdd a i u)
+  phave predecessor : ∃ u, finiteOrdinal u ∧ natAdd a i u
   · papply exists_natAdd[a, i]
     · pexact fa
     · pexact fi
   pcases predecessor with ⟨u, fu, before⟩
-  phave after : ∃ w, (finiteOrdinal w) ∧ (successor u w)
+  phave after : ∃ w, finiteOrdinal w ∧ successor u w
   · papply exists_finiteOrdinal_successor[u]
     pexact fu
   pcases after with ⟨w, fw, step⟩
-  phave addW : (natAdd a j w)
+  phave addW : natAdd a j w
   · papply (finiteRecursion_successor (fun i u v => (successor u v)))[a, i, j, u, w]
     · pexact fi
     · pexact next
@@ -58,7 +58,7 @@ fol_theorem natAdd_at_successor : ZF ⊢ ∀ a i j v, (successor i j) → (natAd
   · pexact step
 
 /-- Addition at index zero returns the starting value. -/
-fol_theorem natAdd_at_zero : ZF ⊢ ∀ a z v, (empty z) → (natAdd a z v) → a = v := by
+fol_theorem natAdd_at_zero : ZF ⊢ ∀ a z v, empty z → natAdd a z v → a = v := by
   pintro a z v empty add
   papply natAdd_unique[a, z, a, v]
   · papply (finiteRecursion_zero (fun i u v => (successor u v)))[z, a]
@@ -69,14 +69,14 @@ fol_theorem natAdd_at_zero : ZF ⊢ ∀ a z v, (empty z) → (natAdd a z v) → 
 
 /-- A relation that increases at each successor increases between any two finite ordinals. -/
 fol_theorem finiteOrdinal_relation_strict (R : formula of 2) : ZF ⊢ ∀ j i u v,
-    (∀ j, (finiteOrdinal j) → ∃ u, (finiteOrdinal u) ∧ R(j, u)) →
-    (∀ i j u v, (successor i j) → R(i, u) → R(j, v) → u ∈ v) →
-    (finiteOrdinal j) → i ∈ j → (ordinal v) → R(i, u) → R(j, v) → u ∈ v := by
+    (∀ j, finiteOrdinal j → ∃ u, finiteOrdinal u ∧ R(j, u)) →
+    (∀ i j u v, successor i j → R(i, u) → R(j, v) → u ∈ v) →
+    finiteOrdinal j → i ∈ j → ordinal v → R(i, u) → R(j, v) → u ∈ v := by
   pintro j i u v total increases fj member ov before after
-  phave monotone : ∀ j, (finiteOrdinal j) →
-      ∀ i u v, i ∈ j → (ordinal v) → R(i, u) → R(j, v) → u ∈ v
+  phave monotone : ∀ j, finiteOrdinal j →
+      ∀ i u v, i ∈ j → ordinal v → R(i, u) → R(j, v) → u ∈ v
   · papply (finiteOrdinal_induction (fun j =>
-      ∀ i u v, i ∈ j → (ordinal v) → R(i, u) → R(j, v) → u ∈ v))
+      ∀ i u v, i ∈ j → ordinal v → R(i, u) → R(j, v) → u ∈ v))
     · pintro j empty i u v member ov before after
       pexfalso
       papply empty[i]
@@ -86,7 +86,7 @@ fol_theorem finiteOrdinal_relation_strict (R : formula of 2) : ZF ⊢ ∀ j i u 
       · papply next[i]
         pexact member
       pcases cases with old | same
-      · phave middle : ∃ w, (finiteOrdinal w) ∧ R(k, w)
+      · phave middle : ∃ w, finiteOrdinal w ∧ R(k, w)
         · papply total[k]
           pexact fk
         pcases middle with ⟨w, fw, hw⟩
@@ -107,7 +107,7 @@ fol_theorem finiteOrdinal_relation_strict (R : formula of 2) : ZF ⊢ ∀ j i u 
         · pexact next
         · pexact before
         · pexact after
-  phave atJ : ∀ i u v, i ∈ j → (ordinal v) → R(i, u) → R(j, v) → u ∈ v
+  phave atJ : ∀ i u v, i ∈ j → ordinal v → R(i, u) → R(j, v) → u ∈ v
   · papply monotone[j]
     pexact fj
   papply atJ[i, u, v]
@@ -117,7 +117,7 @@ fol_theorem finiteOrdinal_relation_strict (R : formula of 2) : ZF ⊢ ∀ j i u 
   · pexact after
 
 fol_theorem natAdd_mem_right : ZF ⊢ ∀ a i j u v, i ∈ j →
-    (natAdd a i u) → (natAdd a j v) → u ∈ v := by
+    natAdd a i u → natAdd a j v → u ∈ v := by
   pintro a i j u v member before after
   papply (finiteOrdinal_relation_strict (fun j u => (natAdd a j u)))[j, i, u, v]
   · pintro k fk
@@ -126,7 +126,7 @@ fol_theorem natAdd_mem_right : ZF ⊢ ∀ a i j u v, i ∈ j →
       pexact before
     · pexact fk
   · pintro k l w x next addW addX
-    phave backward : ∃ y, (natAdd a k y) ∧ (successor y x)
+    phave backward : ∃ y, natAdd a k y ∧ successor y x
     · papply natAdd_at_successor[a, k, l, x]
       · pexact next
       · pexact addX
@@ -141,7 +141,7 @@ fol_theorem natAdd_mem_right : ZF ⊢ ∀ a i j u v, i ∈ j →
   · pcases after with ⟨finite, _⟩
     pexact finite
   · pexact member
-  · phave fv : (finiteOrdinal v)
+  · phave fv : finiteOrdinal v
     · papply finiteOrdinal_of_natAdd_result[a, j, v]
       pexact after
     pcases fv with ⟨ov, _⟩
@@ -150,7 +150,7 @@ fol_theorem natAdd_mem_right : ZF ⊢ ∀ a i j u v, i ∈ j →
   · pexact after
 
 fol_theorem natAdd_left_cancel : ZF ⊢ ∀ a i j v,
-    (natAdd a i v) → (natAdd a j v) → i = j := by
+    natAdd a i v → natAdd a j v → i = j := by
   pintro a i j v before after
   phave alternatives : i ∈ j ∨ i = j ∨ j ∈ i
   · papply ordinal_trichotomy[i, j]
@@ -177,10 +177,10 @@ fol_theorem natAdd_left_cancel : ZF ⊢ ∀ a i j v,
     · pexact before
 
 fol_theorem natTriangular_successor : ZF ⊢ ∀ n m t s,
-    (successor n m) → (natTriangular n t) → (natAdd t m s) → (natTriangular m s) := by
+    successor n m → natTriangular n t → natAdd t m s → natTriangular m s := by
   pintro n m t s next triangular add
   pcases triangular with ⟨z, empty, history⟩
-  phave fn : (finiteOrdinal n)
+  phave fn : finiteOrdinal n
   · pcases history with ⟨finite, _⟩
     pexact finite
   pexists z
@@ -199,26 +199,26 @@ fol_theorem natTriangular_successor : ZF ⊢ ∀ n m t s,
       · pexact add
 
 fol_theorem finiteOrdinal_of_natTriangular_result : ZF ⊢ ∀ n t,
-    (natTriangular n t) → (finiteOrdinal t) := by
+    natTriangular n t → finiteOrdinal t := by
   pintro n t code
   pcases code with ⟨z, _, _, e, d, h, trace, _⟩
   papply finiteOrdinal_of_finiteHistory_result[e, z, n, t, d, h]
   pexact trace
 
 fol_theorem natTriangular_mem : ZF ⊢ ∀ n m t s, n ∈ m →
-    (natTriangular n t) → (natTriangular m s) → t ∈ s := by
+    natTriangular n t → natTriangular m s → t ∈ s := by
   pintro n m t s member first second
   papply (finiteOrdinal_relation_strict (fun n t => (natTriangular n t)))[m, n, t, s]
   · pexact exists_natTriangular
   · pintro i j u v next triU triV
-    phave sum : ∃ w, (finiteOrdinal w) ∧ (natAdd u j w)
+    phave sum : ∃ w, finiteOrdinal w ∧ natAdd u j w
     · papply exists_natAdd[u, j]
       · papply finiteOrdinal_of_natTriangular_result[i, u]
         pexact triU
       · pcases triV with ⟨_, _, finite, _⟩
         pexact finite
     pcases sum with ⟨w, fw, add⟩
-    phave triW : (natTriangular j w)
+    phave triW : natTriangular j w
     · papply natTriangular_successor[i, j, u, w]
       · pexact next
       · pexact triU
@@ -238,7 +238,7 @@ fol_theorem natTriangular_mem : ZF ⊢ ∀ n m t s, n ∈ m →
   · pcases second with ⟨_, _, finite, _⟩
     pexact finite
   · pexact member
-  · phave fs : (finiteOrdinal s)
+  · phave fs : finiteOrdinal s
     · papply finiteOrdinal_of_natTriangular_result[m, s]
       pexact second
     pcases fs with ⟨os, _⟩
@@ -248,17 +248,17 @@ fol_theorem natTriangular_mem : ZF ⊢ ∀ n m t s, n ∈ m →
 
 /-- A pair with sum n has code below the triangular number at every index above n. -/
 fol_theorem natPair_mem_natTriangular_of_sum_mem : ZF ⊢ ∀ i j n t p m s,
-    (natAdd i j n) → (natTriangular n t) → (natAdd t i p) →
-    n ∈ m → (natTriangular m s) → p ∈ s := by
+    natAdd i j n → natTriangular n t → natAdd t i p →
+    n ∈ m → natTriangular m s → p ∈ s := by
   pintro i j n t p m s sum triangular code nm triS
-  phave fn : (finiteOrdinal n)
+  phave fn : finiteOrdinal n
   · papply finiteOrdinal_of_natAdd_result[i, j, n]
     pexact sum
-  phave nextIndex : ∃ q, (finiteOrdinal q) ∧ (successor n q)
+  phave nextIndex : ∃ q, finiteOrdinal q ∧ successor n q
   · papply exists_finiteOrdinal_successor[n]
     pexact fn
   pcases nextIndex with ⟨q, fq, next⟩
-  phave nextTriangle : ∃ r, (finiteOrdinal r) ∧ (natAdd t q r)
+  phave nextTriangle : ∃ r, finiteOrdinal r ∧ natAdd t q r
   · papply exists_natAdd[t, q]
     · papply finiteOrdinal_of_natTriangular_result[n, t]
       pexact triangular
@@ -274,7 +274,7 @@ fol_theorem natPair_mem_natTriangular_of_sum_mem : ZF ⊢ ∀ i j n t p m s,
       pexact before
     · pexact code
     · pexact add
-  phave fm : (finiteOrdinal m)
+  phave fm : finiteOrdinal m
   · pcases triS with ⟨_, _, finite, _⟩
     pexact finite
   pcases fm with ⟨om, _⟩
@@ -283,14 +283,14 @@ fol_theorem natPair_mem_natTriangular_of_sum_mem : ZF ⊢ ∀ i j n t p m s,
     · pexact om
     · pexact next
     · pexact nm
-  phave triR : (natTriangular q r)
+  phave triR : natTriangular q r
   · papply natTriangular_successor[n, q, t, r]
     · pexact next
     · pexact triangular
     · pexact add
   pcases indices with qm | sameIndex
   · papply mem_of_mem_of_ordinal[s, r, p]
-    · phave fs : (finiteOrdinal s)
+    · phave fs : finiteOrdinal s
       · papply finiteOrdinal_of_natTriangular_result[m, s]
         pexact triS
       pcases fs with ⟨os, _⟩
@@ -309,11 +309,11 @@ fol_theorem natPair_mem_natTriangular_of_sum_mem : ZF ⊢ ∀ i j n t p m s,
     pexact pr
 
 fol_theorem natPair_sum_unique : ZF ⊢ ∀ i j k l n m t s p,
-    (natAdd i j n) → (natTriangular n t) → (natAdd t i p) →
-    (natAdd k l m) → (natTriangular m s) → (natAdd s k p) → n = m := by
+    natAdd i j n → natTriangular n t → natAdd t i p →
+    natAdd k l m → natTriangular m s → natAdd s k p → n = m := by
   pintro i j k l n m t s p sumN triT codeT sumM triS codeS
-  phave contradict : ∀ u v x y a b, u ∈ v → (natAdd x y u) → (natTriangular u a) →
-      (natAdd a x p) → (natTriangular v b) → b ∈ p ∨ b = p → ⊥
+  phave contradict : ∀ u v x y a b, u ∈ v → natAdd x y u → natTriangular u a →
+      natAdd a x p → natTriangular v b → b ∈ p ∨ b = p → ⊥
   · pintro u v x y a b uv sum triA code triB bp
     phave pb : p ∈ b
     · papply natPair_mem_natTriangular_of_sum_mem[x, y, u, a, p, v, b]
@@ -331,12 +331,12 @@ fol_theorem natPair_sum_unique : ZF ⊢ ∀ i j k l n m t s p,
       pexact pb
   phave cases : n ∈ m ∨ n = m ∨ m ∈ n
   · papply ordinal_trichotomy[n, m]
-    · phave finite : (finiteOrdinal n)
+    · phave finite : finiteOrdinal n
       · papply finiteOrdinal_of_natAdd_result[i, j, n]
         pexact sumN
       pcases finite with ⟨ord, _⟩
       pexact ord
-    · phave finite : (finiteOrdinal m)
+    · phave finite : finiteOrdinal m
       · papply finiteOrdinal_of_natAdd_result[k, l, m]
         pexact sumM
       pcases finite with ⟨ord, _⟩
@@ -371,7 +371,7 @@ fol_theorem natPair_sum_unique : ZF ⊢ ∀ i j k l n m t s p,
 
 /-- A numerical pair code determines both finite ordinal coordinates. -/
 fol_theorem natPair_injective : ZF ⊢ ∀ i j k l p,
-    (natPair i j p) → (natPair k l p) → i = k ∧ j = l := by
+    natPair i j p → natPair k l p → i = k ∧ j = l := by
   pintro i j k l p first second
   pcases first with ⟨n, t, sumN, triT, codeT⟩
   pcases second with ⟨m, s, sumM, triS, codeS⟩

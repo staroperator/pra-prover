@@ -23,7 +23,7 @@ namespace ZF
 
 open SetTheory
 
-fol_theorem union_exists : ZF ⊢ ∀ a b, ∃ c, (union a b c) := by
+fol_theorem union_exists : ZF ⊢ ∀ a b, ∃ c, union a b c := by
   pintro a b
   pcases unorderedPair_exists[a, b] with ⟨p, hp⟩
   pcases ZF.unionSet[p] with ⟨c, hc⟩

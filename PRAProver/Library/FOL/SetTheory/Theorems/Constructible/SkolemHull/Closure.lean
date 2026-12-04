@@ -34,9 +34,9 @@ open SetTheory
 /-- A finite family of upward-closed conditions, each attained below an inhabited ordinal,
 is attained at a common index below that ordinal. -/
 fol_theorem exists_finite_upper_bound (P : formula of 2) : ZF ⊢ ∀ w,
-    (ordinal w) → (∃ j, j ∈ w) →
+    ordinal w → (∃ j, j ∈ w) →
     (∀ i j k, j ∈ w → k ∈ w → j ∈ k → P(i, j) → P(i, k)) →
-    ∀ n, (finiteOrdinal n) →
+    ∀ n, finiteOrdinal n →
       (∀ i, i ∈ n → ∃ j, j ∈ w ∧ P(i, j)) →
       ∃ j, j ∈ w ∧ ∀ i, i ∈ n → P(i, j) := by
   pintro w ow inhabited monotone
@@ -66,19 +66,19 @@ fol_theorem exists_finite_upper_bound (P : formula of 2) : ZF ⊢ ∀ w,
       pexact succ
     pcases old with ⟨j, hj, earlier⟩
     pcases new with ⟨k, hk, last⟩
-    phave both : ∃ l, l ∈ w ∧ (subset j l) ∧ (subset k l)
+    phave both : ∃ l, l ∈ w ∧ subset j l ∧ subset k l
     · papply exists_mem_subset_subset[w, j, k]
       · pexact ow
       · pexact hj
       · pexact hk
     pcases both with ⟨l, hl, jl, kl⟩
-    phave ol : (ordinal l)
+    phave ol : ordinal l
     · papply ordinal_of_mem[w, l]
       · pexact ow
       · pexact hl
-    phave comparison : ∀ u i, u ∈ w → (subset u l) → P(i, u) → P(i, l)
+    phave comparison : ∀ u i, u ∈ w → subset u l → P(i, u) → P(i, l)
     · pintro u i hu incl start
-      phave ou : (ordinal u)
+      phave ou : ordinal u
       · papply ordinal_of_mem[w, u]
         · pexact ow
         · pexact hu
@@ -117,29 +117,29 @@ fol_theorem exists_finite_upper_bound (P : formula of 2) : ZF ⊢ ∀ w,
 /-- A finite assignment whose values lie in an increasing union already has all its values
 in one stage. -/
 fol_theorem assignment_captured_by_stage : ZF ⊢ ∀ w h a n s,
-    (ordinal w) → (∃ i, i ∈ w) → (functionOn h w) →
-    (∀ i j u v, i ∈ w → j ∈ w → i ∈ j → (valueAt h i u) → (valueAt h j v) → (subset u v)) →
-    (∀ x, x ∈ a → ∃ i u, i ∈ w ∧ (valueAt h i u) ∧ x ∈ u) →
-    (finiteOrdinal n) → (assignment a n s) →
-    ∃ i u, i ∈ w ∧ (valueAt h i u) ∧ (assignment u n s) := by
+    ordinal w → (∃ i, i ∈ w) → functionOn h w →
+    (∀ i j u v, i ∈ w → j ∈ w → i ∈ j → valueAt h i u → valueAt h j v → subset u v) →
+    (∀ x, x ∈ a → ∃ i u, i ∈ w ∧ valueAt h i u ∧ x ∈ u) →
+    finiteOrdinal n → assignment a n s →
+    ∃ i u, i ∈ w ∧ valueAt h i u ∧ assignment u n s := by
   pintro w h a n s ow inhabited history monotone union finite row
   pcases row with ⟨graph, into⟩
-  phave boundIndices : ∀ m, (finiteOrdinal m) →
-      (∀ i, i ∈ m → ∃ j, j ∈ w ∧ ∀ x u, (valueAt s i x) → (valueAt h j u) → x ∈ u) →
-      ∃ j, j ∈ w ∧ ∀ i, i ∈ m → ∀ x u, (valueAt s i x) → (valueAt h j u) → x ∈ u
+  phave boundIndices : ∀ m, finiteOrdinal m →
+      (∀ i, i ∈ m → ∃ j, j ∈ w ∧ ∀ x u, valueAt s i x → valueAt h j u → x ∈ u) →
+      ∃ j, j ∈ w ∧ ∀ i, i ∈ m → ∀ x u, valueAt s i x → valueAt h j u → x ∈ u
   · papply (exists_finite_upper_bound
-      (fun i j => ∀ x u, (valueAt s i x) → (valueAt h j u) → x ∈ u))[w]
+      (fun i j => ∀ x u, valueAt s i x → valueAt h j u → x ∈ u))[w]
     · pexact ow
     · pexact inhabited
     · pintro i j k hj hk jk earlier x u six hku
-      phave atJ : ∃ v, (valueAt h j v) ∧ ∀ z, (valueAt h j z) → z = v
-      · phave total : ∀ t, t ∈ w → ∃ v, (valueAt h t v) ∧ ∀ z, (valueAt h t z) → z = v
+      phave atJ : ∃ v, valueAt h j v ∧ ∀ z, valueAt h j z → z = v
+      · phave total : ∀ t, t ∈ w → ∃ v, valueAt h t v ∧ ∀ z, valueAt h t z → z = v
         · pcases history with ⟨_, total⟩
           pexact total
         · papply total[j]
           pexact hj
       pcases atJ with ⟨v, hjv, _⟩
-      phave inclusion : (subset v u)
+      phave inclusion : subset v u
       · papply monotone[j, k, v, u]
         · pexact hj
         · pexact hk
@@ -151,16 +151,16 @@ fol_theorem assignment_captured_by_stage : ZF ⊢ ∀ w h a n s,
       · pexact six
       · pexact hjv
   phave bound : ∃ i, i ∈ w ∧ ∀ j, j ∈ n →
-      ∀ x u, (valueAt s j x) → (valueAt h i u) → x ∈ u
+      ∀ x u, valueAt s j x → valueAt h i u → x ∈ u
   · papply boundIndices[n]
     · pexact finite
     · pintro j hj
-      phave coordinate : ∃ x, (valueAt s j x) ∧ ∀ y, (valueAt s j y) → y = x
+      phave coordinate : ∃ x, valueAt s j x ∧ ∀ y, valueAt s j y → y = x
       · pcases graph with ⟨_, total⟩
         papply total[j]
         pexact hj
       pcases coordinate with ⟨x, sx, unique⟩
-      phave occurs : ∃ i u, i ∈ w ∧ (valueAt h i u) ∧ x ∈ u
+      phave occurs : ∃ i u, i ∈ w ∧ valueAt h i u ∧ x ∈ u
       · papply union[x]
         papply into[j, x]
         pexact sx
@@ -183,7 +183,7 @@ fol_theorem assignment_captured_by_stage : ZF ⊢ ∀ w h a n s,
         pexact hxu
   pcases bound with ⟨i, hi, covers⟩
   pcases history with ⟨_, total⟩
-  phave stage : ∃ u, (valueAt h i u) ∧ ∀ v, (valueAt h i v) → v = u
+  phave stage : ∃ u, valueAt h i u ∧ ∀ v, valueAt h i v → v = u
   · papply total[i]
     pexact hi
   pcases stage with ⟨u, hiu, _⟩
@@ -205,14 +205,14 @@ fol_theorem assignment_captured_by_stage : ZF ⊢ ∀ w h a n s,
 
 /-- If each consecutive pair of values in a sequence on ω is increasing by inclusion,
 then every earlier value is included in every later one. -/
-fol_theorem omega_iteration_monotone : ZF ⊢ ∀ w h, omega(w) → (functionOn h w) →
-    (∀ i j u v, i ∈ w → (successor i j) → (valueAt h i u) → (valueAt h j v) → (subset u v)) →
-    ∀ j, j ∈ w → ∀ i u v, i ∈ j → (valueAt h i u) → (valueAt h j v) → (subset u v) := by
+fol_theorem omega_iteration_monotone : ZF ⊢ ∀ w h, omega(w) → functionOn h w →
+    (∀ i j u v, i ∈ w → successor i j → valueAt h i u → valueAt h j v → subset u v) →
+    ∀ j, j ∈ w → ∀ i u v, i ∈ j → valueAt h i u → valueAt h j v → subset u v := by
   pintro w h members graph next j hj
-  phave induction : ∀ k, (finiteOrdinal k) →
-      ∀ i u v, i ∈ k → (valueAt h i u) → (valueAt h k v) → (subset u v)
+  phave induction : ∀ k, finiteOrdinal k →
+      ∀ i u v, i ∈ k → valueAt h i u → valueAt h k v → subset u v
   · papply (finiteOrdinal_induction (fun k =>
-      ∀ i u v, i ∈ k → (valueAt h i u) → (valueAt h k v) → (subset u v)))
+      ∀ i u v, i ∈ k → valueAt h i u → valueAt h k v → subset u v))
     · pintro e empty i u v hi hiu hev x hx
       pexfalso
       papply empty[i]
@@ -225,17 +225,17 @@ fol_theorem omega_iteration_monotone : ZF ⊢ ∀ w h, omega(w) → (functionOn 
       · papply succ[i]
         pexact hi
       pcases cases with earlier | last
-      · phave nStage : ∃ z, (valueAt h n z) ∧ ∀ y, (valueAt h n y) → y = z
+      · phave nStage : ∃ z, valueAt h n z ∧ ∀ y, valueAt h n y → y = z
         · pcases graph with ⟨_, total⟩
           papply total[n]
           pexact hn
         pcases nStage with ⟨z, hnz, _⟩
-        phave nz : (subset u z)
+        phave nz : subset u z
         · papply prior[i, u, z]
           · pexact earlier
           · pexact hiu
           · pexact hnz
-        phave zv : (subset z v)
+        phave zv : subset z v
         · papply next[n, k, z, v]
           · pexact hn
           · pexact succ
@@ -262,7 +262,7 @@ namespace SetTheory
 /-- A hull step adds the chosen witnesses for each coded query with a finite row in u. -/
 fol_def skolemStep over SetTheory (W : formula of 2) : formula of 3 := fun a u v =>
   ∀ x, x ∈ v ↔ x ∈ u ∨ x ∈ a ∧ ∃ n e p q,
-    (finiteOrdinal n) ∧ (finiteOrdinal e) ∧ (assignment u n p) ∧ (orderedPair e p q) ∧ W(q, x)
+    finiteOrdinal n ∧ finiteOrdinal e ∧ assignment u n p ∧ orderedPair e p q ∧ W(q, x)
 
 end SetTheory
 
@@ -277,10 +277,10 @@ fol_theorem exists_skolemStep (W : formula of 2) : ZF ⊢ ∀ a u,
   pcases unorderedPair_exists[u, a] with ⟨p, pair⟩
   pcases ZF.unionSet[p] with ⟨d, union⟩
   phave stage : ∃ v, ∀ x, x ∈ v ↔ x ∈ u ∨ x ∈ a ∧ ∃ n e r q,
-      (finiteOrdinal n) ∧ (finiteOrdinal e) ∧ (assignment u n r) ∧ (orderedPair e r q) ∧
+      finiteOrdinal n ∧ finiteOrdinal e ∧ assignment u n r ∧ orderedPair e r q ∧
         W(q, x)
   · papply (separate_bounded_predicate (fun x => x ∈ u ∨ x ∈ a ∧ ∃ n e r q,
-        (finiteOrdinal n) ∧ (finiteOrdinal e) ∧ (assignment u n r) ∧ (orderedPair e r q) ∧
+        finiteOrdinal n ∧ finiteOrdinal e ∧ assignment u n r ∧ orderedPair e r q ∧
           W(q, x)))[d]
     pintro x hx
     papply union[x]
@@ -315,19 +315,19 @@ fol_theorem exists_skolemStep (W : formula of 2) : ZF ⊢ ∀ a u,
 
 /-- Iterate the hull step over ω and take the union of the resulting stages. -/
 fol_theorem exists_skolem_history (W : formula of 2) : ZF ⊢ ∀ w a seed, omega(w) →
-    ∃ h b, (functionOn h w) ∧ (∀ e, (empty e) → (valueAt h e seed)) ∧
-      (∀ i j u v, i ∈ w → (successor i j) → (valueAt h i u) → (valueAt h j v) →
+    ∃ h b, functionOn h w ∧ (∀ e, empty e → valueAt h e seed) ∧
+      (∀ i j u v, i ∈ w → successor i j → valueAt h i u → valueAt h j v →
         (skolemStep W)(a, u, v)) ∧
-      ∀ x, x ∈ b ↔ ∃ i u, i ∈ w ∧ (valueAt h i u) ∧ x ∈ u := by
+      ∀ x, x ∈ b ↔ ∃ i u, i ∈ w ∧ valueAt h i u ∧ x ∈ u := by
   pintro w a seed hw
-  phave history : ∃ h, (functionOn h w) ∧ (∀ e, (empty e) → (valueAt h e seed)) ∧
-      ∀ i j u v, i ∈ w → (successor i j) → (valueAt h i u) → (valueAt h j v) →
+  phave history : ∃ h, functionOn h w ∧ (∀ e, empty e → valueAt h e seed) ∧
+      ∀ i j u v, i ∈ w → successor i j → valueAt h i u → valueAt h j v →
         (skolemStep W)(a, u, v)
   · papply (exists_omega_iteration (fun u v => (skolemStep W)(a, u, v)))[seed, w]
     · pexact (exists_skolemStep W)[a]
     · pexact hw
   pcases history with ⟨h, graph, start, next⟩
-  phave range : ∃ d, ∀ u, u ∈ d ↔ ∃ i, i ∈ w ∧ (valueAt h i u)
+  phave range : ∃ d, ∀ u, u ∈ d ↔ ∃ i, i ∈ w ∧ valueAt h i u
   · papply (ZF.replacement (fun s i u => (valueAt h i u)))[w]
     pcases graph with ⟨_, total⟩
     pexact total
@@ -348,7 +348,7 @@ fol_theorem exists_skolem_history (W : formula of 2) : ZF ⊢ ∀ w a seed, omeg
           · papply hb[x]
             pexact hx
           pcases stage with ⟨u, hu, hxu⟩
-          phave entry : ∃ i, i ∈ w ∧ (valueAt h i u)
+          phave entry : ∃ i, i ∈ w ∧ valueAt h i u
           · papply hd[u]
             pexact hu
           pcases entry with ⟨i, hi, hiu⟩
@@ -374,18 +374,18 @@ fol_theorem exists_skolem_history (W : formula of 2) : ZF ⊢ ∀ w a seed, omeg
 /-- The union of a hull history contains the seed, stays within a, and contains each chosen
 witness for a finite row in the union. -/
 fol_theorem skolem_history_closed (W : formula of 2) : ZF ⊢ ∀ w a seed h b, omega(w) →
-    (subset seed a) → (functionOn h w) → (∀ e, (empty e) → (valueAt h e seed)) →
-    (∀ i j u v, i ∈ w → (successor i j) → (valueAt h i u) → (valueAt h j v) →
+    subset seed a → functionOn h w → (∀ e, empty e → valueAt h e seed) →
+    (∀ i j u v, i ∈ w → successor i j → valueAt h i u → valueAt h j v →
       (skolemStep W)(a, u, v)) →
-    (∀ x, x ∈ b ↔ ∃ i u, i ∈ w ∧ (valueAt h i u) ∧ x ∈ u) →
-    (subset seed b) ∧ (subset b a) ∧
-      ∀ n e p q x, (finiteOrdinal n) → (finiteOrdinal e) → (assignment b n p) →
-        (orderedPair e p q) → W(q, x) → x ∈ a → x ∈ b := by
+    (∀ x, x ∈ b ↔ ∃ i u, i ∈ w ∧ valueAt h i u ∧ x ∈ u) →
+    subset seed b ∧ subset b a ∧
+      ∀ n e p q x, finiteOrdinal n → finiteOrdinal e → assignment b n p →
+        orderedPair e p q → W(q, x) → x ∈ a → x ∈ b := by
   pintro w a seed h b hw seedSub graph start next union
-  phave total : ∀ i, i ∈ w → ∃ u, (valueAt h i u) ∧ ∀ v, (valueAt h i v) → v = u
+  phave total : ∀ i, i ∈ w → ∃ u, valueAt h i u ∧ ∀ v, valueAt h i v → v = u
   · pcases graph with ⟨_, unique⟩
     pexact unique
-  phave included : ∀ i, (finiteOrdinal i) → ∀ u, (valueAt h i u) → (subset u a)
+  phave included : ∀ i, finiteOrdinal i → ∀ u, valueAt h i u → subset u a
   · papply (finiteOrdinal_induction (fun i => ∀ u, (valueAt h i u) → (subset u a)))
     · pintro e empty u value
       phave eq : u = seed
@@ -403,7 +403,7 @@ fol_theorem skolem_history_closed (W : formula of 2) : ZF ⊢ ∀ w a seed h b, 
       phave hi : i ∈ w
       · papply hw[i]
         pexact fi
-      phave atI : ∃ u, (valueAt h i u) ∧ ∀ z, (valueAt h i z) → z = u
+      phave atI : ∃ u, valueAt h i u ∧ ∀ z, valueAt h i z → z = u
       · papply total[i]
         pexact hi
       pcases atI with ⟨u, hiu, _⟩
@@ -414,12 +414,12 @@ fol_theorem skolem_history_closed (W : formula of 2) : ZF ⊢ ∀ w a seed h b, 
         · pexact hiu
         · pexact hjv
       phave member : x ∈ u ∨ x ∈ a ∧ ∃ n e p q,
-          (finiteOrdinal n) ∧ (finiteOrdinal e) ∧ (assignment u n p) ∧
-            (orderedPair e p q) ∧ W(q, x)
+          finiteOrdinal n ∧ finiteOrdinal e ∧ assignment u n p ∧
+            orderedPair e p q ∧ W(q, x)
       · papply step[x]
         pexact hx
       pcases member with old | added
-      · phave earlierStage : (subset u a)
+      · phave earlierStage : subset u a
         · papply prior[u]
           pexact hiu
         · papply earlierStage[x]
@@ -442,32 +442,32 @@ fol_theorem skolem_history_closed (W : formula of 2) : ZF ⊢ ∀ w a seed h b, 
       · pexact hx
   · pconstructor
     · pintro x hx
-      phave entry : ∃ i u, i ∈ w ∧ (valueAt h i u) ∧ x ∈ u
+      phave entry : ∃ i u, i ∈ w ∧ valueAt h i u ∧ x ∈ u
       · papply union[x]
         pexact hx
       pcases entry with ⟨i, u, hi, hiu, hxu⟩
-      phave atI : ∀ v, (valueAt h i v) → (subset v a)
+      phave atI : ∀ v, valueAt h i v → subset v a
       · papply included[i]
         papply hw[i]
         pexact hi
-      phave stageSub : (subset u a)
+      phave stageSub : subset u a
       · papply atI[u]
         pexact hiu
       · papply stageSub[x]
         pexact hxu
     · pintro n e p q x fn fe row pair witness ha
-      phave limit : (limitOrdinal w)
+      phave limit : limitOrdinal w
       · papply limitOrdinal_omega[w]
         pexact hw
       pcases limit with ⟨ow, inhabited, _⟩
-      phave singleStage : ∃ i u, i ∈ w ∧ (valueAt h i u) ∧ (assignment u n p)
+      phave singleStage : ∃ i u, i ∈ w ∧ valueAt h i u ∧ assignment u n p
       · papply assignment_captured_by_stage[w, h, b, n, p]
         · pexact ow
         · pexact inhabited
         · pexact graph
         · pintro i j u v hi hj ij hiu hjv
-          phave monotone : ∀ k, k ∈ w → ∀ t y z, t ∈ k → (valueAt h t y) →
-              (valueAt h k z) → (subset y z)
+          phave monotone : ∀ k, k ∈ w → ∀ t y z, t ∈ k → valueAt h t y →
+              valueAt h k z → subset y z
           · papply omega_iteration_monotone[w, h]
             · pexact hw
             · pexact graph
@@ -481,8 +481,8 @@ fol_theorem skolem_history_closed (W : formula of 2) : ZF ⊢ ∀ w a seed h b, 
               papply step[r]
               pleft
               pexact hr
-          phave atJ : ∀ t y z, t ∈ j → (valueAt h t y) →
-              (valueAt h j z) → (subset y z)
+          phave atJ : ∀ t y z, t ∈ j → valueAt h t y →
+              valueAt h j z → subset y z
           · papply monotone[j]
             pexact hj
           papply atJ[i, u, v]
@@ -502,7 +502,7 @@ fol_theorem skolem_history_closed (W : formula of 2) : ZF ⊢ ∀ w a seed h b, 
         · papply hw[i]
           pexact hi
         · pexact ij
-      phave atJ : ∃ v, (valueAt h j v) ∧ ∀ z, (valueAt h j z) → z = v
+      phave atJ : ∃ v, valueAt h j v ∧ ∀ z, valueAt h j z → z = v
       · papply total[j]
         pexact hj
       pcases atJ with ⟨v, hjv, _⟩
@@ -540,15 +540,15 @@ fol_theorem skolem_history_closed (W : formula of 2) : ZF ⊢ ∀ w a seed h b, 
 /-- Every subset of a sits inside a subset of a closed under the designated finite-row
 witnesses from a. -/
 fol_theorem exists_skolem_closed (W : formula of 2) : ZF ⊢ ∀ w a seed,
-    omega(w) → (subset seed a) →
-    ∃ b, (subset seed b) ∧ (subset b a) ∧
-      ∀ n e p q x, (finiteOrdinal n) → (finiteOrdinal e) → (assignment b n p) →
-        (orderedPair e p q) → W(q, x) → x ∈ a → x ∈ b := by
+    omega(w) → subset seed a →
+    ∃ b, subset seed b ∧ subset b a ∧
+      ∀ n e p q x, finiteOrdinal n → finiteOrdinal e → assignment b n p →
+        orderedPair e p q → W(q, x) → x ∈ a → x ∈ b := by
   pintro w a seed hw seedSub
-  phave history : ∃ h b, (functionOn h w) ∧ (∀ e, (empty e) → (valueAt h e seed)) ∧
-      (∀ i j u v, i ∈ w → (successor i j) → (valueAt h i u) → (valueAt h j v) →
+  phave history : ∃ h b, functionOn h w ∧ (∀ e, empty e → valueAt h e seed) ∧
+      (∀ i j u v, i ∈ w → successor i j → valueAt h i u → valueAt h j v →
         (skolemStep W)(a, u, v)) ∧
-      ∀ x, x ∈ b ↔ ∃ i u, i ∈ w ∧ (valueAt h i u) ∧ x ∈ u
+      ∀ x, x ∈ b ↔ ∃ i u, i ∈ w ∧ valueAt h i u ∧ x ∈ u
   · papply (exists_skolem_history W)[w, a, seed]
     pexact hw
   pcases history with ⟨h, b, graph, start, next, union⟩
@@ -567,14 +567,14 @@ namespace SetTheory
 
 /-- For the formula code e and row p, x supplies a counterexample in the ambient domain a. -/
 fol_def skolemCounterexample over SetTheory : formula of 4 := fun a e p x =>
-  x ∈ a ∧ ∃ n m r t, (assignment a n p) ∧ (successor n m) ∧ (formulaExtension a m e r) ∧
-    (prependAssignment p x t) ∧ (assignment a m t) ∧ t ∉ r
+  x ∈ a ∧ ∃ n m r t, assignment a n p ∧ successor n m ∧ formulaExtension a m e r ∧
+    prependAssignment p x t ∧ assignment a m t ∧ t ∉ r
 
 /-- The query q specifies a formula code and a row. The selector f picks x among their
 counterexamples in a. -/
 fol_def skolemChoice over SetTheory : formula of 4 := fun a f q x =>
-  ∃ e p d, (orderedPair e p q) ∧
-    (∀ y, y ∈ d ↔ skolemCounterexample(a, e, p, y)) ∧ (valueAt f d x) ∧ x ∈ d
+  ∃ e p d, orderedPair e p q ∧
+    (∀ y, y ∈ d ↔ skolemCounterexample(a, e, p, y)) ∧ valueAt f d x ∧ x ∈ d
 
 end SetTheory
 
@@ -609,7 +609,7 @@ fol_theorem skolemChoice_unique : ZF ⊢ ∀ a f q x y, subsetChoiceFunction(a, 
       psubst sp
       papply entries[z]
       pexact hz
-  phave chosen : ∃ z, (valueAt f d z) ∧ z ∈ d ∧ ∀ u, (valueAt f d u) → u = z
+  phave chosen : ∃ z, valueAt f d z ∧ z ∈ d ∧ ∀ u, valueAt f d u → u = z
   · papply select[d]
     pconstructor
     · pexists x
@@ -631,13 +631,13 @@ fol_theorem skolemChoice_unique : ZF ⊢ ∀ a f q x y, subsetChoiceFunction(a, 
   prw [xz, yz]
 
 /-- Closure under the chosen witnesses gives the counterexample form of the witness criterion. -/
-fol_theorem counterexampleClosedSubset_of_skolem : ZF ⊢ ∀ a b f, (subset b a) →
+fol_theorem counterexampleClosedSubset_of_skolem : ZF ⊢ ∀ a b f, subset b a →
     subsetChoiceFunction(a, f) →
-    (∀ n e p q x, (finiteOrdinal n) → (finiteOrdinal e) → (assignment b n p) →
-      (orderedPair e p q) → skolemChoice(a, f, q, x) → x ∈ a → x ∈ b) →
+    (∀ n e p q x, finiteOrdinal n → finiteOrdinal e → assignment b n p →
+      orderedPair e p q → skolemChoice(a, f, q, x) → x ∈ a → x ∈ b) →
     counterexampleClosedSubset(b, a) := by
   pintro a b f included select closed n m p e r row succ truth counter
-  phave ambientRow : (assignment a n p)
+  phave ambientRow : assignment a n p
   · papply assignment_of_subset[b, a, n, p]
     · pexact included
     · pexact row
@@ -647,7 +647,7 @@ fol_theorem counterexampleClosedSubset_of_skolem : ZF ⊢ ∀ a b f, (subset b a
     pcases hx with ⟨ha, _⟩
     pexact ha
   pcases candidates with ⟨d, entries⟩
-  phave chosen : ∃ x, (valueAt f d x) ∧ x ∈ d ∧ ∀ y, (valueAt f d y) → y = x
+  phave chosen : ∃ x, valueAt f d x ∧ x ∈ d ∧ ∀ y, valueAt f d y → y = x
   · papply select[d]
     pconstructor
     · pcases counter with ⟨x, t, hx, prepend, ht, outside⟩
@@ -695,10 +695,10 @@ fol_theorem counterexampleClosedSubset_of_skolem : ZF ⊢ ∀ a b f, (subset b a
     · prw [← sameM]
       pexact iTruth
     · pexact truth
-  phave finiteN : (finiteOrdinal n)
+  phave finiteN : finiteOrdinal n
   · papply finiteOrdinal_of_mem[m, n]
-    · phave info : (finiteOrdinal m) ∧ ∃ g, (extensionRule a g m e r) ∧
-          ∀ l k v, (extensionEntry g l k v) → (formulaExtension a l k v)
+    · phave info : finiteOrdinal m ∧ ∃ g, extensionRule a g m e r ∧
+          ∀ l k v, extensionEntry g l k v → formulaExtension a l k v
       · papply formulaExtension_cases[a, m, e, r]
         pexact truth
       · pcases info with ⟨fm, _⟩
@@ -745,23 +745,23 @@ open SetTheory
 /-- If one Skolem step preserves the cardinal bound k, the union of the ω stages does too,
 provided ω × k has size at most k. -/
 fol_theorem exists_small_skolem_closed_of_stage_bound (W : formula of 2) : ZFC ⊢ ∀ w a seed k c,
-    omega(w) → (subset seed a) → injectsInto(seed, k) →
+    omega(w) → subset seed a → injectsInto(seed, k) →
     cartesianProduct(w, k, c) → injectsInto(c, k) →
     (∀ u v, injectsInto(u, k) → (skolemStep W)(a, u, v) → injectsInto(v, k)) →
-    ∃ b, (subset seed b) ∧ (subset b a) ∧ injectsInto(b, k) ∧
-      ∀ n e p q x, (finiteOrdinal n) → (finiteOrdinal e) → (assignment b n p) →
-        (orderedPair e p q) → W(q, x) → x ∈ a → x ∈ b := by
+    ∃ b, subset seed b ∧ subset b a ∧ injectsInto(b, k) ∧
+      ∀ n e p q x, finiteOrdinal n → finiteOrdinal e → assignment b n p →
+        orderedPair e p q → W(q, x) → x ∈ a → x ∈ b := by
   pintro w a seed k c hw seedSub seedBound product productBound stageBound
-  phave history : ∃ h b, (functionOn h w) ∧ (∀ e, (empty e) → (valueAt h e seed)) ∧
-      (∀ i j u v, i ∈ w → (successor i j) → (valueAt h i u) → (valueAt h j v) →
+  phave history : ∃ h b, functionOn h w ∧ (∀ e, empty e → valueAt h e seed) ∧
+      (∀ i j u v, i ∈ w → successor i j → valueAt h i u → valueAt h j v →
         (skolemStep W)(a, u, v)) ∧
-      ∀ x, x ∈ b ↔ ∃ i u, i ∈ w ∧ (valueAt h i u) ∧ x ∈ u
+      ∀ x, x ∈ b ↔ ∃ i u, i ∈ w ∧ valueAt h i u ∧ x ∈ u
   · papply (ZF.exists_skolem_history W)[w, a, seed]
     pexact hw
   pcases history with ⟨h, b, graph, start, next, union⟩
-  phave closure : (subset seed b) ∧ (subset b a) ∧
-      ∀ n e p q x, (finiteOrdinal n) → (finiteOrdinal e) → (assignment b n p) →
-        (orderedPair e p q) → W(q, x) → x ∈ a → x ∈ b
+  phave closure : subset seed b ∧ subset b a ∧
+      ∀ n e p q x, finiteOrdinal n → finiteOrdinal e → assignment b n p →
+        orderedPair e p q → W(q, x) → x ∈ a → x ∈ b
   · papply (ZF.skolem_history_closed W)[w, a, seed, h, b]
     · pexact hw
     · pexact seedSub
@@ -770,12 +770,12 @@ fol_theorem exists_small_skolem_closed_of_stage_bound (W : formula of 2) : ZFC �
     · pexact next
     · pexact union
   pcases closure with ⟨seedIn, sub, closed⟩
-  phave total : ∀ i, i ∈ w → ∃ u, (valueAt h i u) ∧ ∀ v, (valueAt h i v) → v = u
+  phave total : ∀ i, i ∈ w → ∃ u, valueAt h i u ∧ ∀ v, valueAt h i v → v = u
   · pcases graph with ⟨_, total⟩
     pexact total
-  phave bounds : ∀ i, (finiteOrdinal i) → ∀ u, (valueAt h i u) → injectsInto(u, k)
+  phave bounds : ∀ i, finiteOrdinal i → ∀ u, valueAt h i u → injectsInto(u, k)
   · papply (ZF.finiteOrdinal_induction (fun i =>
-      ∀ u, (valueAt h i u) → injectsInto(u, k)))
+      ∀ u, valueAt h i u → injectsInto(u, k)))
     · pintro e empty u value
       phave eq : u = seed
       · papply ZF.valueAt_unique[h, w, e, u, seed]
@@ -792,7 +792,7 @@ fol_theorem exists_small_skolem_closed_of_stage_bound (W : formula of 2) : ZFC �
       phave hi : i ∈ w
       · papply hw[i]
         pexact fi
-      phave atI : ∃ u, (valueAt h i u) ∧ ∀ z, (valueAt h i z) → z = u
+      phave atI : ∃ u, valueAt h i u ∧ ∀ z, valueAt h i z → z = u
       · papply total[i]
         pexact hi
       pcases atI with ⟨u, hiu, _⟩
@@ -816,7 +816,7 @@ fol_theorem exists_small_skolem_closed_of_stage_bound (W : formula of 2) : ZFC �
           · pexact union
           · pexact product
           · pintro i u hi value
-            phave atI : ∀ v, (valueAt h i v) → injectsInto(v, k)
+            phave atI : ∀ v, valueAt h i v → injectsInto(v, k)
             · papply bounds[i]
               papply hw[i]
               pexact hi
@@ -845,21 +845,21 @@ fol_theorem skolemStep_injectsInto_of_square (W : formula of 2) : ZFC ⊢ ∀ a 
   pcases ZF.exists_finiteAssignmentSet[u] with ⟨t, assignments⟩
   pcases ZF.exists_cartesianProduct[w, t] with ⟨p, product⟩
   phave image : ∃ d, ∀ x, x ∈ d ↔ x ∈ v ∧ x ∈ a ∧ ∃ n e s c,
-      (finiteOrdinal n) ∧ (finiteOrdinal e) ∧ (assignment u n s) ∧
-      (orderedPair e s c) ∧ W(c, x)
+      finiteOrdinal n ∧ finiteOrdinal e ∧ assignment u n s ∧
+      orderedPair e s c ∧ W(c, x)
   · papply (ZF.separate (fun v x => x ∈ a ∧ ∃ n e s c,
-      (finiteOrdinal n) ∧ (finiteOrdinal e) ∧ (assignment u n s) ∧
-      (orderedPair e s c) ∧ W(c, x)))[v]
+      finiteOrdinal n ∧ finiteOrdinal e ∧ assignment u n s ∧
+      orderedPair e s c ∧ W(c, x)))[v]
   pcases image with ⟨d, hd⟩
   phave dInto : injectsInto(d, k)
   · papply ZF.injectsInto_trans[d, p, k]
-    · phave graph : ∃ f, (functionOn f d) ∧
-          ∀ x c, x ∈ d → (valueAt f x c) → c ∈ p ∧ W(c, x)
+    · phave graph : ∃ f, functionOn f d ∧
+          ∀ x c, x ∈ d → valueAt f x c → c ∈ p ∧ W(c, x)
       · papply (ZFC.exists_choice_graph (fun x c => W(c, x)))[d, p]
         pintro x hx
         phave source : x ∈ v ∧ x ∈ a ∧ ∃ n e s c,
-            (finiteOrdinal n) ∧ (finiteOrdinal e) ∧ (assignment u n s) ∧
-            (orderedPair e s c) ∧ W(c, x)
+            finiteOrdinal n ∧ finiteOrdinal e ∧ assignment u n s ∧
+            orderedPair e s c ∧ W(c, x)
         · papply hd[x]
           pexact hx
         pcases source with ⟨_, _, n, e, s, c, hn, he, hs, pair, chosen⟩
@@ -923,8 +923,8 @@ fol_theorem skolemStep_injectsInto_of_square (W : formula of 2) : ZFC ⊢ ∀ a 
     pconstructor
     · pintro hx
       phave included : x ∈ u ∨ x ∈ a ∧ ∃ n e s c,
-          (finiteOrdinal n) ∧ (finiteOrdinal e) ∧ (assignment u n s) ∧
-          (orderedPair e s c) ∧ W(c, x)
+          finiteOrdinal n ∧ finiteOrdinal e ∧ assignment u n s ∧
+          orderedPair e s c ∧ W(c, x)
       · papply step[x]
         pexact hx
       pcases included with old | added
@@ -941,8 +941,8 @@ fol_theorem skolemStep_injectsInto_of_square (W : formula of 2) : ZFC ⊢ ∀ a 
         pleft
         pexact old
       · phave source : x ∈ v ∧ x ∈ a ∧ ∃ n e s c,
-          (finiteOrdinal n) ∧ (finiteOrdinal e) ∧ (assignment u n s) ∧
-          (orderedPair e s c) ∧ W(c, x)
+          finiteOrdinal n ∧ finiteOrdinal e ∧ assignment u n s ∧
+          orderedPair e s c ∧ W(c, x)
         · papply hd[x]
           pexact added
         pcases source with ⟨hx, _⟩
@@ -956,11 +956,11 @@ fol_theorem skolemStep_injectsInto_of_square (W : formula of 2) : ZFC ⊢ ∀ a 
 
 /-- An infinite cardinal bounds a hull grown by a partial function on coded queries. -/
 fol_theorem exists_small_skolem_closed (W : formula of 2) : ZFC ⊢ ∀ a seed k,
-    cardinal(k) → infinite(k) → (subset seed a) → injectsInto(seed, k) →
+    cardinal(k) → infinite(k) → subset seed a → injectsInto(seed, k) →
     (∀ c x y, W(c, x) → W(c, y) → x = y) →
-    ∃ b, (subset seed b) ∧ (subset b a) ∧ injectsInto(b, k) ∧
-      ∀ n e p q x, (finiteOrdinal n) → (finiteOrdinal e) → (assignment b n p) →
-        (orderedPair e p q) → W(q, x) → x ∈ a → x ∈ b := by
+    ∃ b, subset seed b ∧ subset b a ∧ injectsInto(b, k) ∧
+      ∀ n e p q x, finiteOrdinal n → finiteOrdinal e → assignment b n p →
+        orderedPair e p q → W(q, x) → x ∈ a → x ∈ b := by
   pintro a seed k ck inf seedSub seedBound unique
   pcases ZF.exists_omega with ⟨w, numbers⟩
   pcases ZF.exists_cartesianProduct[k, k] with ⟨q, square⟩
@@ -1003,13 +1003,13 @@ fol_theorem exists_small_skolem_closed (W : formula of 2) : ZFC ⊢ ∀ a seed k
 
 /-- An infinite cardinal bounds a hull grown by selecting counterexamples from its ambient set. -/
 fol_theorem exists_small_counterexampleClosed : ZFC ⊢ ∀ a seed k,
-    cardinal(k) → infinite(k) → (subset seed a) → injectsInto(seed, k) →
-    ∃ b, (subset seed b) ∧ (subset b a) ∧ counterexampleClosedSubset(b, a) ∧ injectsInto(b, k) := by
+    cardinal(k) → infinite(k) → subset seed a → injectsInto(seed, k) →
+    ∃ b, subset seed b ∧ subset b a ∧ counterexampleClosedSubset(b, a) ∧ injectsInto(b, k) := by
   pintro a seed k ck inf seedSub seedBound
   pcases ZFC.exists_subsetChoiceFunction[a] with ⟨f, select⟩
-  phave hull : ∃ b, (subset seed b) ∧ (subset b a) ∧ injectsInto(b, k) ∧
-      ∀ n e p q x, (finiteOrdinal n) → (finiteOrdinal e) → (assignment b n p) →
-        (orderedPair e p q) → skolemChoice(a, f, q, x) → x ∈ a → x ∈ b
+  phave hull : ∃ b, subset seed b ∧ subset b a ∧ injectsInto(b, k) ∧
+      ∀ n e p q x, finiteOrdinal n → finiteOrdinal e → assignment b n p →
+        orderedPair e p q → skolemChoice(a, f, q, x) → x ∈ a → x ∈ b
   · papply (exists_small_skolem_closed (fun c x => skolemChoice(a, f, c, x)))[a, seed, k]
     · pexact ck
     · pexact inf
@@ -1035,9 +1035,9 @@ fol_theorem exists_small_counterexampleClosed : ZFC ⊢ ∀ a seed k,
 
 /-- The set κ ∪ {κ, x} has size at most κ and lies in the transitive ambient domain. -/
 fol_theorem exists_small_hull_seed : ZFC ⊢ ∀ a k x,
-    (transitive a) → k ∈ a → x ∈ a → cardinal(k) → infinite(k) →
-    ∃ seed, (subset k seed) ∧ k ∈ seed ∧ x ∈ seed ∧
-      (subset seed a) ∧ injectsInto(seed, k) := by
+    transitive a → k ∈ a → x ∈ a → cardinal(k) → infinite(k) →
+    ∃ seed, subset k seed ∧ k ∈ seed ∧ x ∈ seed ∧
+      subset seed a ∧ injectsInto(seed, k) := by
   pintro a k x trans ka xa ck inf
   pcases ZF.unorderedPair_exists[k, x] with ⟨p, hp⟩
   pcases ZF.unorderedPair_exists[k, p] with ⟨r, hr⟩

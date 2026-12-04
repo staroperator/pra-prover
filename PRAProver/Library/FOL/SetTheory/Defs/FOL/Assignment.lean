@@ -17,23 +17,23 @@ namespace FOL
 namespace SetTheory
 
 fol_def assignment over SetTheory : term → term → term → formula := fun a n s =>
-  (functionOn s n) ∧ ∀ i x, (valueAt s i x) → x ∈ a
+  functionOn s n ∧ ∀ i x, valueAt s i x → x ∈ a
 
 /-- The proposed value y at index i after x is placed in front of p. -/
 fol_def prependedValue over SetTheory : term → term → term → term → formula := fun p x i y =>
-  (natZero i) ∧ y = x ∨ ∃ j, (successor j i) ∧ (valueAt p j y)
+  natZero i ∧ y = x ∨ ∃ j, successor j i ∧ valueAt p j y
 
 /-- The entries of s are those of the extended assignment (x, p₀, p₁, …). -/
 fol_def prependAssignment over SetTheory : term → term → term → formula := fun p x s =>
-  ∀ i y, (valueAt s i y) ↔ (prependedValue p x i y)
+  ∀ i y, valueAt s i y ↔ prependedValue p x i y
 
 /-- Two coordinates of an assignment have the same value. -/
 fol_def equalEntries over SetTheory : term → term → term → formula := fun s i j =>
-  ∃ x, (valueAt s i x) ∧ (valueAt s j x)
+  ∃ x, valueAt s i x ∧ valueAt s j x
 
 /-- The value of the first coordinate belongs to the value of the second. -/
 fol_def memberEntries over SetTheory : term → term → term → formula := fun s i j =>
-  ∃ x y, (valueAt s i x) ∧ (valueAt s j y) ∧ x ∈ y
+  ∃ x y, valueAt s i x ∧ valueAt s j y ∧ x ∈ y
 
 end SetTheory
 

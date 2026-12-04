@@ -29,9 +29,9 @@ namespace SetTheory
 
 /-- The description c pairs a formula code with a parameter assignment for b over a. -/
 fol_def describesSubset over SetTheory : formula of 3 := fun a c b =>
-  ∃ e p m n r, (orderedPair e p c) ∧ (finiteOrdinal e) ∧ (finiteOrdinal m) ∧
-    (assignment a m p) ∧ (successor m n) ∧ (formulaExtension a n e r) ∧
-    ∀ x, x ∈ b ↔ x ∈ a ∧ ∃ s, (prependAssignment p x s) ∧ s ∈ r
+  ∃ e p m n r, orderedPair e p c ∧ finiteOrdinal e ∧ finiteOrdinal m ∧
+    assignment a m p ∧ successor m n ∧ formulaExtension a n e r ∧
+    ∀ x, x ∈ b ↔ x ∈ a ∧ ∃ s, prependAssignment p x s ∧ s ∈ r
 
 end SetTheory
 
@@ -76,10 +76,10 @@ fol_theorem describesSubset_unique : ZF ⊢ ∀ a c b d,
 
 /-- Every subset in the definable powerset has a description in the indicated product. -/
 fol_theorem exists_description_of_mem_definablePowerset : ZF ⊢ ∀ a d w t c b,
-    (definablePowerset a d) → omega(w) → finiteAssignmentSet(a, t) →
+    definablePowerset a d → omega(w) → finiteAssignmentSet(a, t) →
     cartesianProduct(w, t, c) → b ∈ d → ∃ v, v ∈ c ∧ describesSubset(a, v, b) := by
   pintro a d w t c b definable numbers assignments product hb
-  phave hasParameters : (definableSubset a b)
+  phave hasParameters : definableSubset a b
   · papply definable[b]
     pexact hb
   pcases hasParameters with ⟨m, p, n, e, r, hm, hp, succ, he, truth, membership⟩
@@ -126,11 +126,11 @@ open SetTheory
 
 /-- The definable powerset injects into the product of ω and the finite assignments. -/
 fol_theorem injectsInto_description_product : ZFC ⊢ ∀ a d w t c,
-    (definablePowerset a d) → omega(w) → finiteAssignmentSet(a, t) →
+    definablePowerset a d → omega(w) → finiteAssignmentSet(a, t) →
     cartesianProduct(w, t, c) → injectsInto(d, c) := by
   pintro a d w t c definable numbers assignments product
-  phave collection : ∃ f, (functionOn f d) ∧ ∀ b v,
-      b ∈ d → (valueAt f b v) → v ∈ c ∧ describesSubset(a, v, b)
+  phave collection : ∃ f, functionOn f d ∧ ∀ b v,
+      b ∈ d → valueAt f b v → v ∈ c ∧ describesSubset(a, v, b)
   · papply (ZFC.exists_choice_graph (fun b v => describesSubset(a, v, b)))[d, c]
     pintro b hb
     papply ZF.exists_description_of_mem_definablePowerset[a, d, w, t, c, b]
@@ -168,7 +168,7 @@ fol_theorem injectsInto_description_product : ZFC ⊢ ∀ a d w t c,
 
 /-- A successor level injects into the corresponding product for the preceding level. -/
 fol_theorem successor_level_injectsInto_description_product : ZFC ⊢ ∀ i j a b w,
-    (successor i j) → (constructibleLevel i a) → (constructibleLevel j b) → omega(w) →
+    successor i j → constructibleLevel i a → constructibleLevel j b → omega(w) →
     ∃ t c, finiteAssignmentSet(a, t) ∧ cartesianProduct(w, t, c) ∧ injectsInto(b, c) := by
   pintro i j a b w succ earlier later numbers
   pcases ZF.exists_finiteAssignmentSet[a] with ⟨t, assignments⟩
@@ -200,8 +200,8 @@ fol_theorem successor_level_injectsInto_description_product : ZFC ⊢ ∀ i j a 
 
 /-- If every earlier level injects into k, the limit level injects into i × k. -/
 fol_theorem limit_level_injectsInto_product : ZFC ⊢ ∀ i b k c,
-    (limitOrdinal i) → (constructibleLevel i b) → cartesianProduct(i, k, c) →
-    (∀ j a, j ∈ i → (constructibleLevel j a) → injectsInto(a, k)) →
+    limitOrdinal i → constructibleLevel i b → cartesianProduct(i, k, c) →
+    (∀ j a, j ∈ i → constructibleLevel j a → injectsInto(a, k)) →
     injectsInto(b, c) := by
   pintro i b k c limit level product smaller
   papply (indexed_union_injectsInto_product (fun j a => (constructibleLevel j a)))[i, b, k, c]
@@ -223,11 +223,11 @@ fol_theorem level_injectsInto_of_product_bounds : ZFC ⊢ ∀ w k,
     (∀ a t c, injectsInto(a, k) → finiteAssignmentSet(a, t) →
       cartesianProduct(w, t, c) → injectsInto(c, k)) →
     (∀ i c, injectsInto(i, k) → cartesianProduct(i, k, c) → injectsInto(c, k)) →
-    ∀ i, (ordinal i) → injectsInto(i, k) →
-      ∀ a, (constructibleLevel i a) → injectsInto(a, k) := by
+    ∀ i, ordinal i → injectsInto(i, k) →
+      ∀ a, constructibleLevel i a → injectsInto(a, k) := by
   pintro w k numbers descriptions indexed
   papply (ZF.ordinal_induction_cases (fun i => injectsInto(i, k) →
-    ∀ a, (constructibleLevel i a) → injectsInto(a, k)))
+    ∀ a, constructibleLevel i a → injectsInto(a, k)))
   · pintro e empty index a level
     phave same : a = e
     · papply ZF.constructibleLevel_zero_value[e, a]
@@ -244,10 +244,10 @@ fol_theorem level_injectsInto_of_product_bounds : ZFC ⊢ ∀ w k,
         pleft
         pexact hx
       · pexact index
-    phave bounds : ∀ b, (constructibleLevel j b) → injectsInto(b, k)
+    phave bounds : ∀ b, constructibleLevel j b → injectsInto(b, k)
     · papply before
       pexact into
-    phave existsPrevious : ∃ b, (constructibleLevel j b)
+    phave existsPrevious : ∃ b, constructibleLevel j b
     · papply ZF.exists_level[j]
       pexact ord
     pcases existsPrevious with ⟨b, previous⟩
@@ -284,10 +284,10 @@ fol_theorem level_injectsInto_of_product_bounds : ZFC ⊢ ∀ w k,
             · pexact hj
             · pexact hx
           · pexact index
-        phave bounds : injectsInto(j, k) → ∀ b, (constructibleLevel j b) → injectsInto(b, k)
+        phave bounds : injectsInto(j, k) → ∀ b, constructibleLevel j b → injectsInto(b, k)
         · papply before[j]
           pexact hj
-        phave levels : ∀ b, (constructibleLevel j b) → injectsInto(b, k)
+        phave levels : ∀ b, constructibleLevel j b → injectsInto(b, k)
         · papply bounds
           pexact smaller
         papply levels[b]
@@ -299,8 +299,8 @@ fol_theorem level_injectsInto_of_product_bounds : ZFC ⊢ ∀ w k,
 /-- A set with a pairing injection bounds each level whose index injects into it. -/
 fol_theorem level_injectsInto_of_square : ZFC ⊢ ∀ w k q,
     omega(w) → injectsInto(w, k) → cartesianProduct(k, k, q) → injectsInto(q, k) →
-    ∀ i, (ordinal i) → injectsInto(i, k) →
-      ∀ a, (constructibleLevel i a) → injectsInto(a, k) := by
+    ∀ i, ordinal i → injectsInto(i, k) →
+      ∀ a, constructibleLevel i a → injectsInto(a, k) := by
   pintro w k q numbers wInto square qInto
   papply level_injectsInto_of_product_bounds[w, k]
   · pexact numbers
@@ -331,16 +331,16 @@ fol_theorem level_injectsInto_of_square : ZFC ⊢ ∀ w k q,
 
 /-- A constructible level is bounded by any infinite cardinal that bounds its index. -/
 fol_theorem level_injectsInto_of_infinite_cardinal : ZFC ⊢ ∀ i a k,
-    (ordinal i) → (constructibleLevel i a) → cardinal(k) → infinite(k) →
+    ordinal i → constructibleLevel i a → cardinal(k) → infinite(k) →
     injectsInto(i, k) → injectsInto(a, k) := by
   pintro i a k oi level ck inf bound
-  phave ok : (ordinal k)
+  phave ok : ordinal k
   · pcases ck with ⟨ord, _⟩
     pexact ord
   pcases ZF.exists_omega with ⟨w, hw⟩
   pcases ZF.exists_cartesianProduct[k, k] with ⟨q, product⟩
-  phave levels : ∀ j, (ordinal j) → injectsInto(j, k) →
-      ∀ b, (constructibleLevel j b) → injectsInto(b, k)
+  phave levels : ∀ j, ordinal j → injectsInto(j, k) →
+      ∀ b, constructibleLevel j b → injectsInto(b, k)
   · papply level_injectsInto_of_square[w, k, q]
     · pexact hw
     · papply ZF.injectsInto_of_subset[w, k]
@@ -353,7 +353,7 @@ fol_theorem level_injectsInto_of_infinite_cardinal : ZFC ⊢ ∀ i a k,
       · pexact ck
       · pexact inf
       · pexact product
-  phave result : ∀ b, (constructibleLevel i b) → injectsInto(b, k)
+  phave result : ∀ b, constructibleLevel i b → injectsInto(b, k)
   · papply levels[i]
     · pexact oi
     · pexact bound
@@ -362,7 +362,7 @@ fol_theorem level_injectsInto_of_infinite_cardinal : ZFC ⊢ ∀ i a k,
 
 /-- A constructible level with an infinite index injects into that index. -/
 fol_theorem level_injectsInto_infinite_index : ZFC ⊢ ∀ i a,
-    (ordinal i) → infinite(i) → (constructibleLevel i a) → injectsInto(a, i) := by
+    ordinal i → infinite(i) → constructibleLevel i a → injectsInto(a, i) := by
   pintro i a oi inf level
   phave representative : ∃ k, cardinal(k) ∧ equinumerous(k, i)
   · papply ZF.exists_cardinal_equinumerous_of_ordinal[i]

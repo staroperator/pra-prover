@@ -27,13 +27,13 @@ namespace ZF
 
 open SetTheory
 
-fol_theorem not_mem_of_subset_self : ZF ⊢ ∀ a t, (subset t a) → a ∉ t := by
+fol_theorem not_mem_of_subset_self : ZF ⊢ ∀ a t, subset t a → a ∉ t := by
   pintro a t sub member
   papply not_mem_self[a]
   papply sub[a]
   pexact member
 
-fol_theorem taggedFamily_untagged : ZF ⊢ ∀ a s u t, (subset t a) →
+fol_theorem taggedFamily_untagged : ZF ⊢ ∀ a s u t, subset t a →
     (taggedFamily(a, s, u, t) ↔ t ∈ s) := by
   pintro a s u t sub
   pconstructor
@@ -51,13 +51,13 @@ fol_theorem taggedFamily_untagged : ZF ⊢ ∀ a s u t, (subset t a) →
     pleft
     pexact member
 
-fol_theorem taggedFamily_insert : ZF ⊢ ∀ a p q s u v t, (powerset a p) → (powerset p q) →
+fol_theorem taggedFamily_insert : ZF ⊢ ∀ a p q s u v t, powerset a p → powerset p q →
     s ∈ q → u ∈ q → v ∈ p → insert(v, a, t) → (taggedFamily(a, s, u, t) ↔ v ∈ u) := by
   pintro a p q s u v t pa pp hs hu hv ins
   pconstructor
   · pintro tag
     pcases tag with member | marked
-    · phave sp : (subset s p)
+    · phave sp : subset s p
       · papply pp[s]
         pexact hs
       phave tp : t ∈ p
@@ -71,7 +71,7 @@ fol_theorem taggedFamily_insert : ZF ⊢ ∀ a p q s u v t, (powerset a p) → (
         pright
         prefl
     · pcases marked with ⟨b, bu, other⟩
-      phave up : (subset u p)
+      phave up : subset u p
       · papply pp[u]
         pexact hu
       phave bp : b ∈ p
@@ -98,8 +98,8 @@ fol_theorem taggedFamily_insert : ZF ⊢ ∀ a p q s u v t, (powerset a p) → (
 
 /-- Adjoining one marker to the base suffices to encode a pair of families of subsets. -/
 fol_theorem square_injectsInto_double_powerset_successor : ZF ⊢ ∀ a b p q r t c,
-    (successor a b) → (powerset a p) → (powerset p q) → (powerset b r) →
-    (powerset r t) → cartesianProduct(q, q, c) → injectsInto(c, t) := by
+    successor a b → powerset a p → powerset p q → powerset b r →
+    powerset r t → cartesianProduct(q, q, c) → injectsInto(c, t) := by
   pintro a b p q r t c succ pa pp pb pr product
   papply (product_injectsInto_powerset_of_separates
     (fun s u v => taggedFamily(a, s, u, v)))[q, q, c, r, t]
@@ -112,7 +112,7 @@ fol_theorem square_injectsInto_double_powerset_successor : ZF ⊢ ∀ a b p q r 
       · pexact hs
       · pexact hh
       · pintro v vp
-        phave sub : (subset v a)
+        phave sub : subset v a
         · papply pa[v]
           pexact vp
         phave vr : v ∈ r
@@ -147,7 +147,7 @@ fol_theorem square_injectsInto_double_powerset_successor : ZF ⊢ ∀ a b p q r 
       · pexact hu
       · pexact hk
       · pintro v vp
-        phave sub : (subset v a)
+        phave sub : subset v a
         · papply pa[v]
           pexact vp
         pcases insert_exists[v, a] with ⟨z, ins⟩
@@ -198,7 +198,7 @@ fol_theorem square_injectsInto_double_powerset_successor : ZF ⊢ ∀ a b p q r 
 /-- The square of the double power set injects into the double power set whenever ω is
 a subset of the base. -/
 fol_theorem double_powerset_square_injectsInto : ZF ⊢ ∀ a w p q c, omega(w) →
-    (subset w a) → (powerset a p) → (powerset p q) → cartesianProduct(q, q, c) →
+    subset w a → powerset a p → powerset p q → cartesianProduct(q, q, c) →
     injectsInto(c, q) := by
   pintro a w p q c hw sub pa pp product
   pcases successor_exists[a] with ⟨b, succ⟩

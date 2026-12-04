@@ -32,9 +32,9 @@ namespace ZF
 
 open SetTheory
 
-fol_theorem equalEntries_iff_of_valueAt : ZF ⊢ ∀ t n i j u v, (functionOn t n) →
-    i ∈ n → j ∈ n → (valueAt t i u) → (valueAt t j v) →
-    ((equalEntries t i j) ↔ u = v) := by
+fol_theorem equalEntries_iff_of_valueAt : ZF ⊢ ∀ t n i j u v, functionOn t n →
+    i ∈ n → j ∈ n → valueAt t i u → valueAt t j v →
+    (equalEntries t i j ↔ u = v) := by
   pintro t n i j u v graph hi hj hu hv
   pconstructor
   · pintro witness
@@ -65,22 +65,22 @@ fol_theorem equalEntries_iff_of_valueAt : ZF ⊢ ∀ t n i j u v, (functionOn t 
     · pexact hv
 
 fol_theorem definableSubset_pair : ZF ⊢ ∀ a x y b, x ∈ a → y ∈ a →
-    (unorderedPair x y b) → (definableSubset a b) := by
+    unorderedPair x y b → definableSubset a b := by
   pintro a x y b hx hy pair
   pcases finiteOrdinal_three_exists with
     ⟨zero, one, two, three, empty, stepOne, stepTwo, stepThree, finite, iz, io, it⟩
-  phave fz : (finiteOrdinal zero)
+  phave fz : finiteOrdinal zero
   · papply finiteOrdinal_empty[zero]
     pexact empty
-  phave fo : (finiteOrdinal one)
+  phave fo : finiteOrdinal one
   · papply finiteOrdinal_of_mem[three, one]
     · pexact finite
     · pexact io
-  phave ft : (finiteOrdinal two)
+  phave ft : finiteOrdinal two
   · papply finiteOrdinal_of_mem[three, two]
     · pexact finite
     · pexact it
-  phave singleton : ∃ q, (assignment a one q) ∧ (prependAssignment zero y q)
+  phave singleton : ∃ q, assignment a one q ∧ prependAssignment zero y q
   · papply prependAssignment_exists[a, zero, one, zero, y]
     · pexact fz
     · pexact stepOne
@@ -88,7 +88,7 @@ fol_theorem definableSubset_pair : ZF ⊢ ∀ a x y b, x ∈ a → y ∈ a →
       pexact empty
     · pexact hy
   pcases singleton with ⟨q, hq, cq⟩
-  phave params : ∃ p, (assignment a two p) ∧ (prependAssignment q x p)
+  phave params : ∃ p, assignment a two p ∧ prependAssignment q x p
   · papply prependAssignment_exists[a, one, two, q, x]
     · pexact fo
     · pexact stepTwo
@@ -122,18 +122,18 @@ fol_theorem definableSubset_pair : ZF ⊢ ∀ a x y b, x ∈ a → y ∈ a →
       pexact hy
   · pintro z s hz cons row
     pcases row with ⟨graph, _⟩
-    phave head : (valueAt s zero z)
+    phave head : valueAt s zero z
     · papply prependAssignment_head[p, z, s, zero]
       · pexact cons
       · pexact empty
-    phave vx : (valueAt s one x)
+    phave vx : valueAt s one x
     · papply prependAssignment_tail[p, z, s, zero, one, x]
       · pexact cons
       · pexact stepOne
       · papply prependAssignment_head[q, x, p, zero]
         · pexact cp
         · pexact empty
-    phave vy : (valueAt s two y)
+    phave vy : valueAt s two y
     · papply prependAssignment_tail[p, z, s, one, two, y]
       · pexact cons
       · pexact stepTwo
@@ -143,14 +143,14 @@ fol_theorem definableSubset_pair : ZF ⊢ ∀ a x y b, x ∈ a → y ∈ a →
         · papply prependAssignment_head[zero, y, q, zero]
           · pexact cq
           · pexact empty
-    phave leftEq : (equalEntries s zero one) ↔ z = x
+    phave leftEq : equalEntries s zero one ↔ z = x
     · papply equalEntries_iff_of_valueAt[s, three, zero, one, z, x]
       · pexact graph
       · pexact iz
       · pexact io
       · pexact head
       · pexact vx
-    phave rightEq : (equalEntries s zero two) ↔ z = y
+    phave rightEq : equalEntries s zero two ↔ z = y
     · papply equalEntries_iff_of_valueAt[s, three, zero, two, z, y]
       · pexact graph
       · pexact iz
@@ -196,20 +196,20 @@ namespace ZF
 open SetTheory
 
 /-- The successor of an element of a transitive set is definable over that set. -/
-fol_theorem definableSubset_successor : ZF ⊢ ∀ a x y, (transitive a) → x ∈ a →
-    (successor x y) → (definableSubset a y) := by
+fol_theorem definableSubset_successor : ZF ⊢ ∀ a x y, transitive a → x ∈ a →
+    successor x y → definableSubset a y := by
   pintro a x y trans hx succ
   pcases ZF.emptySet with ⟨zero, empty⟩
   pcases successor_exists[zero] with ⟨one, stepOne⟩
   pcases successor_exists[one] with ⟨two, stepTwo⟩
-  phave finiteZero : (finiteOrdinal zero)
+  phave finiteZero : finiteOrdinal zero
   · papply finiteOrdinal_empty[zero]
     pexact empty
-  phave finiteOne : (finiteOrdinal one)
+  phave finiteOne : finiteOrdinal one
   · papply finiteOrdinal_successor[zero, one]
     · pexact finiteZero
     · pexact stepOne
-  phave finiteTwo : (finiteOrdinal two)
+  phave finiteTwo : finiteOrdinal two
   · papply finiteOrdinal_successor[one, two]
     · pexact finiteOne
     · pexact stepTwo
@@ -221,7 +221,7 @@ fol_theorem definableSubset_successor : ZF ⊢ ∀ a x y, (transitive a) → x �
   phave oneIndex : one ∈ two
   · papply successor_mem_self[one, two]
     pexact stepTwo
-  phave parameter : ∃ p, (assignment a one p) ∧ (valueAt p zero x)
+  phave parameter : ∃ p, assignment a one p ∧ valueAt p zero x
   · papply assignment_successor_empty[a, zero, one, x]
     · pexact empty
     · pexact stepOne
@@ -254,24 +254,24 @@ fol_theorem definableSubset_successor : ZF ⊢ ∀ a x y, (transitive a) → x �
     · psubst eq
       pexact hx
   · pintro z s hza prepend row
-    phave headValue : (valueAt s zero z)
+    phave headValue : valueAt s zero z
     · papply prependAssignment_head[p, z, s, zero]
       · pexact prepend
       · pexact empty
-    phave tailValue : (valueAt s one x)
+    phave tailValue : valueAt s one x
     · papply prependAssignment_tail[p, z, s, zero, one, x]
       · pexact prepend
       · pexact stepOne
       · pexact parameterValue
     pcases row with ⟨graph, _⟩
-    phave memIff : (memberEntries s zero one) ↔ z ∈ x
+    phave memIff : memberEntries s zero one ↔ z ∈ x
     · papply memberEntries_iff_of_valueAt[s, two, zero, one, z, x]
       · pexact graph
       · pexact zeroIndex
       · pexact oneIndex
       · pexact headValue
       · pexact tailValue
-    phave eqIff : (equalEntries s zero one) ↔ z = x
+    phave eqIff : equalEntries s zero one ↔ z = x
     · papply equalEntries_iff_of_valueAt[s, two, zero, one, z, x]
       · pexact graph
       · pexact zeroIndex
@@ -313,23 +313,23 @@ namespace ZF
 open SetTheory
 
 /-- The union of an element of a transitive set is definable over that set. -/
-fol_theorem definableSubset_sUnion : ZF ⊢ ∀ a x u, (transitive a) → x ∈ a →
-    (sUnion x u) → (definableSubset a u) := by
+fol_theorem definableSubset_sUnion : ZF ⊢ ∀ a x u, transitive a → x ∈ a →
+    sUnion x u → definableSubset a u := by
   pintro a x u trans hx union
   pcases finiteOrdinal_three_exists with
     ⟨zero, one, two, three, empty, zeroOne, oneTwo, twoThree, finiteThree, hz, ho, ht⟩
-  phave finiteZero : (finiteOrdinal zero)
+  phave finiteZero : finiteOrdinal zero
   · papply finiteOrdinal_empty[zero]
     pexact empty
-  phave finiteOne : (finiteOrdinal one)
+  phave finiteOne : finiteOrdinal one
   · papply finiteOrdinal_successor[zero, one]
     · pexact finiteZero
     · pexact zeroOne
-  phave finiteTwo : (finiteOrdinal two)
+  phave finiteTwo : finiteOrdinal two
   · papply finiteOrdinal_successor[one, two]
     · pexact finiteOne
     · pexact oneTwo
-  phave parameter : ∃ p, (assignment a one p) ∧ (valueAt p zero x)
+  phave parameter : ∃ p, assignment a one p ∧ valueAt p zero x
   · papply assignment_successor_empty[a, zero, one, x]
     · pexact empty
     · pexact zeroOne
@@ -353,16 +353,16 @@ fol_theorem definableSubset_sUnion : ZF ⊢ ∀ a x u, (transitive a) → x ∈ 
     · pexact leftRelation
     · pexact rightRelation
   phave existential : (definesRelation (fun s => ∃ w t, w ∈ a ∧
-      (prependAssignment s w t) ∧ (assignment a three t) ∧
-      (memberEntries t one zero) ∧ (memberEntries t zero two)))(a, two)
+      prependAssignment s w t ∧ assignment a three t ∧
+      memberEntries t one zero ∧ memberEntries t zero two))(a, two)
   · papply (definesRelation_exists
       (fun t => (memberEntries t one zero) ∧ (memberEntries t zero two)))[a, two, three]
     · pexact finiteTwo
     · pexact twoThree
     · pexact body
   papply (definableSubset_of_relation
-      (fun s => ∃ w t, w ∈ a ∧ (prependAssignment s w t) ∧ (assignment a three t) ∧
-        (memberEntries t one zero) ∧ (memberEntries t zero two)))[a, u, one, p, two]
+      (fun s => ∃ w t, w ∈ a ∧ prependAssignment s w t ∧ assignment a three t ∧
+        memberEntries t one zero ∧ memberEntries t zero two))[a, u, one, p, two]
   · pexact finiteOne
   · pexact assignmentP
   · pexact oneTwo
@@ -378,42 +378,42 @@ fol_theorem definableSubset_sUnion : ZF ⊢ ∀ a x u, (transitive a) → x ∈ 
       · pexact hwx
     · pexact hzw
   · pintro z s hza prependS rowS
-    phave sz : (valueAt s zero z)
+    phave sz : valueAt s zero z
     · papply prependAssignment_head[p, z, s, zero]
       · pexact prependS
       · pexact empty
-    phave sx : (valueAt s one x)
+    phave sx : valueAt s one x
     · papply prependAssignment_tail[p, z, s, zero, one, x]
       · pexact prependS
       · pexact zeroOne
       · pexact parameterValue
-    phave tests : ∀ w t, (prependAssignment s w t) → (assignment a three t) →
-        ((memberEntries t one zero) ∧ (memberEntries t zero two) ↔
+    phave tests : ∀ w t, prependAssignment s w t → assignment a three t →
+        (memberEntries t one zero ∧ memberEntries t zero two ↔
           z ∈ w ∧ w ∈ x)
     · pintro w t prependT rowT
-      phave tw : (valueAt t zero w)
+      phave tw : valueAt t zero w
       · papply prependAssignment_head[s, w, t, zero]
         · pexact prependT
         · pexact empty
-      phave tz : (valueAt t one z)
+      phave tz : valueAt t one z
       · papply prependAssignment_tail[s, w, t, zero, one, z]
         · pexact prependT
         · pexact zeroOne
         · pexact sz
-      phave tx : (valueAt t two x)
+      phave tx : valueAt t two x
       · papply prependAssignment_tail[s, w, t, one, two, x]
         · pexact prependT
         · pexact oneTwo
         · pexact sx
       pcases rowT with ⟨graph, _⟩
-      phave zw : (memberEntries t one zero) ↔ z ∈ w
+      phave zw : memberEntries t one zero ↔ z ∈ w
       · papply memberEntries_iff_of_valueAt[t, three, one, zero, z, w]
         · pexact graph
         · pexact ho
         · pexact hz
         · pexact tz
         · pexact tw
-      phave wx : (memberEntries t zero two) ↔ w ∈ x
+      phave wx : memberEntries t zero two ↔ w ∈ x
       · papply memberEntries_iff_of_valueAt[t, three, zero, two, w, x]
         · pexact graph
         · pexact hz
@@ -458,7 +458,7 @@ fol_theorem definableSubset_sUnion : ZF ⊢ ∀ a x u, (transitive a) → x ∈ 
       · papply trans[x, w]
         · pexact hx
         · pexact hwx
-      phave tExists : ∃ t, (assignment a three t) ∧ (prependAssignment s w t)
+      phave tExists : ∃ t, assignment a three t ∧ prependAssignment s w t
       · papply prependAssignment_exists[a, two, three, s, w]
         · pexact finiteTwo
         · pexact twoThree
@@ -494,23 +494,23 @@ open SetTheory
 
 /-- The members of a transitive set that are subsets of one of its elements form a
 definable subset. -/
-fol_theorem definableSubset_subsets : ZF ⊢ ∀ b a d, (transitive b) → a ∈ b →
-    (∀ x, x ∈ d ↔ x ∈ b ∧ (subset x a)) → (definableSubset b d) := by
+fol_theorem definableSubset_subsets : ZF ⊢ ∀ b a d, transitive b → a ∈ b →
+    (∀ x, x ∈ d ↔ x ∈ b ∧ subset x a) → definableSubset b d := by
   pintro b a d trans ha subsets
   pcases finiteOrdinal_three_exists with
     ⟨zero, one, two, three, empty, zeroOne, oneTwo, twoThree, finiteThree, hz, ho, ht⟩
-  phave finiteZero : (finiteOrdinal zero)
+  phave finiteZero : finiteOrdinal zero
   · papply finiteOrdinal_empty[zero]
     pexact empty
-  phave finiteOne : (finiteOrdinal one)
+  phave finiteOne : finiteOrdinal one
   · papply finiteOrdinal_successor[zero, one]
     · pexact finiteZero
     · pexact zeroOne
-  phave finiteTwo : (finiteOrdinal two)
+  phave finiteTwo : finiteOrdinal two
   · papply finiteOrdinal_successor[one, two]
     · pexact finiteOne
     · pexact oneTwo
-  phave parameter : ∃ p, (assignment b one p) ∧ (valueAt p zero a)
+  phave parameter : ∃ p, assignment b one p ∧ valueAt p zero a
   · papply assignment_successor_empty[b, zero, one, a]
     · pexact empty
     · pexact zeroOne
@@ -534,62 +534,62 @@ fol_theorem definableSubset_subsets : ZF ⊢ ∀ b a d, (transitive b) → a ∈
     · pexact antecedent
     · pexact consequent
   phave universal : (definesRelation (fun s => ∀ z t, z ∈ b →
-      (prependAssignment s z t) → (assignment b three t) →
-      (memberEntries t zero one) → (memberEntries t zero two)))(b, two)
+      prependAssignment s z t → assignment b three t →
+      memberEntries t zero one → memberEntries t zero two))(b, two)
   · papply (definesRelation_all
       (fun t => (memberEntries t zero one) → (memberEntries t zero two)))[b, two, three]
     · pexact finiteTwo
     · pexact twoThree
     · pexact implication
   papply (definableSubset_of_relation
-      (fun s => ∀ z t, z ∈ b → (prependAssignment s z t) → (assignment b three t) →
-        (memberEntries t zero one) → (memberEntries t zero two)))[b, d, one, p, two]
+      (fun s => ∀ z t, z ∈ b → prependAssignment s z t → assignment b three t →
+        memberEntries t zero one → memberEntries t zero two))[b, d, one, p, two]
   · pexact finiteOne
   · pexact assignmentP
   · pexact oneTwo
   · pexact universal
   · pintro x hxd
-    phave member : x ∈ b ∧ (subset x a)
+    phave member : x ∈ b ∧ subset x a
     · papply subsets[x]
       pexact hxd
     pcases member with ⟨hxb, _⟩
     pexact hxb
   · pintro x s hxb prependS rowS
-    phave sx : (valueAt s zero x)
+    phave sx : valueAt s zero x
     · papply prependAssignment_head[p, x, s, zero]
       · pexact prependS
       · pexact empty
-    phave sa : (valueAt s one a)
+    phave sa : valueAt s one a
     · papply prependAssignment_tail[p, x, s, zero, one, a]
       · pexact prependS
       · pexact zeroOne
       · pexact parameterValue
-    phave tests : ∀ z t, (prependAssignment s z t) → (assignment b three t) →
-        ((memberEntries t zero one) → (memberEntries t zero two) ↔ z ∈ x → z ∈ a)
+    phave tests : ∀ z t, prependAssignment s z t → assignment b three t →
+        (memberEntries t zero one → memberEntries t zero two ↔ z ∈ x → z ∈ a)
     · pintro z t prependT rowT
-      phave tz : (valueAt t zero z)
+      phave tz : valueAt t zero z
       · papply prependAssignment_head[s, z, t, zero]
         · pexact prependT
         · pexact empty
-      phave tx : (valueAt t one x)
+      phave tx : valueAt t one x
       · papply prependAssignment_tail[s, z, t, zero, one, x]
         · pexact prependT
         · pexact zeroOne
         · pexact sx
-      phave ta : (valueAt t two a)
+      phave ta : valueAt t two a
       · papply prependAssignment_tail[s, z, t, one, two, a]
         · pexact prependT
         · pexact oneTwo
         · pexact sa
       pcases rowT with ⟨graph, _⟩
-      phave zx : (memberEntries t zero one) ↔ z ∈ x
+      phave zx : memberEntries t zero one ↔ z ∈ x
       · papply memberEntries_iff_of_valueAt[t, three, zero, one, z, x]
         · pexact graph
         · pexact hz
         · pexact ho
         · pexact tz
         · pexact tx
-      phave za : (memberEntries t zero two) ↔ z ∈ a
+      phave za : memberEntries t zero two ↔ z ∈ a
       · papply memberEntries_iff_of_valueAt[t, three, zero, two, z, a]
         · pexact graph
         · pexact hz
@@ -617,7 +617,7 @@ fol_theorem definableSubset_subsets : ZF ⊢ ∀ b a d, (transitive b) → a ∈
         · papply trans[x, z]
           · pexact hxb
           · pexact hzx
-        phave extension : ∃ t, (assignment b three t) ∧ (prependAssignment s z t)
+        phave extension : ∃ t, assignment b three t ∧ prependAssignment s z t
         · papply prependAssignment_exists[b, two, three, s, z]
           · pexact finiteTwo
           · pexact twoThree
@@ -636,7 +636,7 @@ fol_theorem definableSubset_subsets : ZF ⊢ ∀ b a d, (transitive b) → a ∈
       papply tests[z, t]
       · pexact prependT
       · pexact rowT
-      · phave member : x ∈ b ∧ (subset x a)
+      · phave member : x ∈ b ∧ subset x a
         · papply subsets[x]
           pexact hxd
         pcases member with ⟨_, sub⟩
@@ -655,25 +655,25 @@ namespace ZF
 open SetTheory
 
 /-- The subset of a transitive set consisting of its ordinals is definable over that set. -/
-fol_theorem definableSubset_ordinals : ZF ⊢ ∀ a d, (transitive a) →
-    (∀ x, x ∈ d ↔ x ∈ a ∧ (ordinal x)) → (definableSubset a d) := by
+fol_theorem definableSubset_ordinals : ZF ⊢ ∀ a d, transitive a →
+    (∀ x, x ∈ d ↔ x ∈ a ∧ ordinal x) → definableSubset a d := by
   pintro a d trans members
   pcases finiteOrdinal_three_exists with
     ⟨zero, one, two, three, empty, stepOne, stepTwo, stepThree, finiteThree,
       zeroThree, oneThree, twoThree⟩
   pcases successor_exists[three] with ⟨four, stepFour⟩
-  phave finiteZero : (finiteOrdinal zero)
+  phave finiteZero : finiteOrdinal zero
   · papply finiteOrdinal_empty[zero]
     pexact empty
-  phave finiteOne : (finiteOrdinal one)
+  phave finiteOne : finiteOrdinal one
   · papply finiteOrdinal_of_mem[three, one]
     · pexact finiteThree
     · pexact oneThree
-  phave finiteTwo : (finiteOrdinal two)
+  phave finiteTwo : finiteOrdinal two
   · papply finiteOrdinal_of_mem[three, two]
     · pexact finiteThree
     · pexact twoThree
-  phave finiteFour : (finiteOrdinal four)
+  phave finiteFour : finiteOrdinal four
   · papply finiteOrdinal_successor[three, four]
     · pexact finiteThree
     · pexact stepFour
@@ -698,10 +698,10 @@ fol_theorem definableSubset_ordinals : ZF ⊢ ∀ a d, (transitive a) →
   · papply successor_mem_self[three, four]
     pexact stepFour
   phave definesFour : (definesRelation (fun s =>
-      ∀ x u v w, (valueAt s three x) →
-      (valueAt s two u) →
-      (valueAt s one v) →
-      (valueAt s zero w) →
+      ∀ x u v w, valueAt s three x →
+      valueAt s two u →
+      valueAt s one v →
+      valueAt s zero w →
       (v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u)))(a, four)
   · papply (definesRelation_congr (fun s =>
       ((memberEntries s one three) →
@@ -709,10 +709,10 @@ fol_theorem definableSubset_ordinals : ZF ⊢ ∀ a d, (transitive a) →
       ((memberEntries s two three) →
         (memberEntries s one two) → (memberEntries s zero one) →
         (memberEntries s zero two)))
-      (fun s => ∀ x u v w, (valueAt s three x) →
-      (valueAt s two u) →
-      (valueAt s one v) →
-      (valueAt s zero w) →
+      (fun s => ∀ x u v w, valueAt s three x →
+      valueAt s two u →
+      valueAt s one v →
+      valueAt s zero w →
       (v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u)))[a, four]
     · papply (definesRelation_and (fun s =>
         ((memberEntries s one three) →
@@ -768,47 +768,47 @@ fol_theorem definableSubset_ordinals : ZF ⊢ ∀ a d, (transitive a) →
               · pexact zeroFour
               · pexact twoFour
     · pintro s row
-      phave graph : (functionOn s four)
+      phave graph : functionOn s four
       · pcases row with ⟨graph, _⟩
         pexact graph
       pconstructor
       · pintro test x u v w hx hu hv hw
-        phave vx : (memberEntries s one three) ↔ v ∈ x
+        phave vx : memberEntries s one three ↔ v ∈ x
         · papply memberEntries_iff_of_valueAt[s, four, one, three, v, x]
           · pexact graph
           · pexact oneFour
           · pexact threeFour
           · pexact hv
           · pexact hx
-        phave wv : (memberEntries s zero one) ↔ w ∈ v
+        phave wv : memberEntries s zero one ↔ w ∈ v
         · papply memberEntries_iff_of_valueAt[s, four, zero, one, w, v]
           · pexact graph
           · pexact zeroFour
           · pexact oneFour
           · pexact hw
           · pexact hv
-        phave wx : (memberEntries s zero three) ↔ w ∈ x
+        phave wx : memberEntries s zero three ↔ w ∈ x
         · papply memberEntries_iff_of_valueAt[s, four, zero, three, w, x]
           · pexact graph
           · pexact zeroFour
           · pexact threeFour
           · pexact hw
           · pexact hx
-        phave ux : (memberEntries s two three) ↔ u ∈ x
+        phave ux : memberEntries s two three ↔ u ∈ x
         · papply memberEntries_iff_of_valueAt[s, four, two, three, u, x]
           · pexact graph
           · pexact twoFour
           · pexact threeFour
           · pexact hu
           · pexact hx
-        phave vu : (memberEntries s one two) ↔ v ∈ u
+        phave vu : memberEntries s one two ↔ v ∈ u
         · papply memberEntries_iff_of_valueAt[s, four, one, two, v, u]
           · pexact graph
           · pexact oneFour
           · pexact twoFour
           · pexact hv
           · pexact hu
-        phave wu : (memberEntries s zero two) ↔ w ∈ u
+        phave wu : memberEntries s zero two ↔ w ∈ u
         · papply memberEntries_iff_of_valueAt[s, four, zero, two, w, u]
           · pexact graph
           · pexact zeroFour
@@ -834,62 +834,62 @@ fol_theorem definableSubset_ordinals : ZF ⊢ ∀ a d, (transitive a) →
           · papply wv
             pexact hwv
       · pintro test
-        phave hasX : ∃ x, (valueAt s three x)
+        phave hasX : ∃ x, valueAt s three x
         · papply assignment_valueAt_exists[a, four, s, three]
           · pexact row
           · pexact threeFour
         pcases hasX with ⟨x, hx⟩
-        phave hasU : ∃ u, (valueAt s two u)
+        phave hasU : ∃ u, valueAt s two u
         · papply assignment_valueAt_exists[a, four, s, two]
           · pexact row
           · pexact twoFour
         pcases hasU with ⟨u, hu⟩
-        phave hasV : ∃ v, (valueAt s one v)
+        phave hasV : ∃ v, valueAt s one v
         · papply assignment_valueAt_exists[a, four, s, one]
           · pexact row
           · pexact oneFour
         pcases hasV with ⟨v, hv⟩
-        phave hasW : ∃ w, (valueAt s zero w)
+        phave hasW : ∃ w, valueAt s zero w
         · papply assignment_valueAt_exists[a, four, s, zero]
           · pexact row
           · pexact zeroFour
         pcases hasW with ⟨w, hw⟩
-        phave vx : (memberEntries s one three) ↔ v ∈ x
+        phave vx : memberEntries s one three ↔ v ∈ x
         · papply memberEntries_iff_of_valueAt[s, four, one, three, v, x]
           · pexact graph
           · pexact oneFour
           · pexact threeFour
           · pexact hv
           · pexact hx
-        phave wv : (memberEntries s zero one) ↔ w ∈ v
+        phave wv : memberEntries s zero one ↔ w ∈ v
         · papply memberEntries_iff_of_valueAt[s, four, zero, one, w, v]
           · pexact graph
           · pexact zeroFour
           · pexact oneFour
           · pexact hw
           · pexact hv
-        phave wx : (memberEntries s zero three) ↔ w ∈ x
+        phave wx : memberEntries s zero three ↔ w ∈ x
         · papply memberEntries_iff_of_valueAt[s, four, zero, three, w, x]
           · pexact graph
           · pexact zeroFour
           · pexact threeFour
           · pexact hw
           · pexact hx
-        phave ux : (memberEntries s two three) ↔ u ∈ x
+        phave ux : memberEntries s two three ↔ u ∈ x
         · papply memberEntries_iff_of_valueAt[s, four, two, three, u, x]
           · pexact graph
           · pexact twoFour
           · pexact threeFour
           · pexact hu
           · pexact hx
-        phave vu : (memberEntries s one two) ↔ v ∈ u
+        phave vu : memberEntries s one two ↔ v ∈ u
         · papply memberEntries_iff_of_valueAt[s, four, one, two, v, u]
           · pexact graph
           · pexact oneFour
           · pexact twoFour
           · pexact hv
           · pexact hu
-        phave wu : (memberEntries s zero two) ↔ w ∈ u
+        phave wu : memberEntries s zero two ↔ w ∈ u
         · papply memberEntries_iff_of_valueAt[s, four, zero, two, w, u]
           · pexact graph
           · pexact zeroFour
@@ -920,10 +920,10 @@ fol_theorem definableSubset_ordinals : ZF ⊢ ∀ a d, (transitive a) →
             pexact hvu
           · papply wv
             pexact hwv
-  phave tailValue : ∀ p x s i j y, (prependAssignment p x s) →
-      (successor i j) → (valueAt s j y) → (valueAt p i y)
+  phave tailValue : ∀ p x s i j y, prependAssignment p x s →
+      successor i j → valueAt s j y → valueAt p i y
   · pintro p x s i j y prepend step value
-    phave lifted : (prependedValue p x j y)
+    phave lifted : prependedValue p x j y
     · papply prepend[j, y]
       pexact value
     pcases lifted with head | tail
@@ -941,17 +941,17 @@ fol_theorem definableSubset_ordinals : ZF ⊢ ∀ a d, (transitive a) →
       pexact previous
   phave definesThree : (definesRelation (fun s =>
       ∀ w, w ∈ a →
-      ∀ x u v, (valueAt s two x) →
-      (valueAt s one u) →
-      (valueAt s zero v) →
+      ∀ x u v, valueAt s two x →
+      valueAt s one u →
+      valueAt s zero v →
       (v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u)))(a, three)
   · papply (definesRelation_boundedAll
-      (fun s w => ∀ x u v, (valueAt s two x) → (valueAt s one u) → (valueAt s zero v) →
+      (fun s w => ∀ x u v, valueAt s two x → valueAt s one u → valueAt s zero v →
         (v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u))
-      (fun t => ∀ x u v w, (valueAt t three x) →
-      (valueAt t two u) →
-      (valueAt t one v) →
-      (valueAt t zero w) →
+      (fun t => ∀ x u v w, valueAt t three x →
+      valueAt t two u →
+      valueAt t one v →
+      valueAt t zero w →
       (v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u)))[a, three, four]
     · pexact finiteThree
     · pexact stepFour
@@ -1001,17 +1001,17 @@ fol_theorem definableSubset_ordinals : ZF ⊢ ∀ a d, (transitive a) →
           · pexact hv
   phave definesTwo : (definesRelation (fun s =>
       ∀ v, v ∈ a → ∀ w, w ∈ a →
-      ∀ x u, (valueAt s one x) →
-      (valueAt s zero u) →
+      ∀ x u, valueAt s one x →
+      valueAt s zero u →
       (v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u)))(a, two)
   · papply (definesRelation_boundedAll
       (fun s v => ∀ w, w ∈ a →
-        ∀ x u, (valueAt s one x) → (valueAt s zero u) →
+        ∀ x u, valueAt s one x → valueAt s zero u →
         (v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u))
       (fun t => ∀ w, w ∈ a →
-      ∀ x u v, (valueAt t two x) →
-      (valueAt t one u) →
-      (valueAt t zero v) →
+      ∀ x u v, valueAt t two x →
+      valueAt t one u →
+      valueAt t zero v →
       (v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u)))[a, two, three]
     · pexact finiteTwo
     · pexact stepThree
@@ -1019,7 +1019,7 @@ fol_theorem definableSubset_ordinals : ZF ⊢ ∀ a d, (transitive a) →
     · pintro s v t row hv prepend extended
       pconstructor
       · pintro test w hw x u hx hu
-        phave afterBounds : ∀ x u v, (valueAt t two x) → (valueAt t one u) → (valueAt t zero v) →
+        phave afterBounds : ∀ x u v, valueAt t two x → valueAt t one u → valueAt t zero v →
             (v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u)
         · papply test[w]
           pexact hw
@@ -1046,7 +1046,7 @@ fol_theorem definableSubset_ordinals : ZF ⊢ ∀ a d, (transitive a) →
             · pexact prepend
             · pexact empty
         psubst eq
-        phave afterBounds : ∀ x u, (valueAt s one x) → (valueAt s zero u) →
+        phave afterBounds : ∀ x u, valueAt s one x → valueAt s zero u →
             (v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u)
         · papply test[w]
           pexact hw
@@ -1061,15 +1061,15 @@ fol_theorem definableSubset_ordinals : ZF ⊢ ∀ a d, (transitive a) →
           · pexact hu
   phave definesOne : (definesRelation (fun s =>
       ∀ u, u ∈ a → ∀ v, v ∈ a → ∀ w, w ∈ a →
-      ∀ x, (valueAt s zero x) →
+      ∀ x, valueAt s zero x →
       (v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u)))(a, one)
   · papply (definesRelation_boundedAll
       (fun s u => ∀ v, v ∈ a → ∀ w, w ∈ a →
-        ∀ x, (valueAt s zero x) →
+        ∀ x, valueAt s zero x →
         (v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u))
       (fun t => ∀ v, v ∈ a → ∀ w, w ∈ a →
-      ∀ x u, (valueAt t one x) →
-      (valueAt t zero u) →
+      ∀ x u, valueAt t one x →
+      valueAt t zero u →
       (v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u)))[a, one, two]
     · pexact finiteOne
     · pexact stepTwo
@@ -1079,12 +1079,12 @@ fol_theorem definableSubset_ordinals : ZF ⊢ ∀ a d, (transitive a) →
       · pintro test v hv w hw x hx
         phave bounded : ∀ w, w ∈ a →
             ∀ x u,
-            (valueAt t one x) → (valueAt t zero u) →
+            valueAt t one x → valueAt t zero u →
             (v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u)
         · papply test[v]
           pexact hv
         phave afterBounds : ∀ x u,
-            (valueAt t one x) → (valueAt t zero u) →
+            valueAt t one x → valueAt t zero u →
             (v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u)
         · papply bounded[w]
           pexact hw
@@ -1108,11 +1108,11 @@ fol_theorem definableSubset_ordinals : ZF ⊢ ∀ a d, (transitive a) →
             · pexact empty
         psubst eq
         phave bounded : ∀ w, w ∈ a →
-            ∀ x, (valueAt s zero x) →
+            ∀ x, valueAt s zero x →
             (v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u)
         · papply test[v]
           pexact hv
-        phave afterBounds : ∀ x, (valueAt s zero x) →
+        phave afterBounds : ∀ x, valueAt s zero x →
             (v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u)
         · papply bounded[w]
           pexact hw
@@ -1123,7 +1123,7 @@ fol_theorem definableSubset_ordinals : ZF ⊢ ∀ a d, (transitive a) →
           · pexact hx
   papply (definableSubset_of_relation (fun s =>
     ∀ u, u ∈ a → ∀ v, v ∈ a → ∀ w, w ∈ a →
-    ∀ x, (valueAt s zero x) →
+    ∀ x, valueAt s zero x →
     (v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u)))[a, d, zero, zero, one]
   · pexact finiteZero
   · papply assignment_empty[a, zero]
@@ -1131,13 +1131,13 @@ fol_theorem definableSubset_ordinals : ZF ⊢ ∀ a d, (transitive a) →
   · pexact stepOne
   · pexact definesOne
   · pintro x hx
-    phave both : x ∈ a ∧ (ordinal x)
+    phave both : x ∈ a ∧ ordinal x
     · papply members[x]
       pexact hx
     pcases both with ⟨ha, _⟩
     pexact ha
   · pintro x s hx prepend row
-    phave value : (valueAt s zero x)
+    phave value : valueAt s zero x
     · papply prependAssignment_head[zero, x, s, zero]
       · pexact prepend
       · pexact empty
@@ -1146,15 +1146,15 @@ fol_theorem definableSubset_ordinals : ZF ⊢ ∀ a d, (transitive a) →
       phave bounded : ∀ u, u ∈ a → ∀ v, v ∈ a → ∀ w, w ∈ a →
           (v ∈ x → w ∈ v → w ∈ x) ∧ (u ∈ x → v ∈ u → w ∈ v → w ∈ u)
       · pintro u hu v hv w hw
-        phave atU : ∀ v, v ∈ a → ∀ w, w ∈ a → ∀ z, (valueAt s zero z) →
+        phave atU : ∀ v, v ∈ a → ∀ w, w ∈ a → ∀ z, valueAt s zero z →
             (v ∈ z → w ∈ v → w ∈ z) ∧ (u ∈ z → v ∈ u → w ∈ v → w ∈ u)
         · papply test[u]
           pexact hu
-        phave atV : ∀ w, w ∈ a → ∀ z, (valueAt s zero z) →
+        phave atV : ∀ w, w ∈ a → ∀ z, valueAt s zero z →
             (v ∈ z → w ∈ v → w ∈ z) ∧ (u ∈ z → v ∈ u → w ∈ v → w ∈ u)
         · papply atU[v]
           pexact hv
-        phave atW : ∀ z, (valueAt s zero z) →
+        phave atW : ∀ z, valueAt s zero z →
             (v ∈ z → w ∈ v → w ∈ z) ∧ (u ∈ z → v ∈ u → w ∈ v → w ∈ u)
         · papply atV[w]
           pexact hw
@@ -1220,7 +1220,7 @@ fol_theorem definableSubset_ordinals : ZF ⊢ ∀ a d, (transitive a) →
           · pexact hv
           · pexact hw
     · pintro hd u hu v hv w hw z hz
-      phave graph : (functionOn s one)
+      phave graph : functionOn s one
       · pcases row with ⟨graph, _⟩
         pexact graph
       phave zeroIndex : zero ∈ one
@@ -1233,7 +1233,7 @@ fol_theorem definableSubset_ordinals : ZF ⊢ ∀ a d, (transitive a) →
         · pexact hz
         · pexact value
       psubst eq
-      phave both : x ∈ a ∧ (ordinal x)
+      phave both : x ∈ a ∧ ordinal x
       · papply members[x]
         pexact hd
       pcases both with ⟨_, ord⟩
@@ -1241,7 +1241,7 @@ fol_theorem definableSubset_ordinals : ZF ⊢ ∀ a d, (transitive a) →
       pconstructor
       · pexact transX[v, w]
       · pintro hux
-        phave transU : (transitive u)
+        phave transU : transitive u
         · papply transMembers[u]
           pexact hux
         pexact transU[v, w]

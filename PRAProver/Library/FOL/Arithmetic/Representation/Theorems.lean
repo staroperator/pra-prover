@@ -145,7 +145,7 @@ open Arithmetic
 
 theorem representsAt_rep_zero (x y t : Nat) :
     Primrec.Computation.Evaluates Primrec.Code.zero x y t →
-    (Q ⊢ (representsAt (rep Primrec.Code.zero) x y)) := by
+    (Q ⊢ representsAt (rep Primrec.Code.zero) x y) := by
   intro h
   have hy := Primrec.Computation.output_zero_of_evaluates x y t h
   rw [hy, rep_zero, representsAt]
@@ -153,7 +153,7 @@ theorem representsAt_rep_zero (x y t : Nat) :
 
 theorem representsAt_rep_succ (x y t : Nat) :
     Primrec.Computation.Evaluates Primrec.Code.succ x y t →
-    (Q ⊢ (representsAt (rep Primrec.Code.succ) x y)) := by
+    (Q ⊢ representsAt (rep Primrec.Code.succ) x y) := by
   intro h
   have hy := Primrec.Computation.output_succ_of_evaluates x y t h
   rw [hy, rep_succ, representsAt]
@@ -161,7 +161,7 @@ theorem representsAt_rep_succ (x y t : Nat) :
 
 theorem representsAt_rep_left (x y t : Nat) :
     Primrec.Computation.Evaluates Primrec.Code.left x y t →
-    (Q ⊢ (representsAt (rep Primrec.Code.left) x y)) := by
+    (Q ⊢ representsAt (rep Primrec.Code.left) x y) := by
   intro h
   have hy := Primrec.Computation.output_left_of_evaluates x y t h
   rw [hy, rep_left, representsAt]
@@ -169,7 +169,7 @@ theorem representsAt_rep_left (x y t : Nat) :
 
 theorem representsAt_rep_right (x y t : Nat) :
     Primrec.Computation.Evaluates Primrec.Code.right x y t →
-    (Q ⊢ (representsAt (rep Primrec.Code.right) x y)) := by
+    (Q ⊢ representsAt (rep Primrec.Code.right) x y) := by
   intro h
   have hy := Primrec.Computation.output_right_of_evaluates x y t h
   rw [hy, rep_right, representsAt]
@@ -206,10 +206,10 @@ theorem computationCheck_iff (sentence : Nat → Nat) :
 theorem representsAt_rep_pair_of_isProofOf (f g x u v y a b : Nat) :
     y = pair u v → IsProofOf language isAxiom (representsAt (rep f) x u) a → IsProofOf language
     isAxiom (representsAt (rep g) x v) b →
-    (Q ⊢ (representsAt (rep (Primrec.Code.pair f g)) x y)) := by
+    (Q ⊢ representsAt (rep (Primrec.Code.pair f g)) x y) := by
   intro hy ha hb
-  have leftResult : Q ⊢ (representsAt (rep f) x u) := ⟨a, ha⟩
-  have rightResult : Q ⊢ (representsAt (rep g) x v) := ⟨b, hb⟩
+  have leftResult : Q ⊢ representsAt (rep f) x u := ⟨a, ha⟩
+  have rightResult : Q ⊢ representsAt (rep g) x v := ⟨b, hb⟩
   rw [representsAt] at leftResult
   rw [representsAt] at rightResult
   rw [hy, rep_pair, representsAt]
@@ -219,11 +219,11 @@ theorem representsAt_rep_pair_of_isProofOf (f g x u v y a b : Nat) :
 
 theorem representsAt_rep_comp_of_isProofOf (f g x u y a b : Nat) :
     IsProofOf language isAxiom (representsAt (rep g) x u) a → IsProofOf language isAxiom
-    (representsAt (rep f) u y) b → (Q ⊢ (representsAt (rep (Primrec.Code.comp f g)) x y)) :=
+    (representsAt (rep f) u y) b → (Q ⊢ representsAt (rep (Primrec.Code.comp f g)) x y) :=
     by
   intro ha hb
-  have inner : Q ⊢ (representsAt (rep g) x u) := ⟨a, ha⟩
-  have outer : Q ⊢ (representsAt (rep f) u y) := ⟨b, hb⟩
+  have inner : Q ⊢ representsAt (rep g) x u := ⟨a, ha⟩
+  have outer : Q ⊢ representsAt (rep f) u y := ⟨b, hb⟩
   rw [representsAt] at inner
   rw [representsAt] at outer
   rw [rep_comp, representsAt]
@@ -233,9 +233,9 @@ theorem representsAt_rep_comp_of_isProofOf (f g x u y a b : Nat) :
 
 theorem stepRepresentsAt_of_isProofOf (q x i u v proof : Nat) :
     IsProofOf language isAxiom (representsAt q (pair x (pair i u)) v) proof →
-    (Q ⊢ (stepRepresentsAt ${recStepFormula q} x i u v)) := by
+    (Q ⊢ stepRepresentsAt ${recStepFormula q} x i u v) := by
   intro h
-  have step : Q ⊢ (representsAt ${q} (pair x (pair i u)) v) := ⟨proof, h⟩
+  have step : Q ⊢ representsAt ${q} (pair x (pair i u)) v := ⟨proof, h⟩
   rw [representsAt] at step
   rw [stepRepresentsAt, recStepFormula]
   papply recStepGraph_num_iff ${q} x i u v
@@ -249,7 +249,7 @@ theorem representsAt_rep_rec_of_isProofOf (f g x n y t history : Nat) :
     Primrec.Computation.isValid u = 1 → IsProofOf language isAxiom (representsAt (rep
     (Primrec.Computation.program u)) (Primrec.Computation.input u) (Primrec.Computation.output u))
     (Sequence.rget history u)) →
-    (Q ⊢ (representsAt (rep (Primrec.Code.rec f g)) (pair x n) y)) := by
+    (Q ⊢ representsAt (rep (Primrec.Code.rec f g)) (pair x n) y) := by
   intro ht earlier
   let values := Primrec.Computation.recValue t n
   let base := Primrec.Computation.recBaseTrace t n
@@ -420,7 +420,7 @@ theorem rep_num_iff (e n m : Nat) :
   rintro ⟨t, valid, program, input, output⟩
   have checked := representationProof_isProofOf t valid
   rw [program, input, output] at checked
-  have represented : Q ⊢ (representsAt (rep e) n m) := ⟨representationProof t, checked⟩
+  have represented : Q ⊢ representsAt (rep e) n m := ⟨representationProof t, checked⟩
   rw [representsAt] at represented
   pexact represented
 
@@ -438,44 +438,44 @@ namespace PA
 
 open Arithmetic
 
-theorem isTotal_rep_zero : PA ⊢ (isTotal (rep Primrec.Code.zero)) := by
+theorem isTotal_rep_zero : PA ⊢ isTotal (rep Primrec.Code.zero) := by
   rw [rep_zero, isTotal]
   pexact constGraph_total 0
 
-theorem isUnique_rep_zero : PA ⊢ (isUnique (rep Primrec.Code.zero)) := by
+theorem isUnique_rep_zero : PA ⊢ isUnique (rep Primrec.Code.zero) := by
   rw [rep_zero, isUnique]
   pexact constGraph_unique 0
 
-theorem isTotal_rep_succ : PA ⊢ (isTotal (rep Primrec.Code.succ)) := by
+theorem isTotal_rep_succ : PA ⊢ isTotal (rep Primrec.Code.succ) := by
   rw [rep_succ, isTotal]
   pexact succGraph_total
 
-theorem isUnique_rep_succ : PA ⊢ (isUnique (rep Primrec.Code.succ)) := by
+theorem isUnique_rep_succ : PA ⊢ isUnique (rep Primrec.Code.succ) := by
   rw [rep_succ, isUnique]
   pexact succGraph_unique
 
-theorem isTotal_rep_left : PA ⊢ (isTotal (rep Primrec.Code.left)) := by
+theorem isTotal_rep_left : PA ⊢ isTotal (rep Primrec.Code.left) := by
   rw [rep_left, isTotal]
   pexact leftGraph_total
 
-theorem isUnique_rep_left : PA ⊢ (isUnique (rep Primrec.Code.left)) := by
+theorem isUnique_rep_left : PA ⊢ isUnique (rep Primrec.Code.left) := by
   rw [rep_left, isUnique]
   pexact leftGraph_unique
 
-theorem isTotal_rep_right : PA ⊢ (isTotal (rep Primrec.Code.right)) := by
+theorem isTotal_rep_right : PA ⊢ isTotal (rep Primrec.Code.right) := by
   rw [rep_right, isTotal]
   pexact rightGraph_total
 
-theorem isUnique_rep_right : PA ⊢ (isUnique (rep Primrec.Code.right)) := by
+theorem isUnique_rep_right : PA ⊢ isUnique (rep Primrec.Code.right) := by
   rw [rep_right, isUnique]
   pexact rightGraph_unique
 
 theorem isTotal_rep_pair_of_isProofOf (f g a b : Nat) :
     IsProofOf language isAxiom (isTotal (rep f)) a → IsProofOf language isAxiom
-    (isTotal (rep g)) b → (PA ⊢ (isTotal (rep (Primrec.Code.pair f g)))) := by
+    (isTotal (rep g)) b → (PA ⊢ isTotal (rep (Primrec.Code.pair f g))) := by
   intro ha hb
-  have hf : PA ⊢ (isTotal (rep f)) := ⟨a, ha⟩
-  have hg : PA ⊢ (isTotal (rep g)) := ⟨b, hb⟩
+  have hf : PA ⊢ isTotal (rep f) := ⟨a, ha⟩
+  have hg : PA ⊢ isTotal (rep g) := ⟨b, hb⟩
   rw [isTotal] at hf
   rw [isTotal] at hg
   rw [rep_pair, isTotal]
@@ -485,10 +485,10 @@ theorem isTotal_rep_pair_of_isProofOf (f g a b : Nat) :
 
 theorem isUnique_rep_pair_of_isProofOf (f g a b : Nat) :
     IsProofOf language isAxiom (isUnique (rep f)) a → IsProofOf language isAxiom
-    (isUnique (rep g)) b → (PA ⊢ (isUnique (rep (Primrec.Code.pair f g)))) := by
+    (isUnique (rep g)) b → (PA ⊢ isUnique (rep (Primrec.Code.pair f g))) := by
   intro ha hb
-  have hf : PA ⊢ (isUnique (rep f)) := ⟨a, ha⟩
-  have hg : PA ⊢ (isUnique (rep g)) := ⟨b, hb⟩
+  have hf : PA ⊢ isUnique (rep f) := ⟨a, ha⟩
+  have hg : PA ⊢ isUnique (rep g) := ⟨b, hb⟩
   rw [isUnique] at hf
   rw [isUnique] at hg
   rw [rep_pair, isUnique]
@@ -498,10 +498,10 @@ theorem isUnique_rep_pair_of_isProofOf (f g a b : Nat) :
 
 theorem isTotal_rep_comp_of_isProofOf (f g a b : Nat) :
     IsProofOf language isAxiom (isTotal (rep f)) a → IsProofOf language isAxiom
-    (isTotal (rep g)) b → (PA ⊢ (isTotal (rep (Primrec.Code.comp f g)))) := by
+    (isTotal (rep g)) b → (PA ⊢ isTotal (rep (Primrec.Code.comp f g))) := by
   intro ha hb
-  have hf : PA ⊢ (isTotal (rep f)) := ⟨a, ha⟩
-  have hg : PA ⊢ (isTotal (rep g)) := ⟨b, hb⟩
+  have hf : PA ⊢ isTotal (rep f) := ⟨a, ha⟩
+  have hg : PA ⊢ isTotal (rep g) := ⟨b, hb⟩
   rw [isTotal] at hf
   rw [isTotal] at hg
   rw [rep_comp, isTotal]
@@ -511,10 +511,10 @@ theorem isTotal_rep_comp_of_isProofOf (f g a b : Nat) :
 
 theorem isUnique_rep_comp_of_isProofOf (f g a b : Nat) :
     IsProofOf language isAxiom (isUnique (rep f)) a → IsProofOf language isAxiom
-    (isUnique (rep g)) b → (PA ⊢ (isUnique (rep (Primrec.Code.comp f g)))) := by
+    (isUnique (rep g)) b → (PA ⊢ isUnique (rep (Primrec.Code.comp f g))) := by
   intro ha hb
-  have hf : PA ⊢ (isUnique (rep f)) := ⟨a, ha⟩
-  have hg : PA ⊢ (isUnique (rep g)) := ⟨b, hb⟩
+  have hf : PA ⊢ isUnique (rep f) := ⟨a, ha⟩
+  have hg : PA ⊢ isUnique (rep g) := ⟨b, hb⟩
   rw [isUnique] at hf
   rw [isUnique] at hg
   rw [rep_comp, isUnique]
@@ -523,7 +523,7 @@ theorem isUnique_rep_comp_of_isProofOf (f g a b : Nat) :
   · pexact hg
 
 theorem isTotal_leastRecursionGraph (p q : Nat) :
-    (PA ⊢ (isTotal ${p})) → (PA ⊢ (isTotal ${q})) → (PA ⊢ ${isTotal (leastRecursionGraph
+    (PA ⊢ isTotal ${p}) → (PA ⊢ isTotal ${q}) → (PA ⊢ ${isTotal (leastRecursionGraph
     (Formula.subst (liftSubst (shiftSubst language 2) language 2) language p) (Formula.subst
     (liftSubst (shiftSubst language 2) language 2) language q) (Term.var language 0) (Term.var
     language 1))}) := by
@@ -534,7 +534,7 @@ theorem isTotal_leastRecursionGraph (p q : Nat) :
   · pexact hq
 
 theorem isUnique_leastRecursionGraph (p q : Nat) :
-    (PA ⊢ (isUnique ${p})) → (PA ⊢ (isUnique ${q})) → (PA ⊢ ${isUnique (leastRecursionGraph
+    (PA ⊢ isUnique ${p}) → (PA ⊢ isUnique ${q}) → (PA ⊢ ${isUnique (leastRecursionGraph
     (Formula.subst (liftSubst (shiftSubst language 2) language 2) language p) (Formula.subst
     (liftSubst (shiftSubst language 2) language 2) language q) (Term.var language 0) (Term.var
     language 1))}) := by
@@ -546,14 +546,14 @@ theorem isUnique_leastRecursionGraph (p q : Nat) :
 
 theorem isTotal_rep_rec_of_isProofOf (f g a b : Nat) :
     IsProofOf language isAxiom (isTotal (rep f)) a → IsProofOf language isAxiom
-    (isTotal (rep g)) b → (PA ⊢ (isTotal (rep (Primrec.Code.rec f g)))) := by
+    (isTotal (rep g)) b → (PA ⊢ isTotal (rep (Primrec.Code.rec f g))) := by
   intro ha hb
   rw [rep_rec]
   exact isTotal_leastRecursionGraph (rep f) (rep g) ⟨a, ha⟩ ⟨b, hb⟩
 
 theorem isUnique_rep_rec_of_isProofOf (f g a b : Nat) :
     IsProofOf language isAxiom (isUnique (rep f)) a → IsProofOf language isAxiom
-    (isUnique (rep g)) b → (PA ⊢ (isUnique (rep (Primrec.Code.rec f g)))) := by
+    (isUnique (rep g)) b → (PA ⊢ isUnique (rep (Primrec.Code.rec f g))) := by
   intro ha hb
   rw [rep_rec]
   exact isUnique_leastRecursionGraph (rep f) (rep g) ⟨a, ha⟩ ⟨b, hb⟩
@@ -749,13 +749,13 @@ theorem uniqueProof_isProofOf :
 
 /-- PA proves totality of the graph constructed from any primitive-recursive program code. -/
 theorem rep_total (e : Nat) : (PA ⊢ ∀ x, ∃ y, ${rep e}[x, y]) := by
-  have represented : PA ⊢ (isTotal (rep e)) := ⟨totalProof e, totalProof_isProofOf e⟩
+  have represented : PA ⊢ isTotal (rep e) := ⟨totalProof e, totalProof_isProofOf e⟩
   rw [isTotal] at represented
   pexact represented
 
 /-- PA proves uniqueness for the same graph constructed from the program code. -/
 theorem rep_unique (e : Nat) : (PA ⊢ ∀ x y z, ${rep e}[x, y] → ${rep e}[x, z] → y = z) := by
-  have represented : PA ⊢ (isUnique (rep e)) := ⟨uniqueProof e, uniqueProof_isProofOf e⟩
+  have represented : PA ⊢ isUnique (rep e) := ⟨uniqueProof e, uniqueProof_isProofOf e⟩
   rw [isUnique] at represented
   pexact represented
 

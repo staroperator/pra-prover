@@ -21,15 +21,15 @@ namespace SetTheory
 
 /-- `assignmentSet(a, n, rows)` collects the assignments from `n` into `a`. -/
 fol_def assignmentSet over SetTheory : formula of 3 := fun a n rows =>
-  ∀ s, s ∈ rows ↔ (assignment a n s)
+  ∀ s, s ∈ rows ↔ assignment a n s
 
 /-- The set of assignment graphs of all finite lengths with values in a. -/
 fol_def finiteAssignmentSet over SetTheory : formula of 2 := fun a t =>
-  ∀ p, p ∈ t ↔ ∃ m, (finiteOrdinal m) ∧ (assignment a m p)
+  ∀ p, p ∈ t ↔ ∃ m, finiteOrdinal m ∧ assignment a m p
 
 /-- The pair v gives the restriction of s to n, followed by the entry of s at n. -/
 fol_def assignmentSplit over SetTheory : formula of 3 := fun n s v =>
-  ∃ t y, graphRestriction(s, n, t) ∧ (valueAt s n y) ∧ (orderedPair t y v)
+  ∃ t y, graphRestriction(s, n, t) ∧ valueAt s n y ∧ orderedPair t y v
 
 end SetTheory
 
@@ -41,7 +41,7 @@ open SetTheory
 fol_theorem assignmentSet_exists : ZF ⊢ ∀ a n, ∃ rows, assignmentSet(a, n, rows) := by
   pintro a n
   phave unorderedPair_subset : ∀ d x y p,
-    x ∈ d → y ∈ d → (unorderedPair x y p) → ∀ u, u ∈ p → u ∈ d
+    x ∈ d → y ∈ d → unorderedPair x y p → ∀ u, u ∈ p → u ∈ d
   · pintro d x y p hx hy hp u hu
     phave cases : u = x ∨ u = y
     · papply unorderedPair_mem_cases[x, y, p, u]
@@ -74,12 +74,12 @@ fol_theorem assignmentSet_exists : ZF ⊢ ∀ a n, ∃ rows, assignmentSet(a, n,
   pcases ZF.powerSet[p] with ⟨q, hq⟩
   pcases ZF.powerSet[q] with ⟨r, hr⟩
   papply (separate_bounded_predicate
-    (fun s => (functionOn s n) ∧ ∀ i x, (valueAt s i x) → x ∈ a))[r]
+    (fun s => functionOn s n ∧ ∀ i x, valueAt s i x → x ∈ a))[r]
   pintro s row
   pcases row with ⟨⟨entries, _⟩, range⟩
   papply hr[s]
   pintro k hk
-  phave coords : ∃ i x, i ∈ n ∧ (orderedPair i x k)
+  phave coords : ∃ i x, i ∈ n ∧ orderedPair i x k
   · papply entries[k]
     pexact hk
   pcases coords with ⟨i, x, hi, pair⟩
@@ -111,8 +111,8 @@ fol_theorem assignmentSet_exists : ZF ⊢ ∀ a n, ∃ rows, assignmentSet(a, n,
 fol_theorem exists_finiteAssignmentSet : ZF ⊢ ∀ a, ∃ t, finiteAssignmentSet(a, t) := by
   pintro a
   pcases exists_omega with ⟨w, hw⟩
-  phave collection : ∃ g, (functionOn g w) ∧
-      ∀ m rows, (valueAt g m rows) ↔ assignmentSet(a, m, rows) ∧ m ∈ w
+  phave collection : ∃ g, functionOn g w ∧
+      ∀ m rows, valueAt g m rows ↔ assignmentSet(a, m, rows) ∧ m ∈ w
   · papply (functionGraph_exists (fun m rows => assignmentSet(a, m, rows)))[w]
     pintro m member
     pcases assignmentSet_exists[a, m] with ⟨rows, hrows⟩
@@ -134,7 +134,7 @@ fol_theorem exists_finiteAssignmentSet : ZF ⊢ ∀ a, ∃ t, finiteAssignmentSe
         papply decodeRows
         pexact hp
   pcases collection with ⟨g, hg, graph⟩
-  phave union : ∃ t, (iUnion g w t)
+  phave union : ∃ t, iUnion g w t
   · papply iUnion_exists[g, w]
     pexact hg
   pcases union with ⟨t, ht⟩
@@ -143,7 +143,7 @@ fol_theorem exists_finiteAssignmentSet : ZF ⊢ ∀ a, ∃ t, finiteAssignmentSe
   pcases ht[p] with ⟨fromUnion, intoUnion⟩
   pconstructor
   · pintro hp
-    phave witnessed : ∃ m rows, m ∈ w ∧ (valueAt g m rows) ∧ p ∈ rows
+    phave witnessed : ∃ m rows, m ∈ w ∧ valueAt g m rows ∧ p ∈ rows
     · papply fromUnion
       pexact hp
     pcases witnessed with ⟨m, rows, hm, value, inRows⟩
@@ -178,7 +178,7 @@ fol_theorem exists_finiteAssignmentSet : ZF ⊢ ∀ a, ∃ t, finiteAssignmentSe
 
 /-- The same function graph has the same domain in both assignments. -/
 fol_theorem assignment_length_unique : ZF ⊢ ∀ a p m k,
-    (assignment a m p) → (assignment a k p) → m = k := by
+    assignment a m p → assignment a k p → m = k := by
   pintro a p m k first second
   pcases first with ⟨graphM, _⟩
   pcases second with ⟨graphK, _⟩
@@ -188,12 +188,12 @@ fol_theorem assignment_length_unique : ZF ⊢ ∀ a p m k,
   pintro i
   pconstructor
   · pintro hi
-    phave hasValue : ∃ x, (valueAt p i x) ∧ ∀ z, (valueAt p i z) → z = x
+    phave hasValue : ∃ x, valueAt p i x ∧ ∀ z, valueAt p i z → z = x
     · papply totalM[i]
       pexact hi
     pcases hasValue with ⟨x, lookup, _⟩
     pcases lookup with ⟨pair, inGraph, encoded⟩
-    phave found : ∃ j y, j ∈ k ∧ (orderedPair j y pair)
+    phave found : ∃ j y, j ∈ k ∧ orderedPair j y pair
     · papply readK[pair]
       pexact inGraph
     pcases found with ⟨j, y, hj, decoded⟩
@@ -205,12 +205,12 @@ fol_theorem assignment_length_unique : ZF ⊢ ∀ a p m k,
     psubst same
     pexact hj
   · pintro hi
-    phave hasValue : ∃ x, (valueAt p i x) ∧ ∀ z, (valueAt p i z) → z = x
+    phave hasValue : ∃ x, valueAt p i x ∧ ∀ z, valueAt p i z → z = x
     · papply totalK[i]
       pexact hi
     pcases hasValue with ⟨x, lookup, _⟩
     pcases lookup with ⟨pair, inGraph, encoded⟩
-    phave found : ∃ j y, j ∈ m ∧ (orderedPair j y pair)
+    phave found : ∃ j y, j ∈ m ∧ orderedPair j y pair
     · papply readM[pair]
       pexact inGraph
     pcases found with ⟨j, y, hj, decoded⟩
@@ -224,7 +224,7 @@ fol_theorem assignment_length_unique : ZF ⊢ ∀ a p m k,
 
 /-- A restriction and the final entry determine an assignment on a successor domain. -/
 fol_theorem assignment_eq_of_same_split : ZF ⊢ ∀ a n m s r v,
-    (successor n m) → (assignment a m s) → (assignment a m r) →
+    successor n m → assignment a m s → assignment a m r →
     assignmentSplit(n, s, v) → assignmentSplit(n, r, v) → s = r := by
   pintro a n m s r v succ hs hr splitS splitR
   pcases splitS with ⟨t, y, ht, atS, pairS⟩
@@ -238,22 +238,22 @@ fol_theorem assignment_eq_of_same_split : ZF ⊢ ∀ a n m s r v,
     · pexact pairS
     · pexact pairR
   pcases coords with ⟨sameRestriction, sameLast⟩
-  phave last : (valueAt r n y)
+  phave last : valueAt r n y
   · psubst sameLast
     pexact atR
   phave index : n ∈ m
   · papply successor_mem_self[n, m]
     pexact succ
-  phave agrees : ∀ j x, j ∈ m → ((valueAt s j x) ↔ (valueAt r j x))
+  phave agrees : ∀ j x, j ∈ m → (valueAt s j x ↔ valueAt r j x)
   · pintro j x hj
     phave position : j ∈ n ∨ j = n
     · papply succ[j]
       pexact hj
     pcases position with earlier | final
-    · phave matchS : (valueAt t j x) ↔ (valueAt s j x)
+    · phave matchS : valueAt t j x ↔ valueAt s j x
       · papply valuesS[j, x]
         pexact earlier
-      phave matchR : (valueAt u j x) ↔ (valueAt r j x)
+      phave matchR : valueAt u j x ↔ valueAt r j x
       · papply valuesR[j, x]
         pexact earlier
       pconstructor
@@ -291,7 +291,7 @@ fol_theorem assignment_eq_of_same_split : ZF ⊢ ∀ a n m s r v,
   · papply graph_subset_of_values[s, r, m]
     · pexact graphS
     · pintro j x hj hx
-      phave agreement : (valueAt s j x) ↔ (valueAt r j x)
+      phave agreement : valueAt s j x ↔ valueAt r j x
       · papply agrees[j, x]
         pexact hj
       papply agreement
@@ -300,7 +300,7 @@ fol_theorem assignment_eq_of_same_split : ZF ⊢ ∀ a n m s r v,
   · papply graph_subset_of_values[r, s, m]
     · pexact graphR
     · pintro j x hj hx
-      phave agreement : (valueAt s j x) ↔ (valueAt r j x)
+      phave agreement : valueAt s j x ↔ valueAt r j x
       · papply agrees[j, x]
         pexact hj
       papply agreement

@@ -32,7 +32,7 @@ fol_def compGraph over Arithmetic (p q : formula of 2) : term → term → formu
 `y`. -/
 fol_def pairCompGraph over Arithmetic (p q : formula of 2) : term → term → formula :=
   fun y x =>
-  ∃ u v, p(x, u) ∧ q(x, v) ∧ (pairGraph y u v)
+  ∃ u v, p(x, u) ∧ q(x, v) ∧ pairGraph y u v
 
 end Arithmetic
 
@@ -43,7 +43,7 @@ open Arithmetic
 /-- Numeralwise output equivalences compose directly in Q. -/
 fol_theorem compGraph_num_iff (p q : formula of 2) (a b c : Nat) : Q ⊢
     (∀ u, q(${num a}, u) ↔ u = ${num b}) → (∀ y, p(${num b}, y) ↔ y = ${num c}) → ∀ y,
-    (compGraph p q y ${num a}) ↔ y = ${num c} := by
+    compGraph p q y ${num a} ↔ y = ${num c} := by
   pintro hq hp y
   pconstructor
   · pintro h
@@ -72,7 +72,7 @@ fol_theorem compGraph_num_iff (p q : formula of 2) (a b c : Nat) : Q ⊢
 
 fol_theorem eq_num_of_pairCompGraph (p q : formula of 2) (a b c : Nat) : Q ⊢
     (∀ u, p(${num a}, u) ↔ u = ${num b}) → (∀ v, q(${num a}, v) ↔ v = ${num c}) → ∀ y,
-    (pairCompGraph p q y ${num a}) → y = ${num (pair b c)} := by
+    pairCompGraph p q y ${num a} → y = ${num (pair b c)} := by
   have pairing := pairGraph_num_iff b c
   pintro hp hq y
   pintro h
@@ -87,7 +87,7 @@ fol_theorem eq_num_of_pairCompGraph (p q : formula of 2) (a b c : Nat) : Q ⊢
     · papply hq[v]
       passumption
     · papply pairing[y]
-      phave move : (pairGraph y u v) → (pairGraph y ${num b} ${num c})
+      phave move : pairGraph y u v → pairGraph y ${num b} ${num c}
       · psubst eu
         psubst ev
         pintro h
@@ -97,7 +97,7 @@ fol_theorem eq_num_of_pairCompGraph (p q : formula of 2) (a b c : Nat) : Q ⊢
 
 fol_theorem pairCompGraph_of_eq_num (p q : formula of 2) (a b c : Nat) : Q ⊢
     (∀ u, p(${num a}, u) ↔ u = ${num b}) → (∀ v, q(${num a}, v) ↔ v = ${num c}) → ∀ y, y =
-    ${num (pair b c)} → (pairCompGraph p q y ${num a}) := by
+    ${num (pair b c)} → pairCompGraph p q y ${num a} := by
   have pairing := pairGraph_num_iff b c
   pintro hp hq y
   pintro hy
@@ -125,15 +125,15 @@ fol_theorem pairCompGraph_of_eq_num (p q : formula of 2) (a b c : Nat) : Q ⊢
 
 fol_theorem pairCompGraph_num_iff (p q : formula of 2) (a b c : Nat) : Q ⊢
     (∀ u, p(${num a}, u) ↔ u = ${num b}) → (∀ v, q(${num a}, v) ↔ v = ${num c}) → ∀ y,
-    (pairCompGraph p q y ${num a}) ↔ y = ${num (pair b c)} := by
+    pairCompGraph p q y ${num a} ↔ y = ${num (pair b c)} := by
   have forward := eq_num_of_pairCompGraph p q a b c
   have backward := pairCompGraph_of_eq_num p q a b c
   pintro hp hq
-  phave hf : ∀ y, (pairCompGraph p q y ${num a}) → y = ${num (pair b c)}
+  phave hf : ∀ y, pairCompGraph p q y ${num a} → y = ${num (pair b c)}
   · papply forward
     · passumption
     · passumption
-  · phave hb : ∀ y, y = ${num (pair b c)} → (pairCompGraph p q y ${num a})
+  · phave hb : ∀ y, y = ${num (pair b c)} → pairCompGraph p q y ${num a}
     · papply backward
       · passumption
       · passumption
@@ -162,7 +162,7 @@ namespace PA
 open Arithmetic
 
 fol_theorem compGraph_total (p q : formula of 2) : PA ⊢
-    (∀ x, ∃ y, p(x, y)) → (∀ x, ∃ y, q(x, y)) → ∀ x, ∃ y, (compGraph p q y x) := by
+    (∀ x, ∃ y, p(x, y)) → (∀ x, ∃ y, q(x, y)) → ∀ x, ∃ y, compGraph p q y x := by
   pintro hp hq x
   pcases hq[x] with ⟨u, hu⟩
   pcases hp[u] with ⟨y, hy⟩
@@ -174,7 +174,7 @@ fol_theorem compGraph_total (p q : formula of 2) : PA ⊢
 
 fol_theorem compGraph_unique (p q : formula of 2) : PA ⊢
     (∀ x y z, p(x, y) → p(x, z) → y = z) → (∀ x y z, q(x, y) → q(x, z) → y = z) → ∀ x y
-    z, (compGraph p q y x) → (compGraph p q z x) → y = z :=
+    z, compGraph p q y x → compGraph p q z x → y = z :=
     by
   pintro hp hq x y z hy hz
   pcases hy with ⟨u, hu⟩
@@ -192,7 +192,7 @@ fol_theorem compGraph_unique (p q : formula of 2) : PA ⊢
 
 /-- Pairing the outputs of two total graphs gives a total graph. -/
 fol_theorem pairCompGraph_total (p q : formula of 2) : PA ⊢
-    (∀ x, ∃ y, p(x, y)) → (∀ x, ∃ y, q(x, y)) → ∀ x, ∃ y, (pairCompGraph p q y x) :=
+    (∀ x, ∃ y, p(x, y)) → (∀ x, ∃ y, q(x, y)) → ∀ x, ∃ y, pairCompGraph p q y x :=
     by
   pintro hp hq x
   pcases hp[x] with ⟨u, hu⟩
@@ -209,7 +209,7 @@ fol_theorem pairCompGraph_total (p q : formula of 2) : PA ⊢
 
 fol_theorem pairCompGraph_unique (p q : formula of 2) : PA ⊢
     (∀ x y z, p(x, y) → p(x, z) → y = z) → (∀ x y z, q(x, y) → q(x, z) → y = z) → ∀ x y
-    z, (pairCompGraph p q y x) → (pairCompGraph p q z x) → y
+    z, pairCompGraph p q y x → pairCompGraph p q z x → y
     = z := by
   pintro hp hq x y z hy hz
   pcases hy with ⟨a, hy⟩
@@ -229,7 +229,7 @@ fol_theorem pairCompGraph_unique (p q : formula of 2) : PA ⊢
       · passumption
       · passumption
     · papply pairGraph_unique[c, d, y, z]
-      · phave h : (pairGraph y a b) → (pairGraph y c d)
+      · phave h : pairGraph y a b → pairGraph y c d
         · psubst hac
           psubst hbd
           pintro h

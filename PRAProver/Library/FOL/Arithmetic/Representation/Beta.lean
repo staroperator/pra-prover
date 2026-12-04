@@ -102,21 +102,21 @@ fol_theorem bezout_betaModulus_of_lt : PA ⊢
             · prw [ht]
 
 /-- Every beta code has a value at every index. -/
-fol_theorem beta_total : PA ⊢ ∀ b c i, ∃ r, (Arithmetic.beta r b c i) := by
+fol_theorem beta_total : PA ⊢ ∀ b c i, ∃ r, Arithmetic.beta r b c i := by
   pintro b c i
-  papply remainder_total[(Arithmetic.betaModulus c i), b]
+  papply remainder_total[Arithmetic.betaModulus c i, b]
   pexact Q.zero_lt_succ[succ(i) * c]
 
 /-- A beta code has at most one value at each index. -/
 fol_theorem beta_unique : PA ⊢
-    ∀ r s b c i, (Arithmetic.beta r b c i) → (Arithmetic.beta s b c i) → r = s := by
+    ∀ r s b c i, Arithmetic.beta r b c i → Arithmetic.beta s b c i → r = s := by
   pintro r s b c i hr hs
-  papply remainder_unique[r, s, b, (Arithmetic.betaModulus c i)]
+  papply remainder_unique[r, s, b, Arithmetic.betaModulus c i]
   · passumption
   · passumption
 
 fol_theorem lt_betaModulus_mul_succ_of_le : PA ⊢
-    ∀ a b i r, 0 < a → r ≤ b → r < (Arithmetic.betaModulus (a * succ(b)) i) := by
+    ∀ a b i r, 0 < a → r ≤ b → r < Arithmetic.betaModulus (a * succ(b)) i := by
   pintro a b i r ha hr
   papply Q.lt_succ_iff_le[r, succ(i) * (a * succ(b))]
   papply le_trans[r, b, succ(i) * (a * succ(b))]
@@ -152,7 +152,7 @@ fol_theorem bezout_betaModulus_mul_succ_of_lt : PA ⊢
 from each set. Each set may have several witnesses. -/
 fol_theorem beta_comprehension (p : formula of 2) : PA ⊢
     ∀ l, (∀ i, i < l → ∃ r, p(i, r)) → ∃ b c, ∀ i, i < l → ∃ r, p(i, r) ∧
-    (Arithmetic.beta r b c i) := by
+    Arithmetic.beta r b c i := by
   pintro l h
   phave hbound : ∃ bound, (boundedWitnesses p)(l, bound)
   · papply (finite_witness_bound (fun i r => p(i, r)))[l]
@@ -160,7 +160,7 @@ fol_theorem beta_comprehension (p : formula of 2) : PA ⊢
   · pcases hbound with ⟨bound, hwitnesses⟩
     pcases finite_common_multiple[l] with ⟨a, ha⟩
     pcases ha with ⟨hapos, hdiv⟩
-    phave hcode : ∃ b, (remainderPrefix p (a * succ(bound)) l b)
+    phave hcode : ∃ b, remainderPrefix p (a * succ(bound)) l b
     · papply (chinese_remainder (fun i r => p(i, r)))[a * succ(bound), l]
       · pintro i hi
         phave hex : ∃ r, p(i, r) ∧ r ≤ bound
@@ -188,7 +188,7 @@ namespace Arithmetic
 
 /-- `betaBounded r b c i` is the beta relation with its quotient bounded by `b`. -/
 fol_def betaBounded over Arithmetic : term → term → term → term → formula := fun r b c i =>
-  r < (Arithmetic.betaModulus c i) ∧ ∃ q, q ≤ b ∧ b = (Arithmetic.betaModulus c i) * q + r
+  r < Arithmetic.betaModulus c i ∧ ∃ q, q ≤ b ∧ b = Arithmetic.betaModulus c i * q + r
 
 end Arithmetic
 
@@ -198,12 +198,12 @@ open Arithmetic
 
 /-- A finite beta sequence can be extended by one value, preserving all earlier entries. -/
 fol_theorem beta_extend : PA ⊢
-    ∀ b c n z, ∃ d e, (∀ i r, i < n → (Arithmetic.beta r b c i) → (Arithmetic.beta r d e i)) ∧
-    (Arithmetic.beta z d e n) := by
+    ∀ b c n z, ∃ d e, (∀ i r, i < n → Arithmetic.beta r b c i → Arithmetic.beta r d e i) ∧
+    Arithmetic.beta z d e n := by
   pintro b c n z
   phave extension : ∃ d e, ∀ i, i < succ(n) → ∃ r,
-      (i < n ∧ (Arithmetic.beta r b c i) ∨ i = n ∧ r = z) ∧
-        (Arithmetic.beta r d e i)
+      (i < n ∧ Arithmetic.beta r b c i ∨ i = n ∧ r = z) ∧
+        Arithmetic.beta r d e i
   · papply (beta_comprehension
       (fun i r => (i < n ∧ (Arithmetic.beta r b c i)) ∨ (i = n ∧ r = z)))[succ(n)]
     pintro i hi
@@ -228,8 +228,8 @@ fol_theorem beta_extend : PA ⊢
     pconstructor
     · pintro i r hin hr
       phave selected : ∃ s,
-          (i < n ∧ (Arithmetic.beta s b c i) ∨ i = n ∧ s = z) ∧
-            (Arithmetic.beta s d e i)
+          (i < n ∧ Arithmetic.beta s b c i ∨ i = n ∧ s = z) ∧
+            Arithmetic.beta s d e i
       · papply hall[i]
         papply lt_succ_of_lt[i, n]
         passumption
@@ -249,8 +249,8 @@ fol_theorem beta_extend : PA ⊢
             pexact le_refl[n]
           · passumption
     · phave selected : ∃ r,
-          (n < n ∧ (Arithmetic.beta r b c n) ∨ n = n ∧ r = z) ∧
-            (Arithmetic.beta r d e n)
+          (n < n ∧ Arithmetic.beta r b c n ∨ n = n ∧ r = z) ∧
+            Arithmetic.beta r d e n
       · papply hall[n]
         pexact lt_succ_self[n]
       · pcases selected with ⟨r, choice, value⟩
@@ -268,7 +268,7 @@ fol_theorem beta_extend : PA ⊢
             passumption
 
 fol_theorem betaBounded_iff : PA ⊢
-    ∀ r b c i, (betaBounded r b c i) ↔ (Arithmetic.beta r b c i) := by
+    ∀ r b c i, betaBounded r b c i ↔ Arithmetic.beta r b c i := by
   pintro r b c i
   pconstructor
   · pintro h
@@ -286,17 +286,17 @@ fol_theorem betaBounded_iff : PA ⊢
     · passumption
     · pexists q
       pconstructor
-      · papply le_of_eq_right[q, (Arithmetic.betaModulus c i) * q + r, b]
-        · papply le_trans[q, (Arithmetic.betaModulus c i) * q,
-            (Arithmetic.betaModulus c i) * q + r]
-          · papply le_mul_left[q, (Arithmetic.betaModulus c i)]
+      · papply le_of_eq_right[q, Arithmetic.betaModulus c i * q + r, b]
+        · papply le_trans[q, Arithmetic.betaModulus c i * q,
+            Arithmetic.betaModulus c i * q + r]
+          · papply le_mul_left[q, Arithmetic.betaModulus c i]
             pexact Q.zero_lt_succ[succ(i) * c]
-          · pexact le_add_right[(Arithmetic.betaModulus c i) * q, r]
+          · pexact le_add_right[Arithmetic.betaModulus c i * q, r]
         · psymm
           passumption
       · passumption
 
-fol_theorem betaBounded_total : PA ⊢ ∀ b c i, ∃ r, (betaBounded r b c i) := by
+fol_theorem betaBounded_total : PA ⊢ ∀ b c i, ∃ r, betaBounded r b c i := by
   pintro b c i
   pcases beta_total[b, c, i] with ⟨r, hr⟩
   pexists r
@@ -304,7 +304,7 @@ fol_theorem betaBounded_total : PA ⊢ ∀ b c i, ∃ r, (betaBounded r b c i) :
   passumption
 
 fol_theorem betaBounded_unique : PA ⊢
-    ∀ r s b c i, (betaBounded r b c i) → (betaBounded s b c i) → r = s :=
+    ∀ r s b c i, betaBounded r b c i → betaBounded s b c i → r = s :=
     by
   pintro r s b c i hr hs
   papply beta_unique[r, s, b, c, i]
@@ -315,8 +315,8 @@ fol_theorem betaBounded_unique : PA ⊢
 
 fol_theorem betaBounded_extend : PA ⊢
     ∀ b c n z, ∃ d e,
-    (∀ i r, i < n → (betaBounded r b c i) → (betaBounded r d e i)) ∧
-    (betaBounded z d e n) := by
+    (∀ i r, i < n → betaBounded r b c i → betaBounded r d e i) ∧
+    betaBounded z d e n := by
   pintro b c n z
   pcases beta_extend[b, c, n, z] with ⟨d, hd⟩
   pcases hd with ⟨e, he⟩
@@ -340,14 +340,14 @@ namespace Q
 open Arithmetic
 
 fol_theorem betaModulus_num (c i : Nat) : Q ⊢
-    (Arithmetic.betaModulus ${num c} ${num i}) = ${num (S (S i * c))} := by
+    Arithmetic.betaModulus ${num c} ${num i} = ${num (S (S i * c))} := by
   have h := mul_num (S i) c
   rw [num_succ] at h
   rw [num_succ]
   prw [h]
 
 fol_theorem betaBounded_num (b c i : Nat) : Q ⊢
-    (betaBounded ${num (_root_.beta b c i)} ${num b} ${num c} ${num i}) := by
+    betaBounded ${num (_root_.beta b c i)} ${num b} ${num c} ${num i} := by
   have hr := lt_num (_root_.beta b c i) (S (S i * c)) (_root_.beta_lt b c i)
   have hq := le_num (b / S (S i * c)) b (div_le_self b (S (S i * c)))
   have hm := betaModulus_num c i
@@ -368,7 +368,7 @@ fol_theorem betaBounded_num (b c i : Nat) : Q ⊢
 theorem num_ne_betaModulus_mul_add (b c i r q : Nat) :
     r < S (S i * c) → ¬ r = _root_.beta b c i → (Q ⊢ ${Formula.instantiate language
     (fol_formula[Arithmetic |
-      ${num b} ≠ (Arithmetic.betaModulus ${num c} ${num i}) *
+      ${num b} ≠ Arithmetic.betaModulus ${num c} ${num i} *
         ${Term.var language 0} + ${num r}]) (num q)}) := by
   intro hr hne
   have hn : ¬ b = S (S i * c) * q + r := by
@@ -388,11 +388,11 @@ extract_witness num_ne_betaModulus_mul_add
 
 theorem not_betaBounded_num (b c i r : Nat) :
     r < S (S i * c) → ¬ r = _root_.beta b c i →
-    (Q ⊢ ¬ (betaBounded ${num r} ${num b} ${num c} ${num i})) := by
+    (Q ⊢ ¬ betaBounded ${num r} ${num b} ${num c} ${num i}) := by
   intro hr hne
   have all := boundedAll_of_isProofOf
     (fol_formula[Arithmetic |
-      ${num b} ≠ (Arithmetic.betaModulus ${num c} ${num i}) *
+      ${num b} ≠ Arithmetic.betaModulus ${num c} ${num i} *
         ${Term.var language 0} + ${num r}]) (S b)
     (fun q => num_ne_betaModulus_mul_add.witness b c i r q)
     (fun q hq => num_ne_betaModulus_mul_add.witness_correct b c i r q hr hne)
@@ -409,7 +409,7 @@ theorem not_betaBounded_num (b c i r : Nat) :
 theorem betaBounded_num_iff_of_eq (b c i r : Nat) :
     r = _root_.beta b c i →
     (Q ⊢ ${Formula.instantiate language (fol_formula[Arithmetic |
-      (betaBounded ${Term.var language 0} ${num b} ${num c} ${num i}) ↔
+      betaBounded ${Term.var language 0} ${num b} ${num c} ${num i} ↔
         ${Term.var language 0} = ${num (_root_.beta b c i)}]) (num r)}) := by
   intro h
   rw [h]
@@ -422,7 +422,7 @@ theorem betaBounded_num_iff_of_eq (b c i r : Nat) :
 theorem betaBounded_num_iff_of_ne (b c i r : Nat) :
     r < S (S i * c) → ¬ r = _root_.beta b c i →
     (Q ⊢ ${Formula.instantiate language (fol_formula[Arithmetic |
-      (betaBounded ${Term.var language 0} ${num b} ${num c} ${num i}) ↔
+      betaBounded ${Term.var language 0} ${num b} ${num c} ${num i} ↔
         ${Term.var language 0} = ${num (_root_.beta b c i)}]) (num r)}) := by
   intro hr hne
   have hn := not_betaBounded_num b c i r hr hne
@@ -447,7 +447,7 @@ def betaBoundedNumIffProof (b c i r : Nat) : Nat := ite (eqb r (_root_.beta b c 
 theorem betaBoundedNumIffProof_isProofOf (b c i r : Nat) :
     r < S (S i * c) → IsProofOf language isAxiom
     (Formula.instantiate language (fol_formula[Arithmetic |
-      (betaBounded ${Term.var language 0} ${num b} ${num c} ${num i}) ↔
+      betaBounded ${Term.var language 0} ${num b} ${num c} ${num i} ↔
         ${Term.var language 0} = ${num (_root_.beta b c i)}]) (num r))
     (betaBoundedNumIffProof b c i r) := by
   intro hr
@@ -459,9 +459,9 @@ theorem betaBoundedNumIffProof_isProofOf (b c i r : Nat) :
 
 fol_theorem betaBounded_iff_of_lt (b c i : Nat) : Q ⊢
     ∀ r, r < ${num (S (S i * c))} →
-    ((betaBounded r ${num b} ${num c} ${num i}) ↔ r = ${num (_root_.beta b c i)}) := by
+    (betaBounded r ${num b} ${num c} ${num i} ↔ r = ${num (_root_.beta b c i)}) := by
   have all := boundedAll_of_isProofOf (fol_formula[Arithmetic |
-      (betaBounded ${Term.var language 0} ${num b} ${num c} ${num i}) ↔
+      betaBounded ${Term.var language 0} ${num b} ${num c} ${num i} ↔
         ${Term.var language 0} = ${num (_root_.beta b c i)}])
     (S (S i * c)) (fun r => betaBoundedNumIffProof b c i r)
     (fun r hr => betaBoundedNumIffProof_isProofOf b c i r hr)
@@ -469,7 +469,7 @@ fol_theorem betaBounded_iff_of_lt (b c i : Nat) : Q ⊢
   pexact all
 
 fol_theorem betaBounded_num_iff (b c i : Nat) : Q ⊢
-    ∀ r, (betaBounded r ${num b} ${num c} ${num i}) ↔ r = ${num (_root_.beta b c i)} :=
+    ∀ r, betaBounded r ${num b} ${num c} ${num i} ↔ r = ${num (_root_.beta b c i)} :=
     by
   have bounded := betaBounded_iff_of_lt b c i
   have hm := betaModulus_num c i

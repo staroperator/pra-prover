@@ -18,8 +18,8 @@ namespace FOL.PRA
 derive_fol_pra (public := true) FOL.IsProofOf.mp as proofOf_mp
 
 theorem pr_mp (L T : Nat) : PRA ⊢ ∀ a b,
-    (pr L T ((eval Formula.imp.code)(pair(a, b)))) →
-    (pr L T a) → (pr L T b) := by
+    pr L T ((eval Formula.imp.code)(pair(a, b))) →
+    pr L T a → pr L T b := by
   pintro a b hab ha
   pcases hab with ⟨p, hp, ep⟩
   pcases ha with ⟨q, hq, eq⟩
@@ -36,8 +36,8 @@ theorem pr_mp (L T : Nat) : PRA ⊢ ∀ a b,
 formulas `A, B` of language `L`, `PRA ⊢ pr_T(⌜A → B⌝) → pr_T(⌜A⌝) → pr_T(⌜B⌝)`. Here `T` is
 represented as a program code of its axioms. -/
 theorem pr_mp_num (L T : Nat) : ∀ a b,
-    (PRA ⊢ (pr L T ${num (Formula.imp a b)}) →
-      (pr L T ${num a}) → (pr L T ${num b})) := by
+    (PRA ⊢ pr L T ${num (Formula.imp a b)} →
+      pr L T ${num a} → pr L T ${num b}) := by
   intro a b
   have computation := Formula.imp.computedBy (pair a b)
   rw [unpairLeft_pair, unpairRight_pair] at computation

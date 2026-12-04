@@ -28,14 +28,14 @@ namespace ZF
 open SetTheory
 
 /-- Of two ordinals in w, one contains both as subsets. -/
-fol_theorem exists_mem_subset_subset : ZF ⊢ ∀ w a b, (ordinal w) → a ∈ w → b ∈ w →
-    ∃ c, c ∈ w ∧ (subset a c) ∧ (subset b c) := by
+fol_theorem exists_mem_subset_subset : ZF ⊢ ∀ w a b, ordinal w → a ∈ w → b ∈ w →
+    ∃ c, c ∈ w ∧ subset a c ∧ subset b c := by
   pintro w a b ow ha hb
-  phave oa : (ordinal a)
+  phave oa : ordinal a
   · papply ordinal_of_mem[w, a]
     · pexact ow
     · pexact ha
-  phave ob : (ordinal b)
+  phave ob : ordinal b
   · papply ordinal_of_mem[w, b]
     · pexact ow
     · pexact hb
@@ -78,8 +78,8 @@ fol_theorem exists_mem_subset_subset : ZF ⊢ ∀ w a b, (ordinal w) → a ∈ w
 
 /-- If each of finitely many classes has a bound below a nonzero ordinal w, a single
 bound below w works for all of them. -/
-fol_theorem bounded_of_finiteOrdinal (P : formula of 2) : ZF ⊢ ∀ w, (ordinal w) →
-    (∃ b, b ∈ w) → ∀ n, (finiteOrdinal n) →
+fol_theorem bounded_of_finiteOrdinal (P : formula of 2) : ZF ⊢ ∀ w, ordinal w →
+    (∃ b, b ∈ w) → ∀ n, finiteOrdinal n →
     (∀ i, i ∈ n → ∃ b, b ∈ w ∧ ∀ y, P(i, y) → y ∈ b) →
     ∃ b, b ∈ w ∧ ∀ i y, i ∈ n → P(i, y) → y ∈ b := by
   pintro w ow inhabited
@@ -109,7 +109,7 @@ fol_theorem bounded_of_finiteOrdinal (P : formula of 2) : ZF ⊢ ∀ w, (ordinal
       pexact step
     pcases old with ⟨a, ha, below⟩
     pcases last with ⟨b, hb, atLast⟩
-    phave both : ∃ c, c ∈ w ∧ (subset a c) ∧ (subset b c)
+    phave both : ∃ c, c ∈ w ∧ subset a c ∧ subset b c
     · papply exists_mem_subset_subset[w, a, b]
       · pexact ow
       · pexact ha
@@ -138,7 +138,7 @@ fol_theorem bounded_of_finiteOrdinal (P : formula of 2) : ZF ⊢ ∀ w, (ordinal
 /-- The ordinal ω is a cardinal because a function from a finite ordinal to ω has bounded range. -/
 fol_theorem cardinal_omega : ZF ⊢ ∀ w, omega(w) → cardinal(w) := by
   pintro w finite
-  phave limit : (limitOrdinal w)
+  phave limit : limitOrdinal w
   · papply limitOrdinal_omega[w]
     pexact finite
   pcases limit with ⟨ow, inhabited, _⟩
@@ -147,18 +147,18 @@ fol_theorem cardinal_omega : ZF ⊢ ∀ w, omega(w) → cardinal(w) := by
   · pintro n hn bij
     pcases bij with ⟨f, graph, into, onto⟩
     pcases graph with ⟨_, total⟩
-    phave bounds : ∀ m, (finiteOrdinal m) →
-        (∀ i, i ∈ m → ∃ b, b ∈ w ∧ ∀ y, (valueAt f i y) → y ∈ b) →
-        ∃ b, b ∈ w ∧ ∀ i y, i ∈ m → (valueAt f i y) → y ∈ b
+    phave bounds : ∀ m, finiteOrdinal m →
+        (∀ i, i ∈ m → ∃ b, b ∈ w ∧ ∀ y, valueAt f i y → y ∈ b) →
+        ∃ b, b ∈ w ∧ ∀ i y, i ∈ m → valueAt f i y → y ∈ b
     · papply (bounded_of_finiteOrdinal (fun i y => (valueAt f i y)))[w]
       · pexact ow
       · pexact inhabited
-    phave bound : ∃ b, b ∈ w ∧ ∀ i y, i ∈ n → (valueAt f i y) → y ∈ b
+    phave bound : ∃ b, b ∈ w ∧ ∀ i y, i ∈ n → valueAt f i y → y ∈ b
     · papply bounds[n]
       · papply finite[n]
         pexact hn
       · pintro i hi
-        phave entry : ∃ v, (valueAt f i v) ∧ ∀ y, (valueAt f i y) → y = v
+        phave entry : ∃ v, valueAt f i v ∧ ∀ y, valueAt f i y → y = v
         · papply total[i]
           pexact hi
         pcases entry with ⟨v, hv, unique⟩
@@ -180,7 +180,7 @@ fol_theorem cardinal_omega : ZF ⊢ ∀ w, omega(w) → cardinal(w) := by
           papply successor_mem_self[v, s]
           pexact step
     pcases bound with ⟨b, hb, below⟩
-    phave preimage : ∃ x, x ∈ n ∧ (valueAt f x b) ∧ ∀ z, z ∈ n → (valueAt f z b) → z = x
+    phave preimage : ∃ x, x ∈ n ∧ valueAt f x b ∧ ∀ z, z ∈ n → valueAt f z b → z = x
     · papply onto[b]
       pexact hb
     pcases preimage with ⟨x, hx, value, _⟩
@@ -203,10 +203,10 @@ fol_theorem infinite_omega : ZF ⊢ ∀ w, omega(w) → infinite(w) := by
 
 /-- Assign the first element of an unordered pair the tag zero and any other element tag one. -/
 fol_theorem unorderedPair_injectsInto_omega : ZF ⊢ ∀ a b p w,
-    (unorderedPair a b p) → omega(w) → injectsInto(p, w) := by
+    unorderedPair a b p → omega(w) → injectsInto(p, w) := by
   pintro a b p w pair numbers
   pcases ZF.emptySet with ⟨e, he⟩
-  phave tags : ∃ one, (successor e one) ∧ e ∈ one ∧ (finiteOrdinal one)
+  phave tags : ∃ one, successor e one ∧ e ∈ one ∧ finiteOrdinal one
   · papply finiteOrdinal_empty_successor_exists[e]
     pexact he
   pcases tags with ⟨one, _, eOne, finiteOne⟩
@@ -314,8 +314,8 @@ fol_theorem unorderedPair_injectsInto_omega : ZF ⊢ ∀ a b p w,
             psymm
             pexact zb
 
-fol_theorem omega_subset_powerset : ZF ⊢ ∀ w a p, omega(w) → (subset w a) →
-    (powerset a p) → (subset w p) := by
+fol_theorem omega_subset_powerset : ZF ⊢ ∀ w a p, omega(w) → subset w a →
+    powerset a p → subset w p := by
   pintro w a p hw sub power n hn
   papply power[n]
   pintro i hi
@@ -326,7 +326,7 @@ fol_theorem omega_subset_powerset : ZF ⊢ ∀ w a p, omega(w) → (subset w a) 
   · pexact hn
   · pexact hi
 
-fol_theorem infinite_of_omega_subset : ZF ⊢ ∀ w a, omega(w) → (subset w a) → infinite(a) := by
+fol_theorem infinite_of_omega_subset : ZF ⊢ ∀ w a, omega(w) → subset w a → infinite(a) := by
   pintro w a hw sub finite
   pcases finite with ⟨n, hn, eq⟩
   papply not_injectsInto_of_mem_cardinal[n, w]
@@ -356,7 +356,7 @@ namespace SetTheory
 
 /-- On the finite ordinals, shift to the successor. Leave all other ordinals in place. -/
 fol_def shiftFiniteOrdinal over SetTheory : formula of 2 := fun x y =>
-  (finiteOrdinal x) ∧ (successor x y) ∨ ¬ (finiteOrdinal x) ∧ y = x
+  finiteOrdinal x ∧ successor x y ∨ ¬ finiteOrdinal x ∧ y = x
 
 end SetTheory
 
@@ -370,11 +370,11 @@ fol_theorem cartesianProduct_omega_injectsInto : ZF ⊢ ∀ w c,
   pintro w c hw product
   papply (injectsInto_of_relation (fun p n => ∃ i j, (orderedPair i j p) ∧ (natPair i j n)))[c, w]
   · pintro p hp
-    phave coords : ∃ i j, i ∈ w ∧ j ∈ w ∧ (orderedPair i j p)
+    phave coords : ∃ i j, i ∈ w ∧ j ∈ w ∧ orderedPair i j p
     · papply product[p]
       pexact hp
     pcases coords with ⟨i, j, hi, hj, pair⟩
-    phave num : ∃ n, (finiteOrdinal n) ∧ (natPair i j n)
+    phave num : ∃ n, finiteOrdinal n ∧ natPair i j n
     · papply exists_natPair[i, j]
       · papply hw[i]
         pexact hi
@@ -455,7 +455,7 @@ fol_theorem shiftFiniteOrdinal_injective : ZF ⊢ ∀ x z y,
       · pexact sz
     · prw [← ex, ← ez]
 
-fol_theorem not_shiftFiniteOrdinal_empty : ZF ⊢ ∀ e x, (empty e) → ¬ shiftFiniteOrdinal(x, e) := by
+fol_theorem not_shiftFiniteOrdinal_empty : ZF ⊢ ∀ e x, empty e → ¬ shiftFiniteOrdinal(x, e) := by
   pintro e x empty shifted
   pcases shifted with ⟨_, step⟩ | ⟨infinite, eq⟩
   · papply empty[x]
@@ -469,7 +469,7 @@ fol_theorem not_shiftFiniteOrdinal_empty : ZF ⊢ ∀ e x, (empty e) → ¬ shif
 /-- Shifting the finite ordinals leaves room for one more element in any ordinal containing ω
 as a subset. -/
 fol_theorem successor_injectsInto_of_omega_subset : ZF ⊢ ∀ w d s,
-    omega(w) → (subset w d) → (successor d s) → injectsInto(s, d) := by
+    omega(w) → subset w d → successor d s → injectsInto(s, d) := by
   pintro w d s hw sub step
   pcases ZF.emptySet with ⟨e, empty⟩
   phave ed : e ∈ d
@@ -487,7 +487,7 @@ fol_theorem successor_injectsInto_of_omega_subset : ZF ⊢ ∀ w d s,
     · phave existsShift : ∃ y, y ∈ d ∧ shiftFiniteOrdinal(x, y)
       · pcontradiction
         pintro denied
-        phave finite : (finiteOrdinal x)
+        phave finite : finiteOrdinal x
         · pcontradiction
           pintro infinite
           papply denied
@@ -563,8 +563,8 @@ fol_theorem successor_injectsInto_of_omega_subset : ZF ⊢ ∀ w d s,
           pexact shiftZ
       · prw [xd, zd]
 
-fol_theorem omega_subset_of_not_finiteOrdinal : ZF ⊢ ∀ w d, omega(w) → (ordinal d) →
-    ¬ (finiteOrdinal d) → (subset w d) := by
+fol_theorem omega_subset_of_not_finiteOrdinal : ZF ⊢ ∀ w d, omega(w) → ordinal d →
+    ¬ finiteOrdinal d → subset w d := by
   pintro w d hw od large
   phave cmp : w ∈ d ∨ w = d ∨ d ∈ w
   · papply ordinal_trichotomy[w, d]
@@ -588,14 +588,14 @@ fol_theorem omega_subset_of_not_finiteOrdinal : ZF ⊢ ∀ w d, omega(w) → (or
 /-- An infinite initial ordinal is a limit. Removing its last point, if it had one, would
 preserve its size by shifting the finite ordinals. -/
 fol_theorem limitOrdinal_of_infinite_cardinal : ZF ⊢ ∀ k, cardinal(k) → infinite(k) →
-    (limitOrdinal k) := by
+    limitOrdinal k := by
   pintro k card inf
   pcases card with ⟨ok, least⟩
   pcases exists_omega with ⟨w, hw⟩
-  phave nk : ¬ (finiteOrdinal k)
+  phave nk : ¬ finiteOrdinal k
   · papply not_finiteOrdinal_of_infinite[k]
     pexact inf
-  phave wk : (subset w k)
+  phave wk : subset w k
   · papply omega_subset_of_not_finiteOrdinal[w, k]
     · pexact hw
     · pexact ok
@@ -638,7 +638,7 @@ fol_theorem limitOrdinal_of_infinite_cardinal : ZF ⊢ ∀ k, cardinal(k) → in
 
 /-- ω is an initial segment of every infinite ordinal. -/
 fol_theorem omega_subset_of_infinite_ordinal : ZF ⊢ ∀ w k,
-    omega(w) → (ordinal k) → infinite(k) → (subset w k) := by
+    omega(w) → ordinal k → infinite(k) → subset w k := by
   pintro w k numbers ok infinite
   papply omega_subset_of_not_finiteOrdinal[w, k]
   · pexact numbers

@@ -297,7 +297,7 @@ namespace SetTheory
 
 /-- Constructible sets are closed under unordered pairing. -/
 fol_def pairingClosedInL over SetTheory : formula :=
-  ∀ x y p, L(x) → L(y) → (unorderedPair x y p) → L(p)
+  ∀ x y p, L(x) → L(y) → unorderedPair x y p → L(p)
 
 end SetTheory
 
@@ -351,7 +351,7 @@ theorem ZF.relativize_pairing_of_closed :
 
 fol_theorem ZF.pairingClosedInL : ZF ⊢ SetTheory.pairingClosedInL := by
   pintro x y p hx hy pair
-  phave common : ∃ i a, (constructibleLevel i a) ∧ x ∈ a ∧ y ∈ a
+  phave common : ∃ i a, constructibleLevel i a ∧ x ∈ a ∧ y ∈ a
   · papply ZF.common_constructible_level[x, y]
     · pexact hx
     · pexact hy
@@ -377,7 +377,7 @@ namespace SetTheory
 
 /-- The ambient union of a constructible set is constructible. -/
 fol_def unionClosedInL over SetTheory : formula :=
-  ∀ a b, L(a) → (sUnion a b) → L(b)
+  ∀ a b, L(a) → sUnion a b → L(b)
 
 end SetTheory
 
@@ -473,7 +473,7 @@ namespace FOL
 open SetTheory Formula
 
 fol_theorem ZF.infinity_in_L_of_inductiveSet : ZF ⊢
-    (∃ a, L(a) ∧ (inductiveSet a)) →
+    (∃ a, L(a) ∧ inductiveSet a) →
     ¬ ∀ a, L(a) → ¬ (
       ¬ (∀ e, L(e) → ¬ (e ∈ a ∧ ∀ z, L(z) → z ∉ e)) ∧
       ∀ x, L(x) → x ∈ a → ¬ ∀ y, L(y) →
@@ -495,7 +495,7 @@ fol_theorem ZF.infinity_in_L_of_inductiveSet : ZF ⊢
         · pintro z hz
           papply he[z]
     · pintro x hx hxa noSuccessor
-      phave witness : ∃ y, y ∈ a ∧ (successor x y)
+      phave witness : ∃ y, y ∈ a ∧ successor x y
       · papply successors[x]
         pexact hxa
       pcases witness with ⟨y, hya, hy⟩
@@ -510,7 +510,7 @@ fol_theorem ZF.infinity_in_L_of_inductiveSet : ZF ⊢
 
 /-- A constructible inductive set witnesses infinity with its quantifiers restricted to L. -/
 theorem ZF.relativize_infinity_of_inductiveSet :
-    (ZF ⊢ ∃ a, L(a) ∧ (inductiveSet a)) →
+    (ZF ⊢ ∃ a, L(a) ∧ inductiveSet a) →
     Provable language ZF.isAxiom
       (relativize L ZF.infinity.formula) := by
   intro witness
@@ -570,10 +570,10 @@ namespace FOL.ZF
 open SetTheory
 
 /-- Every ordinal belongs to the constructible universe. -/
-fol_theorem ordinal_constructible : ZF ⊢ ∀ w, (ordinal w) → L(w) := by
+fol_theorem ordinal_constructible : ZF ⊢ ∀ w, ordinal w → L(w) := by
   pintro w ow
   pcases successor_exists[w] with ⟨s, successorW⟩
-  phave os : (ordinal s)
+  phave os : ordinal s
   · papply ordinal_successor[w, s]
     · pexact ow
     · pexact successorW
@@ -581,15 +581,15 @@ fol_theorem ordinal_constructible : ZF ⊢ ∀ w, (ordinal w) → L(w) := by
   · papply (ordinal_induction (fun i => L(i)))[s]
     · pexact os
     · pintro i hi earlier
-      phave oi : (ordinal i)
+      phave oi : ordinal i
       · papply ordinal_of_mem[s, i]
         · pexact os
         · pexact hi
-      phave cover : ∃ j a, (constructibleLevel j a) ∧ ∀ x, x ∈ i → x ∈ a
+      phave cover : ∃ j a, constructibleLevel j a ∧ ∀ x, x ∈ i → x ∈ a
       · papply exists_level_covering[i]
         pexact earlier
       pcases cover with ⟨j, a, level, contains⟩
-      phave trans : (transitive a)
+      phave trans : transitive a
       · papply level_transitive_and_contains_earlier[j, a]
         pexact level
       pcases (ZF.separate (fun a x => (ordinal x)))[a] with ⟨d, ordinals⟩
@@ -599,10 +599,10 @@ fol_theorem ordinal_constructible : ZF ⊢ ∀ w, (ordinal w) → L(w) := by
         · papply definableSubset_ordinals[a, d]
           · pexact trans
           · pexact ordinals
-      phave od : (ordinal d)
+      phave od : ordinal d
       · pconstructor
         · pintro x y hx hy
-          phave both : x ∈ a ∧ (ordinal x)
+          phave both : x ∈ a ∧ ordinal x
           · papply ordinals[x]
             pexact hx
           pcases both with ⟨xa, ox⟩
@@ -615,7 +615,7 @@ fol_theorem ordinal_constructible : ZF ⊢ ∀ w, (ordinal w) → L(w) := by
             · pexact ox
             · pexact hy
         · pintro x hx
-          phave both : x ∈ a ∧ (ordinal x)
+          phave both : x ∈ a ∧ ordinal x
           · papply ordinals[x]
             pexact hx
           pcases both with ⟨_, ox⟩
@@ -649,7 +649,7 @@ Here `constructibleLevel` is evaluated in ZF. Agreement with the formula interpr
 requires a separate proof.
 -/
 fol_theorem exists_constructible_level_of_L : ZF ⊢ ∀ x, L(x) →
-    ∃ i a, L(i) ∧ L(a) ∧ (constructibleLevel i a) ∧ x ∈ a := by
+    ∃ i a, L(i) ∧ L(a) ∧ constructibleLevel i a ∧ x ∈ a := by
   pintro x hx
   pcases hx with ⟨i, a, level, member⟩
   pexists i
@@ -679,7 +679,7 @@ open SetTheory
 
 /-- The set of all finite ordinals is a constructible limit ordinal. -/
 fol_theorem exists_constructible_omega : ZF ⊢
-    ∃ w, L(w) ∧ (limitOrdinal w) ∧ ∀ n, n ∈ w ↔ (finiteOrdinal n) := by
+    ∃ w, L(w) ∧ limitOrdinal w ∧ ∀ n, n ∈ w ↔ finiteOrdinal n := by
   pcases exists_omega_limit with ⟨w, limit, finite⟩
   pexists w
   pconstructor
@@ -700,20 +700,20 @@ open SetTheory Formula
 
 /-- The constructible subsets of a constructible set form a set in L. -/
 fol_theorem ZF.exists_constructible_powerSet : ZF ⊢ ∀ a, L(a) →
-    ∃ d, L(d) ∧ ∀ x, x ∈ d ↔ L(x) ∧ (subset x a) := by
+    ∃ d, L(d) ∧ ∀ x, x ∈ d ↔ L(x) ∧ subset x a := by
   pintro a ha
   pcases ZF.powerSet[a] with ⟨p, powers⟩
-  phave family : ∃ d, ∀ x, x ∈ d ↔ L(x) ∧ (subset x a)
+  phave family : ∃ d, ∀ x, x ∈ d ↔ L(x) ∧ subset x a
   · papply (ZF.separate_bounded_predicate (fun x => L(x) ∧ (subset x a)))[p]
     pintro x hx
     pcases hx with ⟨_, sub⟩
     papply powers[x]
     pexact sub
   pcases family with ⟨d, members⟩
-  phave bound : ∃ i b, (constructibleLevel i b) ∧ ∀ x, x ∈ d → x ∈ b
+  phave bound : ∃ i b, constructibleLevel i b ∧ ∀ x, x ∈ d → x ∈ b
   · papply ZF.exists_level_covering[d]
     pintro x hx
-    phave both : L(x) ∧ (subset x a)
+    phave both : L(x) ∧ subset x a
     · papply members[x]
       pexact hx
     pcases both with ⟨lx, _⟩
@@ -738,7 +738,7 @@ fol_theorem ZF.exists_constructible_powerSet : ZF ⊢ ∀ a, L(a) →
           pconstructor
           · papply cover[x]
             pexact hx
-          · phave both : L(x) ∧ (subset x a)
+          · phave both : L(x) ∧ subset x a
             · papply members[x]
               pexact hx
             pcases both with ⟨_, sub⟩
@@ -758,7 +758,7 @@ fol_theorem ZF.exists_constructible_powerSet : ZF ⊢ ∀ a, L(a) →
 fol_theorem ZF.powerSet_in_L : ZF ⊢ ∀ a, L(a) → ¬ ∀ d, L(d) →
     ¬ ∀ x, L(x) → (x ∈ d ↔ ∀ z, L(z) → z ∈ x → z ∈ a) := by
   pintro a ha denied
-  phave family : ∃ d, L(d) ∧ ∀ x, x ∈ d ↔ L(x) ∧ (subset x a)
+  phave family : ∃ d, L(d) ∧ ∀ x, x ∈ d ↔ L(x) ∧ subset x a
   · papply ZF.exists_constructible_powerSet[a]
     pexact ha
   pcases family with ⟨d, hd, members⟩
@@ -767,7 +767,7 @@ fol_theorem ZF.powerSet_in_L : ZF ⊢ ∀ a, L(a) → ¬ ∀ d, L(d) →
   · pintro x hx
     pconstructor
     · pintro mem z hz hzx
-      phave both : L(x) ∧ (subset x a)
+      phave both : L(x) ∧ subset x a
       · papply members[x]
         pexact mem
       pcases both with ⟨_, sub⟩
@@ -828,7 +828,7 @@ namespace FOL.ZF
 open SetTheory
 
 fol_theorem orderedPair_constructible : ZF ⊢ ∀ x y p, L(x) → L(y) →
-    (orderedPair x y p) → L(p) := by
+    orderedPair x y p → L(p) := by
   pintro x y p hx hy pair
   pcases pair with ⟨s, t, left, right, outer⟩
   phave hs : L(s)
@@ -901,23 +901,23 @@ fol_theorem adjoin_constructible : ZF ⊢ ∀ h p g, L(h) → L(p) →
         · pexact hz
 
 /-- A function graph on a finite ordinal belongs to L when all its values belong to L. -/
-fol_theorem functionOn_constructible_of_finiteOrdinal : ZF ⊢ ∀ n, (finiteOrdinal n) →
-    ∀ g, (functionOn g n) → (∀ i y, (valueAt g i y) → L(y)) → L(g) := by
+fol_theorem functionOn_constructible_of_finiteOrdinal : ZF ⊢ ∀ n, finiteOrdinal n →
+    ∀ g, functionOn g n → (∀ i y, valueAt g i y → L(y)) → L(g) := by
   papply (finiteOrdinal_induction (fun n =>
     ∀ g, (functionOn g n) → (∀ i y, (valueAt g i y) → L(y)) → L(g)))
   · pintro n empty g graph range
     pcases graph with ⟨edges, _⟩
     papply empty_constructible[g]
     pintro p hp
-    phave edge : ∃ x y, x ∈ n ∧ (orderedPair x y p)
+    phave edge : ∃ x y, x ∈ n ∧ orderedPair x y p
     · papply edges[p]
       pexact hp
     pcases edge with ⟨x, y, hx, _⟩
     papply empty[x]
     pexact hx
   · pintro n d finite next induction g graph range
-    phave restricted : ∃ h, (functionOn h n) ∧
-        ∀ i y, (valueAt h i y) ↔ i ∈ n ∧ (valueAt g i y)
+    phave restricted : ∃ h, functionOn h n ∧
+        ∀ i y, valueAt h i y ↔ i ∈ n ∧ valueAt g i y
     · papply functionOn_restrict[g, d, n]
       · pexact graph
       · pintro i hi
@@ -929,14 +929,14 @@ fol_theorem functionOn_constructible_of_finiteOrdinal : ZF ⊢ ∀ n, (finiteOrd
     · papply induction[h]
       · pexact oldGraph
       · pintro i y lookup
-        phave old : i ∈ n ∧ (valueAt g i y)
+        phave old : i ∈ n ∧ valueAt g i y
         · papply values[i, y]
           pexact lookup
         pcases old with ⟨_, found⟩
         papply range[i, y]
         pexact found
     pcases graph with ⟨edges, total⟩
-    phave last : ∃ y, (valueAt g n y) ∧ ∀ z, (valueAt g n z) → z = y
+    phave last : ∃ y, valueAt g n y ∧ ∀ z, valueAt g n z → z = y
     · papply total[n]
       papply successor_mem_self[n, d]
       pexact next
@@ -960,11 +960,11 @@ fol_theorem functionOn_constructible_of_finiteOrdinal : ZF ⊢ ∀ n, (finiteOrd
     · pintro q
       pconstructor
       · pintro qg
-        phave edge : ∃ i z, i ∈ d ∧ (orderedPair i z q)
+        phave edge : ∃ i z, i ∈ d ∧ orderedPair i z q
         · papply edges[q]
           pexact qg
         pcases edge with ⟨i, z, hi, entry⟩
-        phave lookup : (valueAt g i z)
+        phave lookup : valueAt g i z
         · papply valueAt_of_orderedPair[g, i, z, q]
           · pexact qg
           · pexact entry
@@ -973,7 +973,7 @@ fol_theorem functionOn_constructible_of_finiteOrdinal : ZF ⊢ ∀ n, (finiteOrd
           pexact hi
         pcases cases with old | atEnd
         · pleft
-          phave found : (valueAt h i z)
+          phave found : valueAt h i z
           · papply values[i, z]
             pconstructor
             · pexact old
@@ -997,11 +997,11 @@ fol_theorem functionOn_constructible_of_finiteOrdinal : ZF ⊢ ∀ n, (finiteOrd
       · pintro cases
         pcases cases with qh | same
         · pcases oldGraph with ⟨oldEdges, _⟩
-          phave edge : ∃ i z, i ∈ n ∧ (orderedPair i z q)
+          phave edge : ∃ i z, i ∈ n ∧ orderedPair i z q
           · papply oldEdges[q]
             pexact qh
           pcases edge with ⟨i, z, _, entry⟩
-          phave found : i ∈ n ∧ (valueAt g i z)
+          phave found : i ∈ n ∧ valueAt g i z
           · papply values[i, z]
             papply valueAt_of_orderedPair[h, i, z, q]
             · pexact qh
@@ -1018,11 +1018,11 @@ fol_theorem functionOn_constructible_of_finiteOrdinal : ZF ⊢ ∀ n, (finiteOrd
           pexact pg
 
 /-- Every finite assignment into a constructible set belongs to L. -/
-fol_theorem assignment_constructible : ZF ⊢ ∀ a n s, L(a) → (finiteOrdinal n) →
-    (assignment a n s) → L(s) := by
+fol_theorem assignment_constructible : ZF ⊢ ∀ a n s, L(a) → finiteOrdinal n →
+    assignment a n s → L(s) := by
   pintro a n s la finite assign
   pcases assign with ⟨graph, range⟩
-  phave atN : ∀ g, (functionOn g n) → (∀ i y, (valueAt g i y) → L(y)) → L(g)
+  phave atN : ∀ g, functionOn g n → (∀ i y, valueAt g i y → L(y)) → L(g)
   · papply functionOn_constructible_of_finiteOrdinal[n]
     pexact finite
   papply atN[s]

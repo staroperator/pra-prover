@@ -31,13 +31,13 @@ open SetTheory
 
 /-! ## The first finite ordinals -/
 
-fol_theorem successor_mem_self : ZF ⊢ ∀ a b, (successor a b) → a ∈ b := by
+fol_theorem successor_mem_self : ZF ⊢ ∀ a b, successor a b → a ∈ b := by
   pintro a b hab
   papply hab[a]
   pright
   prefl
 
-fol_theorem successor_exists : ZF ⊢ ∀ a, ∃ b, (successor a b) := by
+fol_theorem successor_exists : ZF ⊢ ∀ a, ∃ b, successor a b := by
   pintro a
   pcases ZF.pairing[a, a] with ⟨s, hs⟩
   pcases ZF.pairing[a, s] with ⟨p, hp⟩
@@ -92,7 +92,7 @@ fol_theorem successor_exists : ZF ⊢ ∀ a, ∃ b, (successor a b) := by
         pexact hxa
 
 fol_theorem empty_successor_mem : ZF ⊢
-    ∀ e one x, (empty e) → (successor e one) → (x ∈ one ↔ x = e) := by
+    ∀ e one x, empty e → successor e one → (x ∈ one ↔ x = e) := by
   pintro e one x he hone
   pconstructor
   · pintro hx
@@ -110,7 +110,7 @@ fol_theorem empty_successor_mem : ZF ⊢
     pexact hxe
 
 fol_theorem empty_ne_successor : ZF ⊢
-    ∀ e one, (empty e) → (successor e one) → ¬ e = one := by
+    ∀ e one, empty e → successor e one → ¬ e = one := by
   pintro e one he hone heq
   papply he[one]
   psubst heq
@@ -120,7 +120,7 @@ fol_theorem empty_ne_successor : ZF ⊢
   pexact heq
 
 fol_theorem empty_successor_successor_mem : ZF ⊢
-    ∀ e one two x, (empty e) → (successor e one) → (successor one two) →
+    ∀ e one two x, empty e → successor e one → successor one two →
     (x ∈ two ↔ x = e ∨ x = one) := by
   pintro e one two x he hone htwo
   pconstructor
@@ -147,7 +147,7 @@ fol_theorem empty_successor_successor_mem : ZF ⊢
     · pright
       pexact hx
 
-fol_theorem ordinal_empty : ZF ⊢ ∀ e, (empty e) → (ordinal e) := by
+fol_theorem ordinal_empty : ZF ⊢ ∀ e, empty e → ordinal e := by
   pintro e he
   pconstructor
   · pintro x y hx hy
@@ -159,7 +159,7 @@ fol_theorem ordinal_empty : ZF ⊢ ∀ e, (empty e) → (ordinal e) := by
     papply he[x]
     pexact hx
 
-fol_theorem ordinal_successor : ZF ⊢ ∀ a b, (ordinal a) → (successor a b) → (ordinal b) := by
+fol_theorem ordinal_successor : ZF ⊢ ∀ a b, ordinal a → successor a b → ordinal b := by
   pintro a b ha hs
   pcases ha with ⟨htrans, helems⟩
   pconstructor
@@ -188,7 +188,7 @@ fol_theorem ordinal_successor : ZF ⊢ ∀ a b, (ordinal a) → (successor a b) 
       · psubst hxa
         pexact htrans
 
-fol_theorem finiteOrdinal_empty : ZF ⊢ ∀ e, (empty e) → (finiteOrdinal e) := by
+fol_theorem finiteOrdinal_empty : ZF ⊢ ∀ e, empty e → finiteOrdinal e := by
   pintro e he
   pconstructor
   · papply ordinal_empty[e]
@@ -203,7 +203,7 @@ fol_theorem finiteOrdinal_empty : ZF ⊢ ∀ e, (empty e) → (finiteOrdinal e) 
       pexact he
 
 fol_theorem finiteOrdinal_successor : ZF ⊢
-    ∀ a b, (finiteOrdinal a) → (successor a b) → (finiteOrdinal b) := by
+    ∀ a b, finiteOrdinal a → successor a b → finiteOrdinal b := by
   pintro a b ha hs
   pcases ha with ⟨ha, hfinite⟩
   pconstructor
@@ -221,7 +221,7 @@ fol_theorem finiteOrdinal_successor : ZF ⊢
       pexact hs
 
 fol_theorem finiteOrdinal_empty_successor_exists : ZF ⊢
-    ∀ e, (empty e) → ∃ one, (successor e one) ∧ e ∈ one ∧ (finiteOrdinal one) := by
+    ∀ e, empty e → ∃ one, successor e one ∧ e ∈ one ∧ finiteOrdinal one := by
   pintro e he
   pcases successor_exists[e] with ⟨one, hone⟩
   pexists one
@@ -235,7 +235,7 @@ fol_theorem finiteOrdinal_empty_successor_exists : ZF ⊢
         pexact he
       · pexact hone
 
-fol_theorem empty_not_limitOrdinal : ZF ⊢ ∀ e, (empty e) → ¬ (limitOrdinal e) := by
+fol_theorem empty_not_limitOrdinal : ZF ⊢ ∀ e, empty e → ¬ limitOrdinal e := by
   pintro e he hl
   pcases hl with ⟨_, hnonempty, _⟩
   pcases hnonempty with ⟨x, hx⟩
@@ -243,14 +243,14 @@ fol_theorem empty_not_limitOrdinal : ZF ⊢ ∀ e, (empty e) → ¬ (limitOrdina
   pexact hx
 
 fol_theorem successor_not_limitOrdinal : ZF ⊢
-    ∀ a b, (successor a b) → ¬ (limitOrdinal b) := by
+    ∀ a b, successor a b → ¬ limitOrdinal b := by
   pintro a b hs hl
   pcases hl with ⟨_, _, hn⟩
   papply hn
   pexists a
   pexact hs
 
-fol_theorem empty_not_successor : ZF ⊢ ∀ e a, (empty e) → ¬ (successor a e) := by
+fol_theorem empty_not_successor : ZF ⊢ ∀ e a, empty e → ¬ successor a e := by
   pintro e a he hs
   papply he[a]
   papply successor_mem_self[a, e]
@@ -293,7 +293,7 @@ fol_theorem not_mem_self : ZF ⊢ ∀ a, a ∉ a := by
   · pexact ha
   · pexact ha
 
-fol_theorem successor_unique : ZF ⊢ ∀ a b c, (successor a b) → (successor a c) → b = c := by
+fol_theorem successor_unique : ZF ⊢ ∀ a b c, successor a b → successor a c → b = c := by
   pintro a b c hb hc
   papply ZF.extensionality[b, c]
   pintro x
@@ -307,7 +307,7 @@ fol_theorem successor_unique : ZF ⊢ ∀ a b c, (successor a b) → (successor 
     papply hc[x]
     pexact hx
 
-fol_theorem successor_inj : ZF ⊢ ∀ a b d, (successor a d) → (successor b d) → a = b := by
+fol_theorem successor_inj : ZF ⊢ ∀ a b d, successor a d → successor b d → a = b := by
   pintro a b d ha hb
   phave leftCases : a ∈ b ∨ a = b
   · papply hb[a]
@@ -329,8 +329,8 @@ fol_theorem successor_inj : ZF ⊢ ∀ a b d, (successor a d) → (successor b d
 
 /-! ## Ordinal bounds -/
 
-fol_theorem ordinal_sUnion : ZF ⊢ ∀ s d, (∀ t, t ∈ s → (ordinal t)) →
-    (sUnion s d) → (ordinal d) := by
+fol_theorem ordinal_sUnion : ZF ⊢ ∀ s d, (∀ t, t ∈ s → ordinal t) →
+    sUnion s d → ordinal d := by
   pintro s d ord union
   pconstructor
   · pintro x y hx hy
@@ -342,7 +342,7 @@ fol_theorem ordinal_sUnion : ZF ⊢ ∀ s d, (∀ t, t ∈ s → (ordinal t)) �
     pexists t
     pconstructor
     · pexact ht
-    · phave ot : (ordinal t)
+    · phave ot : ordinal t
       · papply ord[t]
         pexact ht
       pcases ot with ⟨trans, _⟩
@@ -354,15 +354,15 @@ fol_theorem ordinal_sUnion : ZF ⊢ ∀ s d, (∀ t, t ∈ s → (ordinal t)) �
     · papply union[x]
       pexact hx
     pcases whereX with ⟨t, ht, hxt⟩
-    phave ot : (ordinal t)
+    phave ot : ordinal t
     · papply ord[t]
       pexact ht
     pcases ot with ⟨_, members⟩
     papply members[x]
     pexact hxt
 
-fol_theorem ordinals_common_bound : ZF ⊢ ∀ a b, (ordinal a) → (ordinal b) →
-    ∃ d, (ordinal d) ∧ a ∈ d ∧ b ∈ d := by
+fol_theorem ordinals_common_bound : ZF ⊢ ∀ a b, ordinal a → ordinal b →
+    ∃ d, ordinal d ∧ a ∈ d ∧ b ∈ d := by
   pintro a b oa ob
   pcases successor_exists[a] with ⟨f, sf⟩
   pcases successor_exists[b] with ⟨g, sg⟩
@@ -462,14 +462,14 @@ namespace ZF
 
 open SetTheory
 
-fol_theorem mem_of_mem_of_ordinal : ZF ⊢ ∀ d i j, (ordinal d) → i ∈ d → j ∈ i → j ∈ d := by
+fol_theorem mem_of_mem_of_ordinal : ZF ⊢ ∀ d i j, ordinal d → i ∈ d → j ∈ i → j ∈ d := by
   pintro d i j hd hi hj
   pcases hd with ⟨trans, _⟩
   papply trans[i, j]
   · pexact hi
   · pexact hj
 
-fol_theorem ordinal_of_mem : ZF ⊢ ∀ d i, (ordinal d) → i ∈ d → (ordinal i) := by
+fol_theorem ordinal_of_mem : ZF ⊢ ∀ d i, ordinal d → i ∈ d → ordinal i := by
   pintro d i hd hi
   pcases hd with ⟨trans, members⟩
   pconstructor
@@ -482,7 +482,7 @@ fol_theorem ordinal_of_mem : ZF ⊢ ∀ d i, (ordinal d) → i ∈ d → (ordina
     · pexact hj
 
 /-- A property follows throughout d if it follows at each member of d from all earlier cases. -/
-fol_theorem ordinal_induction (P : formula of 1) : ZF ⊢ ∀ d, (ordinal d) →
+fol_theorem ordinal_induction (P : formula of 1) : ZF ⊢ ∀ d, ordinal d →
     (∀ i, i ∈ d → (∀ j, j ∈ i → P(j)) → P(i)) → ∀ i, i ∈ d → P(i) := by
   pintro d hd step
   papply (mem_induction_on (fun i => P(i)))[d]
@@ -519,12 +519,12 @@ open SetTheory
 /-! ## Transfinite induction by cases -/
 
 fol_theorem ordinal_induction_cases (P : formula of 1) : ZF ⊢
-    (∀ e, (empty e) → P(e)) →
-    (∀ j i, (ordinal j) → (successor j i) → P(j) → P(i)) →
-    (∀ i, (limitOrdinal i) → (∀ j, j ∈ i → P(j)) → P(i)) → ∀ i, (ordinal i) → P(i) := by
+    (∀ e, empty e → P(e)) →
+    (∀ j i, ordinal j → successor j i → P(j) → P(i)) →
+    (∀ i, limitOrdinal i → (∀ j, j ∈ i → P(j)) → P(i)) → ∀ i, ordinal i → P(i) := by
   pintro zero next limit alpha oa
   pcases successor_exists[alpha] with ⟨d, succ⟩
-  phave od : (ordinal d)
+  phave od : ordinal d
   · papply ordinal_successor[alpha, d]
     · pexact oa
     · pexact succ
@@ -532,7 +532,7 @@ fol_theorem ordinal_induction_cases (P : formula of 1) : ZF ⊢
   · papply (ordinal_induction (fun i => P(i)))[d]
     · pexact od
     · pintro i hi before
-      phave oi : (ordinal i)
+      phave oi : ordinal i
       · papply ordinal_of_mem[d, i]
         · pexact od
         · pexact hi
@@ -547,7 +547,7 @@ fol_theorem ordinal_induction_cases (P : formula of 1) : ZF ⊢
         papply none
         pexists j
         pexact hj
-      phave noPred : ¬ ∃ j, (successor j i)
+      phave noPred : ¬ ∃ j, successor j i
       · pintro pred
         pcases pred with ⟨j, step⟩
         phave hj : j ∈ i
@@ -576,7 +576,7 @@ fol_theorem ordinal_induction_cases (P : formula of 1) : ZF ⊢
 /-! ## Induction on finite ordinals -/
 
 fol_theorem finiteOrdinal_of_mem : ZF ⊢
-    ∀ n i, (finiteOrdinal n) → i ∈ n → (finiteOrdinal i) := by
+    ∀ n i, finiteOrdinal n → i ∈ n → finiteOrdinal i := by
   pintro n i hn hi
   pcases hn with ⟨ord, finite⟩
   pconstructor
@@ -595,17 +595,17 @@ fol_theorem finiteOrdinal_of_mem : ZF ⊢
       pexact hi
 
 fol_theorem finiteOrdinal_induction (P : formula of 1) : ZF ⊢
-    (∀ z, (empty z) → P(z)) →
-    (∀ j k, (finiteOrdinal j) → (successor j k) → P(j) → P(k)) →
-    ∀ n, (finiteOrdinal n) → P(n) := by
+    (∀ z, empty z → P(z)) →
+    (∀ j k, finiteOrdinal j → successor j k → P(j) → P(k)) →
+    ∀ n, finiteOrdinal n → P(n) := by
   pintro base step n hn
-  phave along : ∀ k, (ordinal k) → (finiteOrdinal k) → P(k)
+  phave along : ∀ k, ordinal k → finiteOrdinal k → P(k)
   · papply (ordinal_induction_cases (fun k => (finiteOrdinal k) → P(k)))
     · pintro z hz unused
       papply base[z]
       pexact hz
     · pintro j k oj succ previous finite
-      phave fj : (finiteOrdinal j)
+      phave fj : finiteOrdinal j
       · papply finiteOrdinal_of_mem[k, j]
         · pexact finite
         · papply successor_mem_self[j, k]
@@ -618,7 +618,7 @@ fol_theorem finiteOrdinal_induction (P : formula of 1) : ZF ⊢
     · pintro k limit previous finite
       pcases limit with ⟨_, inhabited, noPred⟩
       pcases finite with ⟨_, cases⟩
-      phave alternatives : (empty k) ∨ ∃ j, (successor j k)
+      phave alternatives : empty k ∨ ∃ j, successor j k
       · papply cases[k]
         pright
         prefl
@@ -636,10 +636,10 @@ fol_theorem finiteOrdinal_induction (P : formula of 1) : ZF ⊢
 
 /-! ## Members of a finite successor -/
 
-fol_theorem zero_mem_finite_successor : ZF ⊢ ∀ m n z, (finiteOrdinal m) →
-    (successor m n) → (empty z) → z ∈ n := by
+fol_theorem zero_mem_finite_successor : ZF ⊢ ∀ m n z, finiteOrdinal m →
+    successor m n → empty z → z ∈ n := by
   pintro m n z finite succ empty
-  phave below : ∀ k, (finiteOrdinal k) → z ∈ k ∨ z = k
+  phave below : ∀ k, finiteOrdinal k → z ∈ k ∨ z = k
   · papply (finiteOrdinal_induction (fun k => z ∈ k ∨ z = k))
     · pintro k hk
       pright
@@ -662,10 +662,10 @@ fol_theorem zero_mem_finite_successor : ZF ⊢ ∀ m n z, (finiteOrdinal m) →
   papply below[m]
   pexact finite
 
-fol_theorem successor_mem_finite_successor : ZF ⊢ ∀ m n j k, (finiteOrdinal m) →
-    (successor m n) → j ∈ m → (successor j k) → k ∈ n := by
+fol_theorem successor_mem_finite_successor : ZF ⊢ ∀ m n j k, finiteOrdinal m →
+    successor m n → j ∈ m → successor j k → k ∈ n := by
   pintro m n j k finite succ hj next
-  phave below : ∀ d, (finiteOrdinal d) → j ∈ d → k ∈ d ∨ k = d
+  phave below : ∀ d, finiteOrdinal d → j ∈ d → k ∈ d ∨ k = d
   · papply (finiteOrdinal_induction (fun d => j ∈ d → k ∈ d ∨ k = d))
     · pintro z empty h
       pexfalso
@@ -703,10 +703,10 @@ namespace ZF
 open SetTheory
 
 /-- Two ordinals are equal or one is a member of the other. -/
-fol_theorem ordinal_trichotomy : ZF ⊢ ∀ a b, (ordinal a) → (ordinal b) →
+fol_theorem ordinal_trichotomy : ZF ⊢ ∀ a b, ordinal a → ordinal b →
     a ∈ b ∨ a = b ∨ b ∈ a := by
   pintro a b oa ob
-  phave bound : ∃ d, (ordinal d) ∧ a ∈ d ∧ b ∈ d
+  phave bound : ∃ d, ordinal d ∧ a ∈ d ∧ b ∈ d
   · papply ordinals_common_bound[a, b]
     · pexact oa
     · pexact ob
@@ -719,11 +719,11 @@ fol_theorem ordinal_trichotomy : ZF ⊢ ∀ a b, (ordinal a) → (ordinal b) →
       papply (ordinal_induction (fun j => i ∈ j ∨ i = j ∨ j ∈ i))[d]
       · pexact od
       · pintro j hj beforeJ
-        phave oi : (ordinal i)
+        phave oi : ordinal i
         · papply ordinal_of_mem[d, i]
           · pexact od
           · pexact hi
-        phave oj : (ordinal j)
+        phave oj : ordinal j
         · papply ordinal_of_mem[d, j]
           · pexact od
           · pexact hj
@@ -783,8 +783,8 @@ fol_theorem ordinal_trichotomy : ZF ⊢ ∀ a b, (ordinal a) → (ordinal b) →
   papply compareA[b]
   pexact hb
 
-fol_theorem ordinal_eq_or_mem_of_subset : ZF ⊢ ∀ w d, (ordinal w) → (ordinal d) →
-    (subset w d) → w = d ∨ w ∈ d := by
+fol_theorem ordinal_eq_or_mem_of_subset : ZF ⊢ ∀ w d, ordinal w → ordinal d →
+    subset w d → w = d ∨ w ∈ d := by
   pintro w d ow od sub
   phave cases : w ∈ d ∨ w = d ∨ d ∈ w
   · papply ordinal_trichotomy[w, d]
@@ -824,12 +824,12 @@ fol_theorem leastOrdinal_unique (P : formula of 1) : ZF ⊢ ∀ i j,
 /-- An inhabited class of ordinals defined by Q has a least member. Separation below the
 successor of one witness gives a set to which Foundation applies. -/
 fol_theorem exists_least_ordinal (Q : formula of 1) : ZF ⊢
-    (∃ k, (ordinal k) ∧ Q(k)) →
-    ∃ i, (ordinal i) ∧ Q(i) ∧ ∀ j, j ∈ i → ¬ Q(j) := by
+    (∃ k, ordinal k ∧ Q(k)) →
+    ∃ i, ordinal i ∧ Q(i) ∧ ∀ j, j ∈ i → ¬ Q(j) := by
   pintro existsK
   pcases existsK with ⟨k, ok, hk⟩
   pcases successor_exists[k] with ⟨d, hd⟩
-  phave od : (ordinal d)
+  phave od : ordinal d
   · papply ordinal_successor[k, d]
     · pexact ok
     · pexact hd
@@ -871,14 +871,14 @@ fol_theorem exists_least_ordinal (Q : formula of 1) : ZF ⊢
 
 /-- For each parameter admitting an ordinal witness, some witness lies below one common bound. -/
 fol_theorem exists_ordinal_bounding_witnesses (P : formula of 2) : ZF ⊢ ∀ a,
-    ∃ d, (ordinal d) ∧ ∀ x, x ∈ a → (∃ i, (ordinal i) ∧ P(x, i)) →
+    ∃ d, ordinal d ∧ ∀ x, x ∈ a → (∃ i, ordinal i ∧ P(x, i)) →
       ∃ i, i ∈ d ∧ P(x, i) := by
   pintro a
-  pcases (separate (fun s x => ∃ i, (ordinal i) ∧ P(x, i)))[a] with ⟨s, domain⟩
+  pcases (separate (fun s x => ∃ i, ordinal i ∧ P(x, i)))[a] with ⟨s, domain⟩
   phave image : ∃ r, ∀ i, i ∈ r ↔ ∃ x, x ∈ s ∧ (leastOrdinal (fun j => P(x, j)))(i)
   · papply (ZF.replacement (fun t x i => (leastOrdinal (fun j => P(x, j)))(i)))[s]
     pintro x hx
-    phave occurs : x ∈ a ∧ ∃ i, (ordinal i) ∧ P(x, i)
+    phave occurs : x ∈ a ∧ ∃ i, ordinal i ∧ P(x, i)
     · papply domain[x]
       pexact hx
     pcases occurs with ⟨_, witness⟩
@@ -895,7 +895,7 @@ fol_theorem exists_ordinal_bounding_witnesses (P : formula of 2) : ZF ⊢ ∀ a,
       · pexact hi
   pcases image with ⟨r, hr⟩
   pcases ZF.unionSet[r] with ⟨u, union⟩
-  phave ou : (ordinal u)
+  phave ou : ordinal u
   · papply ordinal_sUnion[r, u]
     · pintro i hi
       phave preimage : ∃ x, x ∈ s ∧ (leastOrdinal (fun j => P(x, j)))(i)
@@ -947,8 +947,8 @@ fol_theorem exists_ordinal_bounding_witnesses (P : formula of 2) : ZF ⊢ ∀ a,
 
 /-- A nonempty set of ordinals with no largest member is cofinal in its union. -/
 fol_theorem exists_limitOrdinal_cofinal : ZF ⊢ ∀ r, (∃ i, i ∈ r) →
-    (∀ i, i ∈ r → (ordinal i)) → (∀ i, i ∈ r → ∃ j, j ∈ r ∧ i ∈ j) →
-    ∃ d, (limitOrdinal d) ∧ (∀ i, i ∈ r → i ∈ d) ∧
+    (∀ i, i ∈ r → ordinal i) → (∀ i, i ∈ r → ∃ j, j ∈ r ∧ i ∈ j) →
+    ∃ d, limitOrdinal d ∧ (∀ i, i ∈ r → i ∈ d) ∧
       ∀ k, k ∈ d → ∃ i, i ∈ r ∧ k ∈ i := by
   pintro r inhabited ordinals larger
   pcases ZF.unionSet[r] with ⟨d, union⟩
@@ -999,11 +999,11 @@ fol_theorem exists_limitOrdinal_cofinal : ZF ⊢ ∀ r, (∃ i, i ∈ r) →
     papply union[k]
     pexact hk
 
-fol_theorem successor_mem_of_mem_limitOrdinal : ZF ⊢ ∀ d i j, (limitOrdinal d) →
-    i ∈ d → (successor i j) → j ∈ d := by
+fol_theorem successor_mem_of_mem_limitOrdinal : ZF ⊢ ∀ d i j, limitOrdinal d →
+    i ∈ d → successor i j → j ∈ d := by
   pintro d i j limit hi succ
   pcases limit with ⟨od, _, noPredecessor⟩
-  phave oj : (ordinal j)
+  phave oj : ordinal j
   · papply ordinal_successor[i, j]
     · papply ordinal_of_mem[d, i]
       · pexact od
@@ -1050,8 +1050,8 @@ namespace ZF
 
 open SetTheory
 
-fol_theorem mem_of_finiteOrdinal_of_inductiveSet : ZF ⊢ ∀ a, (inductiveSet a) →
-    ∀ n, (finiteOrdinal n) → n ∈ a := by
+fol_theorem mem_of_finiteOrdinal_of_inductiveSet : ZF ⊢ ∀ a, inductiveSet a →
+    ∀ n, finiteOrdinal n → n ∈ a := by
   pintro a ha
   pcases ha with ⟨zero, next⟩
   pcases zero with ⟨e, he, empty⟩
@@ -1072,7 +1072,7 @@ fol_theorem mem_of_finiteOrdinal_of_inductiveSet : ZF ⊢ ∀ a, (inductiveSet a
     psubst eq
     pexact he
   · pintro j k finiteJ step hj
-    phave nextExists : ∃ s, s ∈ a ∧ (successor j s)
+    phave nextExists : ∃ s, s ∈ a ∧ successor j s
     · papply next[j]
       pexact hj
     pcases nextExists with ⟨s, hs, stepS⟩
@@ -1084,7 +1084,7 @@ fol_theorem mem_of_finiteOrdinal_of_inductiveSet : ZF ⊢ ∀ a, (inductiveSet a
     pexact hs
 
 fol_theorem inductiveSet_of_mem_iff_finiteOrdinal : ZF ⊢ ∀ w,
-    (∀ n, n ∈ w ↔ (finiteOrdinal n)) → (inductiveSet w) := by
+    (∀ n, n ∈ w ↔ finiteOrdinal n) → inductiveSet w := by
   pintro w finite
   pconstructor
   · pcases ZF.emptySet with ⟨e, empty⟩
@@ -1107,19 +1107,19 @@ fol_theorem inductiveSet_of_mem_iff_finiteOrdinal : ZF ⊢ ∀ w,
 
 /-- The finite ordinals form a nonzero limit ordinal. -/
 fol_theorem exists_omega_limit : ZF ⊢
-    ∃ w, (limitOrdinal w) ∧ ∀ n, n ∈ w ↔ (finiteOrdinal n) := by
+    ∃ w, limitOrdinal w ∧ ∀ n, n ∈ w ↔ finiteOrdinal n := by
   pcases ZF.infinity with ⟨a, ha⟩
-  phave finiteInA : ∀ n, (finiteOrdinal n) → n ∈ a
+  phave finiteInA : ∀ n, finiteOrdinal n → n ∈ a
   · papply mem_of_finiteOrdinal_of_inductiveSet[a]
     pexact ha
   pcases ha with ⟨zero, _⟩
   pcases zero with ⟨e, _, empty⟩
   pcases (ZF.separate (fun a n => (finiteOrdinal n)))[a] with ⟨w, hw⟩
-  phave mem_iff : ∀ n, n ∈ w ↔ (finiteOrdinal n)
+  phave mem_iff : ∀ n, n ∈ w ↔ finiteOrdinal n
   · pintro n
     pconstructor
     · pintro hn
-      phave both : n ∈ a ∧ (finiteOrdinal n)
+      phave both : n ∈ a ∧ finiteOrdinal n
       · papply hw[n]
         pexact hn
       pcases both with ⟨_, finite⟩
@@ -1141,7 +1141,7 @@ fol_theorem exists_omega_limit : ZF ⊢
           pexact hn
         · pexact hm
       · pintro n hn
-        phave finite : (finiteOrdinal n)
+        phave finite : finiteOrdinal n
         · papply mem_iff[n]
           pexact hn
         pcases finite with ⟨ord, _⟩
@@ -1182,7 +1182,7 @@ fol_theorem omega_unique : ZF ⊢ ∀ w v, omega(w) → omega(v) → w = v := by
     papply hv[n]
     pexact hn
 
-fol_theorem limitOrdinal_omega : ZF ⊢ ∀ w, omega(w) → (limitOrdinal w) := by
+fol_theorem limitOrdinal_omega : ZF ⊢ ∀ w, omega(w) → limitOrdinal w := by
   pintro w hw
   pcases exists_omega_limit with ⟨v, limit, hv⟩
   phave eq : w = v
@@ -1192,9 +1192,9 @@ fol_theorem limitOrdinal_omega : ZF ⊢ ∀ w, omega(w) → (limitOrdinal w) := 
   psubst eq
   pexact limit
 
-fol_theorem ordinal_omega : ZF ⊢ ∀ w, omega(w) → (ordinal w) := by
+fol_theorem ordinal_omega : ZF ⊢ ∀ w, omega(w) → ordinal w := by
   pintro w hw
-  phave limit : (limitOrdinal w)
+  phave limit : limitOrdinal w
   · papply limitOrdinal_omega[w]
     pexact hw
   pcases limit with ⟨ord, _⟩

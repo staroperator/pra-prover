@@ -36,7 +36,7 @@ open SetTheory
 
 /-! ## The empty assignment -/
 
-fol_theorem assignment_empty : ZF ⊢ ∀ a zero, (empty zero) → (assignment a zero zero) := by
+fol_theorem assignment_empty : ZF ⊢ ∀ a zero, empty zero → assignment a zero zero := by
   pintro a zero empty
   pconstructor
   · pconstructor
@@ -56,13 +56,13 @@ fol_theorem assignment_empty : ZF ⊢ ∀ a zero, (empty zero) → (assignment a
 
 /-! ## One-variable assignments -/
 
-fol_theorem unaryAssignment_value_eq : ZF ⊢ ∀ n e s x i y, (empty e) →
-    (successor e n) → (functionOn s n) → (valueAt s e x) → (valueAt s i y) → y = x := by
+fol_theorem unaryAssignment_value_eq : ZF ⊢ ∀ n e s x i y, empty e →
+    successor e n → functionOn s n → valueAt s e x → valueAt s i y → y = x := by
   pintro n e s x i y he succ graph hx hy
   phave index : i ∈ n
   · pcases hy with ⟨p, hp, pair⟩
     pcases graph with ⟨entries, _⟩
-    phave coords : ∃ j z, j ∈ n ∧ (orderedPair j z p)
+    phave coords : ∃ j z, j ∈ n ∧ orderedPair j z p
     · papply entries[p]
       pexact hp
     pcases coords with ⟨j, z, hj, other⟩
@@ -85,8 +85,8 @@ fol_theorem unaryAssignment_value_eq : ZF ⊢ ∀ n e s x i y, (empty e) →
   · psubst ei
     pexact hx
 
-fol_theorem unaryAssignment_unique : ZF ⊢ ∀ e n x s t, (empty e) → (successor e n) →
-    (functionOn s n) → (valueAt s e x) → (functionOn t n) → (valueAt t e x) → s = t := by
+fol_theorem unaryAssignment_unique : ZF ⊢ ∀ e n x s t, empty e → successor e n →
+    functionOn s n → valueAt s e x → functionOn t n → valueAt t e x → s = t := by
   pintro e n x s t he succ hs hx ht hy
   papply ZF.extensionality[s, t]
   pintro p
@@ -133,20 +133,20 @@ fol_theorem unaryAssignment_unique : ZF ⊢ ∀ e n x s t, (empty e) → (succes
     pexact incl[p]
 
 /-- The assignments with one variable form a set, including when the value set is empty. -/
-fol_theorem unary_assignmentSet_exists : ZF ⊢ ∀ a e n, (empty e) → (successor e n) →
+fol_theorem unary_assignmentSet_exists : ZF ⊢ ∀ a e n, empty e → successor e n →
     ∃ rows, assignmentSet(a, n, rows) := by
   pintro a e n he succ
   phave collected : ∃ rows, ∀ s,
-      s ∈ rows ↔ ∃ x, x ∈ a ∧ (functionOn s n) ∧ (valueAt s e x)
+      s ∈ rows ↔ ∃ x, x ∈ a ∧ functionOn s n ∧ valueAt s e x
   · phave collect :
-        (∀ x, x ∈ a → ∃ s, ((functionOn s n) ∧ (valueAt s e x)) ∧
-          ∀ t, (functionOn t n) ∧ (valueAt t e x) → t = s) →
-        ∃ rows, ∀ s, s ∈ rows ↔ ∃ x, x ∈ a ∧ (functionOn s n) ∧ (valueAt s e x)
+        (∀ x, x ∈ a → ∃ s, (functionOn s n ∧ valueAt s e x) ∧
+          ∀ t, functionOn t n ∧ valueAt t e x → t = s) →
+        ∃ rows, ∀ s, s ∈ rows ↔ ∃ x, x ∈ a ∧ functionOn s n ∧ valueAt s e x
     · pexact (ZF.replacement
         (fun domain x s => (functionOn s n) ∧ (valueAt s e x)))[a]
     papply collect
     pintro x hx
-    phave existsGraph : ∃ s, (functionOn s n) ∧ (valueAt s e x)
+    phave existsGraph : ∃ s, functionOn s n ∧ valueAt s e x
     · papply functionOn_successor_empty[e, n, x]
       · pexact he
       · pexact succ
@@ -170,7 +170,7 @@ fol_theorem unary_assignmentSet_exists : ZF ⊢ ∀ a e n, (empty e) → (succes
   pintro s
   pconstructor
   · pintro hs
-    phave member : ∃ x, x ∈ a ∧ (functionOn s n) ∧ (valueAt s e x)
+    phave member : ∃ x, x ∈ a ∧ functionOn s n ∧ valueAt s e x
     · papply hr[s]
       pexact hs
     pcases member with ⟨x, hx, graph, value⟩
@@ -188,7 +188,7 @@ fol_theorem unary_assignmentSet_exists : ZF ⊢ ∀ a e n, (empty e) → (succes
       pexact hx
   · pintro hs
     pcases hs with ⟨graph, range⟩
-    phave someValue : ∃ x, (valueAt s e x) ∧ ∀ z, (valueAt s e z) → z = x
+    phave someValue : ∃ x, valueAt s e x ∧ ∀ z, valueAt s e z → z = x
     · pcases graph with ⟨_, total⟩
       papply total[e]
       papply successor_mem_self[e, n]
@@ -205,8 +205,8 @@ fol_theorem unary_assignmentSet_exists : ZF ⊢ ∀ a e n, (empty e) → (succes
 
 /-! ## Extending an assignment at a binder -/
 
-fol_theorem prependAssignment_head : ZF ⊢ ∀ p x s z, (prependAssignment p x s) →
-    (empty z) → (valueAt s z x) := by
+fol_theorem prependAssignment_head : ZF ⊢ ∀ p x s z, prependAssignment p x s →
+    empty z → valueAt s z x := by
   pintro p x s z cons empty
   papply cons[z, x]
   pleft
@@ -214,8 +214,8 @@ fol_theorem prependAssignment_head : ZF ⊢ ∀ p x s z, (prependAssignment p x 
   · pexact empty
   · prefl
 
-fol_theorem prependAssignment_tail : ZF ⊢ ∀ p x s j k y, (prependAssignment p x s) →
-    (successor j k) → (valueAt p j y) → (valueAt s k y) := by
+fol_theorem prependAssignment_tail : ZF ⊢ ∀ p x s j k y, prependAssignment p x s →
+    successor j k → valueAt p j y → valueAt s k y := by
   pintro p x s j k y cons succ value
   papply cons[k, y]
   pright
@@ -225,19 +225,19 @@ fol_theorem prependAssignment_tail : ZF ⊢ ∀ p x s j k y, (prependAssignment 
   · pexact value
 
 fol_theorem prependAssignment_exists : ZF ⊢ ∀ a m n p x,
-    (finiteOrdinal m) → (successor m n) → (assignment a m p) → x ∈ a →
-    ∃ s, (assignment a n s) ∧ (prependAssignment p x s) := by
+    finiteOrdinal m → successor m n → assignment a m p → x ∈ a →
+    ∃ s, assignment a n s ∧ prependAssignment p x s := by
   pintro a m n p x finite succ row hx
   pcases row with ⟨graph, range⟩
-  phave entries : ∀ i, i ∈ n → ∃ y, (prependedValue p x i y) ∧
-      ∀ v, (prependedValue p x i v) → v = y
+  phave entries : ∀ i, i ∈ n → ∃ y, prependedValue p x i y ∧
+      ∀ v, prependedValue p x i v → v = y
   · pintro i hi
-    phave fn : (finiteOrdinal n)
+    phave fn : finiteOrdinal n
     · papply finiteOrdinal_successor[m, n]
       · pexact finite
       · pexact succ
     pcases fn with ⟨ord, cases⟩
-    phave split : (empty i) ∨ ∃ j, (successor j i)
+    phave split : empty i ∨ ∃ j, successor j i
     · papply cases[i]
       pleft
       pexact hi
@@ -275,7 +275,7 @@ fol_theorem prependAssignment_exists : ZF ⊢ ∀ a m n p x,
           psubst back
           pexact ji
       pcases graph with ⟨_, total⟩
-      phave val : ∃ y, (valueAt p j y) ∧ ∀ v, (valueAt p j v) → v = y
+      phave val : ∃ y, valueAt p j y ∧ ∀ v, valueAt p j v → v = y
       · papply total[j]
         pexact jm
       pcases val with ⟨y, hy, unique⟩
@@ -301,8 +301,8 @@ fol_theorem prependAssignment_exists : ZF ⊢ ∀ a m n p x,
             pexact eq
           psubst back
           pexact value
-  phave graphExists : ∃ s, (functionOn s n) ∧
-      ∀ i y, (valueAt s i y) ↔ (prependedValue p x i y) ∧ i ∈ n
+  phave graphExists : ∃ s, functionOn s n ∧
+      ∀ i y, valueAt s i y ↔ prependedValue p x i y ∧ i ∈ n
   · papply (functionGraph_exists (fun i y => (prependedValue p x i y)))[n]
     pexact entries
   pcases graphExists with ⟨s, func, values⟩
@@ -311,7 +311,7 @@ fol_theorem prependAssignment_exists : ZF ⊢ ∀ a m n p x,
   · pconstructor
     · pexact func
     · pintro i y value
-      phave entry : (prependedValue p x i y) ∧ i ∈ n
+      phave entry : prependedValue p x i y ∧ i ∈ n
       · papply values[i, y]
         pexact value
       pcases entry with ⟨either, _⟩
@@ -323,7 +323,7 @@ fol_theorem prependAssignment_exists : ZF ⊢ ∀ a m n p x,
   · pintro i y
     pconstructor
     · pintro v
-      phave entry : (prependedValue p x i y) ∧ i ∈ n
+      phave entry : prependedValue p x i y ∧ i ∈ n
       · papply values[i, y]
         pexact v
       pcases entry with ⟨hv, _⟩
@@ -357,16 +357,16 @@ namespace ZF
 
 open SetTheory
 
-fol_theorem definableSubset_sub : ZF ⊢ ∀ a b x, (definableSubset a b) → x ∈ b → x ∈ a := by
+fol_theorem definableSubset_sub : ZF ⊢ ∀ a b x, definableSubset a b → x ∈ b → x ∈ a := by
   pintro a b x definable hx
   pcases definable with ⟨m, p, n, e, r, _, _, _, _, _, defines⟩
-  phave member : x ∈ a ∧ ∃ s, (prependAssignment p x s) ∧ s ∈ r
+  phave member : x ∈ a ∧ ∃ s, prependAssignment p x s ∧ s ∈ r
   · papply defines[x]
     pexact hx
   pcases member with ⟨ha, _⟩
   pexact ha
 
-fol_theorem exists_definablePowerset : ZF ⊢ ∀ base, ∃ d, (definablePowerset base d) := by
+fol_theorem exists_definablePowerset : ZF ⊢ ∀ base, ∃ d, definablePowerset base d := by
   pintro base
   pcases ZF.powerSet[base] with ⟨p, powers⟩
   papply (separate_bounded_predicate (fun x => (definableSubset base x)))[p]
@@ -379,7 +379,7 @@ fol_theorem exists_definablePowerset : ZF ⊢ ∀ base, ∃ d, (definablePowerse
   · pexact hx
 
 fol_theorem definablePowerset_unique : ZF ⊢ ∀ a d f,
-    (definablePowerset a d) → (definablePowerset a f) → d = f := by
+    definablePowerset a d → definablePowerset a f → d = f := by
   pintro a d f hd hf
   papply ZF.extensionality[d, f]
   pintro b
@@ -396,7 +396,7 @@ fol_theorem definablePowerset_unique : ZF ⊢ ∀ a d f,
     pexact h
 
 fol_theorem exists_unique_definablePowerset : ZF ⊢ ∀ a,
-    ∃ d, (definablePowerset a d) ∧ ∀ f, (definablePowerset a f) → f = d := by
+    ∃ d, definablePowerset a d ∧ ∀ f, definablePowerset a f → f = d := by
   pintro a
   pcases exists_definablePowerset[a] with ⟨d, hd⟩
   pexists d
@@ -408,7 +408,7 @@ fol_theorem exists_unique_definablePowerset : ZF ⊢ ∀ a,
     · pexact hd
 
 fol_theorem definablePowerset_empty_of_definable : ZF ⊢ ∀ e one,
-    (empty e) → (successor e one) → (definableSubset e e) → (definablePowerset e one) := by
+    empty e → successor e one → definableSubset e e → definablePowerset e one := by
   pintro e one empty succ self b
   pcases succ[b] with ⟨member, insert⟩
   pconstructor
@@ -450,7 +450,7 @@ namespace ZF
 open SetTheory
 
 fol_theorem empty_successor_successor_successor_mem : ZF ⊢ ∀ e one two three i,
-    (empty e) → (successor e one) → (successor one two) → (successor two three) →
+    empty e → successor e one → successor one two → successor two three →
     (i ∈ three ↔ i = e ∨ i = one ∨ i = two) := by
   pintro e one two three i he hone htwo hthree
   phave old : i ∈ two ↔ i = e ∨ i = one
@@ -493,16 +493,16 @@ fol_theorem empty_successor_successor_successor_mem : ZF ⊢ ∀ e one two three
 
 /-- Any three values in `a` are the coordinates of an assignment in `rows`. -/
 fol_theorem assignmentSet_realize_three : ZF ⊢ ∀ a e one two three rows x y z,
-    (empty e) → (successor e one) → (successor one two) → (successor two three) →
+    empty e → successor e one → successor one two → successor two three →
     assignmentSet(a, three, rows) → x ∈ a → y ∈ a → z ∈ a →
-    ∃ s, s ∈ rows ∧ (valueAt s e x) ∧ (valueAt s one y) ∧ (valueAt s two z) := by
+    ∃ s, s ∈ rows ∧ valueAt s e x ∧ valueAt s one y ∧ valueAt s two z := by
   pintro a e one two three rows x y z he hone htwo hthree hrows hx hy hz
   phave valueAt_index : ∀ s n i x,
-    (functionOn s n) → (valueAt s i x) → i ∈ n
+    functionOn s n → valueAt s i x → i ∈ n
   · pintro s n i x graph value
     pcases graph with ⟨entries, _⟩
     pcases value with ⟨p, hp, pair⟩
-    phave coords : ∃ j y, j ∈ n ∧ (orderedPair j y p)
+    phave coords : ∃ j y, j ∈ n ∧ orderedPair j y p
     · papply entries[p]
       pexact hp
     pcases coords with ⟨j, y, hj, other⟩
@@ -513,26 +513,26 @@ fol_theorem assignmentSet_realize_three : ZF ⊢ ∀ a e one two three rows x y 
     pcases eq with ⟨ei, _⟩
     psubst ei
     pexact hj
-  phave twoGraph : ∃ h, (functionOn h two) ∧ (valueAt h e x) ∧ (valueAt h one y)
+  phave twoGraph : ∃ h, functionOn h two ∧ valueAt h e x ∧ valueAt h one y
   · papply functionOn_successor_successor_empty[e, one, two, x, y]
     · pexact he
     · pexact hone
     · pexact htwo
   pcases twoGraph with ⟨h, hfun, hvalx, hvaly⟩
-  phave threeGraph : ∃ s, (functionOn s three) ∧
-      (∀ i v, i ∈ two → ((valueAt s i v) ↔ (valueAt h i v))) ∧ (valueAt s two z)
+  phave threeGraph : ∃ s, functionOn s three ∧
+      (∀ i v, i ∈ two → (valueAt s i v ↔ valueAt h i v)) ∧ valueAt s two z
   · papply functionOn_append[h, two, three, z]
     · pexact hfun
     · pexact not_mem_self[two]
     · pexact hthree
   pcases threeGraph with ⟨s, graph, old, valz⟩
-  phave valx : (valueAt s e x)
+  phave valx : valueAt s e x
   · papply old[e, x]
     · papply valueAt_index[h, two, e, x]
       · pexact hfun
       · pexact hvalx
     · pexact hvalx
-  phave valy : (valueAt s one y)
+  phave valy : valueAt s one y
   · papply old[one, y]
     · papply successor_mem_self[one, two]
       pexact htwo
@@ -601,8 +601,8 @@ namespace SetTheory
 
 /-- Some numerical formula code defines the given predicate on assignments of length n. -/
 fol_def definesRelation over SetTheory (P : formula of 1) : formula of 2 := fun a n =>
-  ∃ e r, (finiteOrdinal e) ∧ (formulaExtension a n e r) ∧
-    ∀ s, s ∈ r ↔ (assignment a n s) ∧ P(s)
+  ∃ e r, finiteOrdinal e ∧ formulaExtension a n e r ∧
+    ∀ s, s ∈ r ↔ assignment a n s ∧ P(s)
 
 end SetTheory
 
@@ -613,7 +613,7 @@ open SetTheory
 /-! ## Atomic definable relations -/
 
 fol_theorem assignment_separation (P : formula of 1) : ZF ⊢ ∀ a n,
-    ∃ r, ∀ s, s ∈ r ↔ (assignment a n s) ∧ P(s) := by
+    ∃ r, ∀ s, s ∈ r ↔ assignment a n s ∧ P(s) := by
   pintro a n
   pcases assignmentSet_exists[a, n] with ⟨rows, spec⟩
   papply (separate_bounded_predicate (fun s => (assignment a n s) ∧ P(s)))[rows]
@@ -623,7 +623,7 @@ fol_theorem assignment_separation (P : formula of 1) : ZF ⊢ ∀ a n,
   pexact row
 
 fol_theorem definesRelation_congr (P Q : formula of 1) : ZF ⊢ ∀ a n,
-    (definesRelation P)(a, n) → (∀ s, (assignment a n s) → (P(s) ↔ Q(s))) →
+    (definesRelation P)(a, n) → (∀ s, assignment a n s → (P(s) ↔ Q(s))) →
     (definesRelation Q)(a, n) := by
   pintro a n hyp equiv
   pcases hyp with ⟨e, r, finite, ext, spec⟩
@@ -636,7 +636,7 @@ fol_theorem definesRelation_congr (P Q : formula of 1) : ZF ⊢ ∀ a n,
   pintro s
   pconstructor
   · pintro hs
-    phave both : (assignment a n s) ∧ P(s)
+    phave both : assignment a n s ∧ P(s)
     · papply spec[s]
       pexact hs
     pcases both with ⟨row, hp⟩
@@ -654,10 +654,10 @@ fol_theorem definesRelation_congr (P Q : formula of 1) : ZF ⊢ ∀ a n,
       · pexact row
       · pexact hq
 
-fol_theorem definesRelation_equal : ZF ⊢ ∀ a n i j, (finiteOrdinal n) → i ∈ n → j ∈ n →
+fol_theorem definesRelation_equal : ZF ⊢ ∀ a n i j, finiteOrdinal n → i ∈ n → j ∈ n →
     (definesRelation (fun s => (equalEntries s i j)))(a, n) := by
   pintro a n i j finite hi hj
-  phave code : ∃ e, (finiteOrdinal e) ∧ (equalCode i j e)
+  phave code : ∃ e, finiteOrdinal e ∧ equalCode i j e
   · papply exists_equalCode[i, j]
     · papply finiteOrdinal_of_mem[n, i]
       · pexact finite
@@ -666,7 +666,7 @@ fol_theorem definesRelation_equal : ZF ⊢ ∀ a n i j, (finiteOrdinal n) → i 
       · pexact finite
       · pexact hj
   pcases code with ⟨e, fe, he⟩
-  phave setExists : ∃ r, ∀ s, s ∈ r ↔ (assignment a n s) ∧ (equalEntries s i j)
+  phave setExists : ∃ r, ∀ s, s ∈ r ↔ assignment a n s ∧ equalEntries s i j
   · papply (assignment_separation (fun s => (equalEntries s i j)))[a, n]
   pcases setExists with ⟨r, truth⟩
   pexists e
@@ -682,10 +682,10 @@ fol_theorem definesRelation_equal : ZF ⊢ ∀ a n i j, (finiteOrdinal n) → i 
     · pexact truth
   · pexact truth
 
-fol_theorem definesRelation_mem : ZF ⊢ ∀ a n i j, (finiteOrdinal n) → i ∈ n → j ∈ n →
+fol_theorem definesRelation_mem : ZF ⊢ ∀ a n i j, finiteOrdinal n → i ∈ n → j ∈ n →
     (definesRelation (fun s => (memberEntries s i j)))(a, n) := by
   pintro a n i j finite hi hj
-  phave code : ∃ e, (finiteOrdinal e) ∧ (memCode i j e)
+  phave code : ∃ e, finiteOrdinal e ∧ memCode i j e
   · papply exists_memCode[i, j]
     · papply finiteOrdinal_of_mem[n, i]
       · pexact finite
@@ -694,7 +694,7 @@ fol_theorem definesRelation_mem : ZF ⊢ ∀ a n i j, (finiteOrdinal n) → i �
       · pexact finite
       · pexact hj
   pcases code with ⟨e, fe, he⟩
-  phave setExists : ∃ r, ∀ s, s ∈ r ↔ (assignment a n s) ∧ (memberEntries s i j)
+  phave setExists : ∃ r, ∀ s, s ∈ r ↔ assignment a n s ∧ memberEntries s i j
   · papply (assignment_separation (fun s => (memberEntries s i j)))[a, n]
   pcases setExists with ⟨r, truth⟩
   pexists e
@@ -710,7 +710,7 @@ fol_theorem definesRelation_mem : ZF ⊢ ∀ a n i j, (finiteOrdinal n) → i �
     · pexact truth
   · pexact truth
 
-fol_theorem definesRelation_false : ZF ⊢ ∀ a n, (finiteOrdinal n) →
+fol_theorem definesRelation_false : ZF ⊢ ∀ a n, finiteOrdinal n →
     (definesRelation (fun s => ⊥))(a, n) := by
   pintro a n finite
   pcases ZF.emptySet with ⟨z, empty⟩
@@ -737,18 +737,18 @@ fol_theorem definesRelation_false : ZF ⊢ ∀ a n, (finiteOrdinal n) →
 
 /-! ## Logical operations on definable relations -/
 
-fol_theorem definesRelation_imp (P Q : formula of 1) : ZF ⊢ ∀ a n, (finiteOrdinal n) →
+fol_theorem definesRelation_imp (P Q : formula of 1) : ZF ⊢ ∀ a n, finiteOrdinal n →
     (definesRelation P)(a, n) → (definesRelation Q)(a, n) →
     (definesRelation (fun s => P(s) → Q(s)))(a, n) := by
   pintro a n finite antecedent consequent
   pcases antecedent with ⟨p, u, fp, leftExt, hu⟩
   pcases consequent with ⟨q, v, fq, rightExt, hv⟩
-  phave code : ∃ e, (finiteOrdinal e) ∧ (impCode p q e)
+  phave code : ∃ e, finiteOrdinal e ∧ impCode p q e
   · papply exists_impCode[p, q]
     · pexact fp
     · pexact fq
   pcases code with ⟨e, fe, he⟩
-  phave sep : ∃ r, ∀ s, s ∈ r ↔ (assignment a n s) ∧ (s ∈ u → s ∈ v)
+  phave sep : ∃ r, ∀ s, s ∈ r ↔ assignment a n s ∧ (s ∈ u → s ∈ v)
   · papply (assignment_separation (fun s => s ∈ u → s ∈ v))[a, n]
   pcases sep with ⟨r, truth⟩
   pexists e
@@ -765,14 +765,14 @@ fol_theorem definesRelation_imp (P Q : formula of 1) : ZF ⊢ ∀ a n, (finiteOr
   pintro s
   pconstructor
   · pintro hs
-    phave both : (assignment a n s) ∧ (s ∈ u → s ∈ v)
+    phave both : assignment a n s ∧ (s ∈ u → s ∈ v)
     · papply truth[s]
       pexact hs
     pcases both with ⟨row, fn⟩
     pconstructor
     · pexact row
     · pintro hp
-      phave rhs : (assignment a n s) ∧ Q(s)
+      phave rhs : assignment a n s ∧ Q(s)
       · papply hv[s]
         papply fn
         papply hu[s]
@@ -787,7 +787,7 @@ fol_theorem definesRelation_imp (P Q : formula of 1) : ZF ⊢ ∀ a n, (finiteOr
     pconstructor
     · pexact row
     · pintro hs
-      phave lhs : (assignment a n s) ∧ P(s)
+      phave lhs : assignment a n s ∧ P(s)
       · papply hu[s]
         pexact hs
       pcases lhs with ⟨_, hp⟩
@@ -797,7 +797,7 @@ fol_theorem definesRelation_imp (P Q : formula of 1) : ZF ⊢ ∀ a n, (finiteOr
       · papply fn
         pexact hp
 
-fol_theorem definesRelation_not (P : formula of 1) : ZF ⊢ ∀ a n, (finiteOrdinal n) →
+fol_theorem definesRelation_not (P : formula of 1) : ZF ⊢ ∀ a n, finiteOrdinal n →
     (definesRelation P)(a, n) → (definesRelation (fun s => ¬ P(s)))(a, n) := by
   pintro a n finite hyp
   papply (definesRelation_imp P (fun s => ⊥))[a, n]
@@ -806,7 +806,7 @@ fol_theorem definesRelation_not (P : formula of 1) : ZF ⊢ ∀ a n, (finiteOrdi
   · papply definesRelation_false[a, n]
     pexact finite
 
-fol_theorem definesRelation_or (P Q : formula of 1) : ZF ⊢ ∀ a n, (finiteOrdinal n) →
+fol_theorem definesRelation_or (P Q : formula of 1) : ZF ⊢ ∀ a n, finiteOrdinal n →
     (definesRelation P)(a, n) → (definesRelation Q)(a, n) →
     (definesRelation (fun s => P(s) ∨ Q(s)))(a, n) := by
   pintro a n finite lhs rhs
@@ -817,7 +817,7 @@ fol_theorem definesRelation_or (P Q : formula of 1) : ZF ⊢ ∀ a n, (finiteOrd
     · pexact lhs
   · pexact rhs
 
-fol_theorem definesRelation_and (P Q : formula of 1) : ZF ⊢ ∀ a n, (finiteOrdinal n) →
+fol_theorem definesRelation_and (P Q : formula of 1) : ZF ⊢ ∀ a n, finiteOrdinal n →
     (definesRelation P)(a, n) → (definesRelation Q)(a, n) →
     (definesRelation (fun s => P(s) ∧ Q(s)))(a, n) := by
   pintro a n finite lhs rhs
@@ -830,20 +830,20 @@ fol_theorem definesRelation_and (P Q : formula of 1) : ZF ⊢ ∀ a n, (finiteOr
       · pexact finite
       · pexact rhs
 
-fol_theorem definesRelation_all (P : formula of 1) : ZF ⊢ ∀ a n m, (finiteOrdinal n) →
-    (successor n m) → (definesRelation P)(a, m) →
-    (definesRelation (fun s => ∀ x t, x ∈ a → (prependAssignment s x t) →
-      (assignment a m t) → P(t)))(a, n) := by
+fol_theorem definesRelation_all (P : formula of 1) : ZF ⊢ ∀ a n m, finiteOrdinal n →
+    successor n m → (definesRelation P)(a, m) →
+    (definesRelation (fun s => ∀ x t, x ∈ a → prependAssignment s x t →
+      assignment a m t → P(t)))(a, n) := by
   pintro a n m finite succ body
   pcases body with ⟨p, u, fp, ext, hu⟩
-  phave code : ∃ e, (finiteOrdinal e) ∧ (allCode p e)
+  phave code : ∃ e, finiteOrdinal e ∧ allCode p e
   · papply exists_allCode[p]
     pexact fp
   pcases code with ⟨e, fe, he⟩
-  phave sep : ∃ r, ∀ s, s ∈ r ↔ (assignment a n s) ∧
-      ∀ x t, x ∈ a → (prependAssignment s x t) → (assignment a m t) → t ∈ u
-  · papply (assignment_separation (fun s => ∀ x t, x ∈ a → (prependAssignment s x t) →
-      (assignment a m t) → t ∈ u))[a, n]
+  phave sep : ∃ r, ∀ s, s ∈ r ↔ assignment a n s ∧
+      ∀ x t, x ∈ a → prependAssignment s x t → assignment a m t → t ∈ u
+  · papply (assignment_separation (fun s => ∀ x t, x ∈ a → prependAssignment s x t →
+      assignment a m t → t ∈ u))[a, n]
   pcases sep with ⟨r, truth⟩
   pexists e
   pexists r
@@ -859,15 +859,15 @@ fol_theorem definesRelation_all (P : formula of 1) : ZF ⊢ ∀ a n m, (finiteOr
   pintro s
   pconstructor
   · pintro hs
-    phave both : (assignment a n s) ∧
-        ∀ x t, x ∈ a → (prependAssignment s x t) → (assignment a m t) → t ∈ u
+    phave both : assignment a n s ∧
+        ∀ x t, x ∈ a → prependAssignment s x t → assignment a m t → t ∈ u
     · papply truth[s]
       pexact hs
     pcases both with ⟨row, allRows⟩
     pconstructor
     · pexact row
     · pintro x t hx cons ht
-      phave sat : (assignment a m t) ∧ P(t)
+      phave sat : assignment a m t ∧ P(t)
       · papply hu[t]
         papply allRows[x, t]
         · pexact hx
@@ -889,16 +889,16 @@ fol_theorem definesRelation_all (P : formula of 1) : ZF ⊢ ∀ a n m, (finiteOr
         · pexact cons
         · pexact ht
 
-fol_theorem definesRelation_exists (P : formula of 1) : ZF ⊢ ∀ a n m, (finiteOrdinal n) →
-    (successor n m) → (definesRelation P)(a, m) →
-    (definesRelation (fun s => ∃ x t, x ∈ a ∧ (prependAssignment s x t) ∧
-      (assignment a m t) ∧ P(t)))(a, n) := by
+fol_theorem definesRelation_exists (P : formula of 1) : ZF ⊢ ∀ a n m, finiteOrdinal n →
+    successor n m → (definesRelation P)(a, m) →
+    (definesRelation (fun s => ∃ x t, x ∈ a ∧ prependAssignment s x t ∧
+      assignment a m t ∧ P(t)))(a, n) := by
   pintro a n m finite succ body
-  papply (definesRelation_congr (fun s => ¬ ∀ x t, x ∈ a → (prependAssignment s x t) →
-    (assignment a m t) → ¬ P(t)) (fun s => ∃ x t, x ∈ a ∧ (prependAssignment s x t) ∧
-    (assignment a m t) ∧ P(t)))[a, n]
-  · papply (definesRelation_not (fun s => ∀ x t, x ∈ a → (prependAssignment s x t) →
-      (assignment a m t) → ¬ P(t)))[a, n]
+  papply (definesRelation_congr (fun s => ¬ ∀ x t, x ∈ a → prependAssignment s x t →
+    assignment a m t → ¬ P(t)) (fun s => ∃ x t, x ∈ a ∧ prependAssignment s x t ∧
+    assignment a m t ∧ P(t)))[a, n]
+  · papply (definesRelation_not (fun s => ∀ x t, x ∈ a → prependAssignment s x t →
+      assignment a m t → ¬ P(t)))[a, n]
     · pexact finite
     · papply (definesRelation_all (fun t => ¬ P(t)))[a, n, m]
       · pexact finite
@@ -942,37 +942,37 @@ end FOL
 namespace FOL.SetTheory
 
 fol_def emptyEvaluation over SetTheory : term → term → term → formula := fun a n e =>
-  (empty e) → (formulaExtension a n e e)
+  empty e → formulaExtension a n e e
 
 fol_def equalEvaluation over SetTheory : term → term → term → formula := fun a n e =>
-  ∀ i j, (equalCode i j e) → i ∈ n → j ∈ n → ∃ r, (formulaExtension a n e r) ∧ ∀ s, s ∈ r ↔
-    (assignment a n s) ∧ (equalEntries s i j)
+  ∀ i j, equalCode i j e → i ∈ n → j ∈ n → ∃ r, formulaExtension a n e r ∧ ∀ s, s ∈ r ↔
+    assignment a n s ∧ equalEntries s i j
 
 fol_def memberEvaluation over SetTheory : term → term → term → formula := fun a n e =>
-  ∀ i j, (memCode i j e) → i ∈ n → j ∈ n → ∃ r, (formulaExtension a n e r) ∧ ∀ s, s ∈ r ↔
-    (assignment a n s) ∧ (memberEntries s i j)
+  ∀ i j, memCode i j e → i ∈ n → j ∈ n → ∃ r, formulaExtension a n e r ∧ ∀ s, s ∈ r ↔
+    assignment a n s ∧ memberEntries s i j
 
 fol_def impEvaluation over SetTheory : term → term → term → formula := fun a n e =>
-  ∀ p q u v, (impCode p q e) → (formulaExtension a n p u) → (formulaExtension a n q v) → ∃ r,
-    (formulaExtension a n e r) ∧ ∀ s, s ∈ r ↔ (assignment a n s) ∧ (s ∈ u → s ∈ v)
+  ∀ p q u v, impCode p q e → formulaExtension a n p u → formulaExtension a n q v → ∃ r,
+    formulaExtension a n e r ∧ ∀ s, s ∈ r ↔ assignment a n s ∧ (s ∈ u → s ∈ v)
 
 fol_def allEvaluation over SetTheory : term → term → term → formula := fun a n e =>
-  ∀ p m u, (allCode p e) → (successor n m) → (formulaExtension a m p u) → ∃ r,
-    (formulaExtension a n e r) ∧ ∀ s, s ∈ r ↔ (assignment a n s) ∧ ∀ x t, x ∈ a →
-    (prependAssignment s x t) → (assignment a m t) → t ∈ u
+  ∀ p m u, allCode p e → successor n m → formulaExtension a m p u → ∃ r,
+    formulaExtension a n e r ∧ ∀ s, s ∈ r ↔ assignment a n s ∧ ∀ x t, x ∈ a →
+    prependAssignment s x t → assignment a m t → t ∈ u
 
 fol_def evaluationOperationsAt over SetTheory : term → formula := fun a =>
-  ∀ n e, (finiteOrdinal n) → (emptyEvaluation a n e) ∧ (equalEvaluation a n e) ∧
-    (memberEvaluation a n e) ∧ (impEvaluation a n e) ∧ (allEvaluation a n e)
+  ∀ n e, finiteOrdinal n → emptyEvaluation a n e ∧ equalEvaluation a n e ∧
+    memberEvaluation a n e ∧ impEvaluation a n e ∧ allEvaluation a n e
 
 fol_def evaluationOperations over SetTheory : formula :=
-  ∀ a, (evaluationOperationsAt a)
+  ∀ a, evaluationOperationsAt a
 
 fol_def sectionExistsAt over SetTheory : term → formula := fun a =>
-  ∀ p r, ∃ b, ∀ x, x ∈ b ↔ x ∈ a ∧ ∃ s, (prependAssignment p x s) ∧ s ∈ r
+  ∀ p r, ∃ b, ∀ x, x ∈ b ↔ x ∈ a ∧ ∃ s, prependAssignment p x s ∧ s ∈ r
 
 fol_def sectionExistence over SetTheory : formula :=
-  ∀ a, (sectionExistsAt a)
+  ∀ a, sectionExistsAt a
 
 end FOL.SetTheory
 
@@ -990,7 +990,7 @@ fol_theorem evaluationOperations_provable : ZF ⊢ evaluationOperations := by
     · pexact empty
   pconstructor
   · pintro i j code hi hj
-    phave rows : ∃ r, ∀ s, s ∈ r ↔ (assignment a n s) ∧ ((equalEntries s i j))
+    phave rows : ∃ r, ∀ s, s ∈ r ↔ assignment a n s ∧ equalEntries s i j
     · papply (assignment_separation (fun s => (equalEntries s i j)))[a, n]
     pcases rows with ⟨r, truth⟩
     pexists r
@@ -1004,7 +1004,7 @@ fol_theorem evaluationOperations_provable : ZF ⊢ evaluationOperations := by
     · pexact truth
   pconstructor
   · pintro i j code hi hj
-    phave rows : ∃ r, ∀ s, s ∈ r ↔ (assignment a n s) ∧ ((memberEntries s i j))
+    phave rows : ∃ r, ∀ s, s ∈ r ↔ assignment a n s ∧ memberEntries s i j
     · papply (assignment_separation (fun s => (memberEntries s i j)))[a, n]
     pcases rows with ⟨r, truth⟩
     pexists r
@@ -1018,7 +1018,7 @@ fol_theorem evaluationOperations_provable : ZF ⊢ evaluationOperations := by
     · pexact truth
   pconstructor
   · pintro p q u v code left right
-    phave rows : ∃ r, ∀ s, s ∈ r ↔ (assignment a n s) ∧ (s ∈ u → s ∈ v)
+    phave rows : ∃ r, ∀ s, s ∈ r ↔ assignment a n s ∧ (s ∈ u → s ∈ v)
     · papply (assignment_separation (fun s => s ∈ u → s ∈ v))[a, n]
     pcases rows with ⟨r, truth⟩
     pexists r
@@ -1031,10 +1031,10 @@ fol_theorem evaluationOperations_provable : ZF ⊢ evaluationOperations := by
       · pexact truth
     · pexact truth
   pintro p m u code next child
-  phave rows : ∃ r, ∀ s, s ∈ r ↔ (assignment a n s) ∧ ∀ x t, x ∈ a → (prependAssignment s x t) →
-       (assignment a m t) → t ∈ u
-  · papply (assignment_separation (fun s => ∀ x t, x ∈ a → (prependAssignment s x t) →
-      (assignment a m t) → t ∈ u))[a, n]
+  phave rows : ∃ r, ∀ s, s ∈ r ↔ assignment a n s ∧ ∀ x t, x ∈ a → prependAssignment s x t →
+       assignment a m t → t ∈ u
+  · papply (assignment_separation (fun s => ∀ x t, x ∈ a → prependAssignment s x t →
+      assignment a m t → t ∈ u))[a, n]
   pcases rows with ⟨r, truth⟩
   pexists r
   pconstructor
@@ -1048,7 +1048,7 @@ fol_theorem evaluationOperations_provable : ZF ⊢ evaluationOperations := by
 
 fol_theorem sectionExistence_provable : ZF ⊢ sectionExistence := by
   pintro a p r
-  papply (separate (fun domain x => ∃ s, (prependAssignment p x s) ∧ s ∈ r))[a]
+  papply (separate (fun domain x => ∃ s, prependAssignment p x s ∧ s ∈ r))[a]
 
 end FOL.ZF
 
@@ -1059,12 +1059,12 @@ namespace FOL.ZF
 open SetTheory
 
 /-- Every index in the domain of an assignment has a value. -/
-fol_theorem assignment_valueAt_exists : ZF ⊢ ∀ a n s i, (assignment a n s) →
-    i ∈ n → ∃ x, (valueAt s i x) := by
+fol_theorem assignment_valueAt_exists : ZF ⊢ ∀ a n s i, assignment a n s →
+    i ∈ n → ∃ x, valueAt s i x := by
   pintro a n s i row hi
   pcases row with ⟨graph, _⟩
   pcases graph with ⟨_, total⟩
-  phave witness : ∃ x, (valueAt s i x) ∧ ∀ y, (valueAt s i y) → y = x
+  phave witness : ∃ x, valueAt s i x ∧ ∀ y, valueAt s i y → y = x
   · papply total[i]
     pexact hi
   pcases witness with ⟨x, hx, _⟩
@@ -1074,13 +1074,13 @@ fol_theorem assignment_valueAt_exists : ZF ⊢ ∀ a n s i, (assignment a n s) �
 /-- A formula for Q on extended assignments defines a bounded universal quantifier over P
 when Q agrees with P at each extension by a member of the domain. -/
 fol_theorem definesRelation_boundedAll (P : formula of 2) (Q : formula of 1) : ZF ⊢
-    ∀ a n m, (finiteOrdinal n) → (successor n m) → (definesRelation Q)(a, m) →
-      (∀ s x t, (assignment a n s) → x ∈ a → (prependAssignment s x t) →
-        (assignment a m t) → (Q(t) ↔ P(s, x))) →
+    ∀ a n m, finiteOrdinal n → successor n m → (definesRelation Q)(a, m) →
+      (∀ s x t, assignment a n s → x ∈ a → prependAssignment s x t →
+        assignment a m t → (Q(t) ↔ P(s, x))) →
       (definesRelation (fun s => ∀ x, x ∈ a → P(s, x)))(a, n) := by
   pintro a n m finite succ body agrees
   papply (definesRelation_congr
-    (fun s => ∀ x t, x ∈ a → (prependAssignment s x t) → (assignment a m t) → Q(t))
+    (fun s => ∀ x t, x ∈ a → prependAssignment s x t → assignment a m t → Q(t))
     (fun s => ∀ x, x ∈ a → P(s, x)))[a, n]
   · papply (definesRelation_all Q)[a, n, m]
     · pexact finite
@@ -1089,7 +1089,7 @@ fol_theorem definesRelation_boundedAll (P : formula of 2) (Q : formula of 1) : Z
   · pintro s row
     pconstructor
     · pintro allRows x hx
-      phave extension : ∃ t, (assignment a m t) ∧ (prependAssignment s x t)
+      phave extension : ∃ t, assignment a m t ∧ prependAssignment s x t
       · papply prependAssignment_exists[a, n, m, s, x]
         · pexact finite
         · pexact succ
@@ -1134,10 +1134,10 @@ open SetTheory
 /-! ## Fixing the parameters of a definable relation -/
 
 fol_theorem definableSubset_of_relation (P : formula of 1) : ZF ⊢ ∀ a b m p n,
-    (finiteOrdinal m) → (assignment a m p) → (successor m n) → (definesRelation P)(a, n) →
+    finiteOrdinal m → assignment a m p → successor m n → (definesRelation P)(a, n) →
     (∀ x, x ∈ b → x ∈ a) →
-    (∀ x s, x ∈ a → (prependAssignment p x s) → (assignment a n s) → (P(s) ↔ x ∈ b)) →
-    (definableSubset a b) := by
+    (∀ x s, x ∈ a → prependAssignment p x s → assignment a n s → (P(s) ↔ x ∈ b)) →
+    definableSubset a b := by
   pintro a b m p n finite params succ defined sub agree
   pcases defined with ⟨e, r, fe, ext, truth⟩
   pexists m
@@ -1163,7 +1163,7 @@ fol_theorem definableSubset_of_relation (P : formula of 1) : ZF ⊢ ∀ a b m p 
       pexact hb
     pconstructor
     · pexact hx
-    phave row : ∃ s, (assignment a n s) ∧ (prependAssignment p x s)
+    phave row : ∃ s, assignment a n s ∧ prependAssignment p x s
     · papply prependAssignment_exists[a, m, n, p, x]
       · pexact finite
       · pexact succ
@@ -1183,7 +1183,7 @@ fol_theorem definableSubset_of_relation (P : formula of 1) : ZF ⊢ ∀ a b m p 
       · pexact hb
   · pintro cell
     pcases cell with ⟨hx, s, cons, hr⟩
-    phave both : (assignment a n s) ∧ P(s)
+    phave both : assignment a n s ∧ P(s)
     · papply truth[s]
       pexact hr
     pcases both with ⟨hs, hp⟩
@@ -1196,10 +1196,10 @@ fol_theorem definableSubset_of_relation (P : formula of 1) : ZF ⊢ ∀ a b m p 
 /-! ## Defining the whole domain -/
 
 /-- Every set is definable over itself using one variable and no parameters. -/
-fol_theorem definableSubset_self : ZF ⊢ ∀ a, (definableSubset a a) := by
+fol_theorem definableSubset_self : ZF ⊢ ∀ a, definableSubset a a := by
   pintro a
   pcases ZF.emptySet with ⟨zero, empty⟩
-  phave oneExists : ∃ one, (successor zero one) ∧ zero ∈ one ∧ (finiteOrdinal one)
+  phave oneExists : ∃ one, successor zero one ∧ zero ∈ one ∧ finiteOrdinal one
   · papply finiteOrdinal_empty_successor_exists[zero]
     pexact empty
   pcases oneExists with ⟨one, succ, index, finiteOne⟩
@@ -1221,7 +1221,7 @@ fol_theorem definableSubset_self : ZF ⊢ ∀ a, (definableSubset a a) := by
     · pintro same
       pexact hx
     · pintro ha
-      phave value : (valueAt s zero x)
+      phave value : valueAt s zero x
       · papply prependAssignment_head[zero, x, s, zero]
         · pexact prepend
         · pexact empty
@@ -1233,7 +1233,7 @@ fol_theorem definableSubset_self : ZF ⊢ ∀ a, (definableSubset a a) := by
 /-! ## Defining the empty set over itself -/
 
 /-- The empty set is definable over itself by a single atomic equality. -/
-fol_theorem definableSubset_empty : ZF ⊢ ∀ e, (empty e) → (definableSubset e e) := by
+fol_theorem definableSubset_empty : ZF ⊢ ∀ e, empty e → definableSubset e e := by
   pintro e empty
   pexact ZF.definableSubset_self[e]
 
@@ -1254,11 +1254,11 @@ namespace ZF
 
 open SetTheory
 
-fol_theorem finiteOrdinal_three_exists : ZF ⊢ ∃ zero one two three, (empty zero) ∧
-    (successor zero one) ∧ (successor one two) ∧ (successor two three) ∧
-    (finiteOrdinal three) ∧ zero ∈ three ∧ one ∈ three ∧ two ∈ three := by
+fol_theorem finiteOrdinal_three_exists : ZF ⊢ ∃ zero one two three, empty zero ∧
+    successor zero one ∧ successor one two ∧ successor two three ∧
+    finiteOrdinal three ∧ zero ∈ three ∧ one ∈ three ∧ two ∈ three := by
   pcases ZF.emptySet with ⟨zero, empty⟩
-  phave oneExists : ∃ one, (successor zero one) ∧ zero ∈ one ∧ (finiteOrdinal one)
+  phave oneExists : ∃ one, successor zero one ∧ zero ∈ one ∧ finiteOrdinal one
   · papply finiteOrdinal_empty_successor_exists[zero]
     pexact empty
   pcases oneExists with ⟨one, zeroOne, hz, finiteOne⟩
@@ -1296,10 +1296,10 @@ fol_theorem finiteOrdinal_three_exists : ZF ⊢ ∃ zero one two three, (empty z
   · papply successor_mem_self[two, three]
     pexact twoThree
 
-fol_theorem assignment_successor_empty : ZF ⊢ ∀ a zero one x, (empty zero) →
-    (successor zero one) → x ∈ a → ∃ p, (assignment a one p) ∧ (valueAt p zero x) := by
+fol_theorem assignment_successor_empty : ZF ⊢ ∀ a zero one x, empty zero →
+    successor zero one → x ∈ a → ∃ p, assignment a one p ∧ valueAt p zero x := by
   pintro a zero one x empty succ hx
-  phave extended : ∃ p, (assignment a one p) ∧ (prependAssignment zero x p)
+  phave extended : ∃ p, assignment a one p ∧ prependAssignment zero x p
   · papply prependAssignment_exists[a, zero, one, zero, x]
     · papply finiteOrdinal_empty[zero]
       pexact empty
@@ -1315,9 +1315,9 @@ fol_theorem assignment_successor_empty : ZF ⊢ ∀ a zero one x, (empty zero) �
     · pexact prepend
     · pexact empty
 
-fol_theorem memberEntries_iff_of_valueAt : ZF ⊢ ∀ t n i j u v, (functionOn t n) →
-    i ∈ n → j ∈ n → (valueAt t i u) → (valueAt t j v) →
-    ((memberEntries t i j) ↔ u ∈ v) := by
+fol_theorem memberEntries_iff_of_valueAt : ZF ⊢ ∀ t n i j u v, functionOn t n →
+    i ∈ n → j ∈ n → valueAt t i u → valueAt t j v →
+    (memberEntries t i j ↔ u ∈ v) := by
   pintro t n i j u v graph hi hj hu hv
   pconstructor
   · pintro witness
@@ -1347,20 +1347,20 @@ fol_theorem memberEntries_iff_of_valueAt : ZF ⊢ ∀ t n i j u v, (functionOn t
     · pexact huv
 
 /-- An element of a transitive set is definable over it using that element as a parameter. -/
-fol_theorem definableSubset_of_mem_transitive : ZF ⊢ ∀ a x, (transitive a) →
-    x ∈ a → (definableSubset a x) := by
+fol_theorem definableSubset_of_mem_transitive : ZF ⊢ ∀ a x, transitive a →
+    x ∈ a → definableSubset a x := by
   pintro a x trans hx
   pcases ZF.emptySet with ⟨zero, empty⟩
   pcases successor_exists[zero] with ⟨one, zeroOne⟩
   pcases successor_exists[one] with ⟨two, oneTwo⟩
-  phave finiteZero : (finiteOrdinal zero)
+  phave finiteZero : finiteOrdinal zero
   · papply finiteOrdinal_empty[zero]
     pexact empty
-  phave finiteOne : (finiteOrdinal one)
+  phave finiteOne : finiteOrdinal one
   · papply finiteOrdinal_successor[zero, one]
     · pexact finiteZero
     · pexact zeroOne
-  phave finiteTwo : (finiteOrdinal two)
+  phave finiteTwo : finiteOrdinal two
   · papply finiteOrdinal_successor[one, two]
     · pexact finiteOne
     · pexact oneTwo
@@ -1372,7 +1372,7 @@ fol_theorem definableSubset_of_mem_transitive : ZF ⊢ ∀ a x, (transitive a) �
   phave oneIndex : one ∈ two
   · papply successor_mem_self[one, two]
     pexact oneTwo
-  phave parameter : ∃ p, (assignment a one p) ∧ (valueAt p zero x)
+  phave parameter : ∃ p, assignment a one p ∧ valueAt p zero x
   · papply assignment_successor_empty[a, zero, one, x]
     · pexact empty
     · pexact zeroOne
@@ -1393,11 +1393,11 @@ fol_theorem definableSubset_of_mem_transitive : ZF ⊢ ∀ a x, (transitive a) �
     · pexact hx
     · pexact hz
   · pintro z s hza prepend row
-    phave headValue : (valueAt s zero z)
+    phave headValue : valueAt s zero z
     · papply prependAssignment_head[p, z, s, zero]
       · pexact prepend
       · pexact empty
-    phave tailValue : (valueAt s one x)
+    phave tailValue : valueAt s one x
     · papply prependAssignment_tail[p, z, s, zero, one, x]
       · pexact prepend
       · pexact zeroOne

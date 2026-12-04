@@ -6,8 +6,8 @@ public meta import PRAProver.Library.FOL.DSL.Syntax
 # Parentheses in first-order terms and formulas
 
 The `linter.fol.redundantParens` check warns when a pair of parentheses around a first-order
-operator or quantifier can be removed. It reads binding powers from the active grammar and checks
-all suggested edits together with one parse of the declaration.
+operator, quantifier, or application `D a₁ … aₘ` can be removed. It reads binding powers from the
+active grammar and checks all suggested edits together with one parse of the declaration.
 -/
 
 meta section
@@ -24,6 +24,11 @@ namespace PRAProver.Library.FOL.DSL
 
 private def isGroup (s : Syntax) : Bool :=
   s.isOfKind ``«folFormula(_)» || s.isOfKind ``«folTerm(_)»
+
+/-- An application `D a₁ … aₘ` written without parentheses of its own. Its arguments are atomic,
+so nothing after it can join it. -/
+private def isApplication (s : Syntax) : Bool :=
+  s.isOfKind ``formulaApplied || s.isOfKind ``termApplied
 
 /-- Binding powers in the parser declaration that introduced an operator. A trailing parser
 has a left operand in its own category. A relation starts a formula with two term operands. -/
@@ -72,6 +77,11 @@ private partial def collect (env : Environment) (s : Syntax) (minPrec : Nat)
     while isGroup inner do
       parens := parens.push inner
       inner := inner[1]
+    if isApplication inner then
+      -- An application needs its parentheses only where the position is atomic, such as an
+      -- argument of another application.
+      let redundant := if minPrec <= Parser.leadPrec then parens else parens.pop
+      return collect env inner 0 none (groups ++ redundant)
     let some op := operator? env inner | return collect env inner 0 none groups
     let cat := if s.isOfKind ``«folFormula(_)» then `folFormula else `folTerm
     if minPrec <= op.prec && !next.any (absorbs env inner cat) then

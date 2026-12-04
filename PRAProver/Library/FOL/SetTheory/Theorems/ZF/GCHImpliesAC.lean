@@ -27,7 +27,7 @@ open SetTheory
 Either h embeds into a, or the whole of p embeds into h. The square bound allows the diagonal
 argument in the second case. -/
 fol_theorem injectsInto_or_powerset_injectsInto_of_continuumHypothesisAt : ZF ⊢ ∀ a p c h,
-    (powerset a p) → continuumHypothesisAt(a) → cartesianProduct(p, p, c) →
+    powerset a p → continuumHypothesisAt(a) → cartesianProduct(p, p, c) →
     injectsInto(c, p) → injectsInto(h, p) → injectsInto(h, a) ∨ injectsInto(p, h) := by
   pintro a p c h power gap product square hp
   phave ap : injectsInto(a, p)
@@ -35,8 +35,8 @@ fol_theorem injectsInto_or_powerset_injectsInto_of_continuumHypothesisAt : ZF �
     pexact power
   pcases ap with ⟨f, first⟩
   pcases hp with ⟨g, second⟩
-  phave images : ∃ d, (subset d p) ∧ injectiveGraph(f, a, d) ∧ injectiveGraph(g, h, d) ∧
-      ∀ y, y ∈ d → (∃ x, x ∈ a ∧ (valueAt f x y)) ∨ (∃ v, v ∈ h ∧ (valueAt g v y))
+  phave images : ∃ d, subset d p ∧ injectiveGraph(f, a, d) ∧ injectiveGraph(g, h, d) ∧
+      ∀ y, y ∈ d → (∃ x, x ∈ a ∧ valueAt f x y) ∨ (∃ v, v ∈ h ∧ valueAt g v y)
   · papply exists_union_of_images[a, h, p, f, g]
     · pexact first
     · pexact second
@@ -72,7 +72,7 @@ fol_theorem injectsInto_or_powerset_injectsInto_of_continuumHypothesisAt : ZF �
 
 /-- Two applications of the gap compare a set with its Hartogs ordinal. -/
 fol_theorem injectsInto_hartogs_of_continuumHypothesisAt : ZF ⊢ ∀ b p q h c d e,
-    hartogs(b, h) → (powerset b p) → (powerset p q) →
+    hartogs(b, h) → powerset b p → powerset p q →
     continuumHypothesisAt(b) → continuumHypothesisAt(p) →
     cartesianProduct(b, b, c) → injectsInto(c, b) →
     cartesianProduct(p, p, d) → injectsInto(d, p) →
@@ -120,12 +120,12 @@ fol_theorem injectsInto_hartogs_of_continuumHypothesisAt : ZF ⊢ ∀ b p q h c 
 
 /-- Every set embeds into an ordinal under GCH. Begin with its union with ω and apply the
 two gaps at the double and triple power sets of that union. -/
-fol_theorem exists_ordinal_injectsInto_of_GCH : ZF ⊢ GCH → ∀ x, ∃ h, (ordinal h) ∧
+fol_theorem exists_ordinal_injectsInto_of_GCH : ZF ⊢ GCH → ∀ x, ∃ h, ordinal h ∧
     injectsInto(x, h) := by
   pintro gch x
   pcases exists_omega with ⟨w, hw⟩
   pcases union_exists[x, w] with ⟨a, un⟩
-  phave wa : (subset w a)
+  phave wa : subset w a
   · pintro t ht
     papply un[t]
     pright
@@ -134,12 +134,12 @@ fol_theorem exists_ordinal_injectsInto_of_GCH : ZF ⊢ GCH → ∀ x, ∃ h, (or
   pcases ZF.powerSet[u] with ⟨b, pu⟩
   pcases ZF.powerSet[b] with ⟨p, pb⟩
   pcases ZF.powerSet[p] with ⟨q, pp⟩
-  phave wu : (subset w u)
+  phave wu : subset w u
   · papply omega_subset_powerset[w, a, u]
     · pexact hw
     · pexact wa
     · pexact pa
-  phave wb : (subset w b)
+  phave wb : subset w b
   · papply omega_subset_powerset[w, u, b]
     · pexact hw
     · pexact wu

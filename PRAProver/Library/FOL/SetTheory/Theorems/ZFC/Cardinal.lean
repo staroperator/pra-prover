@@ -50,8 +50,8 @@ fol_theorem indexed_union_injectsInto_product (P : formula of 2) : ZFC ⊢ ∀ i
     pexact hr
   pcases ZF.exists_cartesianProduct[b, k] with ⟨pairs, allPairs⟩
   pcases ZF.powerSet[pairs] with ⟨graphs, graphsPower⟩
-  phave chosen : ∃ g, (functionOn g i) ∧ ∀ j f,
-      j ∈ i → (valueAt g j f) → f ∈ graphs ∧
+  phave chosen : ∃ g, functionOn g i ∧ ∀ j f,
+      j ∈ i → valueAt g j f → f ∈ graphs ∧
         ∃ a, P(j, a) ∧ injectiveGraph(f, a, k)
   · papply (ZFC.exists_choice_graph
         (fun j f => ∃ a, P(j, a) ∧ injectiveGraph(f, a, k)))[i, graphs]
@@ -70,7 +70,7 @@ fol_theorem indexed_union_injectsInto_product (P : formula of 2) : ZFC ⊢ ∀ i
     · papply graphsPower[f]
       pintro v hv
       pcases hf with ⟨entries, _⟩
-      phave entry : ∃ x y, x ∈ a ∧ (orderedPair x y v)
+      phave entry : ∃ x y, x ∈ a ∧ orderedPair x y v
       · papply entries[v]
         pexact hv
       pcases entry with ⟨x, y, hx, pair⟩
@@ -102,18 +102,18 @@ fol_theorem indexed_union_injectsInto_product (P : formula of 2) : ZFC ⊢ ∀ i
           · pexact into
           · pexact distinct
   pcases chosen with ⟨g, hg, values⟩
-  phave graph : ∃ h, (functionOn h b) ∧ ∀ x v, x ∈ b → (valueAt h x v) →
-      v ∈ c ∧ ∃ j f y a, j ∈ i ∧ (valueAt g j f) ∧
-        P(j, a) ∧ x ∈ a ∧ (valueAt f x y) ∧ (orderedPair j y v)
-  · papply (ZFC.exists_choice_graph (fun x v => ∃ j f y a, j ∈ i ∧ (valueAt g j f) ∧
-        P(j, a) ∧ x ∈ a ∧ (valueAt f x y) ∧ (orderedPair j y v)))[b, c]
+  phave graph : ∃ h, functionOn h b ∧ ∀ x v, x ∈ b → valueAt h x v →
+      v ∈ c ∧ ∃ j f y a, j ∈ i ∧ valueAt g j f ∧
+        P(j, a) ∧ x ∈ a ∧ valueAt f x y ∧ orderedPair j y v
+  · papply (ZFC.exists_choice_graph (fun x v => ∃ j f y a, j ∈ i ∧ valueAt g j f ∧
+        P(j, a) ∧ x ∈ a ∧ valueAt f x y ∧ orderedPair j y v))[b, c]
     pintro x hx
     phave occurs : ∃ j a, j ∈ i ∧ P(j, a) ∧ x ∈ a
     · papply membership[x]
       pexact hx
     pcases occurs with ⟨j, a, hj, ha, inA⟩
     pcases hg with ⟨_, total⟩
-    phave hasGraph : ∃ f, (valueAt g j f) ∧ ∀ q, (valueAt g j q) → q = f
+    phave hasGraph : ∃ f, valueAt g j f ∧ ∀ q, valueAt g j q → q = f
     · papply total[j]
       pexact hj
     pcases hasGraph with ⟨f, read, _⟩
@@ -132,7 +132,7 @@ fol_theorem indexed_union_injectsInto_product (P : formula of 2) : ZFC ⊢ ∀ i
       pexact inA
     pcases injective with ⟨domain, into, _⟩
     pcases domain with ⟨_, total⟩
-    phave output : ∃ y, (valueAt f x y) ∧ ∀ u, (valueAt f x u) → u = y
+    phave output : ∃ y, valueAt f x y ∧ ∀ u, valueAt f x u → u = y
     · papply total[x]
       pexact inR
     pcases output with ⟨y, val, _⟩
@@ -170,21 +170,21 @@ fol_theorem indexed_union_injectsInto_product (P : formula of 2) : ZFC ⊢ ∀ i
   · pexact hh
   · pconstructor
     · pintro x v hx hxv
-      phave info : v ∈ c ∧ ∃ j f y a, j ∈ i ∧ (valueAt g j f) ∧
-          P(j, a) ∧ x ∈ a ∧ (valueAt f x y) ∧ (orderedPair j y v)
+      phave info : v ∈ c ∧ ∃ j f y a, j ∈ i ∧ valueAt g j f ∧
+          P(j, a) ∧ x ∈ a ∧ valueAt f x y ∧ orderedPair j y v
       · papply read[x, v]
         · pexact hx
         · pexact hxv
       pcases info with ⟨inProduct, _⟩
       pexact inProduct
     · pintro x z v hx hz hxv hzv
-      phave infoX : v ∈ c ∧ ∃ j f y a, j ∈ i ∧ (valueAt g j f) ∧
-          P(j, a) ∧ x ∈ a ∧ (valueAt f x y) ∧ (orderedPair j y v)
+      phave infoX : v ∈ c ∧ ∃ j f y a, j ∈ i ∧ valueAt g j f ∧
+          P(j, a) ∧ x ∈ a ∧ valueAt f x y ∧ orderedPair j y v
       · papply read[x, v]
         · pexact hx
         · pexact hxv
-      phave infoZ : v ∈ c ∧ ∃ j f y a, j ∈ i ∧ (valueAt g j f) ∧
-          P(j, a) ∧ z ∈ a ∧ (valueAt f z y) ∧ (orderedPair j y v)
+      phave infoZ : v ∈ c ∧ ∃ j f y a, j ∈ i ∧ valueAt g j f ∧
+          P(j, a) ∧ z ∈ a ∧ valueAt f z y ∧ orderedPair j y v
       · papply read[z, v]
         · pexact hz
         · pexact hzv
@@ -239,22 +239,22 @@ fol_theorem cartesianProduct_injectsInto : ZFC ⊢ ∀ a b c d p q,
   pcases right with ⟨g, hg, gInto, gDistinct⟩
   pcases hf with ⟨_, fTotal⟩
   pcases hg with ⟨_, gTotal⟩
-  phave graph : ∃ h, (functionOn h p) ∧ ∀ u v, u ∈ p → (valueAt h u v) → v ∈ q ∧
-      ∃ x y z w, x ∈ a ∧ y ∈ b ∧ (orderedPair x y u) ∧
-        (valueAt f x z) ∧ (valueAt g y w) ∧ (orderedPair z w v)
+  phave graph : ∃ h, functionOn h p ∧ ∀ u v, u ∈ p → valueAt h u v → v ∈ q ∧
+      ∃ x y z w, x ∈ a ∧ y ∈ b ∧ orderedPair x y u ∧
+        valueAt f x z ∧ valueAt g y w ∧ orderedPair z w v
   · papply (ZFC.exists_choice_graph (fun u v =>
-      ∃ x y z w, x ∈ a ∧ y ∈ b ∧ (orderedPair x y u) ∧
-        (valueAt f x z) ∧ (valueAt g y w) ∧ (orderedPair z w v)))[p, q]
+      ∃ x y z w, x ∈ a ∧ y ∈ b ∧ orderedPair x y u ∧
+        valueAt f x z ∧ valueAt g y w ∧ orderedPair z w v))[p, q]
     pintro u hu
-    phave coords : ∃ x y, x ∈ a ∧ y ∈ b ∧ (orderedPair x y u)
+    phave coords : ∃ x y, x ∈ a ∧ y ∈ b ∧ orderedPair x y u
     · papply product[u]
       pexact hu
     pcases coords with ⟨x, y, hx, hy, pair⟩
-    phave first : ∃ z, (valueAt f x z) ∧ ∀ s, (valueAt f x s) → s = z
+    phave first : ∃ z, valueAt f x z ∧ ∀ s, valueAt f x s → s = z
     · papply fTotal[x]
       pexact hx
     pcases first with ⟨z, hz, _⟩
-    phave second : ∃ w, (valueAt g y w) ∧ ∀ s, (valueAt g y s) → s = w
+    phave second : ∃ w, valueAt g y w ∧ ∀ s, valueAt g y s → s = w
     · papply gTotal[y]
       pexact hy
     pcases second with ⟨w, hw, _⟩
@@ -294,21 +294,21 @@ fol_theorem cartesianProduct_injectsInto : ZFC ⊢ ∀ a b c d p q,
   · pexact hh
   · pconstructor
     · pintro u v hu huv
-      phave output : v ∈ q ∧ ∃ x y z w, x ∈ a ∧ y ∈ b ∧ (orderedPair x y u) ∧
-          (valueAt f x z) ∧ (valueAt g y w) ∧ (orderedPair z w v)
+      phave output : v ∈ q ∧ ∃ x y z w, x ∈ a ∧ y ∈ b ∧ orderedPair x y u ∧
+          valueAt f x z ∧ valueAt g y w ∧ orderedPair z w v
       · papply read[u, v]
         · pexact hu
         · pexact huv
       pcases output with ⟨hq, _⟩
       pexact hq
     · pintro u t v hu ht huv htv
-      phave outputU : v ∈ q ∧ ∃ x y z w, x ∈ a ∧ y ∈ b ∧ (orderedPair x y u) ∧
-          (valueAt f x z) ∧ (valueAt g y w) ∧ (orderedPair z w v)
+      phave outputU : v ∈ q ∧ ∃ x y z w, x ∈ a ∧ y ∈ b ∧ orderedPair x y u ∧
+          valueAt f x z ∧ valueAt g y w ∧ orderedPair z w v
       · papply read[u, v]
         · pexact hu
         · pexact huv
-      phave outputT : v ∈ q ∧ ∃ x y z w, x ∈ a ∧ y ∈ b ∧ (orderedPair x y t) ∧
-          (valueAt f x z) ∧ (valueAt g y w) ∧ (orderedPair z w v)
+      phave outputT : v ∈ q ∧ ∃ x y z w, x ∈ a ∧ y ∈ b ∧ orderedPair x y t ∧
+          valueAt f x z ∧ valueAt g y w ∧ orderedPair z w v
       · papply read[t, v]
         · pexact ht
         · pexact htv
@@ -341,7 +341,7 @@ fol_theorem cartesianProduct_injectsInto : ZFC ⊢ ∀ a b c d p q,
 
 /-- A pairing injection bounds the union of two sets that each inject into its target. -/
 fol_theorem union_injectsInto_of_square : ZFC ⊢ ∀ a b u w k q,
-    (union a b u) → omega(w) → injectsInto(w, k) →
+    union a b u → omega(w) → injectsInto(w, k) →
     injectsInto(a, k) → injectsInto(b, k) → cartesianProduct(k, k, q) →
     injectsInto(q, k) → injectsInto(u, k) := by
   pintro a b u w k q hu numbers wInto aInto bInto square qInto
@@ -430,15 +430,15 @@ fol_theorem union_injectsInto_of_square : ZFC ⊢ ∀ a b u w k q,
 
 /-- Choice supplies one selector for all nonempty subsets, with each choice in the first
 stage meeting that subset. -/
-fol_theorem exists_firstStage_selector (B : formula of 2) : ZFC ⊢ ∀ k a, (ordinal k) →
+fol_theorem exists_firstStage_selector (B : formula of 2) : ZFC ⊢ ∀ k a, ordinal k →
     (∀ x, x ∈ a → ∃ i, i ∈ k ∧ B(i, x)) →
     (∀ i j x, i ∈ j → j ∈ k → B(i, x) → B(j, x)) →
-    ∃ f, subsetChoiceFunction(a, f) ∧ ∀ r y, nonempty(r) ∧ (subset r a) → (valueAt f r y) →
+    ∃ f, subsetChoiceFunction(a, f) ∧ ∀ r y, nonempty(r) ∧ subset r a → valueAt f r y →
       (firstStageChoice B)(k, r, y) := by
   pintro k a ok covers increasing
   pcases ZF.powerSet[a] with ⟨p, power⟩
   pcases (ZF.separate (fun d r => ∃ x, x ∈ r))[p] with ⟨d, domain⟩
-  phave inDomain : ∀ r, r ∈ d ↔ nonempty(r) ∧ (subset r a)
+  phave inDomain : ∀ r, r ∈ d ↔ nonempty(r) ∧ subset r a
   · pintro r
     pconstructor
     · pintro hr
@@ -457,11 +457,11 @@ fol_theorem exists_firstStage_selector (B : formula of 2) : ZFC ⊢ ∀ k a, (or
       · papply power[r]
         pexact sub
       · pexact inhabited
-  phave choices : ∃ f, (functionOn f d) ∧ ∀ r y, r ∈ d → (valueAt f r y) →
+  phave choices : ∃ f, functionOn f d ∧ ∀ r y, r ∈ d → valueAt f r y →
       y ∈ a ∧ (firstStageChoice B)(k, r, y)
   · papply (ZFC.exists_choice_graph (fun r y => (firstStageChoice B)(k, r, y)))[d, a]
     pintro r hr
-    phave valid : nonempty(r) ∧ (subset r a)
+    phave valid : nonempty(r) ∧ subset r a
     · papply inDomain[r]
       pexact hr
     pcases valid with ⟨inhabited, sub⟩
@@ -482,7 +482,7 @@ fol_theorem exists_firstStage_selector (B : formula of 2) : ZFC ⊢ ∀ k a, (or
       pexact hy
     · pexact chosen
   pcases choices with ⟨f, graph, selected⟩
-  phave earliest : ∀ r y, nonempty(r) ∧ (subset r a) → (valueAt f r y) →
+  phave earliest : ∀ r y, nonempty(r) ∧ subset r a → valueAt f r y →
       (firstStageChoice B)(k, r, y)
   · pintro r y hr value
     phave both : y ∈ a ∧ (firstStageChoice B)(k, r, y)
@@ -499,7 +499,7 @@ fol_theorem exists_firstStage_selector (B : formula of 2) : ZFC ⊢ ∀ k a, (or
     · papply inDomain[r]
       pexact hr
     pcases graph with ⟨_, total⟩
-    phave entry : ∃ y, (valueAt f r y) ∧ ∀ z, (valueAt f r z) → z = y
+    phave entry : ∃ y, valueAt f r y ∧ ∀ z, valueAt f r z → z = y
     · papply total[r]
       pexact hd
     pcases entry with ⟨y, value, unique⟩
@@ -518,9 +518,9 @@ fol_theorem exists_firstStage_selector (B : formula of 2) : ZFC ⊢ ∀ k a, (or
 
 /-- A selector enumeration covering a by stage k gives an injection back into k. -/
 fol_theorem injectsInto_of_enumerationCovers : ZFC ⊢ ∀ a f k,
-    subsetChoiceFunction(a, f) → (ordinal k) → enumerationCovers(a, f, k) → injectsInto(a, k) := by
+    subsetChoiceFunction(a, f) → ordinal k → enumerationCovers(a, f, k) → injectsInto(a, k) := by
   pintro a f k select ok covered
-  phave choices : ∃ g, (functionOn g a) ∧ ∀ x j, x ∈ a → (valueAt g x j) →
+  phave choices : ∃ g, functionOn g a ∧ ∀ x j, x ∈ a → valueAt g x j →
       j ∈ k ∧ enumerationValue(a, f, j, x)
   · papply (ZFC.exists_choice_graph (fun x j => enumerationValue(a, f, j, x)))[a, k]
     pexact covered
@@ -560,14 +560,14 @@ fol_theorem injectsInto_of_enumerationCovers : ZFC ⊢ ∀ a f k,
     prw [sameX, sameY]
 
 /-- An increasing union indexed by k injects into k if no stage admits an injection from k. -/
-fol_theorem injectsInto_of_ordinal_cover (B : formula of 2) : ZFC ⊢ ∀ k a, (ordinal k) →
+fol_theorem injectsInto_of_ordinal_cover (B : formula of 2) : ZFC ⊢ ∀ k a, ordinal k →
     (∀ x, x ∈ a → ∃ i, i ∈ k ∧ B(i, x)) →
     (∀ i j x, i ∈ j → j ∈ k → B(i, x) → B(j, x)) →
     (∀ i, i ∈ k → ∃ s, (∀ x, x ∈ a → B(i, x) → x ∈ s) ∧ ¬ injectsInto(k, s)) →
     injectsInto(a, k) := by
   pintro k a ok covers increasing small
   phave selectors : ∃ f, subsetChoiceFunction(a, f) ∧ ∀ r y,
-      nonempty(r) ∧ (subset r a) → (valueAt f r y) → (firstStageChoice B)(k, r, y)
+      nonempty(r) ∧ subset r a → valueAt f r y → (firstStageChoice B)(k, r, y)
   · papply (exists_firstStage_selector B)[k, a]
     · pexact ok
     · pexact covers
@@ -622,7 +622,7 @@ fol_theorem injectsInto_of_ordinal_cover (B : formula of 2) : ZFC ⊢ ∀ k a, (
     papply narrow
     papply (ZF.injectsInto_of_relation (fun t y => enumerationValue(a, f, t, y)))[k, s]
     · pintro t ht
-      phave ot : (ordinal t)
+      phave ot : ordinal t
       · papply ZF.ordinal_of_mem[k, t]
         · pexact ok
         · pexact ht
@@ -691,10 +691,10 @@ fol_theorem smaller_square_injectsInto_below : ZFC ⊢ ∀ w i k p,
       ∀ q, cartesianProduct(j, j, q) → injectsInto(q, j)) →
     ∃ j, j ∈ k ∧ injectsInto(p, j) := by
   pintro w i k p numbers ck hw hi product induction
-  phave ok : (ordinal k)
+  phave ok : ordinal k
   · pcases ck with ⟨ord, _⟩
     pexact ord
-  phave sizes : (finiteOrdinal i) ∨ ¬ (finiteOrdinal i)
+  phave sizes : finiteOrdinal i ∨ ¬ finiteOrdinal i
   · pcontradiction
     pintro neither
     papply neither
@@ -728,7 +728,7 @@ fol_theorem smaller_square_injectsInto_below : ZFC ⊢ ∀ w i k p,
       · papply ZF.cartesianProduct_omega_injectsInto[w, q]
         · pexact numbers
         · pexact square
-  · phave oi : (ordinal i)
+  · phave oi : ordinal i
     · papply ZF.ordinal_of_mem[k, i]
       · pexact ok
       · pexact hi
@@ -817,12 +817,12 @@ fol_theorem smaller_square_injectsInto_below : ZFC ⊢ ∀ w i k p,
 fol_theorem infinite_cardinal_square_injectsInto : ZFC ⊢ ∀ k q,
     cardinal(k) → infinite(k) → cartesianProduct(k, k, q) → injectsInto(q, k) := by
   pintro k q cardinalK infiniteK productK
-  phave ordinalK : (ordinal k)
+  phave ordinalK : ordinal k
   · pcases cardinalK with ⟨ord, _⟩
     pexact ord
   pcases ZF.successor_exists[k] with ⟨d, succ⟩
   pcases ZF.exists_omega with ⟨w, numbers⟩
-  phave ordinalW : (ordinal w)
+  phave ordinalW : ordinal w
   · papply ZF.ordinal_omega[w]
     pexact numbers
   phave through : ∀ a, a ∈ d → cardinal(a) → infinite(a) →
@@ -833,10 +833,10 @@ fol_theorem infinite_cardinal_square_injectsInto : ZFC ⊢ ∀ k q,
       · pexact ordinalK
       · pexact succ
     · pintro a ha previous ca inf b product
-      phave oa : (ordinal a)
+      phave oa : ordinal a
       · pcases ca with ⟨ord, _⟩
         pexact ord
-      phave limit : (limitOrdinal a)
+      phave limit : limitOrdinal a
       · papply ZF.limitOrdinal_of_infinite_cardinal[a]
         · pexact ca
         · pexact inf
@@ -846,10 +846,10 @@ fol_theorem infinite_cardinal_square_injectsInto : ZFC ⊢ ∀ k q,
         · pexact oa
       pcases cmp with less | equal | greater
       · papply (injectsInto_of_ordinal_cover (fun i x => ∃ u v,
-            u ∈ i ∧ v ∈ i ∧ (orderedPair u v x)))[a, b]
+            u ∈ i ∧ v ∈ i ∧ orderedPair u v x))[a, b]
         · pexact oa
         · pintro x hx
-          phave coords : ∃ u v, u ∈ a ∧ v ∈ a ∧ (orderedPair u v x)
+          phave coords : ∃ u v, u ∈ a ∧ v ∈ a ∧ orderedPair u v x
           · papply product[x]
             pexact hx
           pcases coords with ⟨u, v, hu, hv, pair⟩
@@ -906,7 +906,7 @@ fol_theorem infinite_cardinal_square_injectsInto : ZFC ⊢ ∀ k q,
               · pexact pair
         · pintro i j x ij ja included
           pcases included with ⟨u, v, ui, vi, pair⟩
-          phave oj : (ordinal j)
+          phave oj : ordinal j
           · papply ZF.ordinal_of_mem[a, j]
             · pexact oa
             · pexact ja
@@ -981,19 +981,19 @@ fol_theorem infinite_cardinal_square_injectsInto : ZFC ⊢ ∀ k q,
 
 /-- An assignment on a successor ordinal injects into the product of restrictions and values. -/
 fol_theorem successor_assignmentSet_injectsInto_product : ZFC ⊢ ∀ a n m b d c,
-    (successor n m) → assignmentSet(a, n, b) → assignmentSet(a, m, d) →
+    successor n m → assignmentSet(a, n, b) → assignmentSet(a, m, d) →
     cartesianProduct(b, a, c) → injectsInto(d, c) := by
   pintro a n m b d c succ earlier later product
-  phave graph : ∃ h, (functionOn h d) ∧ ∀ s v, s ∈ d → (valueAt h s v) →
+  phave graph : ∃ h, functionOn h d ∧ ∀ s v, s ∈ d → valueAt h s v →
       v ∈ c ∧ assignmentSplit(n, s, v)
   · papply (ZFC.exists_choice_graph (fun s v => assignmentSplit(n, s, v)))[d, c]
     pintro s hs
-    phave assigned : (assignment a m s)
+    phave assigned : assignment a m s
     · papply later[s]
       pexact hs
     pcases assigned with ⟨whole, range⟩
-    phave existsRestriction : ∃ t, (functionOn t n) ∧
-        ∀ j x, (valueAt t j x) ↔ j ∈ n ∧ (valueAt s j x)
+    phave existsRestriction : ∃ t, functionOn t n ∧
+        ∀ j x, valueAt t j x ↔ j ∈ n ∧ valueAt s j x
     · papply ZF.functionOn_restrict[s, m, n]
       · pexact whole
       · pintro j hj
@@ -1001,7 +1001,7 @@ fol_theorem successor_assignmentSet_injectsInto_product : ZFC ⊢ ∀ a n m b d 
         pleft
         pexact hj
     pcases existsRestriction with ⟨t, ht, lookups⟩
-    phave existsLast : ∃ y, (valueAt s n y) ∧ ∀ z, (valueAt s n z) → z = y
+    phave existsLast : ∃ y, valueAt s n y ∧ ∀ z, valueAt s n z → z = y
     · pcases whole with ⟨_, total⟩
       papply total[n]
       papply ZF.successor_mem_self[n, m]
@@ -1018,7 +1018,7 @@ fol_theorem successor_assignmentSet_injectsInto_product : ZFC ⊢ ∀ a n m b d 
         pconstructor
         · pexact ht
         · pintro j x htx
-          phave reached : j ∈ n ∧ (valueAt s j x)
+          phave reached : j ∈ n ∧ valueAt s j x
           · papply lookups[j, x]
             pexact htx
           pcases reached with ⟨_, inWhole⟩
@@ -1036,7 +1036,7 @@ fol_theorem successor_assignmentSet_injectsInto_product : ZFC ⊢ ∀ a n m b d 
         · pintro j x hj
           pconstructor
           · pintro htx
-            phave both : j ∈ n ∧ (valueAt s j x)
+            phave both : j ∈ n ∧ valueAt s j x
             · papply lookups[j, x]
               pexact htx
             pcases both with ⟨_, hsx⟩
@@ -1084,7 +1084,7 @@ fol_theorem successor_assignmentSet_injectsInto_product : ZFC ⊢ ∀ a n m b d 
 /-- A pairing injection bounds each set of assignments of one finite length. -/
 fol_theorem assignmentSet_injectsInto_of_square : ZFC ⊢ ∀ a k q,
     (∃ x, x ∈ k) → injectsInto(a, k) → cartesianProduct(k, k, q) → injectsInto(q, k) →
-    ∀ n, (finiteOrdinal n) → ∀ b, assignmentSet(a, n, b) → injectsInto(b, k) := by
+    ∀ n, finiteOrdinal n → ∀ b, assignmentSet(a, n, b) → injectsInto(b, k) := by
   pintro a k q inhabited aInto square qInto
   pcases inhabited with ⟨v, hv⟩
   papply (ZF.finiteOrdinal_induction (fun n =>
@@ -1092,22 +1092,22 @@ fol_theorem assignmentSet_injectsInto_of_square : ZFC ⊢ ∀ a k q,
   · pintro e he b rows
     phave emptyRows : ∀ s, s ∈ b → s = e
     · pintro s hs
-      phave assigned : (assignment a e s)
+      phave assigned : assignment a e s
       · papply rows[s]
         pexact hs
       pcases assigned with ⟨domain, _⟩
       pcases domain with ⟨entries, _⟩
       papply ZF.eq_of_empty[s, e]
       · pintro p hp
-        phave coords : ∃ i x, i ∈ e ∧ (orderedPair i x p)
+        phave coords : ∃ i x, i ∈ e ∧ orderedPair i x p
         · papply entries[p]
           pexact hp
         pcases coords with ⟨i, x, hi, _⟩
         papply he[i]
         pexact hi
       · pexact he
-    phave graph : ∃ f, (functionOn f b) ∧
-        ∀ s u, s ∈ b → (valueAt f s u) → u ∈ k ∧ u = v
+    phave graph : ∃ f, functionOn f b ∧
+        ∀ s u, s ∈ b → valueAt f s u → u ∈ k ∧ u = v
     · papply (ZFC.exists_choice_graph (fun s u => u = v))[b, k]
       pintro s hs
       pexists v
@@ -1165,7 +1165,7 @@ fol_theorem finiteAssignmentSet_injectsInto_of_square : ZFC ⊢ ∀ a t w k q,
       pexact he
     pcases wInto with ⟨f, hf, into, _⟩
     pcases hf with ⟨_, total⟩
-    phave output : ∃ x, (valueAt f e x) ∧ ∀ y, (valueAt f e y) → y = x
+    phave output : ∃ x, valueAt f e x ∧ ∀ y, valueAt f e y → y = x
     · papply total[e]
       pexact ew
     pcases output with ⟨x, fx, _⟩
@@ -1198,7 +1198,7 @@ fol_theorem finiteAssignmentSet_injectsInto_of_square : ZFC ⊢ ∀ a t w k q,
     · pintro s
       pconstructor
       · pintro hs
-        phave finite : ∃ n, (finiteOrdinal n) ∧ (assignment a n s)
+        phave finite : ∃ n, finiteOrdinal n ∧ assignment a n s
         · papply assignments[s]
           pexact hs
         pcases finite with ⟨n, hn, assigned⟩
@@ -1223,7 +1223,7 @@ fol_theorem finiteAssignmentSet_injectsInto_of_square : ZFC ⊢ ∀ a t w k q,
           pexact hs
     · pexact product
     · pintro n b hn hb
-      phave bounds : ∀ l, (finiteOrdinal l) → ∀ d, assignmentSet(a, l, d) → injectsInto(d, k)
+      phave bounds : ∀ l, finiteOrdinal l → ∀ d, assignmentSet(a, l, d) → injectsInto(d, k)
       · papply assignmentSet_injectsInto_of_square[a, k, q]
         · pexact inhabited
         · pexact aInto

@@ -27,8 +27,8 @@ namespace SetTheory
 
 /-- At index i, the step formula S receives only the graph of the values below i. -/
 fol_def recursiveHistory over SetTheory (S : formula of 3) : formula of 2 := fun d h =>
-  (functionOn h d) ∧
-    ∀ i a, i ∈ d → (valueAt h i a) → ∃ k, graphRestriction(h, i, k) ∧ S(i, k, a)
+  functionOn h d ∧
+    ∀ i a, i ∈ d → valueAt h i a → ∃ k, graphRestriction(h, i, k) ∧ S(i, k, a)
 
 /-- The result of applying S at i to an earlier history. -/
 fol_def recursiveValue over SetTheory (S : formula of 3) : formula of 2 := fun i a =>
@@ -40,8 +40,8 @@ namespace ZF
 
 open SetTheory
 
-fol_theorem graph_eq_of_agree : ZF ⊢ ∀ h k d, (functionOn h d) → (functionOn k d) →
-    (∀ i a, i ∈ d → ((valueAt h i a) ↔ (valueAt k i a))) → h = k := by
+fol_theorem graph_eq_of_agree : ZF ⊢ ∀ h k d, functionOn h d → functionOn k d →
+    (∀ i a, i ∈ d → (valueAt h i a ↔ valueAt k i a)) → h = k := by
   pintro h k d hf kf agree
   phave forward : ∀ p, p ∈ h → p ∈ k
   · papply graph_subset_of_values[h, k, d]
@@ -64,7 +64,7 @@ fol_theorem graph_eq_of_agree : ZF ⊢ ∀ h k d, (functionOn h d) → (function
   · pexact backward[p]
 
 fol_theorem recursive_history_restrict (S : formula of 3) : ZF ⊢
-    ∀ h d e k, (recursiveHistory S)(d, h) → (transitive e) →
+    ∀ h d e k, (recursiveHistory S)(d, h) → transitive e →
       (∀ i, i ∈ e → i ∈ d) → graphRestriction(h, e, k) →
       (recursiveHistory S)(e, k) := by
   pintro h d e k history trans subset restrict
@@ -106,8 +106,8 @@ fol_theorem recursive_history_restrict (S : formula of 3) : ZF ⊢
     · pexact step
 
 fol_theorem recursive_value_of_history (S : formula of 3) : ZF ⊢
-    ∀ d h i a, (ordinal d) → (recursiveHistory S)(d, h) →
-      i ∈ d → (valueAt h i a) → (recursiveValue S)(i, a) := by
+    ∀ d h i a, ordinal d → (recursiveHistory S)(d, h) →
+      i ∈ d → valueAt h i a → (recursiveValue S)(i, a) := by
   pintro d h i a hd history hi ha
   pcases history with ⟨graph, stages⟩
   phave previous : ∃ k, graphRestriction(h, i, k) ∧ S(i, k, a)
@@ -121,7 +121,7 @@ fol_theorem recursive_value_of_history (S : formula of 3) : ZF ⊢
     · pconstructor
       · pexact graph
       · pexact stages
-    · phave ord : (ordinal i)
+    · phave ord : ordinal i
       · papply ordinal_of_mem[d, i]
         · pexact hd
         · pexact hi
@@ -136,8 +136,8 @@ fol_theorem recursive_value_of_history (S : formula of 3) : ZF ⊢
   · pexact step
 
 fol_theorem graphRestriction_of_values : ZF ⊢ ∀ h d i k,
-    (functionOn h d) → (functionOn k i) → (∀ j, j ∈ i → j ∈ d) →
-    (∀ j b, j ∈ i → (valueAt k j b) → (valueAt h j b)) →
+    functionOn h d → functionOn k i → (∀ j, j ∈ i → j ∈ d) →
+    (∀ j b, j ∈ i → valueAt k j b → valueAt h j b) →
     graphRestriction(h, i, k) := by
   pintro h d i k graph kgraph subset forward
   pcases kgraph with ⟨pairs, total⟩
@@ -150,7 +150,7 @@ fol_theorem graphRestriction_of_values : ZF ⊢ ∀ h d i k,
     · papply forward[j, b]
       pexact hj
     · pintro hb
-      phave some : ∃ v, (valueAt k j v) ∧ ∀ z, (valueAt k j z) → z = v
+      phave some : ∃ v, valueAt k j v ∧ ∀ z, valueAt k j z → z = v
       · papply total[j]
         pexact hj
       pcases some with ⟨v, hv, _⟩
@@ -167,9 +167,9 @@ fol_theorem graphRestriction_of_values : ZF ⊢ ∀ h d i k,
       pexact hv
 
 fol_theorem recursive_history_graphRestriction (S : formula of 3) : ZF ⊢
-    ∀ d h i k, (ordinal i) → (functionOn h d) →
+    ∀ d h i k, ordinal i → functionOn h d →
       (∀ j, j ∈ i → j ∈ d) →
-      (∀ j b, j ∈ d → (recursiveValue S)(j, b) → (valueAt h j b)) →
+      (∀ j b, j ∈ d → (recursiveValue S)(j, b) → valueAt h j b) →
       (recursiveHistory S)(i, k) → graphRestriction(h, i, k) := by
   pintro d h i k hi graph subset values history
   papply graphRestriction_of_values[h, d, i, k]
@@ -188,24 +188,24 @@ fol_theorem recursive_history_graphRestriction (S : formula of 3) : ZF ⊢
       · pexact hb
 
 fol_theorem recursive_history_collect (S : formula of 3) : ZF ⊢
-    ∀ d, (ordinal d) →
+    ∀ d, ordinal d →
       (∀ i, i ∈ d → ∃ a, (recursiveValue S)(i, a) ∧
         ∀ b, (recursiveValue S)(i, b) → b = a) →
       ∃ h, (recursiveHistory S)(d, h) ∧ ∀ k, (recursiveHistory S)(d, k) → k = h := by
   pintro d hd total
-  phave collected : ∃ h, (functionOn h d) ∧
-      ∀ i a, (valueAt h i a) ↔ (recursiveValue S)(i, a) ∧ i ∈ d
+  phave collected : ∃ h, functionOn h d ∧
+      ∀ i a, valueAt h i a ↔ (recursiveValue S)(i, a) ∧ i ∈ d
   · papply (functionGraph_exists (fun i a => (recursiveValue S)(i, a)))[d]
     pexact total
   pcases collected with ⟨h, graph, values⟩
-  phave stage : ∀ i a, i ∈ d → (valueAt h i a) →
+  phave stage : ∀ i a, i ∈ d → valueAt h i a →
       ∃ k, graphRestriction(h, i, k) ∧ S(i, k, a)
   · pintro i a hi ha
     phave selected : (recursiveValue S)(i, a) ∧ i ∈ d
     · papply values[i, a]
       pexact ha
     pcases selected with ⟨⟨k, hk, step⟩, _⟩
-    phave ord : (ordinal i)
+    phave ord : ordinal i
     · papply ordinal_of_mem[d, i]
       · pexact hd
       · pexact hi
@@ -253,9 +253,9 @@ fol_theorem recursive_history_collect (S : formula of 3) : ZF ⊢
 /-- A step formula with a unique result on every earlier history determines a unique history
 on each ordinal. -/
 fol_theorem recursive_history_exists_unique (S : formula of 3) : ZF ⊢
-    (∀ i k, (ordinal i) → (recursiveHistory S)(i, k) →
+    (∀ i k, ordinal i → (recursiveHistory S)(i, k) →
       ∃ a, S(i, k, a) ∧ ∀ b, S(i, k, b) → b = a) →
-    ∀ d, (ordinal d) →
+    ∀ d, ordinal d →
       ∃ h, (recursiveHistory S)(d, h) ∧ ∀ k, (recursiveHistory S)(d, k) → k = h := by
   pintro step d hd
   pcases successor_exists[d] with ⟨e, he⟩
@@ -267,7 +267,7 @@ fol_theorem recursive_history_exists_unique (S : formula of 3) : ZF ⊢
       · pexact hd
       · pexact he
     · pintro t ht previous
-      phave htord : (ordinal t)
+      phave htord : ordinal t
       · papply ordinal_of_mem[e, t]
         · papply ordinal_successor[d, e]
           · pexact hd
@@ -276,7 +276,7 @@ fol_theorem recursive_history_exists_unique (S : formula of 3) : ZF ⊢
       papply (recursive_history_collect S)[t]
       · pexact htord
       · pintro i hi
-        phave hiord : (ordinal i)
+        phave hiord : ordinal i
         · papply ordinal_of_mem[t, i]
           · pexact htord
           · pexact hi
@@ -320,15 +320,15 @@ open SetTheory
 
 /-- A history ending at `n` is a graph on its successor, starting at the empty index `e`. -/
 fol_def finiteIteration over SetTheory (P : formula of 2) : formula of 4 :=
-  fun e a n v => (finiteOrdinal n) ∧ ∃ d h, (successor n d) ∧ (functionOn h d) ∧
-    e ∈ d ∧ (valueAt h e a) ∧ (valueAt h n v) ∧
-      ∀ i j u w, j ∈ d → (successor i j) → (valueAt h i u) → (valueAt h j w) → P(u, w)
+  fun e a n v => finiteOrdinal n ∧ ∃ d h, successor n d ∧ functionOn h d ∧
+    e ∈ d ∧ valueAt h e a ∧ valueAt h n v ∧
+      ∀ i j u w, j ∈ d → successor i j → valueAt h i u → valueAt h j w → P(u, w)
 
-fol_theorem finiteIteration_zero (P : formula of 2) : ZF ⊢ ∀ e a, (empty e) →
+fol_theorem finiteIteration_zero (P : formula of 2) : ZF ⊢ ∀ e a, empty e →
     (finiteIteration (fun u v => P(u, v)))(e, a, e, a) := by
   pintro e a empty
   pcases successor_exists[e] with ⟨d, hd⟩
-  phave initial : ∃ h, (functionOn h d) ∧ (valueAt h e a)
+  phave initial : ∃ h, functionOn h d ∧ valueAt h e a
   · papply functionOn_successor_empty[e, d, a]
     · pexact empty
     · pexact hd
@@ -365,7 +365,7 @@ fol_theorem finiteIteration_zero (P : formula of 2) : ZF ⊢ ∀ e a, (empty e) 
     pexact succ
 
 fol_theorem finiteIteration_unique (P : formula of 2) : ZF ⊢ ∀ e a n y z,
-    (∀ j, (empty j) → j = e) →
+    (∀ j, empty j → j = e) →
     (∀ u v w, P(u, v) → P(u, w) → v = w) →
     (finiteIteration (fun u v => P(u, v)))(e, a, n, y) →
     (finiteIteration (fun u v => P(u, v)))(e, a, n, z) → y = z := by
@@ -376,16 +376,16 @@ fol_theorem finiteIteration_unique (P : formula of 2) : ZF ⊢ ∀ e a n y z,
   · papply successor_unique[n, c, d]
     · pexact nextC
     · pexact nextD
-  phave ordinalD : (ordinal d)
+  phave ordinalD : ordinal d
   · papply ordinal_successor[n, d]
     · pcases finite with ⟨ord, _⟩
       pexact ord
     · pexact nextD
   pcases ordinalD with ⟨trans, _⟩
-  phave agreement : ∀ j, (finiteOrdinal j) →
-      ∀ u v, j ∈ d → (valueAt h j u) → (valueAt g j v) → u = v
+  phave agreement : ∀ j, finiteOrdinal j →
+      ∀ u v, j ∈ d → valueAt h j u → valueAt g j v → u = v
   · papply (finiteOrdinal_induction (fun j =>
-      ∀ u v, j ∈ d → (valueAt h j u) → (valueAt g j v) → u = v))
+      ∀ u v, j ∈ d → valueAt h j u → valueAt g j v → u = v))
     · pintro j empty u v hj leftVal rightVal
       phave je : j = e
       · papply sameEmpty[j]
@@ -422,10 +422,10 @@ fol_theorem finiteIteration_unique (P : formula of 2) : ZF ⊢ ∀ e a n y z,
         pexact hi
       pcases leftGraph with ⟨_, leftTotal⟩
       pcases rightGraph with ⟨_, rightTotal⟩
-      phave leftInput : ∃ x, (valueAt h i x) ∧ ∀ w, (valueAt h i w) → w = x
+      phave leftInput : ∃ x, valueAt h i x ∧ ∀ w, valueAt h i w → w = x
       · papply leftTotal[i]
         pexact hi
-      phave rightInput : ∃ x, (valueAt g i x) ∧ ∀ w, (valueAt g i w) → w = x
+      phave rightInput : ∃ x, valueAt g i x ∧ ∀ w, valueAt g i w → w = x
       · papply rightTotal[i]
         pexact ic
       pcases leftInput with ⟨x, hx, _⟩
@@ -455,11 +455,11 @@ fol_theorem finiteIteration_unique (P : formula of 2) : ZF ⊢ ∀ e a n y z,
   · pexact rightLast
 
 fol_theorem finiteIteration_successor (P : formula of 2) : ZF ⊢ ∀ z a n d u v,
-    (finiteOrdinal n) → (successor n d) →
+    finiteOrdinal n → successor n d →
     (finiteIteration (fun x y => P(x, y)))(z, a, n, u) → P(u, v) →
     (finiteIteration (fun x y => P(x, y)))(z, a, d, v) := by
   pintro z a n d u v hn hd history next
-  phave ord : (ordinal n)
+  phave ord : ordinal n
   · pcases hn with ⟨ord, _⟩
     pexact ord
   pcases history with ⟨_, s, h, hs, hh, zd, initial, last, steps⟩
@@ -471,8 +471,8 @@ fol_theorem finiteIteration_successor (P : formula of 2) : ZF ⊢ ∀ z a n d u 
   · psymm
     pexact eq
   pcases successor_exists[d] with ⟨f, hf⟩
-  phave extended : ∃ k, (functionOn k f) ∧
-        (∀ i a, i ∈ d → ((valueAt k i a) ↔ (valueAt h i a))) ∧ (valueAt k d v)
+  phave extended : ∃ k, functionOn k f ∧
+        (∀ i a, i ∈ d → (valueAt k i a ↔ valueAt h i a)) ∧ valueAt k d v
   · papply functionOn_append[h, d, f, v]
     · psubst reverse
       pexact hh
@@ -485,7 +485,7 @@ fol_theorem finiteIteration_successor (P : formula of 2) : ZF ⊢ ∀ z a n d u 
   phave df : d ∈ f
   · papply successor_mem_self[d, f]
     pexact hf
-  phave od : (ordinal d)
+  phave od : ordinal d
   · papply ordinal_successor[n, d]
     · pexact ord
     · pexact hd
@@ -505,7 +505,7 @@ fol_theorem finiteIteration_successor (P : formula of 2) : ZF ⊢ ∀ z a n d u 
     psubst reverse
     pexact zd
   pconstructor
-  · phave agree : (valueAt k z a) ↔ (valueAt h z a)
+  · phave agree : valueAt k z a ↔ valueAt h z a
     · papply same[z, a]
       psubst reverse
       pexact zd
@@ -524,14 +524,14 @@ fol_theorem finiteIteration_successor (P : formula of 2) : ZF ⊢ ∀ z a n d u 
         · pexact old
         · papply successor_mem_self[i, j]
           pexact hs
-      phave agi : (valueAt k i a) ↔ (valueAt h i a)
+      phave agi : valueAt k i a ↔ valueAt h i a
       · papply same[i, a]
         pexact hi
-      phave agj : (valueAt k j b') ↔ (valueAt h j b')
+      phave agj : valueAt k j b' ↔ valueAt h j b'
       · papply same[j, b']
         pexact old
-      phave stepOld : j ∈ d → (successor i j) → (valueAt h i a) →
-          (valueAt h j b') → P(a, b')
+      phave stepOld : j ∈ d → successor i j → valueAt h i a →
+          valueAt h j b' → P(a, b')
       · psubst reverse
         pexact steps[i, j, a, b']
       papply stepOld
@@ -550,7 +550,7 @@ fol_theorem finiteIteration_successor (P : formula of 2) : ZF ⊢ ∀ z a n d u 
           pexact hs
         · pexact hd
       psubst eq
-      phave agree : (valueAt k n a) ↔ (valueAt h n a)
+      phave agree : valueAt k n a ↔ valueAt h n a
       · papply same[n, a]
         pexact nd
       phave useOld : a = u
@@ -579,10 +579,10 @@ fol_theorem finiteIteration_successor (P : formula of 2) : ZF ⊢ ∀ z a n d u 
 /-- A total, single-valued relation determines a set-valued iteration on the finite ordinals. -/
 fol_theorem exists_omega_iteration (P : formula of 2) : ZF ⊢
     (∀ u, ∃ v, P(u, v) ∧ ∀ w, P(u, w) → w = v) →
-    ∀ a naturals, (∀ n, n ∈ naturals ↔ (finiteOrdinal n)) →
-    ∃ h, (functionOn h naturals) ∧ (∀ e, (empty e) → (valueAt h e a)) ∧
-      ∀ n m u v, n ∈ naturals → (successor n m) →
-        (valueAt h n u) → (valueAt h m v) → P(u, v) := by
+    ∀ a naturals, (∀ n, n ∈ naturals ↔ finiteOrdinal n) →
+    ∃ h, functionOn h naturals ∧ (∀ e, empty e → valueAt h e a) ∧
+      ∀ n m u v, n ∈ naturals → successor n m →
+        valueAt h n u → valueAt h m v → P(u, v) := by
   pintro total a naturals members
   pcases exists_unique_empty with ⟨e, empty, sameEmpty⟩
   phave deterministic : ∀ u v w, P(u, v) → P(u, w) → v = w
@@ -597,7 +597,7 @@ fol_theorem exists_omega_iteration (P : formula of 2) : ZF ⊢
     psubst vx
     psymm
     pexact wx
-  phave histories : ∀ n, (finiteOrdinal n) →
+  phave histories : ∀ n, finiteOrdinal n →
       ∃ v, (finiteIteration (fun u w => P(u, w)))(e, a, n, v)
   · papply (finiteOrdinal_induction (fun n =>
       ∃ v, (finiteIteration (fun u w => P(u, w)))(e, a, n, v)))
@@ -618,7 +618,7 @@ fol_theorem exists_omega_iteration (P : formula of 2) : ZF ⊢
       · pexact next
       · pexact history
       · pexact step
-  phave collected : ∃ h, (functionOn h naturals) ∧ ∀ n v, (valueAt h n v) ↔
+  phave collected : ∃ h, functionOn h naturals ∧ ∀ n v, valueAt h n v ↔
       (finiteIteration (fun u w => P(u, w)))(e, a, n, v) ∧ n ∈ naturals
   · papply (functionGraph_exists
       (fun n v => (finiteIteration (fun u w => P(u, w)))(e, a, n, v)))[naturals]
@@ -655,7 +655,7 @@ fol_theorem exists_omega_iteration (P : formula of 2) : ZF ⊢
       papply finiteOrdinal_empty[e]
       pexact empty
   · pintro n m u v hn next hu hv
-    phave finite : (finiteOrdinal n)
+    phave finite : finiteOrdinal n
     · papply members[n]
       pexact hn
     phave previous : (finiteIteration (fun x y => P(x, y)))(e, a, n, u) ∧ n ∈ naturals
@@ -686,26 +686,26 @@ fol_theorem exists_omega_iteration (P : formula of 2) : ZF ⊢
 that maps ordinals to ordinals. -/
 fol_theorem exists_set_closed_under_iteration (R : formula of 2) : ZF ⊢
     (∀ u, ∃ v, R(u, v) ∧ ∀ w, R(u, w) → w = v) →
-    (∀ u v, (ordinal u) → R(u, v) → (ordinal v)) →
-    ∀ i, (ordinal i) →
-      ∃ r, i ∈ r ∧ (∀ j, j ∈ r → (ordinal j)) ∧
+    (∀ u v, ordinal u → R(u, v) → ordinal v) →
+    ∀ i, ordinal i →
+      ∃ r, i ∈ r ∧ (∀ j, j ∈ r → ordinal j) ∧
         ∀ j, j ∈ r → ∃ k, k ∈ r ∧ R(j, k) := by
   pintro total ordinalStep i hi
   pcases exists_omega_limit with ⟨naturals, _, finite⟩
-  phave history : ∃ h, (functionOn h naturals) ∧ (∀ e, (empty e) → (valueAt h e i)) ∧
-      ∀ n m u v, n ∈ naturals → (successor n m) →
-        (valueAt h n u) → (valueAt h m v) → R(u, v)
+  phave history : ∃ h, functionOn h naturals ∧ (∀ e, empty e → valueAt h e i) ∧
+      ∀ n m u v, n ∈ naturals → successor n m →
+        valueAt h n u → valueAt h m v → R(u, v)
   · papply (exists_omega_iteration (fun u v => R(u, v)))[i, naturals]
     · pexact total
     · pexact finite
   pcases history with ⟨h, graph, start, next⟩
   pcases graph with ⟨_, values⟩
-  phave image : ∃ s, ∀ j, j ∈ s ↔ ∃ n, n ∈ naturals ∧ (valueAt h n j)
+  phave image : ∃ s, ∀ j, j ∈ s ↔ ∃ n, n ∈ naturals ∧ valueAt h n j
   · papply (ZF.replacement (fun d n j => (valueAt h n j)))[naturals]
     pexact values
   pcases image with ⟨s, hs⟩
   pcases (ZF.separate (fun d j => (ordinal j)))[s] with ⟨r, hr⟩
-  phave fromIndex : ∀ n j, n ∈ naturals → (valueAt h n j) → (ordinal j) → j ∈ r
+  phave fromIndex : ∀ n j, n ∈ naturals → valueAt h n j → ordinal j → j ∈ r
   · pintro n j hn v hj
     papply hr[j]
     pconstructor
@@ -727,17 +727,17 @@ fol_theorem exists_set_closed_under_iteration (R : formula of 2) : ZF ⊢
     · pexact hi
   · pconstructor
     · pintro j hj
-      phave member : j ∈ s ∧ (ordinal j)
+      phave member : j ∈ s ∧ ordinal j
       · papply hr[j]
         pexact hj
       pcases member with ⟨_, oj⟩
       pexact oj
     · pintro j hj
-      phave member : j ∈ s ∧ (ordinal j)
+      phave member : j ∈ s ∧ ordinal j
       · papply hr[j]
         pexact hj
       pcases member with ⟨js, oj⟩
-      phave index : ∃ n, n ∈ naturals ∧ (valueAt h n j)
+      phave index : ∃ n, n ∈ naturals ∧ valueAt h n j
       · papply hs[j]
         pexact js
       pcases index with ⟨n, hn, value⟩
@@ -748,7 +748,7 @@ fol_theorem exists_set_closed_under_iteration (R : formula of 2) : ZF ⊢
         · papply finite[n]
           pexact hn
         · pexact succ
-      phave existsValue : ∃ k, (valueAt h m k) ∧ ∀ w, (valueAt h m w) → w = k
+      phave existsValue : ∃ k, valueAt h m k ∧ ∀ w, valueAt h m w → w = k
       · papply values[m]
         pexact hm
       pcases existsValue with ⟨k, valueNext, _⟩

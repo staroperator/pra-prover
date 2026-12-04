@@ -89,7 +89,7 @@ open SetTheory SetTheory.OrdinalRelativization Formula
 the class. The converse holds in any class. -/
 fol_theorem transitive_iff_in_class (C : formula of 1) : ZF ⊢
     (∀ a x, C(a) → x ∈ a → C(x)) →
-    ∀ a, C(a) → ((transitive a) ↔ (transitiveInClass C)(a)) := by
+    ∀ a, C(a) → (transitive a ↔ (transitiveInClass C)(a)) := by
   pintro closed a ha
   pconstructor
   · pintro trans x hx y hy hxa hyx
@@ -113,13 +113,13 @@ fol_theorem transitive_iff_in_class (C : formula of 1) : ZF ⊢
 
 fol_theorem ordinal_iff_in_class (C : formula of 1) : ZF ⊢
     (∀ a x, C(a) → x ∈ a → C(x)) →
-    ∀ a, C(a) → ((ordinal a) ↔
+    ∀ a, C(a) → (ordinal a ↔
       (transitiveInClass C)(a) ∧ ∀ x, C(x) → x ∈ a → (transitiveInClass C)(x)) := by
   pintro closed a ha
-  phave transport : ∀ x, C(x) → ((transitive x) ↔ (transitiveInClass C)(x))
+  phave transport : ∀ x, C(x) → (transitive x ↔ (transitiveInClass C)(x))
   · papply (transitive_iff_in_class C)
     pexact closed
-  phave atA : (transitive a) ↔ (transitiveInClass C)(a)
+  phave atA : transitive a ↔ (transitiveInClass C)(a)
   · papply transport[a]
     pexact ha
   pconstructor
@@ -129,7 +129,7 @@ fol_theorem ordinal_iff_in_class (C : formula of 1) : ZF ⊢
     · papply atA
       pexact trans
     · pintro x hx hxa
-      phave atX : (transitive x) ↔ (transitiveInClass C)(x)
+      phave atX : transitive x ↔ (transitiveInClass C)(x)
       · papply transport[x]
         pexact hx
       papply atX
@@ -145,7 +145,7 @@ fol_theorem ordinal_iff_in_class (C : formula of 1) : ZF ⊢
       · papply closed[a, x]
         · pexact ha
         · pexact hxa
-      phave atX : (transitive x) ↔ (transitiveInClass C)(x)
+      phave atX : transitive x ↔ (transitiveInClass C)(x)
       · papply transport[x]
         pexact hx
       papply atX
@@ -154,7 +154,7 @@ fol_theorem ordinal_iff_in_class (C : formula of 1) : ZF ⊢
       · pexact hxa
 
 fol_theorem ordinal_iff_in_L : ZF ⊢ free a |
-    L(a) → ((ordinal a) ↔ (ordinalInL a)) := by
+    L(a) → (ordinal a ↔ ordinalInL a) := by
   pintro ha
   prw [ordinalInL]
   papply (ordinal_iff_in_class L)[a]
@@ -203,11 +203,11 @@ fol_def unorderedPairInL over SetTheory : term → term → term → formula := 
 /-- Kuratowski pairing with both witnesses and all membership tests restricted to L. -/
 fol_def orderedPairInL over SetTheory : term → term → term → formula := fun x y p =>
   ¬ ∀ s, L(s) → ¬ ¬ ∀ t, L(t) → ¬
-    ((unorderedPairInL x x s) ∧ (unorderedPairInL x y t) ∧ (unorderedPairInL s t p))
+    (unorderedPairInL x x s ∧ unorderedPairInL x y t ∧ unorderedPairInL s t p)
 
 /-- Graph lookup using the ordered pair formula inside L. -/
 fol_def valueAtInL over SetTheory : term → term → term → formula := fun f x y =>
-  ¬ ∀ p, L(p) → ¬ (p ∈ f ∧ (orderedPairInL x y p))
+  ¬ ∀ p, L(p) → ¬ (p ∈ f ∧ orderedPairInL x y p)
 
 open Formula
 
@@ -291,7 +291,7 @@ open SetTheory Formula
 /-- For constructible arguments the restricted membership test identifies the same unordered
 pair as the ordinary test. -/
 fol_theorem unorderedPair_iff_in_L : ZF ⊢ ∀ x y p, L(x) → L(y) → L(p) →
-    ((unorderedPair x y p) ↔ (unorderedPairInL x y p)) := by
+    (unorderedPair x y p ↔ unorderedPairInL x y p) := by
   pintro x y p hx hy hp
   pconstructor
   · pintro pair z hz
@@ -324,7 +324,7 @@ fol_theorem unorderedPair_iff_in_L : ZF ⊢ ∀ x y p, L(x) → L(y) → L(p) �
 /-- The two witnesses in an ordinary Kuratowski pair belong to the pair, so transitivity
 supplies their constructibility. -/
 fol_theorem orderedPair_iff_in_L : ZF ⊢ ∀ x y p, L(x) → L(y) → L(p) →
-    ((orderedPair x y p) ↔ (orderedPairInL x y p)) := by
+    (orderedPair x y p ↔ orderedPairInL x y p) := by
   pintro x y p hx hy hp
   pconstructor
   · pintro pair
@@ -341,8 +341,8 @@ fol_theorem orderedPair_iff_in_L : ZF ⊢ ∀ x y p, L(x) → L(y) → L(p) →
       · papply outer[t]
         pright
         prefl
-    phave tests : (unorderedPairInL x x s) ∧ (unorderedPairInL x y t) ∧
-        (unorderedPairInL s t p)
+    phave tests : unorderedPairInL x x s ∧ unorderedPairInL x y t ∧
+        unorderedPairInL s t p
     · pconstructor
       · papply unorderedPair_iff_in_L[x, x, s]
         · pexact hx
@@ -396,7 +396,7 @@ fol_theorem orderedPair_iff_in_L : ZF ⊢ ∀ x y p, L(x) → L(y) → L(p) →
 /-- A constructible graph has the same values at constructible arguments when graph lookup
 is restricted to L. -/
 fol_theorem valueAt_iff_in_L_forall : ZF ⊢ ∀ f x y, L(f) → L(x) → L(y) →
-    ((valueAt f x y) ↔ (valueAtInL f x y)) := by
+    (valueAt f x y ↔ valueAtInL f x y) := by
   pintro f x y hf hx hy
   pconstructor
   · pintro value denied
@@ -428,7 +428,7 @@ fol_theorem valueAt_iff_in_L_forall : ZF ⊢ ∀ f x y, L(f) → L(x) → L(y) �
       · pexact pair
 
 fol_theorem valueAt_iff_in_L : ZF ⊢ free f x y | L(f) → L(x) → L(y) →
-    ((valueAt f x y) ↔ (valueAtInL f x y)) := by
+    (valueAt f x y ↔ valueAtInL f x y) := by
   pexact valueAt_iff_in_L_forall[f, x, y]
 
 /-- For a constructible graph and constructible arguments, graph lookup agrees with its
@@ -448,7 +448,7 @@ theorem valueAt_iff_relativize :
 
 /-- Both coordinates of a constructible Kuratowski pair are constructible. -/
 fol_theorem orderedPair_coordinates_in_L : ZF ⊢ ∀ x y p,
-    L(p) → (orderedPair x y p) → L(x) ∧ L(y) := by
+    L(p) → orderedPair x y p → L(x) ∧ L(y) := by
   pintro x y p hp pair
   pcases pair with ⟨s, t, singleton, doubleton, outer⟩
   phave ht : L(t)
@@ -471,7 +471,7 @@ fol_theorem orderedPair_coordinates_in_L : ZF ⊢ ∀ x y p,
 
 /-- Both coordinates of an edge of a constructible graph are constructible. -/
 fol_theorem valueAt_coordinates_in_L : ZF ⊢ ∀ f x y,
-    L(f) → (valueAt f x y) → L(x) ∧ L(y) := by
+    L(f) → valueAt f x y → L(x) ∧ L(y) := by
   pintro f x y hf value
   pcases value with ⟨p, member, pair⟩
   papply orderedPair_coordinates_in_L[x, y, p]
@@ -481,7 +481,7 @@ fol_theorem valueAt_coordinates_in_L : ZF ⊢ ∀ f x y,
   · pexact pair
 
 /-- A value of a constructible graph is constructible. -/
-fol_theorem valueAt_output_in_L : ZF ⊢ ∀ f x y, L(f) → (valueAt f x y) → L(y) := by
+fol_theorem valueAt_output_in_L : ZF ⊢ ∀ f x y, L(f) → valueAt f x y → L(y) := by
   pintro f x y hf value
   papply valueAt_coordinates_in_L[f, x, y]
   · pexact hf
@@ -496,13 +496,13 @@ namespace FOL.SetTheory
 /-- The graph and uniqueness tests in `functionOn` with quantifiers restricted to L. -/
 fol_def functionOnInL over SetTheory : term → term → formula := fun f d =>
   (∀ p, L(p) → p ∈ f → ¬ ∀ x, L(x) → ¬ ¬ ∀ y, L(y) → ¬
-    (x ∈ d ∧ (orderedPairInL x y p))) ∧
-  ∀ x, L(x) → x ∈ d → ¬ ∀ y, L(y) → ¬ ((valueAtInL f x y) ∧
-    ∀ z, L(z) → (valueAtInL f x z) → z = y)
+    (x ∈ d ∧ orderedPairInL x y p)) ∧
+  ∀ x, L(x) → x ∈ d → ¬ ∀ y, L(y) → ¬ (valueAtInL f x y ∧
+    ∀ z, L(z) → valueAtInL f x z → z = y)
 
 /-- The assignment predicate with each quantifier restricted to L. -/
 fol_def assignmentInL over SetTheory : term → term → term → formula := fun a n s =>
-  (functionOnInL s n) ∧ ∀ i, L(i) → ∀ x, L(x) → (valueAtInL s i x) → x ∈ a
+  functionOnInL s n ∧ ∀ i, L(i) → ∀ x, L(x) → valueAtInL s i x → x ∈ a
 
 open Formula OrdinalRelativization
 
@@ -581,14 +581,14 @@ open SetTheory Formula
 /-- On a constructible domain, a constructible graph is a function exactly when its
 relativized graph conditions hold. -/
 fol_theorem functionOn_iff_in_L_forall : ZF ⊢ ∀ f d, L(f) → L(d) →
-    ((functionOn f d) ↔ (functionOnInL f d)) := by
+    (functionOn f d ↔ functionOnInL f d) := by
   pintro f d hf hd
   pconstructor
   · pintro graph
     pcases graph with ⟨edges, values⟩
     pconstructor
     · pintro p hp member
-      phave edge : ∃ x y, x ∈ d ∧ (orderedPair x y p)
+      phave edge : ∃ x y, x ∈ d ∧ orderedPair x y p
       · papply edges[p]
         pexact member
       pcases edge with ⟨x, y, domain, pair⟩
@@ -611,7 +611,7 @@ fol_theorem functionOn_iff_in_L_forall : ZF ⊢ ∀ f d, L(f) → L(d) →
             · pexact hp
             · pexact pair
     · pintro x hx domain
-      phave result : ∃ y, (valueAt f x y) ∧ ∀ z, (valueAt f x z) → z = y
+      phave result : ∃ y, valueAt f x y ∧ ∀ z, valueAt f x z → z = y
       · papply values[x]
         pexact domain
       pcases result with ⟨y, lookup, unique⟩
@@ -644,7 +644,7 @@ fol_theorem functionOn_iff_in_L_forall : ZF ⊢ ∀ f d, L(f) → L(d) →
         · pexact hf
         · pexact member
       phave hasEdge : ¬ ∀ x, L(x) → ¬ ¬ ∀ y, L(y) → ¬
-          (x ∈ d ∧ (orderedPairInL x y p))
+          (x ∈ d ∧ orderedPairInL x y p)
       · papply edges[p]
         · pexact hp
         · pexact member
@@ -668,8 +668,8 @@ fol_theorem functionOn_iff_in_L_forall : ZF ⊢ ∀ f d, L(f) → L(d) →
       · papply transitive_L[d, x]
         · pexact hd
         · pexact domain
-      phave hasValue : ¬ ∀ y, L(y) → ¬ ((valueAtInL f x y) ∧
-          ∀ z, L(z) → (valueAtInL f x z) → z = y)
+      phave hasValue : ¬ ∀ y, L(y) → ¬ (valueAtInL f x y ∧
+          ∀ z, L(z) → valueAtInL f x z → z = y)
       · papply values[x]
         · pexact hx
         · pexact domain
@@ -698,7 +698,7 @@ fol_theorem functionOn_iff_in_L_forall : ZF ⊢ ∀ f d, L(f) → L(d) →
           · pexact lookupZ
 
 fol_theorem functionOn_iff_in_L : ZF ⊢ free f d | L(f) → L(d) →
-    ((functionOn f d) ↔ (functionOnInL f d)) := by
+    (functionOn f d ↔ functionOnInL f d) := by
   pexact functionOn_iff_in_L_forall[f, d]
 
 /-- For a constructible graph and domain, `functionOn` agrees with its relativization to L.
@@ -716,7 +716,7 @@ theorem functionOn_iff_relativize :
 
 /-- A constructible assignment graph satisfies the same domain and range requirements in L. -/
 fol_theorem assignment_iff_in_L : ZF ⊢ free a n s | L(a) → L(n) → L(s) →
-    ((assignment a n s) ↔ (assignmentInL a n s)) := by
+    (assignment a n s ↔ assignmentInL a n s) := by
   pintro ha hn hs
   pconstructor
   · pintro assign
@@ -746,7 +746,7 @@ fol_theorem assignment_iff_in_L : ZF ⊢ free a n s | L(a) → L(n) → L(s) →
         · pexact hs
         · pexact lookup
       pcases coordinates with ⟨hi, hx⟩
-      phave rangeAtI : ∀ x, L(x) → (valueAtInL s i x) → x ∈ a
+      phave rangeAtI : ∀ x, L(x) → valueAtInL s i x → x ∈ a
       · papply range[i]
         pexact hi
       papply rangeAtI[x]
@@ -785,11 +785,11 @@ fol_def successorInL over SetTheory : term → term → formula := fun a b =>
   ∀ z, L(z) → (z ∈ b ↔ z ∈ a ∨ z = a)
 
 fol_def prependedValueInL over SetTheory : term → term → term → term → formula := fun p x i y =>
-  (emptyInL i) ∧ y = x ∨
-    ¬ ∀ j, L(j) → ¬ ((successorInL j i) ∧ (valueAtInL p j y))
+  emptyInL i ∧ y = x ∨
+    ¬ ∀ j, L(j) → ¬ (successorInL j i ∧ valueAtInL p j y)
 
 fol_def prependAssignmentInL over SetTheory : term → term → term → formula := fun p x s =>
-  ∀ i, L(i) → ∀ y, L(y) → ((valueAtInL s i y) ↔ (prependedValueInL p x i y))
+  ∀ i, L(i) → ∀ y, L(y) → (valueAtInL s i y ↔ prependedValueInL p x i y)
 
 open Formula OrdinalRelativization
 
@@ -887,7 +887,7 @@ namespace FOL.ZF
 
 open SetTheory Formula
 
-fol_theorem empty_iff_in_L : ZF ⊢ ∀ a, L(a) → ((empty a) ↔ (emptyInL a)) := by
+fol_theorem empty_iff_in_L : ZF ⊢ ∀ a, L(a) → (empty a ↔ emptyInL a) := by
   pintro a ha
   pconstructor
   · pintro empty z hz
@@ -902,7 +902,7 @@ fol_theorem empty_iff_in_L : ZF ⊢ ∀ a, L(a) → ((empty a) ↔ (emptyInL a))
     · pexact hz
 
 fol_theorem successor_iff_in_L : ZF ⊢ ∀ a b, L(a) → L(b) →
-    ((successor a b) ↔ (successorInL a b)) := by
+    (successor a b ↔ successorInL a b) := by
   pintro a b ha hb
   pconstructor
   · pintro succ z hz
@@ -930,11 +930,11 @@ fol_theorem successor_iff_in_L : ZF ⊢ ∀ a b, L(a) → L(b) →
       · pexact added
 
 /-- The successor of a constructible set is definable over a level containing that set. -/
-fol_theorem successor_constructible : ZF ⊢ ∀ a b, L(a) → (successor a b) → L(b) := by
+fol_theorem successor_constructible : ZF ⊢ ∀ a b, L(a) → successor a b → L(b) := by
   pintro a b ha succ
   pcases ha with ⟨i, c, level, hc⟩
-  phave properties : (transitive c) ∧
-      ∀ j d, j ∈ i → (constructibleLevel j d) → ∀ z, z ∈ d → z ∈ c
+  phave properties : transitive c ∧
+      ∀ j d, j ∈ i → constructibleLevel j d → ∀ z, z ∈ d → z ∈ c
   · papply level_transitive_and_contains_earlier[i, c]
     pexact level
   pcases properties with ⟨trans, _⟩
@@ -946,7 +946,7 @@ fol_theorem successor_constructible : ZF ⊢ ∀ a b, L(a) → (successor a b) �
     · pexact succ
 
 fol_theorem prependedValue_coordinates_in_L : ZF ⊢ ∀ p x i y, L(p) → L(x) →
-    (prependedValue p x i y) → L(i) ∧ L(y) := by
+    prependedValue p x i y → L(i) ∧ L(y) := by
   pintro p x i y hp hx value
   pcases value with ⟨empty, same⟩ | ⟨j, succ, lookup⟩
   · pconstructor
@@ -966,10 +966,10 @@ fol_theorem prependedValue_coordinates_in_L : ZF ⊢ ∀ p x i y, L(p) → L(x) 
     · pexact hy
 
 fol_theorem prependedValue_iff_in_L : ZF ⊢ ∀ p x i y, L(p) → L(i) → L(y) →
-    ((prependedValue p x i y) ↔ (prependedValueInL p x i y)) := by
+    (prependedValue p x i y ↔ prependedValueInL p x i y) := by
   pintro p x i y hp hi hy
   pconstructor
-  · phave emptyIff : (empty i) ↔ (emptyInL i)
+  · phave emptyIff : empty i ↔ emptyInL i
     · papply empty_iff_in_L[i]
       pexact hi
     pcases emptyIff with ⟨emptyToL, _⟩
@@ -986,12 +986,12 @@ fol_theorem prependedValue_iff_in_L : ZF ⊢ ∀ p x i y, L(p) → L(i) → L(y)
         · pexact hi
         · papply successor_mem_self[j, i]
           pexact succ
-      phave succIff : (successor j i) ↔ (successorInL j i)
+      phave succIff : successor j i ↔ successorInL j i
       · papply successor_iff_in_L[j, i]
         · pexact hj
         · pexact hi
       pcases succIff with ⟨succToL, _⟩
-      phave lookupIff : (valueAt p j y) ↔ (valueAtInL p j y)
+      phave lookupIff : valueAt p j y ↔ valueAtInL p j y
       · papply valueAt_iff_in_L_forall[p, j, y]
         · pexact hp
         · pexact hj
@@ -1005,7 +1005,7 @@ fol_theorem prependedValue_iff_in_L : ZF ⊢ ∀ p x i y, L(p) → L(i) → L(y)
           pexact succ
         · papply lookupToL
           pexact lookup
-  · phave emptyIff : (empty i) ↔ (emptyInL i)
+  · phave emptyIff : empty i ↔ emptyInL i
     · papply empty_iff_in_L[i]
       pexact hi
     pcases emptyIff with ⟨_, emptyFromL⟩
@@ -1021,12 +1021,12 @@ fol_theorem prependedValue_iff_in_L : ZF ⊢ ∀ p x i y, L(p) → L(i) → L(y)
       papply existsShift
       pintro j hj shift
       pcases shift with ⟨succ, lookup⟩
-      phave succIff : (successor j i) ↔ (successorInL j i)
+      phave succIff : successor j i ↔ successorInL j i
       · papply successor_iff_in_L[j, i]
         · pexact hj
         · pexact hi
       pcases succIff with ⟨_, succFromL⟩
-      phave lookupIff : (valueAt p j y) ↔ (valueAtInL p j y)
+      phave lookupIff : valueAt p j y ↔ valueAtInL p j y
       · papply valueAt_iff_in_L_forall[p, j, y]
         · pexact hp
         · pexact hj
@@ -1041,7 +1041,7 @@ fol_theorem prependedValue_iff_in_L : ZF ⊢ ∀ p x i y, L(p) → L(i) → L(y)
 
 /-- Extending an assignment agrees inside and outside L for constructible inputs. -/
 fol_theorem prependAssignment_iff_in_L : ZF ⊢ free p x s | L(p) → L(x) → L(s) →
-    ((prependAssignment p x s) ↔ (prependAssignmentInL p x s)) := by
+    (prependAssignment p x s ↔ prependAssignmentInL p x s) := by
   pintro hp hx hs
   pconstructor
   · pintro prepend i hi y hy
@@ -1080,7 +1080,7 @@ fol_theorem prependAssignment_iff_in_L : ZF ⊢ free p x s | L(p) → L(x) → L
       · pexact hp
       · pexact hi
       · pexact hy
-      · phave atI : ∀ z, L(z) → ((valueAtInL s i z) ↔ (prependedValueInL p x i z))
+      · phave atI : ∀ z, L(z) → (valueAtInL s i z ↔ prependedValueInL p x i z)
         · papply prepend[i]
           pexact hi
         papply atI[y]
@@ -1101,7 +1101,7 @@ fol_theorem prependAssignment_iff_in_L : ZF ⊢ free p x s | L(p) → L(x) → L
       · pexact hs
       · pexact hi
       · pexact hy
-      · phave atI : ∀ z, L(z) → ((valueAtInL s i z) ↔ (prependedValueInL p x i z))
+      · phave atI : ∀ z, L(z) → (valueAtInL s i z ↔ prependedValueInL p x i z)
         · papply prepend[i]
           pexact hi
         papply atI[y]
@@ -1134,12 +1134,12 @@ end FOL.ZF
 namespace FOL.SetTheory
 
 fol_def limitOrdinalInL over SetTheory : term → formula := fun i =>
-  (ordinalInL i) ∧ ¬ (∀ x, L(x) → ¬ x ∈ i) ∧
-    ¬ ¬ ∀ j, L(j) → ¬ (successorInL j i)
+  ordinalInL i ∧ ¬ (∀ x, L(x) → ¬ x ∈ i) ∧
+    ¬ ¬ ∀ j, L(j) → ¬ successorInL j i
 
 fol_def iUnionInL over SetTheory : term → term → term → formula := fun h i b =>
   ∀ x, L(x) → (x ∈ b ↔ ¬ ∀ j, L(j) → ¬ ¬ ∀ a, L(a) → ¬
-    (j ∈ i ∧ (valueAtInL h j a) ∧ x ∈ a))
+    (j ∈ i ∧ valueAtInL h j a ∧ x ∈ a))
 
 open Formula OrdinalRelativization
 
@@ -1216,13 +1216,13 @@ namespace FOL.ZF
 
 open SetTheory
 
-fol_theorem ordinal_iff_in_L_forall : ZF ⊢ ∀ i, L(i) → ((ordinal i) ↔ (ordinalInL i)) :=
+fol_theorem ordinal_iff_in_L_forall : ZF ⊢ ∀ i, L(i) → (ordinal i ↔ ordinalInL i) :=
     by
   pintro i
   pexact ordinal_iff_in_L
 
 /-- The membership test and the exclusion of successor ordinals hold inside L. -/
-fol_theorem limitOrdinal_in_L : ZF ⊢ ∀ i, L(i) → (limitOrdinal i) → (limitOrdinalInL i) := by
+fol_theorem limitOrdinal_in_L : ZF ⊢ ∀ i, L(i) → limitOrdinal i → limitOrdinalInL i := by
   pintro i hi limit
   pcases limit with ⟨oi, populated, noPred⟩
   pconstructor
@@ -1250,7 +1250,7 @@ fol_theorem limitOrdinal_in_L : ZF ⊢ ∀ i, L(i) → (limitOrdinal i) → (lim
 /-- All earlier indices and all values read from the constructible graph belong to L.
 Their elements therefore suffice to test equality with the union. -/
 fol_theorem iUnion_of_in_L : ZF ⊢ ∀ h i b, L(h) → L(i) → L(b) →
-    (iUnionInL h i b) → (iUnion h i b) := by
+    iUnionInL h i b → iUnion h i b := by
   pintro h i b lh li lb union x
   pconstructor
   · pintro member
@@ -1259,13 +1259,13 @@ fol_theorem iUnion_of_in_L : ZF ⊢ ∀ h i b, L(h) → L(i) → L(b) →
       · pexact lb
       · pexact member
     phave atX : x ∈ b ↔ ¬ ∀ j, L(j) → ¬ ¬ ∀ a, L(a) → ¬
-        (j ∈ i ∧ (valueAtInL h j a) ∧ x ∈ a)
+        (j ∈ i ∧ valueAtInL h j a ∧ x ∈ a)
     · papply union[x]
       pexact lx
     pcontradiction
     pintro none
     phave located : ¬ ∀ j, L(j) → ¬ ¬ ∀ a, L(a) → ¬
-        (j ∈ i ∧ (valueAtInL h j a) ∧ x ∈ a)
+        (j ∈ i ∧ valueAtInL h j a ∧ x ∈ a)
     · papply atX
       pexact member
     papply located
@@ -1300,7 +1300,7 @@ fol_theorem iUnion_of_in_L : ZF ⊢ ∀ h i b, L(h) → L(i) → L(b) →
       · pexact la
       · pexact contains
     phave atX : x ∈ b ↔ ¬ ∀ j, L(j) → ¬ ¬ ∀ a, L(a) → ¬
-        (j ∈ i ∧ (valueAtInL h j a) ∧ x ∈ a)
+        (j ∈ i ∧ valueAtInL h j a ∧ x ∈ a)
     · papply union[x]
       pexact lx
     papply atX

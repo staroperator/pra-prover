@@ -48,7 +48,7 @@ fol_theorem exists_subsetChoiceFunction : ZFC ⊢ ∀ a, ∃ f, subsetChoiceFunc
     · papply power[r]
       pexact included
     · pexact inhabited
-  phave chosen : ∃ x, (valueAt f r x) ∧ x ∈ r
+  phave chosen : ∃ x, valueAt f r x ∧ x ∈ r
   · papply choices[r]
     pexact hr
   pcases chosen with ⟨x, value, member⟩
@@ -67,21 +67,21 @@ fol_theorem exists_subsetChoiceFunction : ZFC ⊢ ∀ a, ∃ f, subsetChoiceFunc
 /-- Choice gives a function that selects a value of a total relation with values in a set. -/
 fol_theorem exists_choice_graph (P : formula of 2) : ZFC ⊢ ∀ d c,
     (∀ b, b ∈ d → ∃ v, v ∈ c ∧ P(b, v)) →
-    ∃ f, (functionOn f d) ∧ ∀ b v, b ∈ d → (valueAt f b v) → v ∈ c ∧ P(b, v) := by
+    ∃ f, functionOn f d ∧ ∀ b v, b ∈ d → valueAt f b v → v ∈ c ∧ P(b, v) := by
   pintro d c total
   pcases exists_subsetChoiceFunction[c] with ⟨g, hg⟩
-  phave collection : ∃ f, (functionOn f d) ∧ ∀ b v,
-      (valueAt f b v) ↔ (∃ s,
+  phave collection : ∃ f, functionOn f d ∧ ∀ b v,
+      valueAt f b v ↔ (∃ s,
         (∀ u, u ∈ s ↔ u ∈ c ∧ P(b, u)) ∧
-        (valueAt g s v) ∧ v ∈ s) ∧ b ∈ d
+        valueAt g s v ∧ v ∈ s) ∧ b ∈ d
   · papply (ZF.functionGraph_exists (fun b v => ∃ s,
       (∀ u, u ∈ s ↔ u ∈ c ∧ P(b, u)) ∧
-      (valueAt g s v) ∧ v ∈ s))[d]
+      valueAt g s v ∧ v ∈ s))[d]
     pintro b hb
     phave fiber : ∃ s, ∀ u, u ∈ s ↔ u ∈ c ∧ P(b, u)
     · papply (ZF.separate (fun z u => P(b, u)))[c]
     pcases fiber with ⟨s, hs⟩
-    phave inhabited : nonempty(s) ∧ (subset s c)
+    phave inhabited : nonempty(s) ∧ subset s c
     · pconstructor
       · phave description : ∃ v, v ∈ c ∧ P(b, v)
         · papply total[b]
@@ -96,7 +96,7 @@ fol_theorem exists_choice_graph (P : formula of 2) : ZFC ⊢ ∀ d c,
           pexact hv
         pcases info with ⟨inCodes, _⟩
         pexact inCodes
-    phave selected : ∃ v, (valueAt g s v) ∧ v ∈ s ∧ ∀ u, (valueAt g s u) → u = v
+    phave selected : ∃ v, valueAt g s v ∧ v ∈ s ∧ ∀ u, valueAt g s u → u = v
     · papply hg[s]
       pexact inhabited
     pcases selected with ⟨v, value, member, unique⟩
@@ -128,11 +128,11 @@ fol_theorem exists_choice_graph (P : formula of 2) : ZFC ⊢ ∀ d c,
       psubst same
       pexact read
   pcases collection with ⟨f, hf, graph⟩
-  phave valid : ∀ b v, b ∈ d → (valueAt f b v) → v ∈ c ∧ P(b, v)
+  phave valid : ∀ b v, b ∈ d → valueAt f b v → v ∈ c ∧ P(b, v)
   · pintro b v hb value
     phave witnessed : (∃ s,
         (∀ u, u ∈ s ↔ u ∈ c ∧ P(b, u)) ∧
-        (valueAt g s v) ∧ v ∈ s) ∧ b ∈ d
+        valueAt g s v ∧ v ∈ s) ∧ b ∈ d
     · papply graph[b, v]
       pexact value
     pcases witnessed with ⟨selected, _⟩
@@ -154,7 +154,7 @@ fol_theorem exists_choice_graph (P : formula of 2) : ZFC ⊢ ∀ d c,
 -/
 
 /-- The well-ordering theorem in its ordinal enumeration form. -/
-fol_theorem exists_ordinal_equinumerous : ZFC ⊢ ∀ a, ∃ d, (ordinal d) ∧ equinumerous(d, a) := by
+fol_theorem exists_ordinal_equinumerous : ZFC ⊢ ∀ a, ∃ d, ordinal d ∧ equinumerous(d, a) := by
   pintro a
   pcases exists_subsetChoiceFunction[a] with ⟨f, select⟩
   papply ZF.exists_ordinal_equinumerous_of_subsetChoiceFunction[a, f]
@@ -174,7 +174,7 @@ fol_theorem exists_successorCardinal : ZFC ⊢
   · pexact card
 
 fol_theorem equinumerous_powerset_of_successorCardinal : ZFC ⊢
-    ∀ k s p, successorCardinal(k, s) → (powerset k p) → injectsInto(p, s) →
+    ∀ k s p, successorCardinal(k, s) → powerset k p → injectsInto(p, s) →
       equinumerous(s, p) := by
   pintro k s p next power bound
   papply ZF.equinumerous_powerset_of_successorCardinal[k, s, p]

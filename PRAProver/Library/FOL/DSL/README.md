@@ -9,8 +9,9 @@ Import `PRAProver.Library.FOL.DSL.Tactic` for the first-order proof tactics. The
 that re-export it also make those tactics available.
 
 Inside a `pra` block, the `linter.fol.redundantParens` warning marks the opening parenthesis
-when the FOL parser already gives an operator or quantifier the intended scope. For example,
-write `p ↔ q ∧ r`. Keep the parentheses in `(p ↔ q) ∧ r`.
+when the FOL parser already gives an operator, a quantifier, or an application the intended
+scope. For example, write `p ↔ q ∧ r` and `isTotal p ∧ q`. Keep the parentheses in
+`(p ↔ q) ∧ r` and around an application that is an argument of another application.
 
 ## Module organization
 

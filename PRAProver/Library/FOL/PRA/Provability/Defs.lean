@@ -24,17 +24,17 @@ fol_def proofOf over PRA (L T : Nat) : term → term → formula := fun a p =>
 `T` (encoded as program code of its axioms) of language `L`.
 
 Use `num A` for `a` to assert provability of the formula with code `A`. -/
-fol_def pr over PRA (L T : Nat) : term → formula := fun a => ∃ p, (proofOf L T a p)
+fol_def pr over PRA (L T : Nat) : term → formula := fun a => ∃ p, proofOf L T a p
 
 fol_theorem pr_of_proofOf (L T : Nat) : PRA ⊢ ∀ a p,
-    (proofOf L T a p) → (pr L T a) := by
+    proofOf L T a p → pr L T a := by
   pintro a p checked
   pexists p
   pexact checked
 
 /-- Sentence `con_T` asserts the consistency of the theory `T` in PRA. -/
 fol_def con over PRA (L T : Nat) : formula :=
-  ¬ (pr L T ${num Formula.falsum})
+  ¬ pr L T ${num Formula.falsum}
 
 end FOL.PRA
 

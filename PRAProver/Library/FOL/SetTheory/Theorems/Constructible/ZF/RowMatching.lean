@@ -32,11 +32,11 @@ namespace FOL.ZF
 open SetTheory
 
 fol_theorem prependAssignment_valueAt_zero_iff : ZF ⊢ ∀ p x s z y,
-    (prependAssignment p x s) → (empty z) → ((valueAt s z y) ↔ y = x) := by
+    prependAssignment p x s → empty z → (valueAt s z y ↔ y = x) := by
   pintro p x s z y cons empty
   pconstructor
   · pintro value
-    phave entry : (prependedValue p x z y)
+    phave entry : prependedValue p x z y
     · papply cons[z, y]
       pexact value
     pcases entry with ⟨_, same⟩ | ⟨j, step, _⟩
@@ -52,11 +52,11 @@ fol_theorem prependAssignment_valueAt_zero_iff : ZF ⊢ ∀ p x s z y,
     · pexact empty
 
 fol_theorem prependAssignment_valueAt_succ_iff : ZF ⊢ ∀ p x s j k y,
-    (prependAssignment p x s) → (successor j k) → ((valueAt s k y) ↔ (valueAt p j y)) := by
+    prependAssignment p x s → successor j k → (valueAt s k y ↔ valueAt p j y) := by
   pintro p x s j k y cons step
   pconstructor
   · pintro value
-    phave entry : (prependedValue p x k y)
+    phave entry : prependedValue p x k y
     · papply cons[k, y]
       pexact value
     pcases entry with ⟨empty, _⟩ | ⟨l, other, lookup⟩
@@ -78,13 +78,13 @@ fol_theorem prependAssignment_valueAt_succ_iff : ZF ⊢ ∀ p x s j k y,
 
 /-- Extending the two representations by x makes them agree at the first coordinate. -/
 fol_theorem packedCoordinate_agrees_at_zero : ZF ⊢ ∀ p x s e t z,
-    (prependAssignment p x s) → (orderedPair x e t) → (empty z) →
-    ∀ y, (packedCoordinate 0)(t, y) ↔ (valueAt s z y) := by
+    prependAssignment p x s → orderedPair x e t → empty z →
+    ∀ y, (packedCoordinate 0)(t, y) ↔ valueAt s z y := by
   pintro p x s e t z cons pair empty y
   phave left : (packedCoordinate 0)(t, y) ↔ y = x
   · papply packedCoordinate_zero_iff_of_orderedPair[x, e, t, y]
     pexact pair
-  phave right : (valueAt s z y) ↔ y = x
+  phave right : valueAt s z y ↔ y = x
   · papply prependAssignment_valueAt_zero_iff[p, x, s, z, y]
     · pexact cons
     · pexact empty
@@ -100,14 +100,14 @@ fol_theorem packedCoordinate_agrees_at_zero : ZF ⊢ ∀ p x s e t z,
 
 /-- A binder shifts matching lookups by one in the tuple and by ordinal successor in the graph. -/
 fol_theorem packedTail_agrees_at_succ (P : formula of 2) : ZF ⊢ ∀ p x s e t j k,
-    (prependAssignment p x s) → (orderedPair x e t) → (successor j k) →
-    (∀ y, P(e, y) ↔ (valueAt p j y)) →
-    ∀ y, (packedTail P t y) ↔ (valueAt s k y) := by
+    prependAssignment p x s → orderedPair x e t → successor j k →
+    (∀ y, P(e, y) ↔ valueAt p j y) →
+    ∀ y, packedTail P t y ↔ valueAt s k y := by
   pintro p x s e t j k cons pair step agree y
-  phave left : (packedTail P t y) ↔ P(e, y)
+  phave left : packedTail P t y ↔ P(e, y)
   · papply (packedTail_iff_of_orderedPair P)[x, e, t, y]
     pexact pair
-  phave right : (valueAt s k y) ↔ (valueAt p j y)
+  phave right : valueAt s k y ↔ valueAt p j y
   · papply prependAssignment_valueAt_succ_iff[p, x, s, j, k, y]
     · pexact cons
     · pexact step
@@ -131,13 +131,13 @@ namespace FOL.SetTheory
 
 /-- Extend a matching graph and tuple with the same value. -/
 fol_def extendedRowTuple over SetTheory (M : formula of 2) : term → term → formula := fun r t =>
-  ∃ s e x, M(s, e) ∧ (prependAssignment s x r) ∧ (orderedPair x e t)
+  ∃ s e x, M(s, e) ∧ prependAssignment s x r ∧ orderedPair x e t
 
 /-- A numerical formula code with a truth set on length-n assignments computes Q on the
 corresponding tuples. The relation M specifies which assignments and tuples correspond. -/
 fol_def codedTupleRelation over SetTheory (M Q : formula of 2) : term → term → formula := fun a n =>
-  ∃ p u, (finiteOrdinal p) ∧ (formulaExtension a n p u) ∧
-    ∀ s t, (assignment a n s) → M(s, t) → (s ∈ u ↔ Q(a, t))
+  ∃ p u, finiteOrdinal p ∧ formulaExtension a n p u ∧
+    ∀ s t, assignment a n s → M(s, t) → (s ∈ u ↔ Q(a, t))
 
 end FOL.SetTheory
 
@@ -146,12 +146,12 @@ namespace FOL.ZF
 open SetTheory
 
 fol_theorem codedTupleRelation_imp (M P Q : formula of 2) : ZF ⊢ ∀ a n,
-    (finiteOrdinal n) → (codedTupleRelation M P a n) → (codedTupleRelation M Q a n) →
-    (codedTupleRelation M (packedLevelImp P Q) a n) := by
+    finiteOrdinal n → codedTupleRelation M P a n → codedTupleRelation M Q a n →
+    codedTupleRelation M (packedLevelImp P Q) a n := by
   pintro a n finite left right
   pcases left with ⟨p, u, fp, extP, agreeP⟩
   pcases right with ⟨q, v, fq, extQ, agreeQ⟩
-  phave code : ∃ e, (finiteOrdinal e) ∧ (impCode p q e)
+  phave code : ∃ e, finiteOrdinal e ∧ impCode p q e
   · papply exists_impCode[p, q]
     · pexact fp
     · pexact fq
@@ -179,7 +179,7 @@ fol_theorem codedTupleRelation_imp (M P Q : formula of 2) : ZF ⊢ ∀ a n,
     · pexact matching
   pconstructor
   · pintro hs hp
-    phave entry : (assignment a n s) ∧ (s ∈ u → s ∈ v)
+    phave entry : assignment a n s ∧ (s ∈ u → s ∈ v)
     · papply truth[s]
       pexact hs
     pcases entry with ⟨_, implication⟩
@@ -200,18 +200,18 @@ fol_theorem codedTupleRelation_imp (M P Q : formula of 2) : ZF ⊢ ∀ a n,
 /-- Prepending x to the graph and pairing x with the tuple give the two assignments on which the
 subformula of a universal quantifier is evaluated. -/
 fol_theorem codedTupleRelation_all (M Q : formula of 2) : ZF ⊢ ∀ a n m,
-    (finiteOrdinal n) → (successor n m) → (codedTupleRelation (extendedRowTuple M) Q a m) →
-    (codedTupleRelation M (allPackedLevel Q) a n) := by
+    finiteOrdinal n → successor n m → codedTupleRelation (extendedRowTuple M) Q a m →
+    codedTupleRelation M (allPackedLevel Q) a n := by
   pintro a n m finite succ body
   pcases body with ⟨p, u, fp, child, agree⟩
-  phave code : ∃ e, (finiteOrdinal e) ∧ (allCode p e)
+  phave code : ∃ e, finiteOrdinal e ∧ allCode p e
   · papply exists_allCode[p]
     pexact fp
   pcases code with ⟨e, fe, he⟩
-  phave rows : ∃ r, ∀ s, s ∈ r ↔ (assignment a n s) ∧
-      ∀ x v, x ∈ a → (prependAssignment s x v) → (assignment a m v) → v ∈ u
-  · papply (assignment_separation (fun s => ∀ x v, x ∈ a → (prependAssignment s x v) →
-      (assignment a m v) → v ∈ u))[a, n]
+  phave rows : ∃ r, ∀ s, s ∈ r ↔ assignment a n s ∧
+      ∀ x v, x ∈ a → prependAssignment s x v → assignment a m v → v ∈ u
+  · papply (assignment_separation (fun s => ∀ x v, x ∈ a → prependAssignment s x v →
+      assignment a m v → v ∈ u))[a, n]
   pcases rows with ⟨r, truth⟩
   pexists e
   pexists r
@@ -225,8 +225,8 @@ fol_theorem codedTupleRelation_all (M Q : formula of 2) : ZF ⊢ ∀ a n m,
     · pexact child
     · pexact truth
   pintro s t row matching
-  phave extended : ∀ x v f, (prependAssignment s x v) → (orderedPair x t f) →
-      (assignment a m v) → (v ∈ u ↔ Q(a, f))
+  phave extended : ∀ x v f, prependAssignment s x v → orderedPair x t f →
+      assignment a m v → (v ∈ u ↔ Q(a, f))
   · pintro x v f cons pair assigned
     papply agree[v, f]
     · pexact assigned
@@ -240,12 +240,12 @@ fol_theorem codedTupleRelation_all (M Q : formula of 2) : ZF ⊢ ∀ a n m,
       · pexact pair
   pconstructor
   · pintro hs x hx f pair
-    phave entry : (assignment a n s) ∧
-        ∀ x v, x ∈ a → (prependAssignment s x v) → (assignment a m v) → v ∈ u
+    phave entry : assignment a n s ∧
+        ∀ x v, x ∈ a → prependAssignment s x v → assignment a m v → v ∈ u
     · papply truth[s]
       pexact hs
     pcases entry with ⟨_, allRows⟩
-    phave existsRow : ∃ v, (assignment a m v) ∧ (prependAssignment s x v)
+    phave existsRow : ∃ v, assignment a m v ∧ prependAssignment s x v
     · papply prependAssignment_exists[a, n, m, s, x]
       · pexact finite
       · pexact succ
@@ -277,10 +277,10 @@ fol_theorem codedTupleRelation_all (M Q : formula of 2) : ZF ⊢ ∀ a n m,
 /-- Fixing the parameter tail in a coded tuple relation gives the row test required for
 Separation. The predicate on extended tuples includes membership in the domain d. -/
 fol_theorem section_of_codedTupleRelation (M Q P : formula of 2) : ZF ⊢ ∀ a n p t d,
-    M(p, t) → (codedTupleRelation (extendedRowTuple M) Q a n) →
-    (∀ x f, x ∈ a → (orderedPair x t f) → (Q(a, f) ↔ x ∈ d ∧ P(d, x))) →
-    ∃ e r, (finiteOrdinal e) ∧ (formulaExtension a n e r) ∧
-      ∀ x s, x ∈ a → (prependAssignment p x s) → (assignment a n s) →
+    M(p, t) → codedTupleRelation (extendedRowTuple M) Q a n →
+    (∀ x f, x ∈ a → orderedPair x t f → (Q(a, f) ↔ x ∈ d ∧ P(d, x))) →
+    ∃ e r, finiteOrdinal e ∧ formulaExtension a n e r ∧
+      ∀ x s, x ∈ a → prependAssignment p x s → assignment a n s →
         (s ∈ r ↔ x ∈ d ∧ P(d, x)) := by
   pintro a n p t d matching coded evaluate
   pcases coded with ⟨e, r, finite, ext, agrees⟩
@@ -329,8 +329,8 @@ open SetTheory
 matching rows. -/
 fol_theorem codedTupleRelation_of_definesRelation (M Q : formula of 2) (P : formula of 1) :
     ZF ⊢ ∀ a n, (definesRelation P)(a, n) →
-      (∀ s t, (assignment a n s) → M(s, t) → (P(s) ↔ Q(a, t))) →
-      (codedTupleRelation M Q a n) := by
+      (∀ s t, assignment a n s → M(s, t) → (P(s) ↔ Q(a, t))) →
+      codedTupleRelation M Q a n := by
   pintro a n coded agreement
   pcases coded with ⟨p, u, finite, extension, truth⟩
   pexists p
@@ -346,7 +346,7 @@ fol_theorem codedTupleRelation_of_definesRelation (M Q : formula of 2) (P : form
     · pexact matching
   pconstructor
   · pintro member
-    phave entry : (assignment a n s) ∧ P(s)
+    phave entry : assignment a n s ∧ P(s)
     · papply truth[s]
       pexact member
     pcases entry with ⟨_, holds⟩
@@ -361,7 +361,7 @@ fol_theorem codedTupleRelation_of_definesRelation (M Q : formula of 2) (P : form
 
 /-- The false tuple predicate has a coded truth set at every finite assignment length. -/
 fol_theorem codedTupleRelation_false (M : formula of 2) : ZF ⊢ ∀ a n,
-    (finiteOrdinal n) → (codedTupleRelation M (fun a t => ⊥) a n) := by
+    finiteOrdinal n → codedTupleRelation M (fun a t => ⊥) a n := by
   pintro a n finite
   papply (codedTupleRelation_of_definesRelation M (fun a t => ⊥) (fun s => ⊥))[a, n]
   · papply definesRelation_false[a, n]
@@ -376,10 +376,10 @@ fol_theorem codedTupleRelation_false (M : formula of 2) : ZF ⊢ ∀ a n,
 /-- Equality of the tuple values is computed by the coded equality test at indices i and j
 when the matching graph gives the same lookups. -/
 fol_theorem codedTupleRelation_equal (M U V : formula of 2) : ZF ⊢ ∀ a n i j,
-    (finiteOrdinal n) → i ∈ n → j ∈ n →
-    (∀ s t x, M(s, t) → (U(t, x) ↔ (valueAt s i x))) →
-    (∀ s t y, M(s, t) → (V(t, y) ↔ (valueAt s j y))) →
-    (codedTupleRelation M (packedAtomLevel (equalPackedCoordinates U V)) a n) := by
+    finiteOrdinal n → i ∈ n → j ∈ n →
+    (∀ s t x, M(s, t) → (U(t, x) ↔ valueAt s i x)) →
+    (∀ s t y, M(s, t) → (V(t, y) ↔ valueAt s j y)) →
+    codedTupleRelation M (packedAtomLevel (equalPackedCoordinates U V)) a n := by
   pintro a n i j finite hi hj readU readV
   papply (codedTupleRelation_of_definesRelation M
     (packedAtomLevel (equalPackedCoordinates U V)) (fun s => (equalEntries s i j)))[a, n]
@@ -388,11 +388,11 @@ fol_theorem codedTupleRelation_equal (M U V : formula of 2) : ZF ⊢ ∀ a n i j
     · pexact hi
     · pexact hj
   · pintro s t row matching
-    phave left : ∀ x, U(t, x) ↔ (valueAt s i x)
+    phave left : ∀ x, U(t, x) ↔ valueAt s i x
     · pintro x
       papply readU[s, t, x]
       pexact matching
-    phave right : ∀ y, V(t, y) ↔ (valueAt s j y)
+    phave right : ∀ y, V(t, y) ↔ valueAt s j y
     · pintro y
       papply readV[s, t, y]
       pexact matching
@@ -421,10 +421,10 @@ fol_theorem codedTupleRelation_equal (M U V : formula of 2) : ZF ⊢ ∀ a n i j
 /-- Membership between the tuple values is computed by the coded membership test at indices i
 and j when the matching graph gives the same lookups. -/
 fol_theorem codedTupleRelation_mem (M U V : formula of 2) : ZF ⊢ ∀ a n i j,
-    (finiteOrdinal n) → i ∈ n → j ∈ n →
-    (∀ s t x, M(s, t) → (U(t, x) ↔ (valueAt s i x))) →
-    (∀ s t y, M(s, t) → (V(t, y) ↔ (valueAt s j y))) →
-    (codedTupleRelation M (packedAtomLevel (memPackedCoordinates U V)) a n) := by
+    finiteOrdinal n → i ∈ n → j ∈ n →
+    (∀ s t x, M(s, t) → (U(t, x) ↔ valueAt s i x)) →
+    (∀ s t y, M(s, t) → (V(t, y) ↔ valueAt s j y)) →
+    codedTupleRelation M (packedAtomLevel (memPackedCoordinates U V)) a n := by
   pintro a n i j finite hi hj readU readV
   papply (codedTupleRelation_of_definesRelation M
     (packedAtomLevel (memPackedCoordinates U V)) (fun s => (memberEntries s i j)))[a, n]
@@ -433,11 +433,11 @@ fol_theorem codedTupleRelation_mem (M U V : formula of 2) : ZF ⊢ ∀ a n i j,
     · pexact hi
     · pexact hj
   · pintro s t row matching
-    phave left : ∀ x, U(t, x) ↔ (valueAt s i x)
+    phave left : ∀ x, U(t, x) ↔ valueAt s i x
     · pintro x
       papply readU[s, t, x]
       pexact matching
-    phave right : ∀ y, V(t, y) ↔ (valueAt s j y)
+    phave right : ∀ y, V(t, y) ↔ valueAt s j y
     · pintro y
       papply readV[s, t, y]
       pexact matching
@@ -473,7 +473,7 @@ namespace FOL.SetTheory
 
 /-- A numeral successor is the successor of a set satisfying the predecessor formula. -/
 fol_def finiteOrdinalNumeralStep over SetTheory (P : formula of 1) : term → formula := fun n =>
-  ∃ m, P(m) ∧ (successor m n)
+  ∃ m, P(m) ∧ successor m n
 
 /-- The unary formula for the finite von Neumann ordinal at the given numerical index. -/
 fol_def finiteOrdinalNumeral over SetTheory (k : Nat) : formula of 1 :=
@@ -490,7 +490,7 @@ theorem finiteOrdinalNumeral_succ : ∀ k,
   rfl
 
 /-- At length zero, the graph is empty and the tuple has an arbitrary tail. -/
-fol_def emptyRowTuple over SetTheory : term → term → formula := fun s t => (empty s)
+fol_def emptyRowTuple over SetTheory : term → term → formula := fun s t => empty s
 
 /-- A graph and a tuple formed by the same sequence of extensions. -/
 fol_def rowTuple over SetTheory (k : Nat) : formula of 2 :=
@@ -692,7 +692,7 @@ namespace FOL.ZF
 open SetTheory
 
 /-- There is an empty set, and every empty set is a finite ordinal. -/
-fol_theorem finiteOrdinalNumeral_zero_exists : ZF ⊢ ∃ n, (empty n) ∧ (finiteOrdinal n) := by
+fol_theorem finiteOrdinalNumeral_zero_exists : ZF ⊢ ∃ n, empty n ∧ finiteOrdinal n := by
   pcases ZF.emptySet with ⟨n, empty⟩
   pexists n
   pconstructor
@@ -702,8 +702,8 @@ fol_theorem finiteOrdinalNumeral_zero_exists : ZF ⊢ ∃ n, (empty n) ∧ (fini
 
 /-- A predecessor witness that is a finite ordinal gives a successor witness. -/
 fol_theorem finiteOrdinalNumeralStep_exists (P : formula of 1) : ZF ⊢
-    (∃ m, P(m) ∧ (finiteOrdinal m)) →
-    ∃ n, (finiteOrdinalNumeralStep P n) ∧ (finiteOrdinal n) := by
+    (∃ m, P(m) ∧ finiteOrdinal m) →
+    ∃ n, finiteOrdinalNumeralStep P n ∧ finiteOrdinal n := by
   pintro previous
   pcases previous with ⟨m, hm, finite⟩
   pcases successor_exists[m] with ⟨n, succ⟩
@@ -720,7 +720,7 @@ fol_theorem finiteOrdinalNumeralStep_exists (P : formula of 1) : ZF ⊢
 /-- If the predecessor formula identifies a unique set, its successor formula does too. -/
 fol_theorem finiteOrdinalNumeralStep_unique (P : formula of 1) : ZF ⊢
     (∀ m l, P(m) → P(l) → m = l) →
-    ∀ n k, (finiteOrdinalNumeralStep P n) → (finiteOrdinalNumeralStep P k) → n = k := by
+    ∀ n k, finiteOrdinalNumeralStep P n → finiteOrdinalNumeralStep P k → n = k := by
   pintro unique n k left right
   pcases left with ⟨m, hm, succN⟩
   pcases right with ⟨l, hl, succK⟩
@@ -734,13 +734,13 @@ fol_theorem finiteOrdinalNumeralStep_unique (P : formula of 1) : ZF ⊢
   · pexact succK
 
 /-- The empty graph matches every tail before the first entry is prepended. -/
-fol_theorem emptyRowTuple_of_empty : ZF ⊢ ∀ s t, (empty s) → (emptyRowTuple s t) := by
+fol_theorem emptyRowTuple_of_empty : ZF ⊢ ∀ s t, empty s → emptyRowTuple s t := by
   pintro s t empty
   pexact empty
 
 /-- There is an empty assignment over every domain, and it matches any tuple tail. -/
 fol_theorem emptyRowTuple_assignment : ZF ⊢ ∀ a t,
-    ∃ z, (empty z) ∧ (assignment a z z) ∧ (emptyRowTuple z t) := by
+    ∃ z, empty z ∧ assignment a z z ∧ emptyRowTuple z t := by
   pintro a t
   pcases ZF.emptySet with ⟨z, empty⟩
   pexists z
@@ -754,11 +754,11 @@ fol_theorem emptyRowTuple_assignment : ZF ⊢ ∀ a t,
 
 /-- A new element of the domain extends a matching row and tuple with the same head. -/
 fol_theorem extendedRowTuple_assignment (M : formula of 2) : ZF ⊢ ∀ a n m s t x,
-    (finiteOrdinal n) → (successor n m) → (assignment a n s) → M(s, t) → x ∈ a →
-    ∃ r u, (assignment a m r) ∧ (extendedRowTuple M r u) ∧
-      (prependAssignment s x r) ∧ (orderedPair x t u) := by
+    finiteOrdinal n → successor n m → assignment a n s → M(s, t) → x ∈ a →
+    ∃ r u, assignment a m r ∧ extendedRowTuple M r u ∧
+      prependAssignment s x r ∧ orderedPair x t u := by
   pintro a n m s t x finite next assigned matchTail member
-  phave graph : ∃ r, (assignment a m r) ∧ (prependAssignment s x r)
+  phave graph : ∃ r, assignment a m r ∧ prependAssignment s x r
   · papply prependAssignment_exists[a, n, m, s, x]
     · pexact finite
     · pexact next
@@ -785,8 +785,8 @@ fol_theorem extendedRowTuple_assignment (M : formula of 2) : ZF ⊢ ∀ a n m s 
 
 /-- Extending matched rows reads the new head at an empty index in both representations. -/
 fol_theorem extendedRowTuple_agrees_at_zero (M : formula of 2) : ZF ⊢ ∀ s t z,
-    (extendedRowTuple M s t) → (empty z) →
-    ∀ y, (packedCoordinate 0)(t, y) ↔ (valueAt s z y) := by
+    extendedRowTuple M s t → empty z →
+    ∀ y, (packedCoordinate 0)(t, y) ↔ valueAt s z y := by
   pintro s t z matched empty
   pcases matched with ⟨p, e, x, _, cons, pair⟩
   papply packedCoordinate_agrees_at_zero[p, x, s, e, t, z]
@@ -796,9 +796,9 @@ fol_theorem extendedRowTuple_agrees_at_zero (M : formula of 2) : ZF ⊢ ∀ s t 
 
 /-- After prepending, the two representations agree at the successor of a matching index. -/
 fol_theorem extendedRowTuple_agrees_at_succ (M P : formula of 2) (N : formula of 1) : ZF ⊢
-    (∀ s t j, M(s, t) → N(j) → ∀ y, P(t, y) ↔ (valueAt s j y)) →
-    ∀ s t k, (extendedRowTuple M s t) → (finiteOrdinalNumeralStep N k) →
-    ∀ y, (packedTail P t y) ↔ (valueAt s k y) := by
+    (∀ s t j, M(s, t) → N(j) → ∀ y, P(t, y) ↔ valueAt s j y) →
+    ∀ s t k, extendedRowTuple M s t → finiteOrdinalNumeralStep N k →
+    ∀ y, packedTail P t y ↔ valueAt s k y := by
   pintro agree s t k matched numeral
   pcases matched with ⟨p, e, x, previous, cons, pair⟩
   pcases numeral with ⟨j, hj, succ⟩
@@ -812,8 +812,8 @@ fol_theorem extendedRowTuple_agrees_at_succ (M P : formula of 2) (N : formula of
 
 /-- The successor formula preserves the property of being a finite ordinal. -/
 fol_theorem finiteOrdinalNumeralStep_finite (P : formula of 1) : ZF ⊢
-    (∀ m, P(m) → (finiteOrdinal m)) →
-    ∀ n, (finiteOrdinalNumeralStep P n) → (finiteOrdinal n) := by
+    (∀ m, P(m) → finiteOrdinal m) →
+    ∀ n, finiteOrdinalNumeralStep P n → finiteOrdinal n := by
   pintro predecessor n hn
   pcases hn with ⟨m, hm, successor⟩
   papply finiteOrdinal_successor[m, n]
@@ -931,7 +931,7 @@ namespace FOL.SetTheory
 /-- Agreement between the graph and tuple lookups at position i in a matching row of length k. -/
 fol_def rowLookup over SetTheory (k i : Nat) : formula :=
   ∀ s t j, (rowTuple k)(s, t) → (finiteOrdinalNumeral i)(j) →
-    ∀ y, (packedCoordinate i)(t, y) ↔ (valueAt s j y)
+    ∀ y, (packedCoordinate i)(t, y) ↔ valueAt s j y
 
 namespace IndexedRows
 
@@ -1180,11 +1180,11 @@ namespace FOL.ZF
 open SetTheory SetTheory.NumeralOrder Formula OrdinalNumerals SetTheory.IndexedRows
 
 fol_theorem numeralMem_base (P : formula of 1) : ZF ⊢
-    (∀ m, P(m) → (finiteOrdinal m)) →
-    ∀ j n, (empty j) → (finiteOrdinalNumeralStep P n) → j ∈ n := by
+    (∀ m, P(m) → finiteOrdinal m) →
+    ∀ j n, empty j → finiteOrdinalNumeralStep P n → j ∈ n := by
   pintro finite j n empty larger
   pcases larger with ⟨m, hm, next⟩
-  phave fm : (finiteOrdinal m)
+  phave fm : finiteOrdinal m
   · papply finite[m]
     pexact hm
   pcases fm with ⟨om, _⟩
@@ -1205,13 +1205,13 @@ fol_theorem numeralMem_base (P : formula of 1) : ZF ⊢
     pexact member
 
 fol_theorem numeralMem_step (P N : formula of 1) : ZF ⊢
-    (∀ m, N(m) → (finiteOrdinal m)) →
+    (∀ m, N(m) → finiteOrdinal m) →
     (∀ j n, P(j) → N(n) → j ∈ n) →
-    ∀ j n, (finiteOrdinalNumeralStep P j) → (finiteOrdinalNumeralStep N n) → j ∈ n := by
+    ∀ j n, finiteOrdinalNumeralStep P j → finiteOrdinalNumeralStep N n → j ∈ n := by
   pintro finite below j n smaller larger
   pcases smaller with ⟨i, hi, stepI⟩
   pcases larger with ⟨k, hk, stepK⟩
-  phave fk : (finiteOrdinal k)
+  phave fk : finiteOrdinal k
   · papply finite[k]
     pexact hk
   pcases fk with ⟨ok, _⟩
@@ -1346,14 +1346,14 @@ namespace FOL.ZF
 open SetTheory
 
 fol_theorem indexedRows_equal_rule (M U V : formula of 2) (N I J : formula of 1) : ZF ⊢
-    (∀ n, N(n) → (finiteOrdinal n)) →
-    (∃ i, I(i) ∧ (finiteOrdinal i)) →
-    (∃ j, J(j) ∧ (finiteOrdinal j)) →
+    (∀ n, N(n) → finiteOrdinal n) →
+    (∃ i, I(i) ∧ finiteOrdinal i) →
+    (∃ j, J(j) ∧ finiteOrdinal j) →
     (∀ i n, I(i) → N(n) → i ∈ n) →
     (∀ j n, J(j) → N(n) → j ∈ n) →
-    (∀ s t i, M(s, t) → I(i) → ∀ x, U(t, x) ↔ (valueAt s i x)) →
-    (∀ s t j, M(s, t) → J(j) → ∀ y, V(t, y) ↔ (valueAt s j y)) →
-    ∀ a n, N(n) → (codedTupleRelation M (packedAtomLevel (equalPackedCoordinates U V)) a n) :=
+    (∀ s t i, M(s, t) → I(i) → ∀ x, U(t, x) ↔ valueAt s i x) →
+    (∀ s t j, M(s, t) → J(j) → ∀ y, V(t, y) ↔ valueAt s j y) →
+    ∀ a n, N(n) → codedTupleRelation M (packedAtomLevel (equalPackedCoordinates U V)) a n :=
   by
   pintro finite existsI existsJ belowI belowJ lookupI lookupJ a n hn
   pcases existsI with ⟨i, hi, _⟩
@@ -1368,27 +1368,27 @@ fol_theorem indexedRows_equal_rule (M U V : formula of 2) (N I J : formula of 1)
     · pexact hj
     · pexact hn
   · pintro s t x mt
-    phave atI : ∀ y, U(t, y) ↔ (valueAt s i y)
+    phave atI : ∀ y, U(t, y) ↔ valueAt s i y
     · papply lookupI[s, t, i]
       · pexact mt
       · pexact hi
     pexact atI[x]
   · pintro s t y mt
-    phave atJ : ∀ x, V(t, x) ↔ (valueAt s j x)
+    phave atJ : ∀ x, V(t, x) ↔ valueAt s j x
     · papply lookupJ[s, t, j]
       · pexact mt
       · pexact hj
     pexact atJ[y]
 
 fol_theorem indexedRows_mem_rule (M U V : formula of 2) (N I J : formula of 1) : ZF ⊢
-    (∀ n, N(n) → (finiteOrdinal n)) →
-    (∃ i, I(i) ∧ (finiteOrdinal i)) →
-    (∃ j, J(j) ∧ (finiteOrdinal j)) →
+    (∀ n, N(n) → finiteOrdinal n) →
+    (∃ i, I(i) ∧ finiteOrdinal i) →
+    (∃ j, J(j) ∧ finiteOrdinal j) →
     (∀ i n, I(i) → N(n) → i ∈ n) →
     (∀ j n, J(j) → N(n) → j ∈ n) →
-    (∀ s t i, M(s, t) → I(i) → ∀ x, U(t, x) ↔ (valueAt s i x)) →
-    (∀ s t j, M(s, t) → J(j) → ∀ y, V(t, y) ↔ (valueAt s j y)) →
-    ∀ a n, N(n) → (codedTupleRelation M (packedAtomLevel (memPackedCoordinates U V)) a n) :=
+    (∀ s t i, M(s, t) → I(i) → ∀ x, U(t, x) ↔ valueAt s i x) →
+    (∀ s t j, M(s, t) → J(j) → ∀ y, V(t, y) ↔ valueAt s j y) →
+    ∀ a n, N(n) → codedTupleRelation M (packedAtomLevel (memPackedCoordinates U V)) a n :=
   by
   pintro finite existsI existsJ belowI belowJ lookupI lookupJ a n hn
   pcases existsI with ⟨i, hi, _⟩
@@ -1403,21 +1403,21 @@ fol_theorem indexedRows_mem_rule (M U V : formula of 2) (N I J : formula of 1) :
     · pexact hj
     · pexact hn
   · pintro s t x mt
-    phave atI : ∀ y, U(t, y) ↔ (valueAt s i y)
+    phave atI : ∀ y, U(t, y) ↔ valueAt s i y
     · papply lookupI[s, t, i]
       · pexact mt
       · pexact hi
     pexact atI[x]
   · pintro s t y mt
-    phave atJ : ∀ x, V(t, x) ↔ (valueAt s j x)
+    phave atJ : ∀ x, V(t, x) ↔ valueAt s j x
     · papply lookupJ[s, t, j]
       · pexact mt
       · pexact hj
     pexact atJ[y]
 
 fol_theorem indexedRows_false_rule (M : formula of 2) (N : formula of 1) : ZF ⊢
-    (∀ n, N(n) → (finiteOrdinal n)) →
-    ∀ a n, N(n) → (codedTupleRelation M (fun a t => ⊥) a n) := by
+    (∀ n, N(n) → finiteOrdinal n) →
+    ∀ a n, N(n) → codedTupleRelation M (fun a t => ⊥) a n := by
   pintro finite a n hn
   papply (codedTupleRelation_false M)[a, n]
   papply finite[n]
@@ -1549,14 +1549,14 @@ namespace FOL.SetTheory
 
 /-- A tuple with its deepest required coordinate defined has a matching graph assignment. -/
 fol_def rowExistence over SetTheory (k : Nat) : formula :=
-  ∀ a n t, (transitive a) → t ∈ a → (finiteOrdinalNumeral (S k))(n) →
+  ∀ a n t, transitive a → t ∈ a → (finiteOrdinalNumeral (S k))(n) →
     (∃ x, (packedCoordinate k)(t, x)) →
-    ∃ r, (assignment a n r) ∧ (rowTuple (S k))(r, t)
+    ∃ r, assignment a n r ∧ (rowTuple (S k))(r, t)
 
 /-- The empty matching condition does not require a coordinate or a transitive domain. -/
 fol_def rowExistenceZero over SetTheory : formula :=
   ∀ a n t, (finiteOrdinalNumeral 0)(n) →
-    ∃ r, (assignment a n r) ∧ (rowTuple 0)(r, t)
+    ∃ r, assignment a n r ∧ (rowTuple 0)(r, t)
 
 namespace RowExistence
 
@@ -1655,8 +1655,8 @@ namespace FOL.ZF
 
 open SetTheory
 
-fol_theorem rowExistence_zero_rule : ZF ⊢ ∀ a n t, (empty n) →
-    ∃ r, (assignment a n r) ∧ (emptyRowTuple r t) := by
+fol_theorem rowExistence_zero_rule : ZF ⊢ ∀ a n t, empty n →
+    ∃ r, assignment a n r ∧ emptyRowTuple r t := by
   pintro a n t empty
   pexists n
   pconstructor
@@ -1667,7 +1667,7 @@ fol_theorem rowExistence_zero_rule : ZF ⊢ ∀ a n t, (empty n) →
 
 /-- A transitive set containing a Kuratowski pair contains both coordinates. -/
 fol_theorem orderedPair_coordinates_mem_transitive : ZF ⊢ ∀ a t x e,
-    (transitive a) → t ∈ a → (orderedPair x e t) → x ∈ a ∧ e ∈ a := by
+    transitive a → t ∈ a → orderedPair x e t → x ∈ a ∧ e ∈ a := by
   pintro a t x e trans member pair
   phave entries : ∀ z, z = x ∨ z = e → z ∈ a
   · pintro z coord
@@ -1689,10 +1689,10 @@ fol_theorem orderedPair_coordinates_mem_transitive : ZF ⊢ ∀ a t x e,
     pright
     prefl
 
-fol_theorem rowExistence_one_rule : ZF ⊢ ∀ a n t, (transitive a) → t ∈ a →
-    (finiteOrdinalNumeralStep (fun m => (empty m)) n) →
-    (∃ x, (packedHead t x)) →
-    ∃ r, (assignment a n r) ∧ (extendedRowTuple emptyRowTuple r t) := by
+fol_theorem rowExistence_one_rule : ZF ⊢ ∀ a n t, transitive a → t ∈ a →
+    finiteOrdinalNumeralStep (fun m => (empty m)) n →
+    (∃ x, packedHead t x) →
+    ∃ r, assignment a n r ∧ extendedRowTuple emptyRowTuple r t := by
   pintro a n t trans member numeral defined
   pcases numeral with ⟨m, empty, next⟩
   pcases defined with ⟨x, e, pair⟩
@@ -1702,13 +1702,13 @@ fol_theorem rowExistence_one_rule : ZF ⊢ ∀ a n t, (transitive a) → t ∈ a
     · pexact member
     · pexact pair
   pcases entries with ⟨hx, _⟩
-  phave fm : (finiteOrdinal m)
+  phave fm : finiteOrdinal m
   · papply finiteOrdinal_empty[m]
     pexact empty
-  phave am : (assignment a m m)
+  phave am : assignment a m m
   · papply assignment_empty[a, m]
     pexact empty
-  phave graph : ∃ r, (assignment a n r) ∧ (prependAssignment m x r)
+  phave graph : ∃ r, assignment a n r ∧ prependAssignment m x r
   · papply prependAssignment_exists[a, m, n, m, x]
     · pexact fm
     · pexact next
@@ -1729,12 +1729,12 @@ fol_theorem rowExistence_one_rule : ZF ⊢ ∀ a n t, (transitive a) → t ∈ a
     · pexact pair
 
 fol_theorem rowExistence_step_rule (M P : formula of 2) (N : formula of 1) : ZF ⊢
-    (∀ m, N(m) → (finiteOrdinal m)) →
-    (∀ a m e, (transitive a) → e ∈ a → N(m) → (∃ y, P(e, y)) →
-      ∃ s, (assignment a m s) ∧ M(s, e)) →
-    ∀ a n t, (transitive a) → t ∈ a → (finiteOrdinalNumeralStep N n) →
-      (∃ y, (packedTail P t y)) →
-      ∃ r, (assignment a n r) ∧ (extendedRowTuple M r t) := by
+    (∀ m, N(m) → finiteOrdinal m) →
+    (∀ a m e, transitive a → e ∈ a → N(m) → (∃ y, P(e, y)) →
+      ∃ s, assignment a m s ∧ M(s, e)) →
+    ∀ a n t, transitive a → t ∈ a → finiteOrdinalNumeralStep N n →
+      (∃ y, packedTail P t y) →
+      ∃ r, assignment a n r ∧ extendedRowTuple M r t := by
   pintro finite previous a n t trans member numeral defined
   pcases numeral with ⟨m, hm, next⟩
   pcases defined with ⟨y, x, e, pair, lookup⟩
@@ -1744,7 +1744,7 @@ fol_theorem rowExistence_step_rule (M P : formula of 2) (N : formula of 1) : ZF 
     · pexact member
     · pexact pair
   pcases entries with ⟨hx, he⟩
-  phave tailRow : ∃ s, (assignment a m s) ∧ M(s, e)
+  phave tailRow : ∃ s, assignment a m s ∧ M(s, e)
   · papply previous[a, m, e]
     · pexact trans
     · pexact he
@@ -1752,7 +1752,7 @@ fol_theorem rowExistence_step_rule (M P : formula of 2) (N : formula of 1) : ZF 
     · pexists y
       pexact lookup
   pcases tailRow with ⟨s, assignedTail, matching⟩
-  phave graph : ∃ r, (assignment a n r) ∧ (prependAssignment s x r)
+  phave graph : ∃ r, assignment a n r ∧ prependAssignment s x r
   · papply prependAssignment_exists[a, m, n, s, x]
     · papply finite[m]
       pexact hm

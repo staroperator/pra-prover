@@ -22,7 +22,7 @@ open SetTheory
 
 fol_theorem continuumHypothesisAt_of_powerset_bound : ZFC ⊢
     ∀ k s, successorCardinal(k, s) →
-      (∀ p, (powerset k p) → injectsInto(p, s)) → continuumHypothesisAt(k) := by
+      (∀ p, powerset k p → injectsInto(p, s)) → continuumHypothesisAt(k) := by
   pintro k s next bound
   papply ZF.continuumHypothesisAt_of_powerset_bound[k, s]
   · pexact exists_cardinal_equinumerous
@@ -41,7 +41,7 @@ fol_theorem GCH_of_cardinals : ZFC ⊢
 /-- A bound on the size of each infinite cardinal's power set by its successor implies GCH
 in ZFC. -/
 fol_theorem GCH_of_powerset_bound : ZFC ⊢
-    (∀ k s p, infinite(k) → successorCardinal(k, s) → (powerset k p) →
+    (∀ k s p, infinite(k) → successorCardinal(k, s) → powerset k p →
       injectsInto(p, s)) → GCH := by
   pintro powerBound
   papply GCH_of_cardinals

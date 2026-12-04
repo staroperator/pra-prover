@@ -27,7 +27,7 @@ fol_def diagonal over PRA : formula of 1 → formula := fun p =>
 
 /-- PRA proves that the fixed point is equivalent to `p` applied to its code. -/
 fol_theorem diagonal_lemma (p : formula of 1) : PRA ⊢
-    (diagonal p) ↔ p(${num (diagonal p)}) := by
+    diagonal p ↔ p(${num (diagonal p)}) := by
   let e := diagonalStep.code p
   have h := eval_num_of_evaluates e e (diagonal p) (diagonalStep.trace p e)
     (diagonalStep.computedBy p e)
@@ -38,12 +38,12 @@ fol_theorem diagonal_lemma (p : formula of 1) : PRA ⊢
 
 /-- Gödel's sentence of PRA. -/
 fol_def goedel over PRA : formula :=
-  (diagonal (fun x => ¬ (pr language isAxiom.code x)))
+  diagonal (fun x => ¬ (pr language isAxiom.code x))
 
-theorem goedel_iff : PRA ⊢ goedel ↔ ¬ (pr language isAxiom.code ${num goedel}) := by
+theorem goedel_iff : PRA ⊢ goedel ↔ ¬ pr language isAxiom.code ${num goedel} := by
   pexact diagonal_lemma (fun x => ¬ (pr language isAxiom.code x))
 
-theorem goedel_imp : PRA ⊢ goedel → ¬ (pr language isAxiom.code ${num goedel}) := by
+theorem goedel_imp : PRA ⊢ goedel → ¬ pr language isAxiom.code ${num goedel} := by
   prw [← goedel_iff]
   passumption
 
@@ -69,7 +69,7 @@ theorem goedel_iff_con : PRA ⊢ goedel ↔ con language isAxiom.code := by
     papply pr_mp_num language isAxiom.code
       (pr language isAxiom.code (num goedel)) Formula.falsum
     · papply (pr_mp_num language isAxiom.code goedel
-        (fol_formula[PRA | ¬ (pr language isAxiom.code ${num goedel})]))
+        (fol_formula[PRA | ¬ pr language isAxiom.code ${num goedel}]))
       · pexact pr_of_provable _ _ _ _ isAxiom.computedBy _ goedel_imp
       · pexact h₂
     · papply pr_pr_num language isAxiom.code goedel

@@ -55,7 +55,7 @@ fol_def inter over SetTheory : formula of 3 := fun a b c =>
 
 /-- `powerset a b` says that `b` consists of all subsets of `a`. -/
 fol_def powerset over SetTheory : term → term → formula := fun a b =>
-  ∀ x, x ∈ b ↔ (subset x a)
+  ∀ x, x ∈ b ↔ subset x a
 
 /-- `successor a b` says that `b` is `a ∪ {a}`. -/
 fol_def successor over SetTheory : term → term → formula := fun a b =>
@@ -64,7 +64,7 @@ fol_def successor over SetTheory : term → term → formula := fun a b =>
 /-- `inductiveSet a` says that `a` contains an empty set and contains the successor of each of
 its members. -/
 fol_def inductiveSet over SetTheory : term → formula := fun a =>
-  (∃ e, e ∈ a ∧ (empty e)) ∧ ∀ x, x ∈ a → ∃ y, y ∈ a ∧ (successor x y)
+  (∃ e, e ∈ a ∧ empty e) ∧ ∀ x, x ∈ a → ∃ y, y ∈ a ∧ successor x y
 
 end SetTheory
 
@@ -75,17 +75,17 @@ fol_theory ZF over SetTheory where
   /-- The *axiom of extensionality* (`∀ x y, (∀ z, z ∈ x ↔ z ∈ y) → x = y`). -/
   axiom extensionality := ∀ x y, (∀ z, z ∈ x ↔ z ∈ y) → x = y
   /-- The *axiom of empty set*: empty set exists (`∃ e, (empty e)`). -/
-  axiom emptySet := ∃ e, (empty e)
+  axiom emptySet := ∃ e, empty e
   /-- The *axiom of pairing*: unordered pair `{x, y}` exists for any set `x` and `y`
   (`∀ x y, ∃ p, (unorderedPair x y p)`). -/
-  axiom pairing := ∀ x y, ∃ p, (unorderedPair x y p)
+  axiom pairing := ∀ x y, ∃ p, unorderedPair x y p
   /-- The *axiom of union*: union `⋃ a` exists for any set `a` (`∀ a, ∃ b, (sUnion a b)`). -/
-  axiom unionSet := ∀ a, ∃ b, (sUnion a b)
+  axiom unionSet := ∀ a, ∃ b, sUnion a b
   /-- The *axiom of power set*: the power set `𝒫(a)` exists for any set `a`
   (`∀ a, ∃ b, (powerset a b)`). -/
-  axiom powerSet := ∀ a, ∃ b, (powerset a b)
+  axiom powerSet := ∀ a, ∃ b, powerset a b
   /-- The *axiom of infinity*: there exists an inductive set (`∃ a, (inductiveSet a)`). -/
-  axiom infinity := ∃ a, (SetTheory.inductiveSet a)
+  axiom infinity := ∃ a, SetTheory.inductiveSet a
   /-- The *axiom of foundation*: every nonempty set `a` has an `∈`-minimal member disjoint from `a`
   (`∀ a, (∃ x, x ∈ a) → ∃ x, x ∈ a ∧ ∀ y, y ∈ x → y ∉ a`). -/
   axiom foundation := ∀ a, (∃ x, x ∈ a) →

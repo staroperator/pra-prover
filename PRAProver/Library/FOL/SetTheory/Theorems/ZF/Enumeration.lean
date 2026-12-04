@@ -28,12 +28,12 @@ namespace SetTheory
 
 /-- The elements of a omitted by the values of h on i. -/
 fol_def enumerationRemainder over SetTheory : formula of 4 := fun a i h r =>
-  ∀ x, x ∈ r ↔ x ∈ a ∧ ∀ j, j ∈ i → ¬ (valueAt h j x)
+  ∀ x, x ∈ r ↔ x ∈ a ∧ ∀ j, j ∈ i → ¬ valueAt h j x
 
 /-- The enumeration chooses from the remainder using f. After it exhausts a, it returns a. -/
 fol_def enumerationStep over SetTheory : formula of 5 := fun a f i h x =>
   ∃ r, enumerationRemainder(a, i, h, r) ∧
-    (x ∈ r ∧ (valueAt f r x) ∨ (empty r) ∧ x = a)
+    (x ∈ r ∧ valueAt f r x ∨ empty r ∧ x = a)
 
 fol_def enumerationHistory over SetTheory : formula of 4 := fun a f d h =>
   (recursiveHistory (fun i k x => enumerationStep(a, f, i, k, x)))(d, h)
@@ -73,8 +73,8 @@ fol_theorem enumerationStep_exists_unique : ZF ⊢ ∀ a f i h, subsetChoiceFunc
     ∃ x, enumerationStep(a, f, i, h, x) ∧
       ∀ z, enumerationStep(a, f, i, h, z) → z = x := by
   pintro a f i h select
-  pcases (separate (fun d x => ∀ j, j ∈ i → ¬ (valueAt h j x)))[a] with ⟨r, hr⟩
-  phave cases : (empty r) ∨ ∃ t, t ∈ r
+  pcases (separate (fun d x => ∀ j, j ∈ i → ¬ valueAt h j x))[a] with ⟨r, hr⟩
+  phave cases : empty r ∨ ∃ t, t ∈ r
   · pcontradiction
     pintro denied
     papply denied
@@ -106,12 +106,12 @@ fol_theorem enumerationStep_exists_unique : ZF ⊢ ∀ a f i h, subsetChoiceFunc
         papply empty[z]
         pexact hz
       · pexact eq
-  · phave selected : ∃ x, (valueAt f r x) ∧ x ∈ r ∧ ∀ z, (valueAt f r z) → z = x
+  · phave selected : ∃ x, valueAt f r x ∧ x ∈ r ∧ ∀ z, valueAt f r z → z = x
     · papply select[r]
       pconstructor
       · pexact inhabited
       · pintro z hz
-        phave parts : z ∈ a ∧ ∀ j, j ∈ i → ¬ (valueAt h j z)
+        phave parts : z ∈ a ∧ ∀ j, j ∈ i → ¬ valueAt h j z
         · papply hr[z]
           pexact hz
         pcases parts with ⟨ha, _⟩
@@ -141,7 +141,7 @@ fol_theorem enumerationStep_exists_unique : ZF ⊢ ∀ a f i h, subsetChoiceFunc
         pexact hx
 
 fol_theorem enumerationHistory_exists_unique : ZF ⊢ ∀ a f, subsetChoiceFunction(a, f) →
-    ∀ d, (ordinal d) → ∃ h, enumerationHistory(a, f, d, h) ∧
+    ∀ d, ordinal d → ∃ h, enumerationHistory(a, f, d, h) ∧
       ∀ k, enumerationHistory(a, f, d, k) → k = h := by
   pintro a f select
   papply (recursive_history_exists_unique (fun i h x => enumerationStep(a, f, i, h, x)))
@@ -153,7 +153,7 @@ fol_theorem enumerationValue_exists_unique : ZF ⊢ ∀ a f i, subsetChoiceFunct
     i) →
     ∃ x, enumerationValue(a, f, i, x) ∧ ∀ y, enumerationValue(a, f, i, y) → y = x := by
   pintro a f i select oi
-  phave histories : ∀ d, (ordinal d) → ∃ h, enumerationHistory(a, f, d, h) ∧
+  phave histories : ∀ d, ordinal d → ∃ h, enumerationHistory(a, f, d, h) ∧
       ∀ k, enumerationHistory(a, f, d, k) → k = h
   · papply enumerationHistory_exists_unique[a, f]
     pexact select
@@ -184,10 +184,10 @@ fol_theorem enumerationValue_exists_unique : ZF ⊢ ∀ a f i, subsetChoiceFunct
 
 /-- A history agrees with the class enumeration at every index in its domain. -/
 fol_theorem enumerationHistory_value_iff : ZF ⊢ ∀ a f d h, subsetChoiceFunction(a, f) →
-    (ordinal d) → enumerationHistory(a, f, d, h) →
-    ∀ i x, i ∈ d → ((valueAt h i x) ↔ enumerationValue(a, f, i, x)) := by
+    ordinal d → enumerationHistory(a, f, d, h) →
+    ∀ i x, i ∈ d → (valueAt h i x ↔ enumerationValue(a, f, i, x)) := by
   pintro a f d h select od history i x hi
-  phave forward : ∀ y, (valueAt h i y) → enumerationValue(a, f, i, y)
+  phave forward : ∀ y, valueAt h i y → enumerationValue(a, f, i, y)
   · pintro y hv
     papply (recursive_value_of_history (fun j k z => enumerationStep(a, f, j, k, z)))[d, h, i, y]
     · pexact od
@@ -205,7 +205,7 @@ fol_theorem enumerationHistory_value_iff : ZF ⊢ ∀ a f d h, subsetChoiceFunct
         · pexact hi
     pcases unique with ⟨z, _, only⟩
     pcases history with ⟨⟨_, total⟩, _⟩
-    phave entry : ∃ y, (valueAt h i y) ∧ ∀ v, (valueAt h i v) → v = y
+    phave entry : ∃ y, valueAt h i y ∧ ∀ v, valueAt h i v → v = y
     · papply total[i]
       pexact hi
     pcases entry with ⟨y, hy, _⟩
@@ -222,17 +222,17 @@ fol_theorem enumerationHistory_value_iff : ZF ⊢ ∀ a f d h, subsetChoiceFunct
 
 /-- Before the enumeration covers a, its next value belongs to a and has never appeared. -/
 fol_theorem enumerationValue_of_not_covered : ZF ⊢ ∀ a f i x,
-    subsetChoiceFunction(a, f) → (ordinal i) → enumerationValue(a, f, i, x) →
+    subsetChoiceFunction(a, f) → ordinal i → enumerationValue(a, f, i, x) →
     ¬ enumerationCovers(a, f, i) → x ∈ a ∧ ∀ j, j ∈ i → ¬ enumerationValue(a, f, j, x) := by
   pintro a f i x select oi hx missing
   pcases hx with ⟨h, history, r, remainder, cases⟩
-  phave agree : ∀ j z, j ∈ i → ((valueAt h j z) ↔ enumerationValue(a, f, j, z))
+  phave agree : ∀ j z, j ∈ i → (valueAt h j z ↔ enumerationValue(a, f, j, z))
   · papply enumerationHistory_value_iff[a, f, i, h]
     · pexact select
     · pexact oi
     · pexact history
   pcases cases with ⟨member, _⟩ | ⟨empty, _⟩
-  · phave parts : x ∈ a ∧ ∀ j, j ∈ i → ¬ (valueAt h j x)
+  · phave parts : x ∈ a ∧ ∀ j, j ∈ i → ¬ valueAt h j x
     · papply remainder[x]
       pexact member
     pcases parts with ⟨ha, fresh⟩
@@ -274,7 +274,7 @@ fol_theorem enumerationValue_of_not_covered : ZF ⊢ ∀ a f i x,
 
 /-- The class enumeration has exhausted the set by some ordinal stage. -/
 fol_theorem exists_enumerationCovers : ZF ⊢ ∀ a f, subsetChoiceFunction(a, f) →
-    ∃ d, (ordinal d) ∧ enumerationCovers(a, f, d) := by
+    ∃ d, ordinal d ∧ enumerationCovers(a, f, d) := by
   pintro a f select
   pcases (exists_ordinal_bounding_witnesses (fun x i => enumerationValue(a, f, i, x)))[a]
     with ⟨d, od, bounded⟩
@@ -310,15 +310,15 @@ fol_theorem exists_enumerationCovers : ZF ⊢ ∀ a f, subsetChoiceFunction(a, f
 
 /-- Choosing unused elements gives a bijection from the first covering ordinal onto a. -/
 fol_theorem exists_ordinal_equinumerous_of_subsetChoiceFunction : ZF ⊢ ∀ a f,
-    subsetChoiceFunction(a, f) → ∃ d, (ordinal d) ∧ equinumerous(d, a) := by
+    subsetChoiceFunction(a, f) → ∃ d, ordinal d ∧ equinumerous(d, a) := by
   pintro a f select
-  phave minimal : ∃ d, (ordinal d) ∧ enumerationCovers(a, f, d) ∧
+  phave minimal : ∃ d, ordinal d ∧ enumerationCovers(a, f, d) ∧
       ∀ i, i ∈ d → ¬ enumerationCovers(a, f, i)
   · papply (exists_least_ordinal (fun i => enumerationCovers(a, f, i)))
     papply exists_enumerationCovers[a, f]
     pexact select
   pcases minimal with ⟨d, od, cover, before⟩
-  phave histories : ∀ i, (ordinal i) → ∃ h, enumerationHistory(a, f, i, h) ∧
+  phave histories : ∀ i, ordinal i → ∃ h, enumerationHistory(a, f, i, h) ∧
       ∀ k, enumerationHistory(a, f, i, k) → k = h
   · papply enumerationHistory_exists_unique[a, f]
     pexact select
@@ -327,12 +327,12 @@ fol_theorem exists_ordinal_equinumerous_of_subsetChoiceFunction : ZF ⊢ ∀ a f
   · papply histories[d]
     pexact od
   pcases history with ⟨h, hh, _⟩
-  phave agree : ∀ i x, i ∈ d → ((valueAt h i x) ↔ enumerationValue(a, f, i, x))
+  phave agree : ∀ i x, i ∈ d → (valueAt h i x ↔ enumerationValue(a, f, i, x))
   · papply enumerationHistory_value_iff[a, f, d, h]
     · pexact select
     · pexact od
     · pexact hh
-  phave fresh : ∀ i x, i ∈ d → (valueAt h i x) →
+  phave fresh : ∀ i x, i ∈ d → valueAt h i x →
       x ∈ a ∧ ∀ j, j ∈ i → ¬ enumerationValue(a, f, j, x)
   · pintro i x hi value
     papply enumerationValue_of_not_covered[a, f, i, x]
@@ -362,7 +362,7 @@ fol_theorem exists_ordinal_equinumerous_of_subsetChoiceFunction : ZF ⊢ ∀ a f
         · papply cover[x]
           pexact hx
         pcases occurs with ⟨i, hi, atI⟩
-        phave value : (valueAt h i x)
+        phave value : valueAt h i x
         · papply agree[i, x]
           · pexact hi
           · pexact atI
@@ -403,7 +403,7 @@ fol_theorem exists_ordinal_equinumerous_of_subsetChoiceFunction : ZF ⊢ ∀ a f
             · pexact gt
             · pexact atI
 
-fol_theorem exists_firstStageChoice (B : formula of 2) : ZF ⊢ ∀ k r, (ordinal k) →
+fol_theorem exists_firstStageChoice (B : formula of 2) : ZF ⊢ ∀ k r, ordinal k →
     (∀ i j x, i ∈ j → j ∈ k → B(i, x) → B(j, x)) →
     (∀ z, z ∈ r → ∃ i, i ∈ k ∧ B(i, z)) → (∃ z, z ∈ r) →
     ∃ y, (firstStageChoice B)(k, r, y) := by
@@ -413,7 +413,7 @@ fol_theorem exists_firstStageChoice (B : formula of 2) : ZF ⊢ ∀ k r, (ordina
   · papply covered[z]
     pexact hz
   pcases witness with ⟨i, hi, iz⟩
-  phave first : ∃ m, (ordinal m) ∧ (m ∈ k ∧ ∃ y, y ∈ r ∧ B(m, y)) ∧
+  phave first : ∃ m, ordinal m ∧ (m ∈ k ∧ ∃ y, y ∈ r ∧ B(m, y)) ∧
       ∀ t, t ∈ m → ¬ (t ∈ k ∧ ∃ u, u ∈ r ∧ B(t, u))
   · papply (exists_least_ordinal (fun t => t ∈ k ∧ ∃ u, u ∈ r ∧ B(t, u)))
     pexists i
@@ -458,8 +458,8 @@ fol_theorem exists_firstStageChoice (B : formula of 2) : ZF ⊢ ∀ k r, (ordina
 /-- While z is still available, each value y selected by f belongs to every stage containing z. -/
 fol_theorem enumerationValue_stage_of_available (B : formula of 2) : ZF ⊢ ∀ k a f i z t y,
     subsetChoiceFunction(a, f) →
-    (∀ r u, nonempty(r) ∧ (subset r a) → (valueAt f r u) → (firstStageChoice B)(k, r, u)) →
-    i ∈ k → B(i, z) → z ∈ a → (ordinal t) → (∀ j, j ∈ t → ¬ enumerationValue(a, f, j, z)) →
+    (∀ r u, nonempty(r) ∧ subset r a → valueAt f r u → (firstStageChoice B)(k, r, u)) →
+    i ∈ k → B(i, z) → z ∈ a → ordinal t → (∀ j, j ∈ t → ¬ enumerationValue(a, f, j, z)) →
     enumerationValue(a, f, t, y) → B(i, y) := by
   pintro k a f i z t y select earliest hi stage hz ot available vy
   pcases vy with ⟨h, history, r, remainder, cases⟩
@@ -470,7 +470,7 @@ fol_theorem enumerationValue_stage_of_available (B : formula of 2) : ZF ⊢ ∀ 
     · pintro j hj value
       papply available[j]
       · pexact hj
-      · phave agree : ∀ l u, l ∈ t → ((valueAt h l u) ↔ enumerationValue(a, f, l, u))
+      · phave agree : ∀ l u, l ∈ t → (valueAt h l u ↔ enumerationValue(a, f, l, u))
         · papply ZF.enumerationHistory_value_iff[a, f, t, h]
           · pexact select
           · pexact ot

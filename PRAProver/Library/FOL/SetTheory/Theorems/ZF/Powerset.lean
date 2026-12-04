@@ -17,13 +17,13 @@ namespace ZF
 
 open SetTheory
 
-fol_theorem eq_of_mem_powerset : ZF ⊢ ∀ a p s t, (powerset a p) → s ∈ p → t ∈ p →
+fol_theorem eq_of_mem_powerset : ZF ⊢ ∀ a p s t, powerset a p → s ∈ p → t ∈ p →
     (∀ x, x ∈ a → (x ∈ s ↔ x ∈ t)) → s = t := by
   pintro a p s t power hs ht agree
-  phave sa : (subset s a)
+  phave sa : subset s a
   · papply power[s]
     pexact hs
-  phave ta : (subset t a)
+  phave ta : subset t a
   · papply power[t]
     pexact ht
   papply ZF.extensionality[s, t]
@@ -41,7 +41,7 @@ fol_theorem eq_of_mem_powerset : ZF ⊢ ∀ a p s t, (powerset a p) → s ∈ p 
     · pexact xt
 
 fol_theorem injectsInto_powerset_of_separates (R : formula of 2) : ZF ⊢ ∀ a b p,
-    (powerset b p) → (∀ x z, x ∈ a → z ∈ a → (∀ t, t ∈ b → (R(x, t) ↔ R(z, t))) →
+    powerset b p → (∀ x z, x ∈ a → z ∈ a → (∀ t, t ∈ b → (R(x, t) ↔ R(z, t))) →
       x = z) → injectsInto(a, p) := by
   pintro a b p power separates
   papply (injectsInto_of_relation (fun x s => ∀ t, t ∈ s ↔ t ∈ b ∧ R(x, t)))[a, p]
@@ -101,16 +101,16 @@ fol_theorem injectsInto_powerset_of_separates (R : formula of 2) : ZF ⊢ ∀ a 
 
 /-- Taking direct images under an injection gives an injection between the power sets. -/
 fol_theorem powerset_injectsInto_of_injectsInto : ZF ⊢ ∀ a b p q,
-    (powerset a p) → (powerset b q) → injectsInto(a, b) → injectsInto(p, q) := by
+    powerset a p → powerset b q → injectsInto(a, b) → injectsInto(p, q) := by
   pintro a b p q pa pb embedding
   pcases embedding with ⟨f, graph, into, inj⟩
-  papply (injectsInto_powerset_of_separates (fun s y => ∃ x, x ∈ s ∧ (valueAt f x y)))[p, b, q]
+  papply (injectsInto_powerset_of_separates (fun s y => ∃ x, x ∈ s ∧ valueAt f x y))[p, b, q]
   · pexact pb
   · pintro s t hs ht agree
-    phave sa : (subset s a)
+    phave sa : subset s a
     · papply pa[s]
       pexact hs
-    phave ta : (subset t a)
+    phave ta : subset t a
     · papply pa[t]
       pexact ht
     pcases graph with ⟨_, total⟩
@@ -121,7 +121,7 @@ fol_theorem powerset_injectsInto_of_injectsInto : ZF ⊢ ∀ a b p q,
       phave xa : x ∈ a
       · papply sa[x]
         pexact hx
-      phave value : ∃ y, (valueAt f x y) ∧ ∀ v, (valueAt f x v) → v = y
+      phave value : ∃ y, valueAt f x y ∧ ∀ v, valueAt f x v → v = y
       · papply total[x]
         pexact xa
       pcases value with ⟨y, xy, _⟩
@@ -129,10 +129,10 @@ fol_theorem powerset_injectsInto_of_injectsInto : ZF ⊢ ∀ a b p q,
       · papply into[x, y]
         · pexact xa
         · pexact xy
-      phave iff : (∃ u, u ∈ s ∧ (valueAt f u y)) ↔ ∃ u, u ∈ t ∧ (valueAt f u y)
+      phave iff : (∃ u, u ∈ s ∧ valueAt f u y) ↔ ∃ u, u ∈ t ∧ valueAt f u y
       · papply agree[y]
         pexact yb
-      phave image : ∃ u, u ∈ t ∧ (valueAt f u y)
+      phave image : ∃ u, u ∈ t ∧ valueAt f u y
       · papply iff
         pexists x
         pconstructor
@@ -152,7 +152,7 @@ fol_theorem powerset_injectsInto_of_injectsInto : ZF ⊢ ∀ a b p q,
       phave xa : x ∈ a
       · papply ta[x]
         pexact hx
-      phave value : ∃ y, (valueAt f x y) ∧ ∀ v, (valueAt f x v) → v = y
+      phave value : ∃ y, valueAt f x y ∧ ∀ v, valueAt f x v → v = y
       · papply total[x]
         pexact xa
       pcases value with ⟨y, xy, _⟩
@@ -160,10 +160,10 @@ fol_theorem powerset_injectsInto_of_injectsInto : ZF ⊢ ∀ a b p q,
       · papply into[x, y]
         · pexact xa
         · pexact xy
-      phave iff : (∃ u, u ∈ s ∧ (valueAt f u y)) ↔ ∃ u, u ∈ t ∧ (valueAt f u y)
+      phave iff : (∃ u, u ∈ s ∧ valueAt f u y) ↔ ∃ u, u ∈ t ∧ valueAt f u y
       · papply agree[y]
         pexact yb
-      phave image : ∃ u, u ∈ s ∧ (valueAt f u y)
+      phave image : ∃ u, u ∈ s ∧ valueAt f u y
       · papply iff
         pexists x
         pconstructor
@@ -183,18 +183,18 @@ fol_theorem powerset_injectsInto_of_injectsInto : ZF ⊢ ∀ a b p q,
 /-- A family indexed by ordered pairs gives an injection of a product into a power set
 when its sections determine both coordinates. -/
 fol_theorem product_injectsInto_powerset_of_separates (R : formula of 3) : ZF ⊢ ∀ a b c d p,
-    cartesianProduct(a, b, c) → (powerset d p) →
+    cartesianProduct(a, b, c) → powerset d p →
     (∀ x y u v, x ∈ a → y ∈ b → u ∈ a → v ∈ b →
       (∀ t, t ∈ d → (R(x, y, t) ↔ R(u, v, t))) → x = u ∧ y = v) → injectsInto(c, p) := by
   pintro a b c d p product power separates
   papply (injectsInto_powerset_of_separates (fun z t =>
-    ∃ x y, (orderedPair x y z) ∧ R(x, y, t)))[c, d, p]
+    ∃ x y, orderedPair x y z ∧ R(x, y, t)))[c, d, p]
   · pexact power
   · pintro z w hz hw agree
-    phave coordsZ : ∃ x y, x ∈ a ∧ y ∈ b ∧ (orderedPair x y z)
+    phave coordsZ : ∃ x y, x ∈ a ∧ y ∈ b ∧ orderedPair x y z
     · papply product[z]
       pexact hz
-    phave coordsW : ∃ x y, x ∈ a ∧ y ∈ b ∧ (orderedPair x y w)
+    phave coordsW : ∃ x y, x ∈ a ∧ y ∈ b ∧ orderedPair x y w
     · papply product[w]
       pexact hw
     pcases coordsZ with ⟨x, y, hx, hy, xy⟩
@@ -206,13 +206,13 @@ fol_theorem product_injectsInto_powerset_of_separates (R : formula of 3) : ZF �
       · pexact hu
       · pexact hv
       · pintro t ht
-        phave iff : (∃ i j, (orderedPair i j z) ∧ R(i, j, t)) ↔
-            ∃ i j, (orderedPair i j w) ∧ R(i, j, t)
+        phave iff : (∃ i j, orderedPair i j z ∧ R(i, j, t)) ↔
+            ∃ i j, orderedPair i j w ∧ R(i, j, t)
         · papply agree[t]
           pexact ht
         pconstructor
         · pintro rel
-          phave hit : ∃ i j, (orderedPair i j w) ∧ R(i, j, t)
+          phave hit : ∃ i j, orderedPair i j w ∧ R(i, j, t)
           · papply iff
             pexists x
             pexists y
@@ -235,7 +235,7 @@ fol_theorem product_injectsInto_powerset_of_separates (R : formula of 3) : ZF �
           psubst ejSymm
           pexact found
         · pintro rel
-          phave hit : ∃ i j, (orderedPair i j z) ∧ R(i, j, t)
+          phave hit : ∃ i j, orderedPair i j z ∧ R(i, j, t)
           · papply iff
             pexists u
             pexists v

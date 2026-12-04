@@ -21,7 +21,7 @@ open SetTheory
 
 /-- The order types of relations on subsets of a set give a bound on all ordinals embedding
 in the set. -/
-fol_theorem exists_ordinal_not_injectsInto : ZF ⊢ ∀ a, ∃ d, (ordinal d) ∧ ¬ injectsInto(d, a) := by
+fol_theorem exists_ordinal_not_injectsInto : ZF ⊢ ∀ a, ∃ d, ordinal d ∧ ¬ injectsInto(d, a) := by
   pintro a
   pcases exists_cartesianProduct[a, a] with ⟨c, product⟩
   pcases ZF.powerSet[c] with ⟨p, power⟩
@@ -31,7 +31,7 @@ fol_theorem exists_ordinal_not_injectsInto : ZF ⊢ ∀ a, ∃ d, (ordinal d) �
   pconstructor
   · pexact od
   · pintro embedding
-    phave code : ∃ r, (subset r c) ∧ ordinalOrder(r, d)
+    phave code : ∃ r, subset r c ∧ ordinalOrder(r, d)
     · papply exists_ordinalOrder_of_injectsInto[d, a, c]
       · pexact od
       · pexact product
@@ -56,7 +56,7 @@ fol_theorem exists_ordinal_not_injectsInto : ZF ⊢ ∀ a, ∃ d, (ordinal d) �
 
 fol_theorem exists_hartogs : ZF ⊢ ∀ a, ∃ h, hartogs(a, h) := by
   pintro a
-  phave first : ∃ h, (ordinal h) ∧ ¬ injectsInto(h, a) ∧ ∀ j, j ∈ h → ¬ ¬ injectsInto(j, a)
+  phave first : ∃ h, ordinal h ∧ ¬ injectsInto(h, a) ∧ ∀ j, j ∈ h → ¬ ¬ injectsInto(j, a)
   · papply (exists_least_ordinal (fun j => ¬ injectsInto(j, a)))
     pexact exists_ordinal_not_injectsInto[a]
   pcases first with ⟨h, oh, large, minimal⟩
@@ -123,17 +123,17 @@ fol_theorem not_injectsInto_hartogs_domain : ZF ⊢ ∀ a h, hartogs(a, h) → �
 
 /-- Each smaller ordinal maps to the set of all relations of that order type on subsets of a. -/
 fol_theorem hartogs_injectsInto_iterated_powerset : ZF ⊢ ∀ a h c p q, hartogs(a, h) →
-    cartesianProduct(a, a, c) → (powerset c p) → (powerset p q) → injectsInto(h, q) := by
+    cartesianProduct(a, a, c) → powerset c p → powerset p q → injectsInto(h, q) := by
   pintro a h c p q hg product pc pp
   pcases hg with ⟨_, members⟩
   papply (injectsInto_powerset_of_separates (fun i r => ordinalOrder(r, i)))[h, p, q]
   · pexact pp
   · pintro i j hi hj agree
-    phave entry : (ordinal i) ∧ injectsInto(i, a)
+    phave entry : ordinal i ∧ injectsInto(i, a)
     · papply members[i]
       pexact hi
     pcases entry with ⟨oi, ia⟩
-    phave code : ∃ r, (subset r c) ∧ ordinalOrder(r, i)
+    phave code : ∃ r, subset r c ∧ ordinalOrder(r, i)
     · papply exists_ordinalOrder_of_injectsInto[i, a, c]
       · pexact oi
       · pexact product
@@ -152,7 +152,7 @@ fol_theorem hartogs_injectsInto_iterated_powerset : ZF ⊢ ∀ a h c p q, hartog
 its double power set. -/
 fol_theorem hartogs_injectsInto_double_powerset_of_square : ZF ⊢ ∀ a h c p q,
     hartogs(a, h) → cartesianProduct(a, a, c) → injectsInto(c, a) →
-    (powerset a p) → (powerset p q) → injectsInto(h, q) := by
+    powerset a p → powerset p q → injectsInto(h, q) := by
   pintro a h c p q hg product square pa pp
   pcases ZF.powerSet[c] with ⟨u, pc⟩
   pcases ZF.powerSet[u] with ⟨v, pu⟩

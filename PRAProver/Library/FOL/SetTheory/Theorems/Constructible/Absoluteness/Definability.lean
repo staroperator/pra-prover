@@ -30,10 +30,10 @@ namespace FOL.ZF
 open SetTheory
 
 fol_theorem extensionRule_code_constructible : ZF ⊢ ∀ a h n e r,
-    (extensionRule a h n e r) → L(e) := by
+    extensionRule a h n e r → L(e) := by
   pintro a h n e r rule
   papply ordinal_constructible[e]
-  phave finite : (finiteOrdinal e)
+  phave finite : finiteOrdinal e
   · pcases rule with zero | eq | mem | imp | all
     · pcases zero with ⟨empty, _⟩
       papply finiteOrdinal_empty[e]
@@ -54,14 +54,14 @@ fol_theorem extensionRule_code_constructible : ZF ⊢ ∀ a h n e r,
   pexact ord
 
 fol_theorem evaluationOperations_at : ZF ⊢ evaluationOperationsInL → ∀ a n e, L(a) → L(n) → L(e) →
-    (finiteOrdinal n) → (emptyEvaluationInL a n e) ∧ (equalEvaluationInL a n e) ∧
-    (memberEvaluationInL a n e) ∧ (impEvaluationInL a n e) ∧ (allEvaluationInL a n e) := by
+    finiteOrdinal n → emptyEvaluationInL a n e ∧ equalEvaluationInL a n e ∧
+    memberEvaluationInL a n e ∧ impEvaluationInL a n e ∧ allEvaluationInL a n e := by
   pintro operations a n e la ln le finite
-  phave atA : (evaluationOperationsAtInL a)
+  phave atA : evaluationOperationsAtInL a
   · papply operations[a]
     pexact la
-  phave atN : ∀ᴸ e, (finiteOrdinalInL n) → (emptyEvaluationInL a n e) ∧ (equalEvaluationInL a n e)
-      ∧ (memberEvaluationInL a n e) ∧ (impEvaluationInL a n e) ∧ (allEvaluationInL a n e)
+  phave atN : ∀ᴸ e, finiteOrdinalInL n → emptyEvaluationInL a n e ∧ equalEvaluationInL a n e
+      ∧ memberEvaluationInL a n e ∧ impEvaluationInL a n e ∧ allEvaluationInL a n e
   · papply atA[n]
     pexact ln
   papply atN[e]
@@ -70,23 +70,23 @@ fol_theorem evaluationOperations_at : ZF ⊢ evaluationOperationsInL → ∀ a n
     · pexact ln
     · pexact finite
 
-fol_theorem equalEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r i j, (equalEvaluationInL a n e) →
-    L(a) → (finiteOrdinal n) → L(e) → L(i) → L(j) → (equalCode i j e) → i ∈ n → j ∈ n → (∀ s, s
+fol_theorem equalEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r i j, equalEvaluationInL a n e →
+    L(a) → finiteOrdinal n → L(e) → L(i) → L(j) → equalCode i j e → i ∈ n → j ∈ n → (∀ s, s
         ∈ r
-    ↔ (assignment a n s) ∧ (equalEntries s i j)) → L(r) ∧ (formulaExtensionInL a n e r) := by
+    ↔ assignment a n s ∧ equalEntries s i j) → L(r) ∧ formulaExtensionInL a n e r := by
   pintro a n e r i j operation la finite le li lj code hi hj truth
-  phave internalCode : (equalCodeInL i j e)
+  phave internalCode : equalCodeInL i j e
   · papply equalCode_iff_in_L[i, j, e]
     · pexact li
     · pexact lj
     · pexact le
     · pexact code
-  phave atI : ∀ᴸ j, (equalCodeInL i j e) → i ∈ n → j ∈ n → ∃ᴸ w, (formulaExtensionInL a n e w) ∧
-      ∀ᴸ s, s ∈ w ↔ (assignmentInL a n s) ∧ (equalEntriesInL s i j)
+  phave atI : ∀ᴸ j, equalCodeInL i j e → i ∈ n → j ∈ n → ∃ᴸ w, formulaExtensionInL a n e w ∧
+      ∀ᴸ s, s ∈ w ↔ assignmentInL a n s ∧ equalEntriesInL s i j
   · papply operation[i]
     pexact li
-  phave existsSet : ∃ᴸ w, (formulaExtensionInL a n e w) ∧ ∀ᴸ s, s ∈ w ↔ (assignmentInL a n s) ∧
-      (equalEntriesInL s i j)
+  phave existsSet : ∃ᴸ w, formulaExtensionInL a n e w ∧ ∀ᴸ s, s ∈ w ↔ assignmentInL a n s ∧
+      equalEntriesInL s i j
   · papply atI[j]
     · pexact lj
     · pexact internalCode
@@ -97,7 +97,7 @@ fol_theorem equalEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r i j, (equa
   papply existsSet
   pintro w lw both
   pcases both with ⟨history, internal⟩
-  phave ambient : ∀ s, s ∈ w ↔ (assignment a n s) ∧ (equalEntries s i j)
+  phave ambient : ∀ s, s ∈ w ↔ assignment a n s ∧ equalEntries s i j
   · papply equalTruthSet_iff_in_L[a, n, w, i, j]
     · pexact la
     · pexact finite
@@ -115,23 +115,23 @@ fol_theorem equalEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r i j, (equa
   · pexact lw
   · pexact history
 
-fol_theorem memberEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r i j, (memberEvaluationInL a n e)
-    → L(a) → (finiteOrdinal n) → L(e) → L(i) → L(j) → (memCode i j e) → i ∈ n → j ∈ n → (∀ s, s
+fol_theorem memberEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r i j, memberEvaluationInL a n e
+    → L(a) → finiteOrdinal n → L(e) → L(i) → L(j) → memCode i j e → i ∈ n → j ∈ n → (∀ s, s
         ∈ r
-    ↔ (assignment a n s) ∧ (memberEntries s i j)) → L(r) ∧ (formulaExtensionInL a n e r) := by
+    ↔ assignment a n s ∧ memberEntries s i j) → L(r) ∧ formulaExtensionInL a n e r := by
   pintro a n e r i j operation la finite le li lj code hi hj truth
-  phave internalCode : (memCodeInL i j e)
+  phave internalCode : memCodeInL i j e
   · papply memCode_iff_in_L[i, j, e]
     · pexact li
     · pexact lj
     · pexact le
     · pexact code
-  phave atI : ∀ᴸ j, (memCodeInL i j e) → i ∈ n → j ∈ n → ∃ᴸ w, (formulaExtensionInL a n e w) ∧
-      ∀ᴸ s, s ∈ w ↔ (assignmentInL a n s) ∧ (memberEntriesInL s i j)
+  phave atI : ∀ᴸ j, memCodeInL i j e → i ∈ n → j ∈ n → ∃ᴸ w, formulaExtensionInL a n e w ∧
+      ∀ᴸ s, s ∈ w ↔ assignmentInL a n s ∧ memberEntriesInL s i j
   · papply operation[i]
     pexact li
-  phave existsSet : ∃ᴸ w, (formulaExtensionInL a n e w) ∧ ∀ᴸ s, s ∈ w ↔ (assignmentInL a n s) ∧
-      (memberEntriesInL s i j)
+  phave existsSet : ∃ᴸ w, formulaExtensionInL a n e w ∧ ∀ᴸ s, s ∈ w ↔ assignmentInL a n s ∧
+      memberEntriesInL s i j
   · papply atI[j]
     · pexact lj
     · pexact internalCode
@@ -142,7 +142,7 @@ fol_theorem memberEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r i j, (mem
   papply existsSet
   pintro w lw both
   pcases both with ⟨history, internal⟩
-  phave ambient : ∀ s, s ∈ w ↔ (assignment a n s) ∧ (memberEntries s i j)
+  phave ambient : ∀ s, s ∈ w ↔ assignment a n s ∧ memberEntries s i j
   · papply memTruthSet_iff_in_L[a, n, w, i, j]
     · pexact la
     · pexact finite
@@ -160,33 +160,33 @@ fol_theorem memberEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r i j, (mem
   · pexact lw
   · pexact history
 
-fol_theorem impEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r p q u v, (impEvaluationInL a n e) →
-    L(a) → (finiteOrdinal n) → L(e) → L(p) → L(q) → L(u) → L(v) → (impCode p q e) →
-    (formulaExtensionInL a n p u) → (formulaExtensionInL a n q v) → (∀ s, s ∈ r ↔ (assignment a n s)
-        ∧ (s ∈ u → s ∈ v)) → L(r) ∧ (formulaExtensionInL a n e r) := by
+fol_theorem impEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r p q u v, impEvaluationInL a n e →
+    L(a) → finiteOrdinal n → L(e) → L(p) → L(q) → L(u) → L(v) → impCode p q e →
+    formulaExtensionInL a n p u → formulaExtensionInL a n q v → (∀ s, s ∈ r ↔ assignment a n s
+        ∧ (s ∈ u → s ∈ v)) → L(r) ∧ formulaExtensionInL a n e r := by
   pintro a n e r p q u v operation la finite le lp lq lu lv code left right truth
-  phave internalCode : (impCodeInL p q e)
+  phave internalCode : impCodeInL p q e
   · papply impCode_iff_in_L[p, q, e]
     · pexact lp
     · pexact lq
     · pexact le
     · pexact code
-  phave atP : ∀ᴸ q u, ∀ᴸ v, (impCodeInL p q e) → (formulaExtensionInL a n p u) →
-      (formulaExtensionInL a n q v) → ∃ᴸ w, (formulaExtensionInL a n e w) ∧ ∀ᴸ s, s ∈ w ↔
-      (assignmentInL a n s) ∧ (s ∈ u → s ∈ v)
+  phave atP : ∀ᴸ q u, ∀ᴸ v, impCodeInL p q e → formulaExtensionInL a n p u →
+      formulaExtensionInL a n q v → ∃ᴸ w, formulaExtensionInL a n e w ∧ ∀ᴸ s, s ∈ w ↔
+      assignmentInL a n s ∧ (s ∈ u → s ∈ v)
   · papply operation[p]
     pexact lp
-  phave atQ : ∀ᴸ u, ∀ᴸ v, (impCodeInL p q e) → (formulaExtensionInL a n p u) →
-      (formulaExtensionInL a n q v) → ∃ᴸ w, (formulaExtensionInL a n e w) ∧ ∀ᴸ s, s ∈ w ↔
-      (assignmentInL a n s) ∧ (s ∈ u → s ∈ v)
+  phave atQ : ∀ᴸ u, ∀ᴸ v, impCodeInL p q e → formulaExtensionInL a n p u →
+      formulaExtensionInL a n q v → ∃ᴸ w, formulaExtensionInL a n e w ∧ ∀ᴸ s, s ∈ w ↔
+      assignmentInL a n s ∧ (s ∈ u → s ∈ v)
   · papply atP[q]
     pexact lq
-  phave atU : ∀ᴸ v, (impCodeInL p q e) → (formulaExtensionInL a n p u) → (formulaExtensionInL a n q
-      v) → ∃ᴸ w, (formulaExtensionInL a n e w) ∧ ∀ᴸ s, s ∈ w ↔ (assignmentInL a n s) ∧ (s
+  phave atU : ∀ᴸ v, impCodeInL p q e → formulaExtensionInL a n p u → (formulaExtensionInL a n q
+      v) → ∃ᴸ w, formulaExtensionInL a n e w ∧ ∀ᴸ s, s ∈ w ↔ assignmentInL a n s ∧ (s
       ∈ u → s ∈ v)
   · papply atQ[u]
     pexact lu
-  phave existsSet : ∃ᴸ w, (formulaExtensionInL a n e w) ∧ ∀ᴸ s, s ∈ w ↔ (assignmentInL a n s) ∧
+  phave existsSet : ∃ᴸ w, formulaExtensionInL a n e w ∧ ∀ᴸ s, s ∈ w ↔ assignmentInL a n s ∧
       (s ∈ u → s ∈ v)
   · papply atU[v]
     · pexact lv
@@ -198,14 +198,14 @@ fol_theorem impEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r p q u v, (im
   papply existsSet
   pintro w lw both
   pcases both with ⟨history, internal⟩
-  phave ambient : ∀ s, s ∈ w ↔ (assignment a n s) ∧ (s ∈ u → s ∈ v)
+  phave ambient : ∀ s, s ∈ w ↔ assignment a n s ∧ (s ∈ u → s ∈ v)
   · papply impTruthSet_iff_in_L[a, n, w, u, v]
     · pexact la
     · pexact finite
     · pexact lw
     · pexact internal
   phave same : w = r
-  · papply (truthSet_unique (fun s => (assignment a n s) ∧ (s ∈ u → s ∈ v)))[w, r]
+  · papply (truthSet_unique (fun s => assignment a n s ∧ (s ∈ u → s ∈ v)))[w, r]
     · pexact ambient
     · pexact truth
   papply missing
@@ -214,13 +214,13 @@ fol_theorem impEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r p q u v, (im
   · pexact lw
   · pexact history
 
-fol_theorem allEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r p m u, (allEvaluationInL a n e) →
-    L(a) → (finiteOrdinal n) → L(e) → L(p) → L(m) → L(u) → (finiteOrdinal m) → (allCode p e) →
-    (successor n m) → (formulaExtensionInL a m p u) → (∀ s, s ∈ r ↔ (assignment a n s) ∧ ∀ x t,
-    x ∈ a → (prependAssignment s x t) → (assignment a m t) → t ∈ u) → L(r) ∧
-    (formulaExtensionInL a n e r) := by
+fol_theorem allEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r p m u, allEvaluationInL a n e →
+    L(a) → finiteOrdinal n → L(e) → L(p) → L(m) → L(u) → finiteOrdinal m → allCode p e →
+    successor n m → formulaExtensionInL a m p u → (∀ s, s ∈ r ↔ assignment a n s ∧ ∀ x t,
+    x ∈ a → prependAssignment s x t → assignment a m t → t ∈ u) → L(r) ∧
+    formulaExtensionInL a n e r := by
   pintro a n e r p m u operation la finite le lp lm lu fm code next child truth
-  phave internalCode : (allCodeInL p e)
+  phave internalCode : allCodeInL p e
   · papply allCode_iff_in_L[p, e]
     · pexact lp
     · pexact le
@@ -229,23 +229,23 @@ fol_theorem allEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r p m u, (allE
   · papply ordinal_constructible[n]
     pcases finite with ⟨ord, _⟩
     pexact ord
-  phave internalNext : (successorInL n m)
+  phave internalNext : successorInL n m
   · papply successor_iff_in_L[n, m]
     · pexact ln
     · pexact lm
     · pexact next
-  phave atP : ∀ᴸ m, ∀ᴸ u, (allCodeInL p e) → (successorInL n m) → (formulaExtensionInL a m p u) →
-      ∃ᴸ w, (formulaExtensionInL a n e w) ∧ ∀ᴸ s, s ∈ w ↔ (assignmentInL a n s) ∧ ∀ᴸ x t, x ∈ a
-      → (prependAssignmentInL s x t) → (assignmentInL a m t) → t ∈ u
+  phave atP : ∀ᴸ m, ∀ᴸ u, allCodeInL p e → successorInL n m → formulaExtensionInL a m p u →
+      ∃ᴸ w, formulaExtensionInL a n e w ∧ ∀ᴸ s, s ∈ w ↔ assignmentInL a n s ∧ ∀ᴸ x t, x ∈ a
+      → prependAssignmentInL s x t → assignmentInL a m t → t ∈ u
   · papply operation[p]
     pexact lp
-  phave atM : ∀ᴸ u, (allCodeInL p e) → (successorInL n m) → (formulaExtensionInL a m p u) → ∃ᴸ w,
-      (formulaExtensionInL a n e w) ∧ ∀ᴸ s, s ∈ w ↔ (assignmentInL a n s) ∧ ∀ᴸ x t, x ∈ a →
-      (prependAssignmentInL s x t) → (assignmentInL a m t) → t ∈ u
+  phave atM : ∀ᴸ u, allCodeInL p e → successorInL n m → formulaExtensionInL a m p u → ∃ᴸ w,
+      formulaExtensionInL a n e w ∧ ∀ᴸ s, s ∈ w ↔ assignmentInL a n s ∧ ∀ᴸ x t, x ∈ a →
+      prependAssignmentInL s x t → assignmentInL a m t → t ∈ u
   · papply atP[m]
     pexact lm
-  phave existsSet : ∃ᴸ w, (formulaExtensionInL a n e w) ∧ ∀ᴸ s, s ∈ w ↔ (assignmentInL a n s) ∧
-      ∀ᴸ x t, x ∈ a → (prependAssignmentInL s x t) → (assignmentInL a m t) → t ∈ u
+  phave existsSet : ∃ᴸ w, formulaExtensionInL a n e w ∧ ∀ᴸ s, s ∈ w ↔ assignmentInL a n s ∧
+      ∀ᴸ x t, x ∈ a → prependAssignmentInL s x t → assignmentInL a m t → t ∈ u
   · papply atM[u]
     · pexact lu
     · pexact internalCode
@@ -256,8 +256,8 @@ fol_theorem allEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r p m u, (allE
   papply existsSet
   pintro w lw both
   pcases both with ⟨history, internal⟩
-  phave ambient : ∀ s, s ∈ w ↔ (assignment a n s) ∧ ∀ x t, x ∈ a → (prependAssignment s x t) →
-      (assignment a m t) → t ∈ u
+  phave ambient : ∀ s, s ∈ w ↔ assignment a n s ∧ ∀ x t, x ∈ a → prependAssignment s x t →
+      assignment a m t → t ∈ u
   · papply allTruthSet_iff_in_L[a, n, w, m, u]
     · pexact la
     · pexact finite
@@ -265,8 +265,8 @@ fol_theorem allEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r p m u, (allE
     · pexact fm
     · pexact internal
   phave same : w = r
-  · papply (truthSet_unique (fun s => (assignment a n s) ∧ ∀ x t, x ∈ a → (prependAssignment s x t)
-      → (assignment a m t) → t ∈ u))[w, r]
+  · papply (truthSet_unique (fun s => assignment a n s ∧ ∀ x t, x ∈ a → prependAssignment s x t
+      → assignment a m t → t ∈ u))[w, r]
     · pexact ambient
     · pexact truth
   papply missing
@@ -279,8 +279,8 @@ fol_theorem allEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r p m u, (allE
 fol_theorem evaluationCorrect_of_operations : ZF ⊢ evaluationOperationsInL →
     evaluationCorrectInL := by
   pintro operations
-  phave byCode : ∀ a n e r, (formulaExtension a n e r) → L(a) →
-      L(r) ∧ (formulaExtensionInL a n e r)
+  phave byCode : ∀ a n e r, formulaExtension a n e r → L(a) →
+      L(r) ∧ formulaExtensionInL a n e r
   · papply (formulaExtension_induction
       (fun a n e r => L(a) → L(r) ∧ (formulaExtensionInL a n e r)))
     pintro a n e r h finite rule earlier la
@@ -291,11 +291,11 @@ fol_theorem evaluationCorrect_of_operations : ZF ⊢ evaluationOperationsInL →
     · papply ordinal_constructible[n]
       pcases finite with ⟨ord, _⟩
       pexact ord
-    phave rules : (emptyEvaluationInL a n e) ∧ (equalEvaluationInL a n e) ∧ (memberEvaluationInL a n
-        e) ∧ (impEvaluationInL a n e) ∧ (allEvaluationInL a n e)
-    · phave atDomain : ∀ a n e, L(a) → L(n) → L(e) → (finiteOrdinal n) →
-          (emptyEvaluationInL a n e) ∧ (equalEvaluationInL a n e) ∧ (memberEvaluationInL a n e) ∧
-              (impEvaluationInL a n e) ∧ (allEvaluationInL a n e)
+    phave rules : emptyEvaluationInL a n e ∧ equalEvaluationInL a n e ∧ (memberEvaluationInL a n
+        e) ∧ impEvaluationInL a n e ∧ allEvaluationInL a n e
+    · phave atDomain : ∀ a n e, L(a) → L(n) → L(e) → finiteOrdinal n →
+          emptyEvaluationInL a n e ∧ equalEvaluationInL a n e ∧ memberEvaluationInL a n e ∧
+              impEvaluationInL a n e ∧ allEvaluationInL a n e
       · papply evaluationOperations_at
         pexact operations
       papply atDomain[a, n, e]
@@ -354,13 +354,13 @@ fol_theorem evaluationCorrect_of_operations : ZF ⊢ evaluationOperationsInL →
       · papply impCode_children_mem[p, q, e]
         pexact code
       pcases small with ⟨hp, hq⟩
-      phave childP : L(u) ∧ (formulaExtensionInL a n p u)
+      phave childP : L(u) ∧ formulaExtensionInL a n p u
       · papply earlier[n, p, u]
         · pexact left
         · pexact hp
         · pexact la
       pcases childP with ⟨lu, historyP⟩
-      phave childQ : L(v) ∧ (formulaExtensionInL a n q v)
+      phave childQ : L(v) ∧ formulaExtensionInL a n q v
       · papply earlier[n, q, v]
         · pexact right
         · pexact hq
@@ -387,11 +387,11 @@ fol_theorem evaluationCorrect_of_operations : ZF ⊢ evaluationOperationsInL →
       phave small : p ∈ e
       · papply allCode_child_mem[p, e]
         pexact code
-      phave fm : (finiteOrdinal m)
+      phave fm : finiteOrdinal m
       · papply finiteOrdinal_successor[n, m]
         · pexact finite
         · pexact next
-      phave prior : L(u) ∧ (formulaExtensionInL a m p u)
+      phave prior : L(u) ∧ formulaExtensionInL a m p u
       · papply earlier[m, p, u]
         · pexact child
         · pexact small
@@ -429,8 +429,8 @@ open SetTheory
 
 /-- Each rule for a constructible history and truth set holds in the ambient universe. -/
 fol_theorem extensionRule_of_in_L : ZF ⊢ ∀ a h n e r,
-    L(a) → L(h) → L(e) → L(r) → (finiteOrdinal n) → (extensionRuleInL a h n e r) →
-      (extensionRule a h n e r) := by
+    L(a) → L(h) → L(e) → L(r) → finiteOrdinal n → extensionRuleInL a h n e r →
+      extensionRule a h n e r := by
   pintro a h n e r la lh le lr finite rule
   phave ln : L(n)
   · papply ordinal_constructible[n]
@@ -440,13 +440,13 @@ fol_theorem extensionRule_of_in_L : ZF ⊢ ∀ a h n e r,
   · pleft
     pcases bot with ⟨code, truth⟩
     pconstructor
-    · phave equivalent : (empty e) ↔ (emptyInL e)
+    · phave equivalent : empty e ↔ emptyInL e
       · papply empty_iff_in_L[e]
         pexact le
       pcases equivalent with ⟨_, fromL⟩
       papply fromL
       pexact code
-    · phave equivalent : (empty r) ↔ (emptyInL r)
+    · phave equivalent : empty r ↔ emptyInL r
       · papply empty_iff_in_L[r]
         pexact lr
       pcases equivalent with ⟨_, fromL⟩
@@ -463,7 +463,7 @@ fol_theorem extensionRule_of_in_L : ZF ⊢ ∀ a h n e r,
     papply denied[i]
     pexists j
     pconstructor
-    · phave equivalent : (equalCode i j e) ↔ (equalCodeInL i j e)
+    · phave equivalent : equalCode i j e ↔ equalCodeInL i j e
       · papply equalCode_iff_in_L[i, j, e]
         · pexact li
         · pexact lj
@@ -476,8 +476,8 @@ fol_theorem extensionRule_of_in_L : ZF ⊢ ∀ a h n e r,
     pconstructor
     · pexact hj
     · phave equivalent :
-        ∀ s, s ∈ r ↔ (assignment a n s) ∧ (equalEntries s i j) ↔
-        ∀ᴸ s, s ∈ r ↔ (assignmentInL a n s) ∧ (equalEntriesInL s i j)
+        ∀ s, s ∈ r ↔ assignment a n s ∧ equalEntries s i j ↔
+        ∀ᴸ s, s ∈ r ↔ assignmentInL a n s ∧ equalEntriesInL s i j
       · papply equalTruthSet_iff_in_L[a, n, r, i, j]
         · pexact la
         · pexact finite
@@ -499,7 +499,7 @@ fol_theorem extensionRule_of_in_L : ZF ⊢ ∀ a h n e r,
     papply denied[i]
     pexists j
     pconstructor
-    · phave equivalent : (memCode i j e) ↔ (memCodeInL i j e)
+    · phave equivalent : memCode i j e ↔ memCodeInL i j e
       · papply memCode_iff_in_L[i, j, e]
         · pexact li
         · pexact lj
@@ -512,8 +512,8 @@ fol_theorem extensionRule_of_in_L : ZF ⊢ ∀ a h n e r,
     pconstructor
     · pexact hj
     · phave equivalent :
-        ∀ s, s ∈ r ↔ (assignment a n s) ∧ (memberEntries s i j) ↔
-        ∀ᴸ s, s ∈ r ↔ (assignmentInL a n s) ∧ (memberEntriesInL s i j)
+        ∀ s, s ∈ r ↔ assignment a n s ∧ memberEntries s i j ↔
+        ∀ᴸ s, s ∈ r ↔ assignmentInL a n s ∧ memberEntriesInL s i j
       · papply memTruthSet_iff_in_L[a, n, r, i, j]
         · pexact la
         · pexact finite
@@ -542,7 +542,7 @@ fol_theorem extensionRule_of_in_L : ZF ⊢ ∀ a h n e r,
     pexists u
     pexists v
     pconstructor
-    · phave equivalent : (impCode p q e) ↔ (impCodeInL p q e)
+    · phave equivalent : impCode p q e ↔ impCodeInL p q e
       · papply impCode_iff_in_L[p, q, e]
         · pexact lp
         · pexact lq
@@ -551,7 +551,7 @@ fol_theorem extensionRule_of_in_L : ZF ⊢ ∀ a h n e r,
       papply fromL
       pexact code
     pconstructor
-    · phave equivalent : (extensionEntry h n p u) ↔ (extensionEntryInL h n p u)
+    · phave equivalent : extensionEntry h n p u ↔ extensionEntryInL h n p u
       · papply extensionEntry_iff_in_L[h, n, p, u]
         · pexact lh
         · pexact ln
@@ -561,7 +561,7 @@ fol_theorem extensionRule_of_in_L : ZF ⊢ ∀ a h n e r,
       papply fromL
       pexact first
     pconstructor
-    · phave equivalent : (extensionEntry h n q v) ↔ (extensionEntryInL h n q v)
+    · phave equivalent : extensionEntry h n q v ↔ extensionEntryInL h n q v
       · papply extensionEntry_iff_in_L[h, n, q, v]
         · pexact lh
         · pexact ln
@@ -571,9 +571,9 @@ fol_theorem extensionRule_of_in_L : ZF ⊢ ∀ a h n e r,
       papply fromL
       pexact last
     · phave equivalent :
-        ∀ s, s ∈ r ↔ (assignment a n s) ∧
+        ∀ s, s ∈ r ↔ assignment a n s ∧
           (s ∈ u → s ∈ v) ↔
-        ∀ᴸ s, s ∈ r ↔ (assignmentInL a n s) ∧
+        ∀ᴸ s, s ∈ r ↔ assignmentInL a n s ∧
           (s ∈ u → s ∈ v)
       · papply impTruthSet_iff_in_L[a, n, r, u, v]
         · pexact la
@@ -594,15 +594,15 @@ fol_theorem extensionRule_of_in_L : ZF ⊢ ∀ a h n e r,
     papply foundU
     pintro u lu fields
     pcases fields with ⟨code, next, child, truth⟩
-    phave successorM : (successor n m)
-    · phave equivalent : (successor n m) ↔ (successorInL n m)
+    phave successorM : successor n m
+    · phave equivalent : successor n m ↔ successorInL n m
       · papply successor_iff_in_L[n, m]
         · pexact ln
         · pexact lm
       pcases equivalent with ⟨_, fromL⟩
       papply fromL
       pexact next
-    phave finiteM : (finiteOrdinal m)
+    phave finiteM : finiteOrdinal m
     · papply finiteOrdinal_successor[n, m]
       · pexact finite
       · pexact successorM
@@ -610,7 +610,7 @@ fol_theorem extensionRule_of_in_L : ZF ⊢ ∀ a h n e r,
     pexists m
     pexists u
     pconstructor
-    · phave equivalent : (allCode p e) ↔ (allCodeInL p e)
+    · phave equivalent : allCode p e ↔ allCodeInL p e
       · papply allCode_iff_in_L[p, e]
         · pexact lp
         · pexact le
@@ -620,7 +620,7 @@ fol_theorem extensionRule_of_in_L : ZF ⊢ ∀ a h n e r,
     pconstructor
     · pexact successorM
     pconstructor
-    · phave equivalent : (extensionEntry h m p u) ↔ (extensionEntryInL h m p u)
+    · phave equivalent : extensionEntry h m p u ↔ extensionEntryInL h m p u
       · papply extensionEntry_iff_in_L[h, m, p, u]
         · pexact lh
         · pexact lm
@@ -630,12 +630,12 @@ fol_theorem extensionRule_of_in_L : ZF ⊢ ∀ a h n e r,
       papply fromL
       pexact child
     · phave equivalent :
-        ∀ s, s ∈ r ↔ (assignment a n s) ∧
-          (∀ x t, x ∈ a → (prependAssignment s x t) →
-          (assignment a m t) → t ∈ u) ↔
-        ∀ᴸ s, s ∈ r ↔ (assignmentInL a n s) ∧
-          ∀ᴸ x t, x ∈ a → (prependAssignmentInL s x t) →
-          (assignmentInL a m t) → t ∈ u
+        ∀ s, s ∈ r ↔ assignment a n s ∧
+          (∀ x t, x ∈ a → prependAssignment s x t →
+          assignment a m t → t ∈ u) ↔
+        ∀ᴸ s, s ∈ r ↔ assignmentInL a n s ∧
+          ∀ᴸ x t, x ∈ a → prependAssignmentInL s x t →
+          assignmentInL a m t → t ∈ u
       · papply allTruthSet_iff_in_L[a, n, r, m, u]
         · pexact la
         · pexact finite
@@ -647,14 +647,14 @@ fol_theorem extensionRule_of_in_L : ZF ⊢ ∀ a h n e r,
 
 /-- An evaluation carried out in L is an ambient evaluation of the same formula and truth set. -/
 fol_theorem formulaExtension_of_in_L : ZF ⊢ ∀ a n e r, L(a) → L(n) → L(e) → L(r) →
-    (formulaExtensionInL a n e r) → (formulaExtension a n e r) := by
+    formulaExtensionInL a n e r → formulaExtension a n e r := by
   pintro a n e r la ln le lr evaluation denied
   papply evaluation
   pintro h lh evidence
   pcases evidence with ⟨entry, rules⟩
   papply denied[h]
   pconstructor
-  · phave equivalent : (extensionEntry h n e r) ↔ (extensionEntryInL h n e r)
+  · phave equivalent : extensionEntry h n e r ↔ extensionEntryInL h n e r
     · papply extensionEntry_iff_in_L[h, n, e, r]
       · pexact lh
       · pexact ln
@@ -669,18 +669,18 @@ fol_theorem formulaExtension_of_in_L : ZF ⊢ ∀ a n e r, L(a) → L(n) → L(e
       · pexact lh
       · pexact child
     pcases coordinates with ⟨lm, lp, lu⟩
-    phave atM : ∀ᴸ p u, (extensionEntryInL h m p u) →
-        (finiteOrdinalInL m) ∧ (extensionRuleInL a h m p u)
+    phave atM : ∀ᴸ p u, extensionEntryInL h m p u →
+        finiteOrdinalInL m ∧ extensionRuleInL a h m p u
     · papply rules[m]
       pexact lm
-    phave atP : ∀ᴸ u, (extensionEntryInL h m p u) →
-        (finiteOrdinalInL m) ∧ (extensionRuleInL a h m p u)
+    phave atP : ∀ᴸ u, extensionEntryInL h m p u →
+        finiteOrdinalInL m ∧ extensionRuleInL a h m p u
     · papply atM[p]
       pexact lp
-    phave valid : (finiteOrdinalInL m) ∧ (extensionRuleInL a h m p u)
+    phave valid : finiteOrdinalInL m ∧ extensionRuleInL a h m p u
     · papply atP[u]
       · pexact lu
-      · phave equivalent : (extensionEntry h m p u) ↔ (extensionEntryInL h m p u)
+      · phave equivalent : extensionEntry h m p u ↔ extensionEntryInL h m p u
         · papply extensionEntry_iff_in_L[h, m, p, u]
           · pexact lh
           · pexact lm
@@ -690,8 +690,8 @@ fol_theorem formulaExtension_of_in_L : ZF ⊢ ∀ a n e r, L(a) → L(n) → L(e
         papply toL
         pexact child
     pcases valid with ⟨guardedFinite, rule⟩
-    phave finite : (finiteOrdinal m)
-    · phave equivalent : (finiteOrdinal m) ↔ (finiteOrdinalInL m)
+    phave finite : finiteOrdinal m
+    · phave equivalent : finiteOrdinal m ↔ finiteOrdinalInL m
       · papply finiteOrdinal_iff_in_L_forall[m]
         pexact lm
       pcases equivalent with ⟨_, fromL⟩
@@ -714,10 +714,10 @@ end FOL.ZF
 namespace FOL.SetTheory
 
 fol_def truthSetSection over SetTheory : formula of 4 := fun a p r b =>
-  ∀ x, x ∈ b ↔ x ∈ a ∧ ∃ s, (prependAssignment p x s) ∧ s ∈ r
+  ∀ x, x ∈ b ↔ x ∈ a ∧ ∃ s, prependAssignment p x s ∧ s ∈ r
 
 fol_def truthSetSectionInL over SetTheory : formula of 4 := fun a p r b =>
-  ∀ᴸ x, x ∈ b ↔ x ∈ a ∧ ∃ᴸ s, (prependAssignmentInL p x s) ∧ s ∈ r
+  ∀ᴸ x, x ∈ b ↔ x ∈ a ∧ ∃ᴸ s, prependAssignmentInL p x s ∧ s ∈ r
 
 end FOL.SetTheory
 
@@ -731,8 +731,8 @@ fol_theorem truthSetSection_iff_in_L : ZF ⊢ ∀ a p r b,
     (truthSetSection(a, p, r, b) ↔ truthSetSectionInL(a, p, r, b)) := by
   pintro a p r b la lp lr lb
   phave rowIff : ∀ x, L(x) →
-      ((∃ s, (prependAssignment p x s) ∧ s ∈ r) ↔
-        ∃ᴸ s, (prependAssignmentInL p x s) ∧ s ∈ r)
+      ((∃ s, prependAssignment p x s ∧ s ∈ r) ↔
+        ∃ᴸ s, prependAssignmentInL p x s ∧ s ∈ r)
   · pintro x lx
     pconstructor
     · pintro found denied
@@ -744,7 +744,7 @@ fol_theorem truthSetSection_iff_in_L : ZF ⊢ ∀ a p r b,
       papply denied[s]
       · pexact ls
       · pconstructor
-        · phave equivalent : (prependAssignment p x s) ↔ (prependAssignmentInL p x s)
+        · phave equivalent : prependAssignment p x s ↔ prependAssignmentInL p x s
           · papply prependAssignment_iff_in_L_forall[p, x, s]
             · pexact lp
             · pexact lx
@@ -759,7 +759,7 @@ fol_theorem truthSetSection_iff_in_L : ZF ⊢ ∀ a p r b,
       pcases data with ⟨prepend, member⟩
       papply denied[s]
       pconstructor
-      · phave equivalent : (prependAssignment p x s) ↔ (prependAssignmentInL p x s)
+      · phave equivalent : prependAssignment p x s ↔ prependAssignmentInL p x s
         · papply prependAssignment_iff_in_L_forall[p, x, s]
           · pexact lp
           · pexact lx
@@ -769,11 +769,11 @@ fol_theorem truthSetSection_iff_in_L : ZF ⊢ ∀ a p r b,
         pexact prepend
       · pexact member
   phave atX : ∀ x, L(x) →
-      (x ∈ a ∧ (∃ s, (prependAssignment p x s) ∧ s ∈ r) ↔
-        x ∈ a ∧ ∃ᴸ s, (prependAssignmentInL p x s) ∧ s ∈ r)
+      (x ∈ a ∧ (∃ s, prependAssignment p x s ∧ s ∈ r) ↔
+        x ∈ a ∧ ∃ᴸ s, prependAssignmentInL p x s ∧ s ∈ r)
   · pintro x lx
-    phave comparison : (∃ s, (prependAssignment p x s) ∧ s ∈ r) ↔
-        ∃ᴸ s, (prependAssignmentInL p x s) ∧ s ∈ r
+    phave comparison : (∃ s, prependAssignment p x s ∧ s ∈ r) ↔
+        ∃ᴸ s, prependAssignmentInL p x s ∧ s ∈ r
     · papply rowIff[x]
       pexact lx
     pcases comparison with ⟨toL, fromL⟩
@@ -792,8 +792,8 @@ fol_theorem truthSetSection_iff_in_L : ZF ⊢ ∀ a p r b,
         pexact row
   pconstructor
   · pintro external x lx
-    phave comparison : x ∈ a ∧ (∃ s, (prependAssignment p x s) ∧ s ∈ r) ↔
-        x ∈ a ∧ ∃ᴸ s, (prependAssignmentInL p x s) ∧ s ∈ r
+    phave comparison : x ∈ a ∧ (∃ s, prependAssignment p x s ∧ s ∈ r) ↔
+        x ∈ a ∧ ∃ᴸ s, prependAssignmentInL p x s ∧ s ∈ r
     · papply atX[x]
       pexact lx
     pcases comparison with ⟨toL, fromL⟩
@@ -813,11 +813,11 @@ fol_theorem truthSetSection_iff_in_L : ZF ⊢ ∀ a p r b,
       · papply transitive_L[b, x]
         · pexact lb
         · pexact member
-      phave truth : x ∈ b ↔ x ∈ a ∧ ∃ᴸ s, (prependAssignmentInL p x s) ∧ s ∈ r
+      phave truth : x ∈ b ↔ x ∈ a ∧ ∃ᴸ s, prependAssignmentInL p x s ∧ s ∈ r
       · papply internal[x]
         pexact lx
-      phave comparison : x ∈ a ∧ (∃ s, (prependAssignment p x s) ∧ s ∈ r) ↔
-          x ∈ a ∧ ∃ᴸ s, (prependAssignmentInL p x s) ∧ s ∈ r
+      phave comparison : x ∈ a ∧ (∃ s, prependAssignment p x s ∧ s ∈ r) ↔
+          x ∈ a ∧ ∃ᴸ s, prependAssignmentInL p x s ∧ s ∈ r
       · papply atX[x]
         pexact lx
       pcases comparison with ⟨_, fromL⟩
@@ -830,11 +830,11 @@ fol_theorem truthSetSection_iff_in_L : ZF ⊢ ∀ a p r b,
       · papply transitive_L[a, x]
         · pexact la
         · pexact member
-      phave truth : x ∈ b ↔ x ∈ a ∧ ∃ᴸ s, (prependAssignmentInL p x s) ∧ s ∈ r
+      phave truth : x ∈ b ↔ x ∈ a ∧ ∃ᴸ s, prependAssignmentInL p x s ∧ s ∈ r
       · papply internal[x]
         pexact lx
-      phave comparison : x ∈ a ∧ (∃ s, (prependAssignment p x s) ∧ s ∈ r) ↔
-          x ∈ a ∧ ∃ᴸ s, (prependAssignmentInL p x s) ∧ s ∈ r
+      phave comparison : x ∈ a ∧ (∃ s, prependAssignment p x s ∧ s ∈ r) ↔
+          x ∈ a ∧ ∃ᴸ s, prependAssignmentInL p x s ∧ s ∈ r
       · papply atX[x]
         pexact lx
       pcases comparison with ⟨toL, _⟩
@@ -846,7 +846,7 @@ fol_theorem truthSetSection_iff_in_L : ZF ⊢ ∀ a p r b,
 
 /-- A definition with constructible witnesses defines the same section outside L. -/
 fol_theorem definableSubset_of_in_L : ZF ⊢ ∀ a b, L(a) → L(b) →
-    (definableSubsetInL a b) → (definableSubset a b) := by
+    definableSubsetInL a b → definableSubset a b := by
   pintro a b la lb defined denied
   papply defined
   pintro m lm foundP
@@ -865,14 +865,14 @@ fol_theorem definableSubset_of_in_L : ZF ⊢ ∀ a b, L(a) → L(b) →
   pexists e
   pexists r
   pconstructor
-  · phave equivalent : (finiteOrdinal m) ↔ (finiteOrdinalInL m)
+  · phave equivalent : finiteOrdinal m ↔ finiteOrdinalInL m
     · papply finiteOrdinal_iff_in_L_forall[m]
       pexact lm
     pcases equivalent with ⟨_, fromL⟩
     papply fromL
     pexact finiteM
   pconstructor
-  · phave equivalent : (assignment a m p) ↔ (assignmentInL a m p)
+  · phave equivalent : assignment a m p ↔ assignmentInL a m p
     · papply assignment_iff_in_L_forall[a, m, p]
       · pexact la
       · pexact lm
@@ -881,7 +881,7 @@ fol_theorem definableSubset_of_in_L : ZF ⊢ ∀ a b, L(a) → L(b) →
     papply fromL
     pexact params
   pconstructor
-  · phave equivalent : (successor m n) ↔ (successorInL m n)
+  · phave equivalent : successor m n ↔ successorInL m n
     · papply successor_iff_in_L[m, n]
       · pexact lm
       · pexact ln
@@ -889,7 +889,7 @@ fol_theorem definableSubset_of_in_L : ZF ⊢ ∀ a b, L(a) → L(b) →
     papply fromL
     pexact next
   pconstructor
-  · phave equivalent : (finiteOrdinal e) ↔ (finiteOrdinalInL e)
+  · phave equivalent : finiteOrdinal e ↔ finiteOrdinalInL e
     · papply finiteOrdinal_iff_in_L_forall[e]
       pexact le
     pcases equivalent with ⟨_, fromL⟩
@@ -917,7 +917,7 @@ fol_theorem section_constructible_of_exists_in_L : ZF ⊢ sectionExistenceInL �
     ∀ a p r b, L(a) → L(p) → L(r) → truthSetSection(a, p, r, b) →
       L(b) ∧ truthSetSectionInL(a, p, r, b) := by
   pintro sections a p r b la lp lr members
-  phave atA : (sectionExistsAtInL a)
+  phave atA : sectionExistsAtInL a
   · papply sections[a]
     pexact la
   phave atP : ∀ᴸ r, ∃ᴸ c, truthSetSectionInL(a, p, r, c)
@@ -966,7 +966,7 @@ fol_theorem section_constructible_of_exists_in_L : ZF ⊢ sectionExistenceInL �
 definition if evaluation and section formation hold there. -/
 fol_theorem definableSubset_in_L_of_sections_and_evaluation : ZF ⊢
     sectionExistenceInL → evaluationCorrectInL →
-    ∀ a b, L(a) → (definableSubset a b) → L(b) ∧ (definableSubsetInL a b) := by
+    ∀ a b, L(a) → definableSubset a b → L(b) ∧ definableSubsetInL a b := by
   pintro sections evaluate a b la defined
   pcases defined with ⟨m, p, n, e, r, finiteM, params, next, finiteE, extension, members⟩
   phave lm : L(m)
@@ -986,7 +986,7 @@ fol_theorem definableSubset_in_L_of_sections_and_evaluation : ZF ⊢
   · papply ordinal_constructible[e]
     pcases finiteE with ⟨ord, _⟩
     pexact ord
-  phave truth : L(r) ∧ (formulaExtensionInL a n e r)
+  phave truth : L(r) ∧ formulaExtensionInL a n e r
   · papply evaluate[a, n, e, r]
     · pexact la
     · pexact extension
@@ -1020,14 +1020,14 @@ fol_theorem definableSubset_in_L_of_sections_and_evaluation : ZF ⊢
             papply deniedR[r]
             · pexact lr
             · pconstructor
-              · phave equivalent : (finiteOrdinal m) ↔ (finiteOrdinalInL m)
+              · phave equivalent : finiteOrdinal m ↔ finiteOrdinalInL m
                 · papply finiteOrdinal_iff_in_L_forall[m]
                   pexact lm
                 pcases equivalent with ⟨toL, _⟩
                 papply toL
                 pexact finiteM
               pconstructor
-              · phave equivalent : (assignment a m p) ↔ (assignmentInL a m p)
+              · phave equivalent : assignment a m p ↔ assignmentInL a m p
                 · papply assignment_iff_in_L_forall[a, m, p]
                   · pexact la
                   · pexact lm
@@ -1036,7 +1036,7 @@ fol_theorem definableSubset_in_L_of_sections_and_evaluation : ZF ⊢
                 papply toL
                 pexact params
               pconstructor
-              · phave equivalent : (successor m n) ↔ (successorInL m n)
+              · phave equivalent : successor m n ↔ successorInL m n
                 · papply successor_iff_in_L[m, n]
                   · pexact lm
                   · pexact ln
@@ -1044,7 +1044,7 @@ fol_theorem definableSubset_in_L_of_sections_and_evaluation : ZF ⊢
                 papply toL
                 pexact next
               pconstructor
-              · phave equivalent : (finiteOrdinal e) ↔ (finiteOrdinalInL e)
+              · phave equivalent : finiteOrdinal e ↔ finiteOrdinalInL e
                 · papply finiteOrdinal_iff_in_L_forall[e]
                   pexact le
                 pcases equivalent with ⟨toL, _⟩
@@ -1059,7 +1059,7 @@ and only the ambient definable subsets of its domain. -/
 fol_theorem definablePowerset_correct_in_L_of_sections_and_evaluation : ZF ⊢
     sectionExistenceInL → evaluationCorrectInL → definablePowersetCorrectInL := by
   pintro sections evaluate a d la ld powers
-  phave downward : ∀ a b, L(a) → (definableSubset a b) → L(b) ∧ (definableSubsetInL a b)
+  phave downward : ∀ a b, L(a) → definableSubset a b → L(b) ∧ definableSubsetInL a b
   · papply definableSubset_in_L_of_sections_and_evaluation
     · pexact sections
     · pexact evaluate
@@ -1070,7 +1070,7 @@ fol_theorem definablePowerset_correct_in_L_of_sections_and_evaluation : ZF ⊢
     · papply transitive_L[d, b]
       · pexact ld
       · pexact member
-    phave definition : b ∈ d ↔ (definableSubsetInL a b)
+    phave definition : b ∈ d ↔ definableSubsetInL a b
     · papply powers[b]
       pexact lb
     papply definableSubset_of_in_L[a, b]
@@ -1079,12 +1079,12 @@ fol_theorem definablePowerset_correct_in_L_of_sections_and_evaluation : ZF ⊢
     · papply definition
       pexact member
   · pintro defined
-    phave result : L(b) ∧ (definableSubsetInL a b)
+    phave result : L(b) ∧ definableSubsetInL a b
     · papply downward[a, b]
       · pexact la
       · pexact defined
     pcases result with ⟨lb, internal⟩
-    phave definition : b ∈ d ↔ (definableSubsetInL a b)
+    phave definition : b ∈ d ↔ definableSubsetInL a b
     · papply powers[b]
       pexact lb
     papply definition
