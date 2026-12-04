@@ -6,8 +6,22 @@ Build the documentation for `PRAProver.lean` and its imports:
 lake build PRAProver:docs
 ```
 
-Open `.lake/build/doc/index.html`. The generated site uses relative links and runs name search in
-the browser.
+Open `.lake/build/doc/index.html`. Navigation uses relative links and name search runs in the
+browser.
+
+To add a `source` link beside each declaration, pass the URL of the source tree. For example,
+this builds links to the current commit on GitHub:
+
+```sh
+revision=$(git rev-parse HEAD)
+lake -R "-KsourceUrlBase=https://github.com/staroperator/pra-prover/blob/$revision" \
+  build PRAProver:docs
+```
+
+Each link opens the module's Lean file at the recorded declaration line. A declaration without
+a recorded position links to the file. The GitHub Pages workflow uses the commit it checked out.
+Use `lake -R build PRAProver:docs` to build again without source links.
+When calling `praDocGen site` directly, put `--source-url-base URL` before the module names.
 
 To extract documentation data for one module:
 

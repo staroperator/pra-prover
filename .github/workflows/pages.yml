@@ -45,7 +45,8 @@ jobs:
       - name: Generate documentation
         run: |
           rm -rf .lake/build/pra
-          lake --wfail build PRAProver:docs
+          source_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA"
+          lake --wfail -R "-KsourceUrlBase=$source_url" build PRAProver:docs
           test -s .lake/build/doc/index.html
 
       - name: Upload the site

@@ -34,15 +34,13 @@ private def writeData (directory : System.FilePath) (owner : Name)
     ("declarations", .arr entries)]).compress
   IO.FS.rename temporary path
 
-private def moduleComments (owner : Name) (docs : Array Lean.ModuleDoc)
-    (declarations : Array Core.Declaration) (metadata : NameMap DeclarationMetadata) :
+private def moduleComments (docs : Array Lean.ModuleDoc) (starts : Array (Option Position)) :
     Array Json := Id.run do
   let mut positions : Array (Option Position) := #[]
   let mut next := none
   -- Place declarations without locations with the next located declaration in export order.
-  for declaration in declarations.reverse do
-    if let some location := (metadata.find? declaration.name).bind (·.location?) then
-      if location.module == owner then next := some location.range.pos
+  for start in starts.reverse do
+    if start.isSome then next := start
     positions := positions.push next
   positions := positions.reverse
   let located := positions.any Option.isSome
@@ -51,7 +49,7 @@ private def moduleComments (owner : Name) (docs : Array Lean.ModuleDoc)
   return docs.toArray.map fun doc =>
     let before := if !located then 0 else
       (positions.findIdx? fun pos =>
-        pos.any fun pos => !Position.lt pos doc.declarationRange.pos).getD declarations.size
+        pos.any fun pos => !Position.lt pos doc.declarationRange.pos).getD starts.size
     Json.mkObj [("doc", toJson doc.doc), ("before", toJson before)]
 
 /-- Write all PRA declarations owned by `owner`, preserving their order in the module export.
@@ -79,6 +77,7 @@ public unsafe def writeModule (directory : System.FilePath) (owner : Name) : IO 
   context := context.withNotations env
   let mut seen : NameSet := {}
   let mut entries := #[]
+  let mut starts := #[]
   for declaration in declarations do
     if seen.contains declaration.name then
       throw (IO.userError s!"duplicate PRA declaration: {declaration.name}")
@@ -91,14 +90,18 @@ public unsafe def writeModule (directory : System.FilePath) (owner : Name) : IO 
       | .function _ => "function"
       | .predicate _ => "predicate"
       | .theoremE _ => "theorem"
+    let info := (metadata.find? declaration.name).getD {}
+    let start := info.location?.bind fun loc =>
+      if loc.module == owner then some loc.range.pos else none
+    starts := starts.push start
     entries := entries.push (Json.mkObj [
       ("name", toJson declaration.name.toString), ("kind", toJson kind),
       ("signature", toJson (plain signatureCode)),
       ("body", toJson (bodyCode.map plain)),
       ("signatureCode", toJson signatureCode),
       ("bodyCode", toJson bodyCode),
-      ("doc", toJson ((metadata.find? declaration.name).bind (·.doc?)))])
-  writeData directory owner
-    (moduleComments owner ((getModuleDoc? env owner).getD #[]) declarations metadata) entries
+      ("sourceLine", toJson (start.map (·.line))),
+      ("doc", toJson info.doc?)])
+  writeData directory owner (moduleComments ((getModuleDoc? env owner).getD #[]) starts) entries
 
 end PRAProver.DocGen

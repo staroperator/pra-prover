@@ -27,6 +27,7 @@ private structure Entry where
   signature : String
   body : Option String
   doc : Option String
+  sourceLine : Option Nat := none
   signatureCode : Array CodeSpan := #[]
   bodyCode : Option (Array CodeSpan) := none
   deriving FromJson, Inhabited
@@ -246,10 +247,14 @@ private def shell (title nav body toc : String) : String :=
   link "#content" "Return to top" ++ toc ++
   "</nav></div></body></html>"
 
-private def entryHtml (links : Links) (entry : Entry) : String :=
+private def entryHtml (links : Links) (sourceFile : Option String) (entry : Entry) : String :=
+  let source := sourceFile.map (fun file =>
+    let line := entry.sourceLine.map (fun n => s!"#L{n}") |>.getD ""
+    s!"<a class=\"source\" href=\"{escape (file ++ line)}\" " ++
+      s!"aria-label=\"Source for {escape entry.name}\">source</a>") |>.getD ""
   let heading := "<div class=\"decl-heading\">" ++
     s!"<span class=\"kind\">{escape entry.kind}</span><h2>" ++
-    link ("#" ++ url (anchor entry.name)) entry.name ++ "</h2></div>"
+    link ("#" ++ url (anchor entry.name)) entry.name ++ "</h2>" ++ source ++ "</div>"
   let doc := entry.doc.map (fun s => s!"<div class=\"doc\">{markdown s}</div>") |>.getD ""
   let body := entry.body.map (fun s =>
     "<details class=\"definition\"><summary>Definition</summary>" ++
@@ -261,7 +266,7 @@ private def entryHtml (links : Links) (entry : Entry) : String :=
     body ++ "</section>"
 
 private def writeModulePage (dir : System.FilePath) (nav : String) (links : Links)
-    (m : ModuleData) : IO Unit := do
+    (sourceUrlBase : Option String) (m : ModuleData) : IO Unit := do
   let declarations := "<h2>Declarations</h2><ul class=\"declaration-list\">" ++
     String.join (m.entries.toList.map fun e =>
       "<li>" ++ link ("#" ++ url (anchor e.name)) e.name ++ "</li>") ++ "</ul>"
@@ -276,8 +281,10 @@ private def writeModulePage (dir : System.FilePath) (nav : String) (links : Link
       markdown doc.doc ++ "</section>"
     docs := docs.modify doc.before (· ++ html)
   let mut parts := #[]
+  let sourceFile := sourceUrlBase.map fun base =>
+    base ++ "/" ++ String.intercalate "/" ((m.owner.splitOn ".").map url) ++ ".lean"
   for entry in m.entries, i in [:m.entries.size] do
-    parts := parts.push (docs[i]! ++ entryHtml links entry)
+    parts := parts.push (docs[i]! ++ entryHtml links sourceFile entry)
   parts := parts.push docs.back!
   let count := s!"<p class=\"muted\">{m.entries.size} PRA declarations</p>"
   let body := "<div class=\"breadcrumb\">Library / Module</div>" ++
@@ -290,12 +297,14 @@ private def fileStamp (path : System.FilePath) : IO Json := do
   return toJson #[path.fileName.getD "", toString info.byteSize,
     toString info.modified.sec, toString info.modified.nsec]
 
-private def siteInputs (dataDir assets : System.FilePath) (owners : List String) : IO Json := do
+private def siteInputs (dataDir assets : System.FilePath) (owners : List String)
+    (sourceUrlBase : Option String) : IO Json := do
   let inputs ← owners.mapM fun owner => fileStamp (dataDir / s!"{owner}.json")
   let assets ← ["style.css", "search.js"].mapM fun (name : String) => do
     return toJson (name, hash (← IO.FS.readFile (assets / name)))
   return Json.mkObj [
     ("renderer", toJson (hash (include_str "Site.lean"))),
+    ("sourceUrlBase", toJson sourceUrlBase),
     ("modules", toJson inputs), ("assets", toJson assets)]
 
 private def siteOutputs (directory : System.FilePath) : IO Json := do
@@ -313,10 +322,16 @@ private def siteUnchanged (directory : System.FilePath) (inputs : Json) : IO Boo
   catch _ => return false
 
 /-- Build module pages and a search index from the data files named in `owners`.
+`sourceUrlBase` points to the directory containing the Lean source tree.
 Reuse the site when its inputs and output files match the saved cache. -/
-public def writeSite (dataDir directory assets : System.FilePath) (owners : List String) :
-    IO Unit := do
-  let inputs ← siteInputs dataDir assets owners
+public def writeSite (dataDir directory assets : System.FilePath) (owners : List String)
+    (sourceUrlBase : Option String := none) : IO Unit := do
+  if let some base := sourceUrlBase then
+    unless !base.isEmpty && safeUrl base && !base.startsWith "mailto:" &&
+        !base.contains '#' && !base.contains '?' do
+      throw (IO.userError s!"expected a source directory URL, got '{base}'")
+  let sourceUrlBase := sourceUrlBase.map (·.dropEndWhile (· == '/') |>.toString)
+  let inputs ← siteInputs dataDir assets owners sourceUrlBase
   if ← siteUnchanged directory inputs then
     IO.println s!"PRA docs are up to date: {directory / "index.html"}"
     return
@@ -347,7 +362,7 @@ public def writeSite (dataDir directory assets : System.FilePath) (owners : List
   let mut definitions := 0
   let mut theorems := 0
   for m in modules do
-    writeModulePage temporary (navigation modules m.owner) links m
+    writeModulePage temporary (navigation modules m.owner) links sourceUrlBase m
     for e in m.entries do
       if e.kind == "theorem" then theorems := theorems + 1
       else definitions := definitions + 1
@@ -378,7 +393,7 @@ public def writeSite (dataDir directory assets : System.FilePath) (owners : List
   IO.FS.writeFile (temporary / ".nojekyll") ""
   if ← directory.pathExists then IO.FS.removeDirAll directory
   IO.FS.rename temporary directory
-  if inputs == (← siteInputs dataDir assets owners) then
+  if inputs == (← siteInputs dataDir assets owners sourceUrlBase) then
     let cache := directory.addExtension "cache.json"
     let temporary := cache.addExtension "tmp"
     IO.FS.writeFile temporary (Json.mkObj [

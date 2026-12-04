@@ -177,7 +177,10 @@ library_facet docs (lib) : System.FilePath := do
   for file in ["style.css", "search.js"] do
     deps := deps.mix (← inputTextFile (pkg.dir / "PRAProver/DocGen" / file))
   let directory := pkg.buildDir / "doc"
+  let sourceArgs := match get_config? sourceUrlBase with
+    | some base => #["--source-url-base", base]
+    | none => #[]
   -- Site assembly checks its cache and removes pages outside the current import graph.
   let job ← docgen (#["site", (pkg.buildDir / "doc-data").toString, directory.toString,
-    (pkg.dir / "PRAProver/DocGen").toString] ++ names.map (·.toString)) deps
+    (pkg.dir / "PRAProver/DocGen").toString] ++ sourceArgs ++ names.map (·.toString)) deps
   return job.map fun _ => directory / "index.html"

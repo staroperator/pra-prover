@@ -62,6 +62,8 @@ h2 { font-size: 18px; font-weight: 550; }
 .declaration:target { outline: 2px solid var(--primary); outline-offset: 8px; }
 .decl-heading { display: flex; gap: 12px; align-items: baseline; overflow-wrap: anywhere; }
 .decl-heading h2 { margin: 0; font-family: var(--font-mono); font-size: 15px; }
+.decl-heading .source { margin-left: auto; padding: 0 7px; border: 1px solid var(--border);
+  border-radius: var(--radius); font-size: 12px; }
 .kind { font: 11px var(--font-sans); text-transform: uppercase; color: var(--muted-foreground); }
 pre {
   margin: 10px 0; padding: 16px; background: var(--code-background);
