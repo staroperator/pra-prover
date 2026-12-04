@@ -252,19 +252,13 @@ private def congruenceInstance (g : ProofGoal) (x : Name) (s u : TermView)
     throwError "unknown theorem {congruence}"
   proofRule g (.theoremE congruence arguments []) (declaration.type.instantiate arguments [])
 
-/-- Rewrite the conclusion of a goal with one rule: every occurrence of the first term that
-the rule matches, when the rule is an equation, or every subformula that the rule matches,
-when it is an equivalence. The conclusion is the goal after its leading hypotheses; when the
-rule matches nothing there, the whole goal is tried, since a negation `¬ A` is the implication
-`A → ⊥` and would otherwise leave only `⊥` to rewrite. Returns whether the rule applied. -/
+/-- Rewrite a goal with one rule: every occurrence of the first term that the rule matches,
+when the rule is an equation, or every subformula that the rule matches, when it is an
+equivalence. The whole goal formula is searched, so the premises of an implication and every
+part of a disjunction are rewritten as well. Returns whether the rule applied. -/
 private def rewriteFormulaGoal (g : ProofGoal) (rule : DeriveM Nat) : TacticM Bool := do
-  let (hypotheses, target) := assumptions g.formula
-  let (found, graph) ← (do
-    if let some result ← rewriteIn target then return some result
-    if hypotheses.isEmpty then return none
-    rewriteIn g.formula).run {}
-  let some (rewritten, how, whole) := found | return false
-  let hypotheses := if whole then [] else hypotheses
+  let (found, graph) ← rewriteIn.run {}
+  let some (rewritten, how) := found | return false
   -- A term rewrite states the rewritten formula as the congruence theorem does, which can
   -- number the arguments of a closed definition differently from a direct replacement.
   let (back, rewritten, graph) ← match how with
@@ -277,28 +271,22 @@ private def rewriteFormulaGoal (g : ProofGoal) (rule : DeriveM Nat) : TacticM Bo
       pure (back, rewritten, graph)
   refineDerivation g do
     set graph
-    let next := hypotheses.foldr (fun (_, h) body => .imp h body) rewritten
-    return ([next], fun ps => do
-      let mut middle := ps[0]!
-      for (name, h) in hypotheses do
-        middle ← mp middle (← addNode h (.hypothesis name))
-      discharge hypotheses (← mp back middle))
+    return ([rewritten], fun ps => mp back ps[0]!)
   return true
 where
-  /-- The rewritten formula and how it was found, with whether the whole goal was rewritten. -/
-  rewriteIn (target : FormulaView) : DeriveM (Option (FormulaView × Found × Bool)) := do
+  /-- The rewritten goal and how it was found. -/
+  rewriteIn : DeriveM (Option (FormulaView × Found)) := do
     let rules := [← rule]
-    let whole := target == g.formula
-    if let some (s, u, step) ← findTermRewrite rules target then
+    if let some (s, u, step) ← findTermRewrite rules g.formula then
       let x ← liftCoreM (mkFreshUserName `_folHole)
-      let abstracted := replaceTermInFormula s (.var x) target
-      return some (abstracted.replace x u, .term x s u step abstracted, whole)
-    if let some (a, b, step) ← findFormulaRewrite rules target then
-      let rewritten := replaceFormula a b target
+      let abstracted := replaceTermInFormula s (.var x) g.formula
+      return some (abstracted.replace x u, .term x s u step abstracted)
+    if let some (a, b, step) ← findFormulaRewrite rules g.formula then
+      let rewritten := replaceFormula a b g.formula
       let h ← liftCoreM (mkFreshUserName `h)
       let hr ← addNode rewritten (.hypothesis h)
-      let back ← deduct h rewritten (← equivalenceTransport a b step false target hr)
-      return some (rewritten, .formula back, whole)
+      let back ← deduct h rewritten (← equivalenceTransport a b step false g.formula hr)
+      return some (rewritten, .formula back)
     return none
 
 /-- Rewrite the assumption at position `index` of the goal's list with one rule, as
@@ -353,32 +341,27 @@ private def rewriteEquations (equations : Array (TSyntax ``folRewriteRule)) : Ta
   let isEquation (a : FormulaView) := match (unbind a).2 with
     | .equal _ _ => true
     | _ => false
-  unless (match (assumptions g.formula).2 with | .equal _ _ => true | _ => false) do
-    -- Each rule rewrites the goal once, in the order written.
-    let rules ← equations.toList.mapM fun r => do exposeStep g (← rewriteRule g r) isEquation
-    for (r, step) in equations.toList.zip rules do
-      unless ← rewriteFormulaGoal (← currentGoal) step do
-        throwErrorAt r "the rule does not apply to the goal"
+  unless (match g.formula with | .equal _ _ => true | _ => false) do
+    -- Each rule rewrites the goal once, in the order written. The earlier rules of the list
+    -- have rewritten the goal already, so this call applies the newest rule.
+    let some r := equations.back? | return
+    let step ← exposeStep g (← rewriteRule g r) isEquation
+    unless ← rewriteFormulaGoal g step do
+      throwErrorAt r "the rule does not apply to the goal"
     return
-  let g ← currentGoalAs fun a => match (assumptions a).2 with
+  let g ← currentGoalAs fun
     | .equal _ _ => true
     | _ => false
-  let (hypotheses, target) := assumptions g.formula
   let rules ← equations.toList.mapM fun r => do exposeStep g (← rewriteRule g r) isEquation
   refineDerivation g do
-    let (p, q) ← rewriteSides target (← rules.mapM id)
+    let (p, q) ← rewriteSides g.formula (← rules.mapM id)
     let .equal _ a ← conclusion p | throwError "invalid rewrite result"
     let .equal _ b ← conclusion q | throwError "invalid rewrite result"
-    let next := hypotheses.foldr (fun (_, h) body => .imp h body) (.equal a b)
-    return ([next], fun ps => do
-      let mut middle := ps[0]!
-      for (name, h) in hypotheses do
-        middle ← mp middle (← addNode h (.hypothesis name))
-      discharge hypotheses (← eqTrans p (← eqTrans middle (← eqSymm q))))
+    return ([.equal a b], fun ps => do eqTrans p (← eqTrans ps[0]! (← eqSymm q)))
   -- When the sides still differ, each rule is also carried into the arguments of closed
   -- definitions, as often as it applies.
   let g ← currentGoal
-  if let .equal a b := (assumptions g.formula).2 then
+  if let .equal a b := g.formula then
     if a != b then
       for step in rules do
         for _ in [:← maxSteps] do
@@ -472,7 +455,7 @@ def evalRewriteTactic : Tactic := closedFirst fun stx => do
     withTacticInfo stx[1][2] <| withRef stx[1][2] do
       if location.isNone && (!opened || !equations.isEmpty) then
         let g ← currentGoal
-        if let .equal _ _ := (assumptions g.formula).2 then closeEquation
+        if let .equal _ _ := g.formula then closeEquation
   | _ => throwUnsupportedSyntax
 
 end PRAProver.Library.FOL.DSL
