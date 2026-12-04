@@ -1,15 +1,16 @@
 module
 
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Countable
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Function
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Zorn
 
 /-!
-# Dependent choice and countable choice
+# Weak choice principles: dependent choice, countable choice, and the partition principle
 
-`ZF` proves that the axiom of choice gives the principle of dependent choice `DC`, and that
-dependent choice gives the axiom of countable choice `CC`. The consequences of countable choice
-are proved in `ZF` with `CC` as a hypothesis, placed after the universal quantifiers of the
-statement.
+`ZF` proves that the axiom of choice gives the principle of dependent choice `DC`, that
+dependent choice gives the axiom of countable choice `CC`, and that the axiom of choice gives
+the partition principle `PP`. The consequences of countable choice are proved in `ZF` with `CC`
+as a hypothesis, placed after the universal quantifiers of the statement.
 
 The implications:
 - `DC_of_AC` iterates a choice graph of the relation along the finite ordinals.
@@ -19,6 +20,7 @@ The implications:
   choice functions.
 - `CC_of_DC` applies dependent choice to the partial choice functions on a countable family.
 - `CC_of_AC` restricts the axiom of choice to countable families.
+- `PP_of_AC` turns a right inverse of a surjection into an injection.
 
 Consequences of countable choice:
 - `exists_choice_graph_of_countable` selects a value of a total relation at every member of a
@@ -675,6 +677,26 @@ fol_theorem CC_of_AC : ZF ⊢ AC → CC := by
   pintro choice a count inhabited
   papply choice[a]
   pexact inhabited
+
+/-! ## The partition principle from the axiom of choice -/
+
+/-- The axiom of choice gives the partition principle. Under choice, a surjection from `a` onto
+`b` has a right inverse, and a right inverse is an injection from `b` into `a`. -/
+fol_theorem PP_of_AC : ZF ⊢ AC → PP := by
+  pintro choice f a b surjection
+  phave inverse : ∃ g, functionOn g b ∧ rightInverse(g, f)
+  · phave principle : surjectionRightInverse
+    · papply AC_iff_surjectionRightInverse
+      pexact choice
+    papply principle[f, a, b]
+    pexact surjection
+  pcases inverse with ⟨g, gGraph, rightInv⟩
+  pcases surjection with ⟨graph, _, _⟩
+  pexists g
+  papply injectiveGraph_of_rightInverse[f, g, a, b]
+  · pexact graph
+  · pexact gGraph
+  · pexact rightInv
 
 /-! ## Consequences of countable choice -/
 

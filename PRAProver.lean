@@ -142,6 +142,7 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Zorn
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Enumeration
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Function
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Function.Assignment
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Function.Inverse
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.GCHImpliesAC
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Hartogs
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Mostowski

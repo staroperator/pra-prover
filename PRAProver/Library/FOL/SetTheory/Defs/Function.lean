@@ -11,6 +11,8 @@ public import PRAProver.Library.FOL.SetTheory.Defs.ZF
 - `functionOn f d` requires a graph with domain d and exactly one value at each input.
 - `injectiveGraph(f, a, b)`, `surjectiveGraph(f, a, b)`, and `bijectiveGraph(f, a, b)` say that
   `f` is an injection, a surjection, or a bijection from `a` to `b`.
+- `leftInverse(g, f)` and `rightInverse(g, f)` say that `g` undoes `f` on one side: `g(f(x)) = x`
+  on the domain of `f`, or `f(g(y)) = y` on the domain of `g`.
 - `iUnion h d b` specifies the indexed union `b = ⋃_{i ∈ d} h(i)`.
 - `iProduct(h, d, p)` specifies the indexed product `p = ∏_{i ∈ d} h(i)`.
 - `graphRestriction(h, d, k)` restricts a graph `h` to domain `d`.
@@ -54,6 +56,16 @@ fol_def bijectiveGraph over SetTheory : formula of 3 := fun f a b =>
     (∀ x y, x ∈ a → valueAt f x y → y ∈ b) ∧
     ∀ y, y ∈ b → ∃ x, x ∈ a ∧ valueAt f x y ∧
       ∀ z, z ∈ a → valueAt f z y → z = x
+
+/-- The graph `g` is a left inverse of `f`: whenever `f` sends `x` to `y`, `g` sends `y` back
+to `x`. For functions this says `g(f(x)) = x` at every `x` in the domain of `f`. -/
+fol_def leftInverse over SetTheory : formula of 2 := fun g f =>
+  ∀ x y, valueAt f x y → valueAt g y x
+
+/-- The graph `g` is a right inverse of `f`: whenever `g` sends `y` to `x`, `f` sends `x` back
+to `y`. For functions this says `f(g(y)) = y` at every `y` in the domain of `g`. -/
+fol_def rightInverse over SetTheory : formula of 2 := fun g f =>
+  leftInverse(f, g)
 
 /-- The set `b` is the union of the values of `h` at indices in `beta`. -/
 fol_def iUnion over SetTheory : term → term → term → formula := fun h beta b =>

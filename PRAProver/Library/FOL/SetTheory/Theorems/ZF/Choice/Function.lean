@@ -77,7 +77,7 @@ fol_theorem AC_iff_surjectionRightInverse : ZF ⊢ AC ↔ surjectionRightInverse
         pcases same with ⟨zx, _⟩
         pexact zx
     pcases projection with ⟨f, graph, values⟩
-    phave rightInverse : ∃ g, functionOn g a ∧ ∀ x q, valueAt g x q → valueAt f q x
+    phave inverted : ∃ g, functionOn g a ∧ rightInverse(g, f)
     · papply inverse[f, t, a]
       pconstructor
       · pexact graph
@@ -136,7 +136,7 @@ fol_theorem AC_iff_surjectionRightInverse : ZF ⊢ AC ↔ surjectionRightInverse
             · pexists v
               pexact pair
             · pexact qt
-    pcases rightInverse with ⟨g, gGraph, back⟩
+    pcases inverted with ⟨g, gGraph, back⟩
     papply (choice_function_of_unique_selection
       (fun x v => ∃ q, valueAt g x q ∧ orderedPair x v q))[a]
     pintro x xa

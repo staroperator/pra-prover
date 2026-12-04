@@ -30,11 +30,13 @@ Statements that `ZF` proves equivalent to `AC`:
 - `SetTheory.productNonempty` asserts that the product of an indexed family of nonempty sets is
   nonempty.
 
-Weaker principles, with `ZF` proving `AC → DC` and `DC → CC`:
+Weaker principles, with `ZF` proving `AC → DC`, `DC → CC`, and `AC → PP`:
 - `SetTheory.DC`, the principle of dependent choice, asserts that a relation in which every
   member of a nonempty set has a successor admits an infinite sequence of successive members.
 - `SetTheory.CC`, the axiom of countable choice, asserts that every countable family of nonempty
   sets has a choice function.
+- `SetTheory.PP`, the partition principle, asserts that a set injects into every set that maps
+  onto it.
 
 The theory:
 - `ZFC` is Zermelo–Fraenkel set theory with the axiom of choice, extending `ZF` by the sentence
@@ -95,8 +97,7 @@ fol_def infiniteSquareEquinumerous over SetTheory : formula :=
 /-- Every surjection `f` from `a` onto `b` has a right inverse `g`: a function on `b` whose
 value `x` at each `y` is sent back to `y` by `f`. -/
 fol_def surjectionRightInverse over SetTheory : formula :=
-  ∀ f a b, surjectiveGraph(f, a, b) →
-    ∃ g, functionOn g b ∧ ∀ y x, valueAt g y x → valueAt f x y
+  ∀ f a b, surjectiveGraph(f, a, b) → ∃ g, functionOn g b ∧ rightInverse(g, f)
 
 /-- The product `p` of a family `h` of nonempty sets indexed by `d` is nonempty. -/
 fol_def productNonempty over SetTheory : formula :=
@@ -105,7 +106,7 @@ fol_def productNonempty over SetTheory : formula :=
 
 /-! ## Weak choice principles
 
-`ZF` proves `AC → DC` and `DC → CC`. -/
+`ZF` proves `AC → DC`, `DC → CC`, and `AC → PP`. -/
 
 /-- The principle of dependent choice: if every member `x` of a nonempty set `a` has a member
 `y` of `a` with `valueAt r x y`, then some sequence `f`, indexed by the set `w` of finite
@@ -119,6 +120,11 @@ fol_def DC over SetTheory : formula :=
 function. -/
 fol_def CC over SetTheory : formula :=
   ∀ a, countable(a) → (∀ x, x ∈ a → ∃ u, u ∈ x) → ∃ f, choiceFunction(a, f)
+
+/-- The partition principle: if some function `f` maps `a` onto `b`, then `b` injects into
+`a`. Whether `ZF` proves that this principle gives the axiom of choice is an open problem. -/
+fol_def PP over SetTheory : formula :=
+  ∀ f a b, surjectiveGraph(f, a, b) → injectsInto(b, a)
 
 end SetTheory
 

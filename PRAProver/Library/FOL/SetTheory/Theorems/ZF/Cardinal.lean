@@ -1,7 +1,7 @@
 module
 
 public import PRAProver.Library.FOL.SetTheory.Defs.Cardinal
-public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Function
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Function.Inverse
 
 /-!
 # Cardinal comparison and successor cardinals in ZF
@@ -63,64 +63,13 @@ fol_theorem injectsInto_of_equinumerous : ZF ⊢ ∀ a b, equinumerous(a, b) →
 /-- Every bijection has an inverse bijection. -/
 fol_theorem equinumerous_symm : ZF ⊢ ∀ a b, equinumerous(a, b) → equinumerous(b, a) := by
   pintro a b bij
-  pcases bij with ⟨f, graph, into, onto⟩
-  phave inverse : ∃ g, functionOn g b ∧ ∀ y x,
-      valueAt g y x ↔ (x ∈ a ∧ valueAt f x y) ∧ y ∈ b
-  · papply (functionGraph_exists (fun y x => x ∈ a ∧ valueAt f x y))[b]
-    pintro y hy
-    phave preimage : ∃ x, x ∈ a ∧ valueAt f x y ∧
-        ∀ z, z ∈ a → valueAt f z y → z = x
-    · papply onto[y]
-      pexact hy
-    pcases preimage with ⟨x, hx, hxy, unique⟩
-    pexists x
-    pconstructor
-    · pconstructor
-      · pexact hx
-      · pexact hxy
-    · pintro z entry
-      pcases entry with ⟨hz, hzy⟩
-      papply unique[z]
-      · pexact hz
-      · pexact hzy
-  pcases inverse with ⟨g, invGraph, values⟩
+  pcases bij with ⟨f, bijection⟩
+  phave inverse : ∃ g, bijectiveGraph(g, b, a) ∧ leftInverse(g, f) ∧ rightInverse(g, f)
+  · papply exists_inverse_of_bijectiveGraph[f, a, b]
+    pexact bijection
+  pcases inverse with ⟨g, inverseBijection, _⟩
   pexists g
-  pconstructor
-  · pexact invGraph
-  · pconstructor
-    · pintro y x hy entry
-      phave reverse : (x ∈ a ∧ valueAt f x y) ∧ y ∈ b
-      · papply values[y, x]
-        pexact entry
-      pcases reverse with ⟨⟨hx, _⟩, _⟩
-      pexact hx
-    · pintro x hx
-      pcases graph with ⟨_, total⟩
-      phave entry : ∃ y, valueAt f x y ∧ ∀ z, valueAt f x z → z = y
-      · papply total[x]
-        pexact hx
-      pcases entry with ⟨y, hxy, unique⟩
-      phave hy : y ∈ b
-      · papply into[x, y]
-        · pexact hx
-        · pexact hxy
-      pexists y
-      pconstructor
-      · pexact hy
-      · pconstructor
-        · papply values[y, x]
-          pconstructor
-          · pconstructor
-            · pexact hx
-            · pexact hxy
-          · pexact hy
-        · pintro z hz hzx
-          phave reverse : (x ∈ a ∧ valueAt f x z) ∧ z ∈ b
-          · papply values[z, x]
-            pexact hzx
-          pcases reverse with ⟨⟨_, hxz⟩, _⟩
-          papply unique[z]
-          pexact hxz
+  pexact inverseBijection
 
 /-- The composition of two graphs has the usual values through the intermediate set. -/
 fol_theorem functionGraph_comp : ZF ⊢ ∀ a b f g,

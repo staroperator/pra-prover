@@ -1,7 +1,6 @@
 module
 
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Cardinal
-public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Function
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Weak
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.WellOrder
 
@@ -12,8 +11,8 @@ Each theorem follows from its counterpart in `ZF`, which takes the axiom of choi
 consequences as a hypothesis. The theorems supply subset selectors and uniform choice graphs,
 well-order every set, assign every set an initial-ordinal cardinal representative, construct
 successor cardinals, and state the sentences that `ZF` proves equivalent to the axiom of choice
-and the weaker principles of dependent and countable choice, with two consequences of countable
-choice for countable and infinite sets.
+and the weaker principles of dependent choice, countable choice and partition, with two
+consequences of countable choice for countable and infinite sets.
 -/
 
 pra
@@ -138,6 +137,7 @@ fol_theorem productNonempty : ZFC ⊢ SetTheory.productNonempty := by
 `ZF` proves that the axiom of choice gives each sentence below, so `ZFC` proves the sentence.
 - `ZFC.DC`: the principle of dependent choice.
 - `ZFC.CC`: the axiom of countable choice.
+- `ZFC.PP`: the partition principle.
 -/
 
 /-- The principle of dependent choice. -/
@@ -148,6 +148,11 @@ fol_theorem DC : ZFC ⊢ SetTheory.DC := by
 /-- The axiom of countable choice. -/
 fol_theorem CC : ZFC ⊢ SetTheory.CC := by
   papply ZF.CC_of_AC
+  pexact ZFC.AC
+
+/-- The partition principle: a set injects into every set that maps onto it. -/
+fol_theorem PP : ZFC ⊢ SetTheory.PP := by
+  papply ZF.PP_of_AC
   pexact ZFC.AC
 
 /-!
