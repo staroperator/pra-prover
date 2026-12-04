@@ -1,0 +1,82 @@
+# Theorems of set theory
+
+This folder holds the theorems proved inside set theory. Each one has the form `T ⊢ A`: the
+first-order theory `T` proves the sentence `A` of the membership language. Three theories occur:
+
+- `ZF`, Zermelo–Fraenkel set theory;
+- `ZFC`, which adds the axiom of choice `AC`;
+- `ZFL`, which adds the sentence `vEqualsL` ("every set is constructible") to `ZF`.
+
+The definitions used in the statements are in [`../Defs`](../Defs). This page lists the
+well-known results; the many lemmas behind them are in the files it links to.
+
+## Ordinals and cardinals (`ZF`)
+
+| Result | Theorem | File |
+| --- | --- | --- |
+| Transfinite induction | `ZF.ordinal_induction` | [`ZF/Ordinal.lean`](ZF/Ordinal.lean) |
+| Transfinite recursion | `ZF.recursive_history_exists_unique` | [`ZF/TransfiniteRecursion.lean`](ZF/TransfiniteRecursion.lean) |
+| Mostowski collapse: a set on which membership is extensional is isomorphic to a transitive set | `ZF.mostowski_collapse` | [`ZF/Mostowski.lean`](ZF/Mostowski.lean) |
+| Cantor's theorem: no set is equinumerous with its power set | `ZF.not_equinumerous_powerset` | [`ZF/Cardinal.lean`](ZF/Cardinal.lean) |
+| Cantor–Schröder–Bernstein theorem: two sets that inject into each other are equinumerous | `ZF.equinumerous_of_injectsInto` | [`ZF/Cardinal.lean`](ZF/Cardinal.lean) |
+| Hartogs' theorem: for every set there is a least ordinal that does not inject into it | `ZF.exists_hartogs` | [`ZF/Hartogs.lean`](ZF/Hartogs.lean) |
+
+## The axiom of choice
+
+`ZF` proves that each of the following sentences is equivalent to the axiom of choice.
+
+| Sentence | Theorem | File |
+| --- | --- | --- |
+| Well-ordering theorem: every set has a well-order | `ZF.AC_iff_wellOrderingTheorem` | [`ZF/Choice/WellOrder.lean`](ZF/Choice/WellOrder.lean) |
+| Zorn's lemma | `ZF.AC_iff_zornLemma` | [`ZF/Choice/Zorn.lean`](ZF/Choice/Zorn.lean) |
+| Hausdorff's maximal principle: every partially ordered set has a maximal chain | `ZF.AC_iff_hausdorffMaximalPrinciple` | [`ZF/Choice/Zorn.lean`](ZF/Choice/Zorn.lean) |
+| Of any two sets, one injects into the other | `ZF.AC_iff_cardinalComparability` | [`ZF/Choice/Cardinal.lean`](ZF/Choice/Cardinal.lean) |
+| Tarski's theorem: every infinite set is equinumerous with its square | `ZF.AC_iff_infiniteSquareEquinumerous` | [`ZF/Choice/Cardinal.lean`](ZF/Choice/Cardinal.lean) |
+
+The generalized continuum hypothesis gives the axiom of choice
+([`ZF/GCHImpliesAC.lean`](ZF/GCHImpliesAC.lean)):
+
+```lean
+theorem ZF.AC_of_GCH : ZF ⊢ GCH → AC
+```
+
+The axiom of choice gives three weaker principles: dependent choice `DC`, countable choice `CC`,
+and the partition principle `PP`, which says that a set injects into every set that maps onto
+it ([`ZF/Choice/Weak.lean`](ZF/Choice/Weak.lean)):
+
+```lean
+theorem ZF.DC_of_AC : ZF ⊢ AC → DC
+theorem ZF.CC_of_DC : ZF ⊢ DC → CC
+theorem ZF.PP_of_AC : ZF ⊢ AC → PP
+```
+
+Countable choice already gives two familiar facts, proved in `ZF` with `CC` as a hypothesis in
+the same file: the union of a countable family of countable sets is countable
+(`ZF.countable_sUnion`), and every infinite set contains a copy of ω
+(`ZF.omega_injectsInto_of_infinite`).
+
+In `ZFC`, every set is equinumerous with a cardinal (`ZFC.exists_cardinal_equinumerous` in
+[`ZFC/Choice.lean`](ZFC/Choice.lean)), and the square of an infinite cardinal has the same size
+as the cardinal (`ZFC.infinite_cardinal_square_injectsInto` in
+[`ZFC/Cardinal.lean`](ZFC/Cardinal.lean)).
+
+## Gödel's constructible universe
+
+`L(x)` says that `x` belongs to some level `L_α` of the constructible hierarchy. The modules are
+in [`Constructible`](Constructible).
+
+| Result | Theorem | File |
+| --- | --- | --- |
+| Levy reflection: every formula is reflected by unboundedly many levels of `L` | `SetTheory.Reflection.reflectingLevels_provable` | [`Constructible/ZF/Reflection.lean`](Constructible/ZF/Reflection.lean) |
+| Condensation: the Mostowski collapse of a suitably closed set is a level of `L` | `ZF.exists_constructibleLevel_of_collapse` | [`Constructible/Condensation.lean`](Constructible/Condensation.lean) |
+
+If every set is constructible, then the axiom of choice and the generalized continuum hypothesis
+hold ([`Constructible/Choice.lean`](Constructible/Choice.lean),
+[`Constructible/CH.lean`](Constructible/CH.lean)):
+
+```lean
+theorem ZF.AC_of_vEqualsL : ZF ⊢ vEqualsL → AC
+theorem ZFL.AC : ZFL ⊢ AC
+theorem ZFL.GCH : ZFL ⊢ GCH
+theorem ZFL.CH : ZFL ⊢ CH
+```

@@ -171,6 +171,12 @@ end
   - [`Nat`](PRAProver/Library/Nat/) gives basic operations and theorems in PRA.
   - [`Tactic`](PRAProver/Library/Tactic/) provides tactics in PRA.
   - [`FOL`](PRAProver/Library/FOL/) formalizes first-order logic in PRA.
+    - [`DSL`](PRAProver/Library/FOL/DSL/) provides the syntax and tactics for declaring first-order
+      languages and theories and writing proofs in them; see
+      [`PRAProver/Library/FOL/DSL/README.md`](PRAProver/Library/FOL/DSL/README.md).
+    - [`SetTheory`](PRAProver/Library/FOL/SetTheory/) develops ZF and ZFC; see
+      [`PRAProver/Library/FOL/SetTheory/Theorems/README.md`](PRAProver/Library/FOL/SetTheory/Theorems/README.md)
+      for the list of main theorems.
 - [`PRAProver/Metatheory`](PRAProver/Metatheory/) contains the metatheory of the PRA language and
   first-order PRA; see [`PRAProver/Metatheory/README.md`](PRAProver/Metatheory/README.md) for the
   summary of results.
