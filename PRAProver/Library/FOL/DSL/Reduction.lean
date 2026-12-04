@@ -305,7 +305,8 @@ private def instantiateCalculation (functions variables : List Term) (depth : Na
   | .definition n fs => .definition n (fs.map (instantiateCalculation functions variables depth))
   | t => t
 
-private def calculationRule (input : Term) : CommandElabM (Option Calculation) := do
+/-- Apply one registered computation rule at the head, keeping its arguments as written. -/
+def calculationRule (input : Term) : CommandElabM (Option Calculation) := do
   for rule in calculationRules.getState (← getEnv) do
     if let some (functions, variables) := matchCalculation rule.lhs input
         (Array.replicate rule.functions none, Array.replicate rule.variables none) then

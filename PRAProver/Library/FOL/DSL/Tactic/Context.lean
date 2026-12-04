@@ -46,6 +46,26 @@ structure ProofGoal where
   free : List Name
   context : LocalContext := {}
 
+/-- Keep the visible rewrite steps from the folded attempt. The retry supplies the proof,
+the hover information, and the final list of sibling goals when the tactic closes. -/
+private partial def foldedRetryInfo (folded : Array InfoTree) (initial : TacticInfo)
+    (siblings : Nat) : InfoTree → InfoTree
+  | .context ctx t => .context ctx (foldedRetryInfo folded initial siblings t)
+  | .hole id => .hole id
+  | .node info children => Id.run do
+    let children := children.map (foldedRetryInfo folded initial siblings)
+    let .ofTacticInfo step := info | return .node info children
+    let sameRange := fun (i : Info) => i matches .ofTacticInfo _ &&
+      i.stx.getRange? == step.stx.getRange?
+    let prior := match folded.findSome? (InfoTree.findInfo? sameRange) with
+      | some (.ofTacticInfo i) => i
+      | _ => initial
+    let step := { step with goalsBefore := prior.goalsBefore, mctxBefore := prior.mctxBefore }
+    if step.goalsAfter.length != siblings then
+      return .node (.ofTacticInfo { step with
+        goalsAfter := prior.goalsAfter, mctxAfter := prior.mctxAfter }) children
+    return .node (.ofTacticInfo step) children
+
 /-- Run a tactic with definitions closed; a definition is opened only where the tactic needs its
 body, or where the proof opens it by name with `prw`. When the tactic fails, it runs again with
 every definition opened, and that run is kept only when it closes the goal without leaving new
@@ -53,12 +73,17 @@ goals, so an opened formula is never shown. Otherwise the error of the first run
 def closedFirst (tactic : Tactic) : Tactic := fun stx => do
   if ← opensDefinitions then return ← tactic stx
   let restore ← saveState
+  let priorTrees := (← getInfoState).trees
   let rest := (← get).drop 1
   try tactic stx
   catch error =>
     if error.isInterrupt then throw error
     if let .internal _ _ := error then throw error
+    let editor ← editorInfoEnabled
+    let attempt := (← getInfoState).trees
+    let folded := if editor then attempt.toArray.extract priorTrees.size else #[]
     restore
+    let initial ← if editor then some <$> (← read).snapshot (← get) stx else pure none
     let closed ← try
         withOpenDefinitions (tactic stx)
         pure ((← get) == rest)
@@ -68,6 +93,12 @@ def closedFirst (tactic : Tactic) : Tactic := fun stx => do
     unless closed do
       restore
       throw error
+    if let some (.ofTacticInfo start) := initial then
+      modifyInfoState fun info => Id.run do
+        let retry := info.trees.toArray.extract priorTrees.size
+        let trees := retry.foldl (init := priorTrees) fun trees tree =>
+          trees.push (foldedRetryInfo folded start rest.length tree)
+        return { info with trees }
 
 /-- Elaborate a PRA numerical expression in the current tactic context. -/
 def coreTerm (stx : TSyntax `praExpr) : TacticM Core.Term := do

@@ -287,6 +287,10 @@ fol_def boundedAll over Arith (b : term) (p : Nat) : formula :=
   ∀ x, le(x, b) → ${p}[x]
 ```
 
+In a quotation, `#0` names the first free object variable and `#1` the next. Under a quantifier,
+these still refer to the variables outside the quotation’s binders. For example, in
+`fol_formula[L | ∀ x, x = #0]`, `x` has index zero and the free variable has index one.
+
 Inside term quotations, a constant `c` can also be written `c()` to distinguish it from a bound
 variable of the same name. Language modules can define custom syntax macros for terms and formulas
 and register `@[fol_term_display symbol]` handlers to format goals and diagnostics using that

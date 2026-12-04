@@ -92,33 +92,105 @@ private def familySyntax (isFormula : Bool) (name : Name) (indices : Array (TSyn
   return .node .none (if isFormula then ``formulaApplicationSlots else ``termApplicationSlots)
     (application ++ #[mkAtom "(", Syntax.mkSep (slots.map (·.raw)) (mkAtom ","), mkAtom ")"])
 
+private def parenthesizedFormula (level wanted : Nat) (a : TSyntax `folFormula) :
+    CommandElabM (TSyntax `folFormula) :=
+  if level < wanted then `(folFormula| ($a)) else pure a
+
+private def freshDisplayName (stem : Name) (used : List Name) : Name := Id.run do
+  let mut candidate := stem
+  let mut i := 0
+  while used.contains candidate do
+    i := i + 1
+    candidate := stem.appendAfter (toString i)
+  return candidate
+
+/-- Compute explicit substitutions and shifts when decoding a display. Ordinary PRA
+applications inside a code keep their arguments, including local names for numerical bounds. -/
+private def reduceDisplayCode (L : LanguageInfo) (value : Core.Term) : CommandElabM Core.Term := do
+  let (.definition name _, _) := getAppFnArgs value | return value
+  if (← opensDefinitions) || [`FOL.Formula.subst, `FOL.Formula.instantiate, `FOL.Formula.shift,
+      `FOL.Formula.substWithDepth, `FOL.Formula.allN, `FOL.Term.subst, `FOL.Term.shift,
+      `FOL.Formula.instantiateAt, `FOL.Term.instantiateAt].contains name then
+    return (← (calculate value).run' {}).value
+  if ← isRegisteredClosedTerm (languageTerm L) value then
+    if let some r ← calculationRule value then return r.value
+  return value
+
+/-- A connective has no language argument of its own. Check its visible atoms before printing
+a numerical argument as a formula of the surrounding language. -/
+private partial def sameFormulaLanguage (language : Core.Term) (value : Core.Term) : Bool :=
+  match getAppFnArgs value with
+  | (.definition `FOL.Formula.equal _, [l, _, _])
+  | (.definition `FOL.Formula.rel _, [l, _, _]) => l == language
+  | (.definition `FOL.Formula.imp _, [a, b]) | (.definition `FOL.Formula.conj _, [a, b])
+  | (.definition `FOL.Formula.disj _, [a, b]) =>
+    sameFormulaLanguage language a && sameFormulaLanguage language b
+  | (.definition `FOL.Formula.all _, [a]) | (.definition `FOL.Formula.ex _, [a])
+  | (.definition `FOL.Formula.neg _, [a]) => sameFormulaLanguage language a
+  | _ => true
+
+mutual
+
+/-- Render a term or formula argument in its own binders and the surrounding object scope. -/
+private partial def syntaxParameterArgument (L : LanguageInfo) (names : Names)
+    (rename : Name → Name) (used : List Name) (param : SyntaxParameter) (value : Core.Term)
+    (outer : List TermView) : CommandElabM (TSyntax `folArg) := do
+  -- Result slots are separate from the scope captured by the argument. Its own
+  -- lambda parameters occupy the first positions, before those captures.
+  let free := (List.range outer.length).map positionName
+  let captures := free.zip outer
+  let mut visible := used
+  let mut binders := #[]
+  for _ in [:param.arity] do
+    let x := freshDisplayName `x visible
+    visible := x :: visible
+    binders := binders.push (mkIdent x)
+  let bound := binders.toList.reverse.map (·.getId)
+  let prec := if bound.isEmpty then 1024 else 0
+  let body ← if param.isFormula then do
+    let body ← readFormulaWith (reduceDisplayCode L) L bound free value
+    formulaSyntax L names rename visible (body.substitute captures) prec
+  else do
+    let body ← readTermWith (reduceDisplayCode L) L bound free value
+    let t ← termSyntax L names rename (body.substitute captures) prec visible
+    pure (⟨mkNode ``formulaTerm #[t.raw]⟩ : TSyntax `folFormula)
+  if binders.isEmpty then
+    pure (⟨mkNode ``formulaArg #[body.raw]⟩ : TSyntax `folArg)
+  else `(folArg| (fun $binders:ident* => $body:folFormula))
+
 /-- Print a folded definition with its ordinary arguments after the name and its result slots
 in a comma-separated list. Parenthesize the ordinary application before slots or where the
 surrounding syntax requires an atomic argument. -/
-private def namedDefinitionSyntax (L : LanguageInfo) (names : Names) (isFormula : Bool)
-    (value : Core.Term) (arguments : List TermView) (level : Nat)
-    (showTerm : TermView → Nat → CommandElabM (TSyntax `folTerm)) :
+private partial def namedDefinitionSyntax (L : LanguageInfo) (names : Names) (rename : Name → Name)
+    (used : List Name) (isFormula : Bool)
+    (value : Core.Term) (arguments : List TermView) (level : Nat) :
     CommandElabM (Option Syntax) := do
   let some (d, values) ← appliedDefinition? value | return none
   -- The view of a definition with places lists the terms that fill the places first, with
   -- the last place of the definition at the front.
   let count := d.resultArity
-  unless d.language == L.name && d.isFormula == isFormula && d.substitution.isSome &&
-      arguments.length == count + d.termPositions.length do return none
-  if d.syntaxParameters.any (fun p => p.isFormula || p.arity > 0) then return none
-  -- A view of a named application has a numbered placeholder at each term position.
-  unless d.termPositions.zipIdx.all (fun (pos, i) =>
-      values[pos]? == some (applyDefinition `FOL.Term.var [languageTerm L, numeral i])) do
-    return none
-  let name := mkIdent (← relativeName d.name names.used)
-  let terms := d.termPositions.zip (arguments.drop count)
-  let slots ← (arguments.take count).reverse.toArray.mapM (showTerm · 0)
+  unless d.language == L.name && d.isFormula == isFormula &&
+      (d.builder || d.substitution.isSome) && arguments.length ≥ count do return none
+  let hasSyntaxBody := d.syntaxParameters.any fun p => p.isFormula || p.arity > 0
+  unless hasSyntaxBody do
+    -- Simple applications have a numbered placeholder for each explicit term argument.
+    unless arguments.length == count + d.termPositions.length &&
+        d.termPositions.zipIdx.all (fun (pos, i) =>
+          values[pos]? == some (applyDefinition `FOL.Term.var [languageTerm L, numeral i])) do
+      return none
+  let name := mkIdent (← relativeName d.name used)
+  let outer := arguments.drop count
+  let terms := if hasSyntaxBody then [] else d.termPositions.zip outer
+  let slots ← (arguments.take count).reverse.toArray.mapM (termSyntax L names rename · 0 used)
   let mut actuals := #[]
   for ((binder, value), i) in (d.binders.toList.zip values).zipIdx do
-    let mut argument ← if let some t := terms.lookup i then do
-      let t ← showTerm t 1024
+    let param := (d.syntaxAt? i).filter fun p => hasSyntaxBody && !p.isNumeric
+    let mut argument ← if let some p := param then
+      syntaxParameterArgument L names rename used p value outer
+    else if let some t := terms.lookup i then do
+      let t ← termSyntax L names rename t 1024 used
       pure (⟨mkNode ``formulaArg #[mkNode ``formulaTerm #[t.raw]]⟩ : TSyntax `folArg)
-    else argumentSyntax (← delabTerm names value)
+    else argumentSyntax (← codeSyntax L names value)
     -- Built directly: in a quotation, `(x := a)` would also parse as a PRA named argument.
     if d.implicit.contains binder then
       argument := ⟨mkNode ``namedArg
@@ -141,9 +213,53 @@ private def namedDefinitionSyntax (L : LanguageInfo) (names : Names) (isFormula 
   return some (.node .none kind
     (application ++ #[mkAtom "(", Syntax.mkSep slots (mkAtom ","), mkAtom ")"]))
 
+/-- Use the language's quotation for constructor code inside a PRA argument. Each quotation
+has its own object scope. A free variable there is written by its position. -/
+private partial def codeSyntax (L : LanguageInfo) (names : Names) (value : Core.Term) :
+    CommandElabM (TSyntax `praExpr) := do
+  let display (localNames : Names) (t : Core.Term) := do
+    let (.definition head _, args) := getAppFnArgs t | return none
+    let language := languageTerm L
+    let isFormula ← match head, args with
+      | `FOL.Formula.falsum, [] | `FOL.Formula.imp, [_, _] | `FOL.Formula.all, [_]
+      | `FOL.Formula.neg, [_] | `FOL.Formula.ex, [_] | `FOL.Formula.conj, [_, _]
+      | `FOL.Formula.disj, [_, _] => pure true
+      | `FOL.Formula.equal, [l, _, _] | `FOL.Formula.rel, [l, _, _] =>
+        if l != language then return none
+        pure true
+      | `FOL.Term.var, [l, _] | `FOL.Term.const, [l, _] | `FOL.Term.app, [l, _, _] =>
+        if l != language then return none
+        pure false
+      | _, _ =>
+        let some (d, _) ← appliedDefinition? t | return none
+        unless d.language == L.name &&
+            (!d.termPositions.isEmpty || d.syntaxParameters.any (!·.isNumeric)) do return none
+        pure d.isFormula
+    let count := freePositions (← closedDefinitions) t (visibleOnly := true)
+    let free := (List.range count).map positionName
+    let lang := mkIdent L.name
+    if isFormula then
+      unless sameFormulaLanguage language t do return none
+      let a ← readFormulaWith (reduceDisplayCode L) L [] free t
+      if let .code _ body terms := a then
+        let some stx ← namedDefinitionSyntax L localNames id localNames.used true body terms 0
+          | return none
+        return some (← `(praExpr| fol_formula[$lang | $(⟨stx⟩):folFormula]))
+      return some (← `(praExpr| fol_formula[$lang |
+        $(← formulaSyntax L localNames id localNames.used a):folFormula]))
+    let v ← readTermWith (reduceDisplayCode L) L [] free t
+    if let .code .. := v then return none
+    return some (← `(praExpr| fol_term[$lang | $(← termSyntax L localNames id v):folTerm]))
+  -- Numerical arguments can contain partially constructed codes. Their PRA applications
+  -- still have a display when the object constructor or its symbol cannot be decoded.
+  let tryDisplay ns t := try display ns t catch e =>
+    if e.isInterrupt then throw e else pure none
+  return ⟨(← delabTermTree names value none (some tryDisplay)).stx⟩
+
 /-- Print a term tree in FOL notation. `level` is the precedence the position requires. -/
 partial def termSyntax (L : LanguageInfo) (names : Names) (rename : Name → Name)
-    (t : TermView) (level : Nat := 0) : CommandElabM (TSyntax `folTerm) := do
+    (t : TermView) (level : Nat := 0) (used : List Name := names.used) :
+    CommandElabM (TSyntax `folTerm) := do
   let symbol : Option Name := match t with
     | .constant i => L.constants[i]?
     | .app i _ => L.functions[i]?.map (·.1)
@@ -151,15 +267,19 @@ partial def termSyntax (L : LanguageInfo) (names : Names) (rename : Name → Nam
   if let some symbol := symbol then
     for display in termDisplayAttribute.getEntries (← getEnv) symbol do
       if let some (precedence, shown) ←
-          display.value L (fun child level => termSyntax L names rename child level) t then
+          display.value L (fun child level => termSyntax L names rename child level used) t then
         return ← parenthesizedTerm precedence level shown
   match t with
-  | .var x => `(folTerm| $(mkIdent (rename x)):ident)
+  | .var x =>
+    let x := rename x
+    if let .num `_folVariable i := x then
+      return ← `(folTerm| #$(Syntax.mkNumLit (toString i)):num)
+    `(folTerm| $(mkIdent x):ident)
   | .constant i => `(folTerm| $(mkIdent (L.constants[i]?.getD (Name.num `constant i))):ident)
   | .parameter _ _ => throwError "uninstantiated term parameter"
   | .app i args =>
     let name := (L.functions[i]?.map (·.1)).getD (Name.num `function i)
-    let args ← args.toArray.mapM (termSyntax L names rename ·)
+    let args ← args.toArray.mapM (termSyntax L names rename · 0 used)
     `(folTerm| $(mkIdent name):ident($args,*))
   | .indexedConst i k =>
     let some family := L.constantFamilies[i]? | throwError "invalid constant family number"
@@ -167,24 +287,20 @@ partial def termSyntax (L : LanguageInfo) (names : Names) (rename : Name → Nam
     return ⟨← familySyntax false family.name indices none⟩
   | .indexedApp i k args =>
     let some family := L.functionFamilies[i]? | throwError "invalid family number"
-    let args ← args.toArray.mapM (termSyntax L names rename ·)
+    let args ← args.toArray.mapM (termSyntax L names rename · 0 used)
     let indices ← (← tupleEntries family.indexArity k).toArray.mapM (delabTerm names)
     return ⟨← familySyntax false family.name indices (some args)⟩
   | .code _ value arguments => do
-    if let some shown ← namedDefinitionSyntax L names false value arguments level
-        (fun t prec => termSyntax L names rename t prec) then return ⟨shown⟩
-    return ⟨spliceNode ``termSplice (← delabTerm names value) none⟩
-
-private def parenthesizedFormula (level wanted : Nat) (a : TSyntax `folFormula) :
-    CommandElabM (TSyntax `folFormula) :=
-  if level < wanted then `(folFormula| ($a)) else pure a
+    if let some shown ← namedDefinitionSyntax L names rename used false value arguments level then
+      return ⟨shown⟩
+    return ⟨spliceNode ``termSplice (← codeSyntax L names value) none⟩
 
 /-- Print a formula tree in FOL notation. `used` holds the variable names already visible, and
 `level` is the precedence the position requires. -/
 partial def formulaSyntax (L : LanguageInfo) (names : Names) (rename : Name → Name)
     (used : List Name) (a : FormulaView) (level : Nat := 0) :
     CommandElabM (TSyntax `folFormula) := do
-  let term (t : TermView) := termSyntax L names rename t
+  let term (t : TermView) := termSyntax L names rename t 0 used
   -- Adjacent quantifiers of one kind are shown with one quantifier symbol.
   let quantified (x : Name) (body : FormulaView) (existential : Bool) := do
     let mut x := x
@@ -194,11 +310,7 @@ partial def formulaSyntax (L : LanguageInfo) (names : Names) (rename : Name → 
     let mut binders : Array Ident := #[]
     repeat
       let stem := if x.eraseMacroScopes.isAnonymous then `x else x.eraseMacroScopes
-      let mut candidate := stem
-      let mut i := 0
-      while used.contains candidate do
-        i := i + 1
-        candidate := stem.appendAfter (toString i)
+      let candidate := freshDisplayName stem used
       used := candidate :: used
       renamed := (x, candidate) :: renamed
       binders := binders.push (mkIdent candidate)
@@ -261,8 +373,8 @@ partial def formulaSyntax (L : LanguageInfo) (names : Names) (rename : Name → 
     parenthesizedFormula 25 level (← `(folFormula| $b:folFormula → $c:folFormula))
   | .all x body => quantified x body false
   | .code _ value arguments =>
-    if let some shown ← namedDefinitionSyntax L names true value arguments level
-        (fun t prec => termSyntax L names rename t prec) then return ⟨shown⟩
+    if let some shown ← namedDefinitionSyntax L names rename used true value arguments level then
+      return ⟨shown⟩
     -- For a formula with only result slots, skip the surrounding context after those slots.
     let (head, _) := getAppFnArgs value
     let known : Array DefinitionInfo := definitions.getState (← getEnv)
@@ -275,10 +387,12 @@ partial def formulaSyntax (L : LanguageInfo) (names : Names) (rename : Name → 
           else arguments
         | none => arguments
       | _ => arguments
-    let value ← delabTerm names value
+    let value ← codeSyntax L names value
     let arguments ← arguments.reverse.toArray.mapM term
     return ⟨spliceNode (if arguments.isEmpty then ``formulaSplice else ``formulaSpliceApplication)
       value (if arguments.isEmpty then none else some (arguments.map (·.raw)))⟩
+
+end
 
 /-- Format a provability statement of a declared theory as a sequent in FOL notation. The
 statement is read exactly as the tactics read it, so the display shows the code a tactic holds. -/
@@ -301,16 +415,16 @@ def displayProvable : PredicateDisplay := fun names predicate => do
       | _ => none
     | _ => none
   let codes := conclusion :: entries.map unmarked
-  let (codes, _) ← ((codes.mapM fun c => return (← calculate c).value).run {})
+  let codes ← codes.mapM (reduceDisplayCode L)
   let closed ← closedDefinitions
-  let count := codes.foldl (fun n c => max n (freePositions closed c))
+  let count := codes.foldl (fun n c => max n (freePositions closed c (visibleOnly := true)))
     (variables.foldl (fun n (i, _) => max n (i + 1)) 0)
   -- A position without a local name is shown as `#i`.
   let free := (List.range count).map fun i =>
-    (variables.lookup i).getD (Name.mkSimple s!"#{i}")
+    (variables.lookup i).getD (positionName i)
   let used := free ++ names.used
   let shown (c : Core.Term) : CommandElabM (TSyntax `folFormula) := do
-    formulaSyntax L names id used (← readFormula L [] free c)
+    formulaSyntax L names id used (← readFormulaWith (reduceDisplayCode L) L [] free c)
   let goal ← shown codes.head!
   let mut added := #[]
   for axiomCode in T.addedAxioms do

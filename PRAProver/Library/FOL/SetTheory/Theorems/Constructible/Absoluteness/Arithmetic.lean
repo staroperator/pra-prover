@@ -495,6 +495,20 @@ theorem natNum_terms : ∀ k n,
 
 end FOL.SetTheory
 
+end
+
+public meta section
+
+open PRAProver.Library.FOL.DSL in
+run_cmd do
+  registerFormulaBuilder `FOL.SetTheory.natNumInL `FOL.SetTheory.subst_natNumInL
+  registerCalculation `FOL.SetTheory.natNumInL_zero
+  registerCalculation `FOL.SetTheory.natNumInL_succ
+
+end
+
+pra
+
 /-! ## Finite ordinals inside L -/
 
 namespace FOL.ZF
@@ -1330,15 +1344,5 @@ fol_theorem natNum_six_iff_in_L : ZF ⊢ ∀ six, L(six) →
   pexact natNum_three_iff_in_L
 
 end FOL.ZF
-
-end
-
-public meta section
-
-open PRAProver.Library.FOL.DSL in
-run_cmd do
-  registerFormulaBuilder `FOL.SetTheory.natNumInL `FOL.SetTheory.subst_natNumInL
-  registerCalculation `FOL.SetTheory.natNumInL_zero
-  registerCalculation `FOL.SetTheory.natNumInL_succ
 
 end

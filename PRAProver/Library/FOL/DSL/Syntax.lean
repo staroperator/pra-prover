@@ -43,6 +43,8 @@ declare_syntax_cat folFormula
 declare_syntax_cat folArg
 
 syntax:max ident : folTerm
+/-- A free object variable by its zero-based position outside the surrounding binders. -/
+syntax:max (name := freeIndex) "#" noWs num : folTerm
 syntax:max (name := termSplice) (priority := high) "$" "{" praExpr "}" : folTerm
 syntax:max (priority := high) "(" folTerm ")" : folTerm
 syntax:max (priority := high) ident noWs "(" folTerm,* ")" : folTerm

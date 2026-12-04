@@ -272,6 +272,8 @@ partial def termExpression (L : LanguageInfo) (bound : List Name) (s : Syntax)
       (s[2].getArgs.map (⟨·⟩)) parameters ambient
   let stx : TSyntax `folTerm := ⟨s⟩
   match stx with
+  | `(folTerm| #$i:num) =>
+    expressionCall `FOL.Term.var [language, ← numberExpression (bound.length + ambient + i.getNat)]
   | `(folTerm| ($t:folTerm)) => termExpression L bound t parameters ambient
   | `(folTerm| $n:ident($args:folTerm,*)) =>
     functionApplication L bound n.getId.eraseMacroScopes args.getElems #[] parameters ambient

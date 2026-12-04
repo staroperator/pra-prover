@@ -231,13 +231,18 @@ private def declarationTree (names : Names) (n : Name) : CommandElabM DelabTree 
     | throwError "cannot find declaration for printing `{n}`"
   return ⟨← globalExpr names n, .declaration d, #[]⟩
 
-/-- Delaborate `term` to a `DelabTree`, inferring subterm types when `typing` is given. -/
+/-- Delaborate a term, using local aliases first. A caller that knows how a numerical code
+is used can supply notation for that code wherever it occurs inside the term. -/
 partial def delabTermTree (names : Names) (term : Core.Term)
-    (typing : Option DelabContext := none) : CommandElabM DelabTree := do
+    (typing : Option DelabContext := none)
+    (display? : Option (Names → Core.Term → CommandElabM (Option (TSyntax `praExpr))) := none) :
+    CommandElabM DelabTree := do
   let type ← termType typing term
   if let some (name, _) := names.termAliases.find? (·.2 == term) then
     return ⟨← identExpr name, type, #[]⟩
-  let recur := fun t => delabTermTree names t typing
+  if let some display := display? then
+    if let some stx ← display names term then return ⟨stx, type, #[]⟩
+  let recur := fun t => delabTermTree names t typing display?
   let node (stx : TSyntax `praExpr) (children : Array DelabTree := #[]) :=
     notationTree names (⟨stx, type, children⟩ : DelabTree)
   match term with
@@ -250,7 +255,7 @@ partial def delabTermTree (names : Names) (term : Core.Term)
   | .succ => notationTree names (← declarationTree names `S)
   | .lam hint body =>
     let x := names.freshName "x" hint
-    let inner := fun t => delabTermTree (names.pushLocal x) t (typing.map (·.pushLocal 0))
+    let inner := fun t => delabTermTree (names.pushLocal x) t (typing.map (·.pushLocal 0)) display?
     let binder ← inner (.bvar 0)
     let body ← inner body
     node (← lambda x ⟨body.stx⟩) (lambdaChildren binder body)
@@ -270,7 +275,8 @@ partial def delabTermTree (names : Names) (term : Core.Term)
     let x := names.freshName "x" hint
     let value ← recur value
     let arity := match value.type with | .term arity => arity | _ => 0
-    let inner := fun t => delabTermTree (names.pushLocal x) t (typing.map (·.pushLocal arity))
+    let inner := fun t =>
+      delabTermTree (names.pushLocal x) t (typing.map (·.pushLocal arity)) display?
     let binder ← inner (.bvar 0)
     let body ← inner body
     node (← `(praExpr| let $(mkIdent x):ident := $(⟨value.stx⟩):praExpr;

@@ -45,12 +45,16 @@ partial def tupleEntries (n : Nat) (value : Term) : CommandElabM (List Term) := 
     (← tupleEntries (n - 1) (applyDefinition `unpairRight [value]))
 
 /-- The number of free variable positions that the code `t` mentions beneath `depth` binders.
-`closed` lists the definitions that stay closed; the count includes their term arguments. -/
-partial def freePositions (closed : Array DefinitionInfo) (t : Term) (depth : Nat := 0) : Nat :=
+`closed` lists the definitions that stay closed; the count includes their term arguments.
+With `visibleOnly`, count object variables and skip the arguments of opaque PRA functions. -/
+partial def freePositions (closed : Array DefinitionInfo) (t : Term) (depth : Nat := 0)
+    (visibleOnly := false) : Nat :=
+  let countAt := fun v depth => freePositions closed v depth visibleOnly
   let (head, args) := getAppFnArgs t
   match head, args with
   | .definition `FOL.Term.var _, [_, i] => ((numeralValue? i).getD 0 + 1) - depth
-  | .definition `FOL.Formula.all _, [a] => freePositions closed a (depth + 1)
+  | .definition `FOL.Formula.all _, [a] | .definition `FOL.Formula.ex _, [a] =>
+    countAt a (depth + 1)
   | .definition `FOL.Formula.subst [f], [_, a] =>
     -- Count the substituted positions used by the body, excluding replaced free variables.
     let rec substituted : Nat → Term → Nat
@@ -58,13 +62,13 @@ partial def freePositions (closed : Array DefinitionInfo) (t : Term) (depth : Na
       | count + 1, substitution =>
         match getAppFnArgs substitution with
         | (.definition `FOL.consSubst [value, rest], []) =>
-          max (freePositions closed value depth) (substituted count rest)
+          max (countAt value depth) (substituted count rest)
         | (.definition `FOL.shiftSubst [_, offset], []) =>
           ((numeralValue? offset).getD 0 + count + 1) - depth
-        | _ => max (freePositions closed substitution depth) (count + 1 - depth)
-    substituted (freePositions closed a) f
+        | _ => max (countAt substitution depth) (count + 1 - depth)
+    substituted (countAt a 0) f
   | .definition `FOL.consSubst [t, rest], [] =>
-    max (freePositions closed t depth) (freePositions closed rest depth)
+    max (countAt t depth) (countAt rest depth)
   | .definition name parameters, args =>
     match closed.find? (·.name == name) with
     | some d =>
@@ -73,12 +77,16 @@ partial def freePositions (closed : Array DefinitionInfo) (t : Term) (depth : Na
       -- carry positions of the scope.
       let outside (count : Nat) := if count == 0 then 0 else count + d.resultArity - depth
       (parameters ++ args).zipIdx.foldl (fun n (value, i) =>
-        if let some p := d.syntaxAt? i then
-          max n (outside (freePositions closed value p.arity))
-        else if d.substitution.isNone then max n (outside (freePositions closed value))
+        if visibleOnly && !d.termPositions.contains i && (d.syntaxAt? i).all (·.isNumeric) then n
+        else if let some p := d.syntaxAt? i then
+          max n (outside (countAt value p.arity))
+        else if d.substitution.isNone then max n (outside (countAt value 0))
         else n) (d.resultArity - depth)
-    | none => args.foldl (fun n a => max n (freePositions closed a depth)) 0
-  | _, _ => args.foldl (fun n a => max n (freePositions closed a depth)) 0
+    | none =>
+      if visibleOnly && ![`FOL.Formula.imp, `FOL.Formula.conj, `FOL.Formula.disj, `FOL.Formula.neg,
+          `FOL.Formula.equal, `FOL.Formula.rel, `FOL.Term.app, `pair].contains name then 0
+      else args.foldl (fun n a => max n (countAt a depth)) 0
+  | _, _ => args.foldl (fun n a => max n (countAt a depth)) 0
 
 /-- The definitions that stay closed when terms and formulas are read in the current scope. -/
 def closedDefinitions : CommandElabM (Array DefinitionInfo) := do
@@ -108,8 +116,10 @@ def filledDefinition? (formula : Bool) (value : Term) :
       substitution.substitution.values.length == d.resultArity do return none
   return some (d, values, some substitution.substitution.values)
 
-partial def readTerm (L : LanguageInfo) (bound free : List Name) (input : Term)
-    (fuel? : Option Nat := none) : CommandElabM TermView := do
+/-- Decode a term using the supplied reduction when its outer constructor is hidden. -/
+partial def readTermWith (reduce : Term → CommandElabM Term) (L : LanguageInfo)
+    (bound free : List Name) (input : Term) (fuel? : Option Nat := none) :
+    CommandElabM TermView := do
   let fuel ← match fuel? with | some fuel => pure fuel | none => maxSteps
   if fuel == 0 then return .code (languageTerm L) input ((bound ++ free).map TermView.var)
   let value := Core.betaReduceTerm (← Surface.getMaxDepth) input
@@ -135,35 +145,35 @@ partial def readTerm (L : LanguageInfo) (bound free : List Name) (input : Term)
       let some family := L.functionFamilies[index]? | throwError "invalid family number"
       return .indexedApp index k
         (← (← tupleEntries family.arity values).mapM
-          (fun t => readTerm L bound free t (some (fuel - 1))))
+          (fun t => readTermWith reduce L bound free t (some (fuel - 1))))
     if let some index := numeralValue? i then
       let some (_, arity) := L.functions[index]? | throwError "invalid function index"
       return .app index (← (← tupleEntries arity values).mapM
-        (fun t => readTerm L bound free t (some (fuel - 1))))
+        (fun t => readTermWith reduce L bound free t (some (fuel - 1))))
   | _, _ => pure ()
   if let .letE _ v body := value then
-    return ← readTerm L bound free (body.subst0 v) (some (fuel - 1))
+    return ← readTermWith reduce L bound free (body.subst0 v) (some (fuel - 1))
   if let some (d, values) ← definitionApplication? value then
     unless d.isFormula do
       let language := languageTerm L
       if ← isRegisteredClosedTerm language value then
         -- A registered closed term computes by its calculation rules, as `num (S n)` does.
-        let reduced ← (calculate value).run' {}
-        if reduced.value != value then
-          return ← readTerm L bound free reduced.value (some (fuel - 1))
+        let reduced ← reduce value
+        if reduced != value then
+          return ← readTermWith reduce L bound free reduced (some (fuel - 1))
         return .code language value []
       if d.resultArity == 0 && d.substitution.isSome &&
           !d.syntaxParameters.any (fun p => p.isFormula || p.arity > 0) then
         let terms := d.termPositions.map fun i => values[i]!
         let variables := d.termPositions.zipIdx.foldl (fun values (position, i) =>
           values.set position (applyDefinition `FOL.Term.var [language, numeral i])) values
-        let arguments ← terms.mapM (readTerm L bound free · (some (fuel - 1)))
+        let arguments ← terms.mapM (readTermWith reduce L bound free · (some (fuel - 1)))
         return .code language (d.apply variables) arguments
       if d.resultArity == 0 || (← filledDefinition? false value).isNone then
         return .code language value ((bound ++ free).map TermView.var)
-  let reduced ← (calculate value).run' {}
-  if reduced.value != value then
-    return ← readTerm L bound free reduced.value (some (fuel - 1))
+  let reduced ← reduce value
+  if reduced != value then
+    return ← readTermWith reduce L bound free reduced (some (fuel - 1))
   -- A definition with places shows the terms that fill its places, then its term arguments.
   if let some (d, values, filled) ← filledDefinition? false value then
     let language := languageTerm L
@@ -173,7 +183,7 @@ partial def readTerm (L : LanguageInfo) (bound free : List Name) (input : Term)
       values.set position (applyDefinition `FOL.Term.var [language, numeral i])) values
     match filled with
     | some places =>
-      let arguments ← (places ++ terms).mapM (readTerm L bound free · (some (fuel - 1)))
+      let arguments ← (places ++ terms).mapM (readTermWith reduce L bound free · (some (fuel - 1)))
       return .code language (d.apply variables) arguments
     | none =>
       -- The term arguments of the definition itself mention the scope after its places.
@@ -181,18 +191,21 @@ partial def readTerm (L : LanguageInfo) (bound free : List Name) (input : Term)
       let places := (List.range count).map fun i =>
         TermView.var (scope[i]?.getD (positionName (i - bound.length)))
       let arguments ← terms.mapM
-        (readTerm L (bound.drop count) (free.drop (count - bound.length)) · (some (fuel - 1)))
+        (readTermWith reduce L (bound.drop count)
+          (free.drop (count - bound.length)) · (some (fuel - 1)))
       return .code language (d.apply variables) (places ++ arguments)
   if ← isRegisteredClosedTerm (languageTerm L) value then
     return .code (languageTerm L) value []
   if let .definition n _ := head then
     if (definitions.getState (← getEnv)).any (fun d => d.name == n) then
       if let some next ← unfoldCode value then
-        return ← readTerm L bound free next (some (fuel - 1))
+        return ← readTermWith reduce L bound free next (some (fuel - 1))
   return .code (languageTerm L) value ((bound ++ free).map TermView.var)
 
-partial def readFormula (L : LanguageInfo) (bound free : List Name) (input : Term)
-    (fuel? : Option Nat := none) : CommandElabM FormulaView := do
+/-- Decode a formula and its terms using the same reduction policy throughout. -/
+partial def readFormulaWith (reduce : Term → CommandElabM Term) (L : LanguageInfo)
+    (bound free : List Name) (input : Term) (fuel? : Option Nat := none) :
+    CommandElabM FormulaView := do
   let fuel ← match fuel? with | some fuel => pure fuel | none => maxSteps
   if fuel == 0 then throwError "FOL formula unfolding limit exhausted"
   let value := Core.betaReduceTerm (← Surface.getMaxDepth) input
@@ -200,7 +213,7 @@ partial def readFormula (L : LanguageInfo) (bound free : List Name) (input : Ter
   match head, args with
   | .definition `FOL.Formula.falsum _, [] => return .falsum
   | .definition `FOL.Formula.equal _, [_, a, b] =>
-    return .equal (← readTerm L bound free a) (← readTerm L bound free b)
+    return .equal (← readTermWith reduce L bound free a) (← readTermWith reduce L bound free b)
   | .definition `FOL.Formula.rel _, [_, i, values] =>
     let i ← openSymbol i
     if let (.definition `FOL.Language.relationFamilyMember _, [_, b, k]) := getAppFnArgs i then
@@ -208,22 +221,23 @@ partial def readFormula (L : LanguageInfo) (bound free : List Name) (input : Ter
       let some family := L.relationFamilies[index]? | throwError "invalid family number"
       return .indexedRelation index k
         (← (← tupleEntries family.arity values).mapM
-          (fun t => readTerm L bound free t (some (fuel - 1))))
+          (fun t => readTermWith reduce L bound free t (some (fuel - 1))))
     if let some index := numeralValue? i then
       let some (_, arity) := L.relations[index]? | throwError "invalid relation index"
-      return .relation index (← (← tupleEntries arity values).mapM (readTerm L bound free ·))
+      let terms ← tupleEntries arity values
+      return .relation index (← terms.mapM (readTermWith reduce L bound free ·))
   | .definition `FOL.Formula.imp _, [a, b] =>
-    return .imp (← readFormula L bound free a (some fuel))
-      (← readFormula L bound free b (some fuel))
+    return .imp (← readFormulaWith reduce L bound free a (some fuel))
+      (← readFormulaWith reduce L bound free b (some fuel))
   | .definition `FOL.Formula.all _, [a] =>
     let name ← liftCoreM (mkFreshUserName `x)
-    return .all name (← readFormula L (name :: bound) free a (some fuel))
+    return .all name (← readFormulaWith reduce L (name :: bound) free a (some fuel))
   | _, _ => pure ()
   if let .letE _ v body := value then
-    return ← readFormula L bound free (body.subst0 v) (some (fuel - 1))
+    return ← readFormulaWith reduce L bound free (body.subst0 v) (some (fuel - 1))
   -- A registered formula builder shows its term arguments.
   if let some (canonical, arguments) ← formulaBuilderArguments (languageTerm L) value then
-    return .code (languageTerm L) canonical (← arguments.mapM (readTerm L bound free ·))
+    return .code (languageTerm L) canonical (← arguments.mapM (readTermWith reduce L bound free ·))
   -- Explicit term arguments give closed definitions a substitution context of their own. A
   -- definition without a substitution theorem keeps the whole scope as its context.
   if let some (d, values) ← definitionApplication? value then
@@ -233,12 +247,12 @@ partial def readFormula (L : LanguageInfo) (bound free : List Name) (input : Ter
       let terms := d.termPositions.map fun i => values[i]!
       let variables := d.termPositions.zipIdx.foldl (fun values (position, i) =>
         values.set position (applyDefinition `FOL.Term.var [languageTerm L, numeral i])) values
-      let arguments ← terms.mapM (readTerm L bound free ·)
+      let arguments ← terms.mapM (readTermWith reduce L bound free ·)
       return .code (languageTerm L) (d.apply variables) arguments
     if d.isFormula && (← filledDefinition? true value).isNone then
       return .code (languageTerm L) value ((bound ++ free).map TermView.var)
-  let reduced ← (calculate value).run' {}
-  if reduced.value != value then return ← readFormula L bound free reduced.value (some (fuel - 1))
+  let reduced ← reduce value
+  if reduced != value then return ← readFormulaWith reduce L bound free reduced (some (fuel - 1))
   -- A definition with places shows the terms that fill its places, then its term arguments.
   if let some (d, values, filled) ← filledDefinition? true value then
     let language := languageTerm L
@@ -248,7 +262,7 @@ partial def readFormula (L : LanguageInfo) (bound free : List Name) (input : Ter
       values.set position (applyDefinition `FOL.Term.var [language, numeral i])) values
     match filled with
     | some places =>
-      let arguments ← (places ++ terms).mapM (readTerm L bound free ·)
+      let arguments ← (places ++ terms).mapM (readTermWith reduce L bound free ·)
       return .code language (d.apply variables) arguments
     | none =>
       -- The term arguments of the definition itself mention the scope after its places.
@@ -256,7 +270,7 @@ partial def readFormula (L : LanguageInfo) (bound free : List Name) (input : Ter
       let places := (List.range count).map fun i =>
         TermView.var (scope[i]?.getD (positionName (i - bound.length)))
       let arguments ← terms.mapM
-        (readTerm L (bound.drop count) (free.drop (count - bound.length)) ·)
+        (readTermWith reduce L (bound.drop count) (free.drop (count - bound.length)) ·)
       return .code language (d.apply variables) (places ++ arguments)
   if let .definition `FOL.Formula.subst [f] := head then
     if let [language, body] := args then
@@ -264,16 +278,28 @@ partial def readFormula (L : LanguageInfo) (bound free : List Name) (input : Ter
       if let some substitution ← normalizeSubstitution identity language f then
         let scope := bound ++ free
         if substitution.substitution.offset ≤ scope.length then
-          let values ← substitution.substitution.values.mapM (readTerm L bound free ·)
+          let values ← substitution.substitution.values.mapM (readTermWith reduce L bound free ·)
           let tail := (scope.drop substitution.substitution.offset).map TermView.var
           return .code language body (values ++ tail)
   if let some (canonical, arguments) ← formulaBuilderArguments (languageTerm L) value then
-    return .code (languageTerm L) canonical (← arguments.mapM (readTerm L bound free ·))
+    return .code (languageTerm L) canonical (← arguments.mapM (readTermWith reduce L bound free ·))
   if let .definition n _ := head then
     if (definitions.getState (← getEnv)).any (fun d => d.name == n) ||
         [`FOL.Formula.neg, `FOL.Formula.conj, `FOL.Formula.disj, `FOL.Formula.ex].contains n then
       if let some next ← unfoldCode value then
-        return ← readFormula L bound free next (some (fuel - 1))
+        return ← readFormulaWith reduce L bound free next (some (fuel - 1))
   return .code (languageTerm L) value ((bound ++ free).map TermView.var)
+
+private def reduceCode (t : Term) : CommandElabM Term := do
+  return (← (calculate t).run' {}).value
+
+/-- Read the term code that a tactic will use to build its derivation. -/
+def readTerm (L : LanguageInfo) (bound free : List Name) (t : Term) (fuel? : Option Nat := none) :
+    CommandElabM TermView := readTermWith reduceCode L bound free t fuel?
+
+/-- Read the formula code that a tactic will use to build its derivation. -/
+def readFormula (L : LanguageInfo) (bound free : List Name) (t : Term)
+    (fuel? : Option Nat := none) : CommandElabM FormulaView :=
+  readFormulaWith reduceCode L bound free t fuel?
 
 end PRAProver.Library.FOL.DSL
