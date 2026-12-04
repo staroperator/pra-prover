@@ -90,6 +90,7 @@ public import PRAProver.Library.FOL.SetTheory.Defs.FOL.Syntax
 public import PRAProver.Library.FOL.SetTheory.Defs.Function
 public import PRAProver.Library.FOL.SetTheory.Defs.Language
 public import PRAProver.Library.FOL.SetTheory.Defs.Nat.Arithmetic
+public import PRAProver.Library.FOL.SetTheory.Defs.Order
 public import PRAProver.Library.FOL.SetTheory.Defs.Ordinal
 public import PRAProver.Library.FOL.SetTheory.Defs.ZF
 public import PRAProver.Library.FOL.SetTheory.RelativeConsistency.CH
@@ -128,9 +129,14 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.Constructible.ZF.Separati
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Basic
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.CH
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Choice
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Diagonal
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Square
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Comparability
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.InfiniteSquare
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.WellOrder
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Zorn
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Enumeration
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Function
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Function.Assignment
