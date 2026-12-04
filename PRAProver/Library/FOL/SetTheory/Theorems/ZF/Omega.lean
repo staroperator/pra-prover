@@ -314,6 +314,33 @@ fol_theorem unorderedPair_injectsInto_omega : ZF ⊢ ∀ a b p w,
             psymm
             pexact zb
 
+fol_theorem omega_subset_powerset : ZF ⊢ ∀ w a p, omega(w) → (subset w a) →
+    (powerset a p) → (subset w p) := by
+  pintro w a p hw sub power n hn
+  papply power[n]
+  pintro i hi
+  papply sub[i]
+  papply mem_of_mem_of_ordinal[w, n, i]
+  · papply ordinal_omega[w]
+    pexact hw
+  · pexact hn
+  · pexact hi
+
+fol_theorem infinite_of_omega_subset : ZF ⊢ ∀ w a, omega(w) → (subset w a) → infinite(a) := by
+  pintro w a hw sub finite
+  pcases finite with ⟨n, hn, eq⟩
+  papply not_injectsInto_of_mem_cardinal[n, w]
+  · papply cardinal_omega[w]
+    pexact hw
+  · papply hw[n]
+    pexact hn
+  · papply injectsInto_trans[w, a, n]
+    · papply injectsInto_of_subset[w, a]
+      pexact sub
+    · papply injectsInto_of_equinumerous[a, n]
+      papply equinumerous_symm[n, a]
+      pexact eq
+
 end ZF
 
 /-!

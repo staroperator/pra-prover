@@ -596,6 +596,72 @@ fol_theorem injectsInto_of_relation (R : formula of 2) : ZF ⊢ ∀ a b,
       · papply values[z, y]
         pexact hzy
 
+/-- A smaller codomain gives the same injection when it contains every value. -/
+fol_theorem injectiveGraph_of_values_mem : ZF ⊢ ∀ f a b d, injectiveGraph(f, a, b) →
+    (∀ x y, x ∈ a → (valueAt f x y) → y ∈ d) → injectiveGraph(f, a, d) := by
+  pintro f a b d embedding values
+  pcases embedding with ⟨graph, _, inj⟩
+  pconstructor
+  · pexact graph
+  · pconstructor
+    · pexact values
+    · pexact inj
+
+/-- The union of the images of two injections is a common codomain covered by their values. -/
+fol_theorem exists_union_of_images : ZF ⊢ ∀ a h p f g, injectiveGraph(f, a, p) →
+    injectiveGraph(g, h, p) → ∃ d, (subset d p) ∧ injectiveGraph(f, a, d) ∧
+    injectiveGraph(g, h, d) ∧ ∀ y, y ∈ d →
+      (∃ x, x ∈ a ∧ (valueAt f x y)) ∨ (∃ v, v ∈ h ∧ (valueAt g v y)) := by
+  pintro a h p f g first second
+  pcases (separate (fun s y => (∃ x, x ∈ a ∧ (valueAt f x y)) ∨
+    (∃ v, v ∈ h ∧ (valueAt g v y))))[p] with ⟨d, members⟩
+  phave sub : (subset d p)
+  · pintro y hy
+    phave entry : y ∈ p ∧ ((∃ x, x ∈ a ∧ (valueAt f x y)) ∨ (∃ v, v ∈ h ∧ (valueAt g v y)))
+    · papply members[y]
+      pexact hy
+    pcases entry with ⟨yp, _⟩
+    pexact yp
+  pexists d
+  pconstructor
+  · pexact sub
+  · pconstructor
+    · papply injectiveGraph_of_values_mem[f, a, p, d]
+      · pexact first
+      · pintro x y hx xy
+        papply members[y]
+        pconstructor
+        · pcases first with ⟨_, into, _⟩
+          papply into[x, y]
+          · pexact hx
+          · pexact xy
+        · pleft
+          pexists x
+          pconstructor
+          · pexact hx
+          · pexact xy
+    · pconstructor
+      · papply injectiveGraph_of_values_mem[g, h, p, d]
+        · pexact second
+        · pintro v y hv vy
+          papply members[y]
+          pconstructor
+          · pcases second with ⟨_, into, _⟩
+            papply into[v, y]
+            · pexact hv
+            · pexact vy
+          · pright
+            pexists v
+            pconstructor
+            · pexact hv
+            · pexact vy
+      · pintro y hy
+        phave entry : y ∈ p ∧ ((∃ x, x ∈ a ∧ (valueAt f x y)) ∨ (∃ v, v ∈ h ∧ (valueAt g v y)))
+        · papply members[y]
+          pexact hy
+        pcases entry with ⟨_, hit⟩
+        pexact hit
+
 /-!
 ## Cantor's theorem and the Cantor–Bernstein theorem
 - `ZF.not_equinumerous_powerset` proves by diagonalization that no set is equinumerous with its
@@ -605,43 +671,55 @@ fol_theorem injectsInto_of_relation (R : formula of 2) : ZF ⊢ ∀ a b,
 - `ZF.mem_or_eq_of_cardinal_injectsInto` compares initial ordinals by injection.
 -/
 
-/-- The elements outside their own function values form a subset outside the range of f. -/
-fol_theorem exists_subset_not_valueAt : ZF ⊢ ∀ a f, (functionOn f a) →
-    ∃ d, (subset d a) ∧ ∀ x, x ∈ a → ¬ (valueAt f x d) := by
-  pintro a f graph
-  pcases (separate (fun s x => ∃ y, (valueAt f x y) ∧ x ∉ y))[a] with ⟨d, diagonal⟩
+/-- A partial single-valued relation on a set omits at least one of its subsets. -/
+fol_theorem exists_subset_omitted (R : formula of 2) : ZF ⊢ ∀ a,
+    (∀ x u v, x ∈ a → R(x, u) → R(x, v) → u = v) →
+    ∃ d, (subset d a) ∧ ∀ x, x ∈ a → ¬ R(x, d) := by
+  pintro a unique
+  pcases (separate (fun s x => ∃ y, R(x, y) ∧ x ∉ y))[a] with ⟨d, diagonal⟩
   pexists d
   pconstructor
   · pintro x hx
-    phave parts : x ∈ a ∧ ∃ y, (valueAt f x y) ∧ x ∉ y
+    phave entry : x ∈ a ∧ ∃ y, R(x, y) ∧ x ∉ y
     · papply diagonal[x]
       pexact hx
-    pcases parts with ⟨ha, _⟩
+    pcases entry with ⟨ha, _⟩
     pexact ha
-  · pintro x ha hd
+  · pintro x hx found
     phave outside : x ∉ d
     · pintro inside
-      phave parts : x ∈ a ∧ ∃ y, (valueAt f x y) ∧ x ∉ y
+      phave entry : x ∈ a ∧ ∃ y, R(x, y) ∧ x ∉ y
       · papply diagonal[x]
         pexact inside
-      pcases parts with ⟨_, y, hy, missing⟩
-      phave same : y = d
-      · papply valueAt_unique[f, a, x, y, d]
-        · pexact graph
-        · pexact ha
-        · pexact hy
-        · pexact hd
+      pcases entry with ⟨_, y, hit, missing⟩
+      phave eq : y = d
+      · papply unique[x, y, d]
+        · pexact hx
+        · pexact hit
+        · pexact found
       papply missing
-      prw [same]
+      prw [eq]
       pexact inside
     papply outside
     papply diagonal[x]
     pconstructor
-    · pexact ha
+    · pexact hx
     · pexists d
       pconstructor
-      · pexact hd
+      · pexact found
       · pexact outside
+
+/-- The elements outside their own function values form a subset outside the range of f. -/
+fol_theorem exists_subset_not_valueAt : ZF ⊢ ∀ a f, (functionOn f a) →
+    ∃ d, (subset d a) ∧ ∀ x, x ∈ a → ¬ (valueAt f x d) := by
+  pintro a f graph
+  papply (exists_subset_omitted (fun x y => (valueAt f x y)))[a]
+  pintro x u v hx hu hv
+  papply valueAt_unique[f, a, x, u, v]
+  · pexact graph
+  · pexact hx
+  · pexact hu
+  · pexact hv
 
 fol_theorem not_equinumerous_powerset : ZF ⊢ ∀ a p,
     (powerset a p) → ¬ equinumerous(a, p) := by

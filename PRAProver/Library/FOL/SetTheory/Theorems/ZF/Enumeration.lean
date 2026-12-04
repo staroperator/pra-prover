@@ -20,8 +20,6 @@ pra
 - `SetTheory.enumerationStep`, `SetTheory.enumerationHistory`, and `SetTheory.enumerationValue`
   define the transfinite enumeration that chooses an unused member of `a` at each stage and
   returns `a` once `a` is exhausted.
-- `ZF.exists_ordinal_bounding_witnesses` uses Replacement on least ordinals to bound witnesses
-  for a set of parameters below one ordinal.
 -/
 
 namespace FOL
@@ -55,82 +53,6 @@ end SetTheory
 namespace ZF
 
 open SetTheory
-
-/-- For a set of parameters, one ordinal bounds witnesses to all the inhabited ordinal fibers. -/
-fol_theorem exists_ordinal_bounding_witnesses (P : formula of 2) : ZF ⊢ ∀ a,
-    ∃ d, (ordinal d) ∧ ∀ x, x ∈ a → (∃ i, (ordinal i) ∧ P(x, i)) →
-      ∃ i, i ∈ d ∧ P(x, i) := by
-  pintro a
-  pcases (separate (fun s x => ∃ i, (ordinal i) ∧ P(x, i)))[a] with ⟨s, domain⟩
-  phave image : ∃ r, ∀ i, i ∈ r ↔ ∃ x, x ∈ s ∧ (leastOrdinal (fun j => P(x, j)))(i)
-  · papply (ZF.replacement (fun t x i => (leastOrdinal (fun j => P(x, j)))(i)))[s]
-    pintro x hx
-    phave occurs : x ∈ a ∧ ∃ i, (ordinal i) ∧ P(x, i)
-    · papply domain[x]
-      pexact hx
-    pcases occurs with ⟨_, witness⟩
-    phave first : ∃ i, (leastOrdinal (fun j => P(x, j)))(i)
-    · papply (exists_least_ordinal (fun j => P(x, j)))
-      pexact witness
-    pcases first with ⟨i, hi⟩
-    pexists i
-    pconstructor
-    · pexact hi
-    · pintro j hj
-      papply (leastOrdinal_unique (fun k => P(x, k)))[j, i]
-      · pexact hj
-      · pexact hi
-  pcases image with ⟨r, hr⟩
-  pcases ZF.unionSet[r] with ⟨u, union⟩
-  phave ou : (ordinal u)
-  · papply ordinal_sUnion[r, u]
-    · pintro i hi
-      phave preimage : ∃ x, x ∈ s ∧ (leastOrdinal (fun j => P(x, j)))(i)
-      · papply hr[i]
-        pexact hi
-      pcases preimage with ⟨x, _, oi, _⟩
-      pexact oi
-    · pexact union
-  pcases successor_exists[u] with ⟨d, next⟩
-  pexists d
-  pconstructor
-  · papply ordinal_successor[u, d]
-    · pexact ou
-    · pexact next
-  · pintro x hx witness
-    phave first : ∃ i, (leastOrdinal (fun j => P(x, j)))(i)
-    · papply (exists_least_ordinal (fun j => P(x, j)))
-      pexact witness
-    pcases first with ⟨i, least⟩
-    phave hi : i ∈ r
-    · papply hr[i]
-      pexists x
-      pconstructor
-      · papply domain[x]
-        pconstructor
-        · pexact hx
-        · pexact witness
-      · pexact least
-    pcases least with ⟨oi, found, _⟩
-    phave bound : i = u ∨ i ∈ u
-    · papply ordinal_eq_or_mem_of_subset[i, u]
-      · pexact oi
-      · pexact ou
-      · pintro j hj
-        papply union[j]
-        pexists i
-        pconstructor
-        · pexact hi
-        · pexact hj
-    pexists i
-    pconstructor
-    · papply next[i]
-      pcases bound with eq | mem
-      · pright
-        pexact eq
-      · pleft
-        pexact mem
-    · pexact found
 
 fol_theorem enumerationRemainder_unique : ZF ⊢ ∀ a i h r s,
     enumerationRemainder(a, i, h, r) → enumerationRemainder(a, i, h, s) → r = s := by

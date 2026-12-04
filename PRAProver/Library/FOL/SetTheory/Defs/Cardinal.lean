@@ -8,6 +8,7 @@ public import PRAProver.Library.FOL.SetTheory.Defs.Ordinal
 
 - `injectsInto(a, b)` and `equinumerous(a, b)` compare sets by injections and bijections.
 - `cardinal(k)` and `successorCardinal(k, s)` describe initial ordinals and their successors.
+- `hartogs(a, h)` says that the members of h are the ordinals that inject into a.
 - `infinite(a)` says that no finite ordinal is equinumerous with `a`.
 -/
 
@@ -31,6 +32,10 @@ fol_def successorCardinal over SetTheory : formula of 2 := fun k s =>
 
 fol_def infinite over SetTheory : formula of 1 := fun a =>
   ¬ ∃ n, (finiteOrdinal n) ∧ equinumerous(n, a)
+
+/-- The members of the Hartogs ordinal of `a` are the ordinals that inject into `a`. -/
+fol_def hartogs over SetTheory : formula of 2 := fun a h =>
+  (ordinal h) ∧ ∀ i, i ∈ h ↔ (ordinal i) ∧ injectsInto(i, a)
 
 end SetTheory
 

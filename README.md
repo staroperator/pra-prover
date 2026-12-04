@@ -33,8 +33,14 @@ Relative consistency of AC and GCH, proved via Gödel's $L$ ([doc1](https://star
 theorem ZFC.consistent_of_ZF :
     Consistent SetTheory.language ZF.isAxiom → Consistent SetTheory.language ZFC.isAxiom
 
-theorem consistent_with_GCH_of_ZF :
-    Consistent SetTheory.language ZF.isAxiom → Consistent SetTheory.language (withAxiom ZFC.isAxiom SetTheory.GCH)
+theorem ZFC.consistent_with_GCH_of_ZF :
+    Consistent SetTheory.language ZF.isAxiom → Consistent SetTheory.language (withAxiom ZFC.isAxiom GCH)
+```
+
+GCH implies AC, in ZF:
+
+```lean
+theorem ZF.AC_of_GCH : ZF ⊢ GCH → AC
 ```
 
 ## Language features

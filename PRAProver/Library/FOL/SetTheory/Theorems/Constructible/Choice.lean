@@ -1,7 +1,7 @@
 module
 
-public import PRAProver.Library.FOL.SetTheory.Defs.Choice
 public import PRAProver.Library.FOL.SetTheory.Theorems.Constructible.ZF.Axioms
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.TransfiniteRecursion
 
 /-!
@@ -32,7 +32,6 @@ pra
 /-!
 ## Selectors on the nonempty subsets of a set
 - `subsetChoiceFunction(a, f)` requires a unique value in b for each nonempty subset b of a.
-- `ZF.choice_function_of_unique_selection` collects uniquely specified choices into a function.
 - `ZF.selectorGraph_exists_unique` constructs the graph on all nonempty subsets of a when
   a formula specifies the element to choose. This graph can serve as a value in a recursion.
 -/
@@ -49,40 +48,6 @@ end SetTheory
 namespace ZF
 
 open SetTheory
-
-/-- Replacement collects the graph of the choices specified by the formula `P`. -/
-fol_theorem choice_function_of_unique_selection (P : formula of 2) : ZF ⊢
-    ∀ a, (∀ x, x ∈ a → ∃ y, P(x, y) ∧ y ∈ x ∧ ∀ z, P(x, z) → z = y) →
-      ∃ f, choiceFunction(a, f) := by
-  pintro a select
-  phave graph :
-      ∃ f, (functionOn f a) ∧ ∀ x y, (valueAt f x y) ↔ P(x, y) ∧ x ∈ a
-  · papply (functionGraph_exists (fun x y => P(x, y)))[a]
-    pintro x hx
-    phave selected : ∃ y, P(x, y) ∧ y ∈ x ∧ ∀ z, P(x, z) → z = y
-    · papply select[x]
-      pexact hx
-    pcases selected with ⟨y, hy, member, unique⟩
-    pexists y
-    pconstructor
-    · pexact hy
-    · pexact unique
-  pcases graph with ⟨f, domain, values⟩
-  pexists f
-  pconstructor
-  · pexact domain
-  · pintro x hx
-    phave selected : ∃ y, P(x, y) ∧ y ∈ x ∧ ∀ z, P(x, z) → z = y
-    · papply select[x]
-      pexact hx
-    pcases selected with ⟨y, hy, member, unique⟩
-    pexists y
-    pconstructor
-    · papply values[x, y]
-      pconstructor
-      · pexact hy
-      · pexact hx
-    · pexact member
 
 fol_theorem selectorGraph_unique (P : formula of 2) : ZF ⊢ ∀ a f g,
     (selectorGraph P)(a, f) → (selectorGraph P)(a, g) → f = g := by
