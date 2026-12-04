@@ -1,9 +1,9 @@
 module
 
-public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Comparability
-public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.InfiniteSquare
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Cardinal
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Function
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Weak
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.WellOrder
-public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Zorn
 
 /-!
 # Choice functions, Zermelo well-ordering, and cardinal representatives in ZFC
@@ -11,7 +11,9 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Zorn
 Each theorem follows from its counterpart in `ZF`, which takes the axiom of choice or one of its
 consequences as a hypothesis. The theorems supply subset selectors and uniform choice graphs,
 well-order every set, assign every set an initial-ordinal cardinal representative, construct
-successor cardinals, and state the sentences that `ZF` proves equivalent to the axiom of choice.
+successor cardinals, and state the sentences that `ZF` proves equivalent to the axiom of choice
+and the weaker principles of dependent and countable choice, with two consequences of countable
+choice for countable and infinite sets.
 -/
 
 pra
@@ -88,8 +90,11 @@ sentence.
 - `ZFC.wellOrderingTheorem`: every set has a well-order.
 - `ZFC.zornLemma`: a partially ordered set has a maximal member when each of its chains has an
   upper bound.
+- `ZFC.hausdorffMaximalPrinciple`: every partially ordered set has a maximal chain.
 - `ZFC.cardinalComparability`: of any two sets, one injects into the other.
 - `ZFC.infiniteSquareEquinumerous`: every infinite set is equinumerous with its square.
+- `ZFC.surjectionRightInverse`: every surjection has a right inverse.
+- `ZFC.productNonempty`: the product of an indexed family of nonempty sets is nonempty.
 -/
 
 /-- Every set has a well-order. -/
@@ -103,6 +108,11 @@ fol_theorem zornLemma : ZFC ⊢ SetTheory.zornLemma := by
   papply ZF.AC_iff_zornLemma
   pexact ZFC.AC
 
+/-- Hausdorff's maximal principle: every partially ordered set has a maximal chain. -/
+fol_theorem hausdorffMaximalPrinciple : ZFC ⊢ SetTheory.hausdorffMaximalPrinciple := by
+  papply ZF.AC_iff_hausdorffMaximalPrinciple
+  pexact ZFC.AC
+
 /-- Of any two sets, one injects into the other. -/
 fol_theorem cardinalComparability : ZFC ⊢ SetTheory.cardinalComparability := by
   papply ZF.AC_iff_cardinalComparability
@@ -112,6 +122,71 @@ fol_theorem cardinalComparability : ZFC ⊢ SetTheory.cardinalComparability := b
 fol_theorem infiniteSquareEquinumerous : ZFC ⊢ SetTheory.infiniteSquareEquinumerous := by
   papply ZF.AC_iff_infiniteSquareEquinumerous
   pexact ZFC.AC
+
+/-- Every surjection has a right inverse. -/
+fol_theorem surjectionRightInverse : ZFC ⊢ SetTheory.surjectionRightInverse := by
+  papply ZF.AC_iff_surjectionRightInverse
+  pexact ZFC.AC
+
+/-- The product of an indexed family of nonempty sets is nonempty. -/
+fol_theorem productNonempty : ZFC ⊢ SetTheory.productNonempty := by
+  papply ZF.AC_iff_productNonempty
+  pexact ZFC.AC
+
+/-!
+## Weak choice principles
+`ZF` proves that the axiom of choice gives each sentence below, so `ZFC` proves the sentence.
+- `ZFC.DC`: the principle of dependent choice.
+- `ZFC.CC`: the axiom of countable choice.
+-/
+
+/-- The principle of dependent choice. -/
+fol_theorem DC : ZFC ⊢ SetTheory.DC := by
+  papply ZF.DC_of_AC
+  pexact ZFC.AC
+
+/-- The axiom of countable choice. -/
+fol_theorem CC : ZFC ⊢ SetTheory.CC := by
+  papply ZF.CC_of_AC
+  pexact ZFC.AC
+
+/-!
+## Countable and infinite sets
+Each theorem follows from its counterpart in `ZF`, which takes the axiom of countable choice as
+a hypothesis.
+- `ZFC.countable_sUnion`: the union of a countable family of countable sets is countable.
+- `ZFC.omega_injectsInto_of_infinite`: the set of finite ordinals injects into every infinite
+  set.
+- `ZFC.infinite_iff_omega_injectsInto`: a set is infinite exactly when the set of finite
+  ordinals injects into it.
+-/
+
+/-- The union of a countable family of countable sets is countable. -/
+fol_theorem countable_sUnion : ZFC ⊢ ∀ a u, countable(a) →
+    (∀ x, x ∈ a → countable(x)) → sUnion a u → countable(u) := by
+  pintro a u count members un
+  papply ZF.countable_sUnion[a, u]
+  · pexact ZFC.CC
+  · pexact count
+  · pexact members
+  · pexact un
+
+/-- The set of finite ordinals injects into every infinite set. -/
+fol_theorem omega_injectsInto_of_infinite : ZFC ⊢ ∀ a w, omega(w) → infinite(a) →
+    injectsInto(w, a) := by
+  pintro a w hw unbounded
+  papply ZF.omega_injectsInto_of_infinite[a, w]
+  · pexact ZFC.CC
+  · pexact hw
+  · pexact unbounded
+
+/-- A set is infinite exactly when the set of finite ordinals injects into it. -/
+fol_theorem infinite_iff_omega_injectsInto : ZFC ⊢ ∀ a w, omega(w) →
+    (infinite(a) ↔ injectsInto(w, a)) := by
+  pintro a w hw
+  papply ZF.infinite_iff_omega_injectsInto[a, w]
+  · pexact ZFC.CC
+  · pexact hw
 
 end ZFC
 

@@ -130,11 +130,13 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Basic
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.CH
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Choice
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Countable
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Diagonal
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Square
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice
-public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Comparability
-public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.InfiniteSquare
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Cardinal
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Function
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Weak
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.WellOrder
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Zorn
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Enumeration
