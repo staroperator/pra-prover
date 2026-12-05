@@ -776,6 +776,8 @@ initial ordinal `k` injects into `k`.
   injects into `k`.
 - `functionSet_equinumerous_powerset_of_infinite_cardinal`: `b^k` is equinumerous with the
   power set of `k` when `b` has two members and injects into that power set.
+- `exists_infinite_cardinal_mem_of_mem`: an infinite cardinal `l` below `k` and a member `a`
+  of `k` both inject into one infinite cardinal below `k`.
 -/
 
 /-- An infinite ordinal has two different members, the first two finite ordinals. -/
@@ -856,6 +858,54 @@ fol_theorem functionSet_equinumerous_powerset_of_infinite_cardinal : ZF ⊢ ∀ 
           injectsInto_of_equinumerous(r, p)[equinumerous_powerset(q, k, r, p)[qk, powerQ,
             power]]]]
   · pexact powerset_injectsInto_functionSet(k, b, p, f)[power, hf, two]
+
+/-- Let `l` be an infinite cardinal below the cardinal `k`, and let `a` be a member of `k`.
+Then `a` and `l` inject into one infinite cardinal `m` below `k`: the larger of `l` and the
+cardinal of `a`. -/
+fol_theorem exists_infinite_cardinal_mem_of_mem : ZF ⊢ ∀ k l a, cardinal(k) → cardinal(l) →
+    infinite(l) → l ∈ k → a ∈ k →
+    ∃ m, cardinal(m) ∧ infinite(m) ∧ m ∈ k ∧ injectsInto(a, m) ∧ injectsInto(l, m) := by
+  pintro k l a ck cl infL lk ak
+  phave ok : ordinal k := and_left[ck]
+  phave oa : ordinal a := ordinal_of_mem(k, a)[ok, ak]
+  pcases exists_cardinal_equinumerous_of_ordinal(a)[⟨a, oa, equinumerous_refl(a)⟩]
+      with ⟨j, cj, ja⟩
+  phave oj : ordinal j := and_left[cj]
+  phave aj : injectsInto(a, j) := injectsInto_of_equinumerous(a, j)[equinumerous_symm(j, a)[ja]]
+  pcases ordinal_trichotomy(l, j)[and_left[cl], oj] with lt | rest
+  · phave jk : j ∈ k
+    · pcases ordinal_trichotomy(j, k)[oj, ok] with below | notBelow
+      · pexact below
+      · pexfalso
+        papply not_injectsInto_of_mem_cardinal(a, k)[ck, ak]
+        papply injectsInto_trans(k, j, a)
+        · pcases notBelow with eq | gt
+          · prw [eq]
+            pexact injectsInto_of_equinumerous(k, k)[equinumerous_refl(k)]
+          · papply injectsInto_of_subset(k, j)
+            pintro x hx
+            pexact mem_of_mem_of_ordinal(j, k, x)[oj, gt, hx]
+        · pexact injectsInto_of_equinumerous(j, a)[ja]
+    pcases exists_omega with ⟨w, hw⟩
+    phave infJ : infinite(j)
+    · papply infinite_of_omega_subset(w, j)[hw]
+      pintro n hn
+      pexact mem_of_mem_of_ordinal(j, l, n)[oj, lt,
+          omega_subset_of_infinite_ordinal(w, l)[hw, and_left[cl], infL](n)[hn]]
+    phave lj : injectsInto(l, j)
+    · papply injectsInto_of_subset(l, j)
+      pintro x hx
+      pexact mem_of_mem_of_ordinal(j, l, x)[oj, lt, hx]
+    pexact ⟨j, cj, infJ, jk, aj, lj⟩
+  · phave jl : injectsInto(j, l)
+    · pcases rest with eq | gt
+      · prw [eq]
+        pexact injectsInto_of_equinumerous(j, j)[equinumerous_refl(j)]
+      · papply injectsInto_of_subset(j, l)
+        pintro x hx
+        pexact mem_of_mem_of_ordinal(l, j, x)[and_left[cl], gt, hx]
+    pexact ⟨l, cl, infL, lk, injectsInto_trans(a, j, l)[aj, jl],
+        injectsInto_of_equinumerous(l, l)[equinumerous_refl(l)]⟩
 
 end ZF
 

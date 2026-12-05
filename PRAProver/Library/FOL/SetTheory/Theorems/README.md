@@ -71,6 +71,16 @@ theorem ZFC.CH_iff_aleph : ZFC ⊢ CH ↔ ∀ e one w k p, empty e → successor
     aleph(one, k) → powerset w p → equinumerous(k, p)
 ```
 
+Under GCH, `ZFC` computes the powers of infinite cardinals
+([`ZFC/CH/Cardinal.lean`](ZFC/CH/Cardinal.lean)). Let `k` and `l` be infinite cardinals, `p`
+the set of functions from `l` to `k`, and `c` the cofinality of `k`.
+
+| Case | Size of `p` | Theorem |
+| --- | --- | --- |
+| `k` injects into `l` | the successor of `l` | `ZFC.functionSet_equinumerous_successorCardinal_of_injectsInto` |
+| `l` is below `k`, and `c` injects into `l` | the successor of `k` | `ZFC.functionSet_equinumerous_successorCardinal_of_cofinality_injectsInto` |
+| `l` is below `c` | `k` | `ZFC.functionSet_equinumerous_of_mem_cofinality` |
+
 The axiom of choice gives three weaker principles: dependent choice `DC`, countable choice `CC`,
 and the partition principle `PP`, which says that a set injects into every set that maps onto
 it ([`ZF/Choice/Weak.lean`](ZF/Choice/Weak.lean)):
