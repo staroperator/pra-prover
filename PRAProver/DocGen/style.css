@@ -3,6 +3,7 @@
   --background: #fff; --foreground: #263238; --muted-foreground: #65727d;
   --card: #f6f8fa; --border: #dfe5eb; --primary: #1769aa;
   --code-background: #f6f8fa; --accent: #edf4fb;
+  --definition-color: #92dce5; --theorem-color: #8fe388;
   --radius: 6px; --font-sans: system-ui, sans-serif; --font-mono: ui-monospace, monospace;
   --header-height: 64px;
 }
@@ -11,6 +12,7 @@
     --background: #151a20; --foreground: #dce4ed; --muted-foreground: #a3b1bf;
     --card: #1e2630; --border: #354352; --primary: #86bfff;
     --code-background: #1e2630; --accent: #26374a;
+    --definition-color: #1f497f; --theorem-color: #134e2d;
   }
 }
 * { box-sizing: border-box; }
@@ -67,13 +69,17 @@ h1 { font-size: 26px; line-height: 1.3; font-weight: 550; overflow-wrap: anywher
 h2 { font-size: 18px; font-weight: 550; }
 .breadcrumb { font-size: 12px; text-transform: uppercase;
   letter-spacing: 1px; color: var(--muted-foreground); }
-.declaration { margin: 24px 0 36px; }
+.declaration { margin: 24px 0; padding: 6px 0 6px 12px;
+  border-left: 10px solid var(--definition-color);
+  border-top: 2px solid var(--definition-color); }
+.declaration.theorem { border-color: var(--theorem-color); }
 .declaration:target { outline: 2px solid var(--primary); outline-offset: 8px; }
-.decl-heading { display: flex; gap: 12px; align-items: baseline; overflow-wrap: anywhere; }
-.decl-heading h2 { margin: 0; font-family: var(--font-mono); font-size: 15px; }
-.decl-heading .source { margin-left: auto; padding: 0 7px; border: 1px solid var(--border);
-  border-radius: var(--radius); font-size: 12px; }
-.kind { font: 11px var(--font-sans); text-transform: uppercase; color: var(--muted-foreground); }
+.decl-header, .definition-body { white-space: pre-wrap; overflow-wrap: anywhere;
+  font: 13px/1.7 var(--font-mono); }
+.decl-kind, .decl-name { font-weight: 700; }
+.decl-header .source { float: right; margin-left: 12px; padding: 0 7px;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  font: 12px/1.65 var(--font-sans); }
 pre {
   margin: 10px 0; padding: 16px; background: var(--code-background);
   border: 1px solid var(--border); border-radius: var(--radius);
@@ -88,7 +94,9 @@ pre {
 .doc blockquote { margin-left: 0; padding-left: 16px; border-left: 3px solid var(--border); }
 .module-doc { margin: 24px 0; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
 .definition summary { cursor: pointer; color: var(--primary); padding: 5px 0; }
-.signature a, .definition-body a { text-decoration: underline; text-underline-offset: 3px; }
+.definition-body { padding-left: 16px; }
+.decl-header a, .definition-body a { text-decoration: underline; text-underline-offset: 3px; }
+.decl-header .decl-name a, .decl-header .source { text-decoration: none; }
 .toc { border-left: 1px solid var(--border); }
 .declaration-list { list-style: none; margin: 0; padding: 0; }
 .declaration-list a { font-family: var(--font-mono); line-height: 1.5;

@@ -313,23 +313,45 @@ private def dependencyPage (imports : ModuleImports) : String :=
     s!"<div id=\"module-graph\" data-imports=\"{escape graph.compress}\"></div>" ++
     "<script src=\"dependencies.js\"></script></main>"
 
+/-- Remove the first `count` characters of `code`. -/
+private def dropCode (count : Nat) (code : Array CodeSpan) : Array CodeSpan := Id.run do
+  let mut count := count
+  let mut result := #[]
+  for span in code do
+    if count ≥ span.text.length then count := count - span.text.length
+    else
+      result := result.push { span with text := (span.text.drop count).toString }
+      count := 0
+  return result
+
+/-- The page section of one declaration, laid out like a declaration of doc-gen4: the signature
+as running text with the keyword and the name in bold, then the docstring, then the collapsed
+body of a definition. The section has the kind of the declaration as a class, which the
+stylesheet uses to color its border. Signatures and bodies stay outside `pre` elements, so only
+code blocks of the docstring get the box of a code block. -/
 private def entryHtml (links : Links) (sourceFile : Option String) (entry : Entry) : String :=
   let source := sourceFile.map (fun file =>
     let line := entry.sourceLine.map (fun n => s!"#L{n}") |>.getD ""
     s!"<a class=\"source\" href=\"{escape (file ++ line)}\" " ++
       s!"aria-label=\"Source for {escape entry.name}\">source</a>") |>.getD ""
-  let heading := "<div class=\"decl-heading\">" ++
-    s!"<span class=\"kind\">{escape entry.kind}</span><h2>" ++
-    link ("#" ++ url (anchor entry.name)) entry.name ++ "</h2>" ++ source ++ "</div>"
+  let keyword := (entry.signature.splitOn " ").headD ""
+  let start := keyword ++ " " ++ entry.name
+  let name := link ("#" ++ url (anchor entry.name)) entry.name
+  let signature :=
+    if entry.signature.startsWith start then
+      s!"<span class=\"decl-kind\">{escape keyword}</span> " ++
+        s!"<span class=\"decl-name\">{name}</span>" ++
+        codeHtml links (entry.signature.drop start.length).toString
+          (dropCode start.length entry.signatureCode)
+    else codeHtml links entry.signature entry.signatureCode
   let doc := entry.doc.map (fun s => s!"<div class=\"doc\">{markdown s}</div>") |>.getD ""
   let body := entry.body.map (fun s =>
     "<details class=\"definition\"><summary>Definition</summary>" ++
-    s!"<pre class=\"definition-body\"><code>" ++
-    codeHtml links s (entry.bodyCode.getD #[]) ++ "</code></pre></details>") |>.getD ""
-  s!"<section class=\"declaration\" id=\"{escape (anchor entry.name)}\">" ++ heading ++
-    doc ++ "<pre class=\"signature\"><code>" ++
-    codeHtml links entry.signature entry.signatureCode ++ "</code></pre>" ++
-    body ++ "</section>"
+    "<div class=\"definition-body\">" ++
+    codeHtml links s (entry.bodyCode.getD #[]) ++ "</div></details>") |>.getD ""
+  s!"<section class=\"declaration {escape entry.kind}\" id=\"{escape (anchor entry.name)}\">" ++
+    "<div class=\"decl-header\">" ++ source ++ signature ++ "</div>" ++ doc ++ body ++
+    "</section>"
 
 private def writeModulePage (dir : System.FilePath) (nav : String) (links : Links)
     (sourceUrlBase : Option String) (m : ModuleData) : IO Unit := do
