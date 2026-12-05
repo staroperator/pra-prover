@@ -76,6 +76,23 @@ In `ZFC`, every set is equinumerous with a cardinal (`ZFC.exists_cardinal_equinu
 cardinal (`ZFC.regularCardinal_of_successorCardinal` in
 [`ZFC/Cardinal/Cofinality.lean`](ZFC/Cardinal/Cofinality.lean)).
 
+König's theorem compares sums and products of indexed families in `ZFC`
+([`ZFC/Cardinal/Cofinality.lean`](ZFC/Cardinal/Cofinality.lean)). If `g(i)` is smaller than
+`h(i)` for every index `i` in `d`, then the sum `s` of the sets `g(i)` is smaller than the
+product `p` of the sets `h(i)`:
+
+```lean
+theorem ZFC.konig_theorem : ZFC ⊢ ∀ g h d s p, functionOn g d → functionOn h d →
+    (∀ i a b, i ∈ d → valueAt g i a → valueAt h i b → strictlyInjectsInto(a, b)) →
+    iSum(g, d, s) → iProduct(h, d, p) → strictlyInjectsInto(s, p)
+```
+
+Two consequences are proved in the same file: an infinite cardinal `k` is smaller than the set
+of functions from its cofinality to `k` (`ZFC.strictlyInjectsInto_functionSet_cofinality`), and
+the cofinality of the cardinal of the power set of `k` does not inject into `k`
+(`ZFC.not_injectsInto_cofinality_powerset`). In particular the cofinality of the continuum is
+uncountable (`ZFC.not_countable_cofinality_powerset_omega`).
+
 ## Gödel's constructible universe
 
 `L(x)` says that `x` belongs to some level `L_α` of the constructible hierarchy. The modules are
