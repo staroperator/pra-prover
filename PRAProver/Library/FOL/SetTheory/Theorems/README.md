@@ -21,6 +21,7 @@ well-known results; the many lemmas behind them are in the files it links to.
 | Cantor–Schröder–Bernstein theorem: two sets that inject into each other are equinumerous | `ZF.equinumerous_of_injectsInto` | [`ZF/Cardinal.lean`](ZF/Cardinal.lean) |
 | Hartogs' theorem: for every set there is a least ordinal that does not inject into it | `ZF.exists_hartogs` | [`ZF/Hartogs.lean`](ZF/Hartogs.lean) |
 | Hessenberg's theorem: the square of an infinite cardinal injects into the cardinal | `ZF.infinite_cardinal_square_injectsInto` | [`ZF/Cardinal/Square.lean`](ZF/Cardinal/Square.lean) |
+| The cofinality of a limit ordinal is a regular cardinal | `ZF.regularCardinal_of_cofinality` | [`ZF/Cardinal/Cofinality.lean`](ZF/Cardinal/Cofinality.lean) |
 
 ## Cardinal arithmetic (`ZF`)
 
@@ -71,7 +72,9 @@ the same file: the union of a countable family of countable sets is countable
 (`ZF.omega_injectsInto_of_infinite`).
 
 In `ZFC`, every set is equinumerous with a cardinal (`ZFC.exists_cardinal_equinumerous` in
-[`ZFC/Choice.lean`](ZFC/Choice.lean)).
+[`ZFC/Choice.lean`](ZFC/Choice.lean)), and the successor of an infinite cardinal is a regular
+cardinal (`ZFC.regularCardinal_of_successorCardinal` in
+[`ZFC/Cardinal/Cofinality.lean`](ZFC/Cardinal/Cofinality.lean)).
 
 ## Gödel's constructible universe
 

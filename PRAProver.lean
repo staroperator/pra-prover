@@ -132,6 +132,7 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.CH
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Arithmetic
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Choice
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Cofinality
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Countable
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Diagonal
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Square
@@ -158,6 +159,7 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.TransfiniteRecursion
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Union
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZFC.CH
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZFC.Cardinal
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZFC.Cardinal.Cofinality
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZFC.Choice
 public import PRAProver.Library.Logic
 public import PRAProver.Library.Nat.Beta

@@ -535,6 +535,7 @@ fol_theorem not_injectsInto_of_mem_cardinal : ZF ⊢ ∀ j k,
 - `ZF.equinumerous_powerset_of_successorCardinal` equates a power set bounded by `k⁺` with `k⁺`.
 - `ZF.ordinal_mem_of_injectsInto_cardinal` places an ordinal strictly below `k⁺` whenever it
   injects into `k`.
+- `ZF.injectsInto_of_mem_successorCardinal` injects every member of `k⁺` into `k`.
 -/
 
 /-- Sending each element to its singleton gives an injection into the power set. -/
@@ -639,6 +640,36 @@ fol_theorem ordinal_mem_of_injectsInto_cardinal : ZF ⊢ ∀ i k s,
     · pexact false_elim[not_mem_self(s)[mem_of_mem_of_ordinal(s, k, s)[os, ks, cycle]]]
     · prw [← same] at ks
       pexact false_elim[not_mem_self(s)[ks]]
+
+/-- Every member of the successor cardinal of k injects into k. -/
+fol_theorem injectsInto_of_mem_successorCardinal : ZF ⊢ ∀ k s i, successorCardinal(k, s) →
+    i ∈ s → injectsInto(i, k) := by
+  pintro k s i ⟨ck, cs, ks, between⟩ hi
+  phave os : ordinal s := and_left[cs]
+  phave oi : ordinal i := ordinal_of_mem(s, i)[os, hi]
+  pcases exists_cardinal_equinumerous_of_ordinal(i)[⟨i, oi, equinumerous_refl(i)⟩]
+      with ⟨j, cj, ji⟩
+  phave ij : injectsInto(i, j) := injectsInto_of_equinumerous(i, j)[equinumerous_symm(j, i)[ji]]
+  phave js : j ∈ s
+  · pcases ordinal_trichotomy(j, s)[and_left[cj], os] with lt | eq | gt
+    · pexact lt
+    · prw [eq] at ji
+      pexact false_elim[not_injectsInto_of_mem_cardinal(i, s)[cs, hi,
+          injectsInto_of_equinumerous(s, i)[ji]]]
+    · phave sj : injectsInto(s, j)
+      · papply injectsInto_of_subset(s, j)
+        pintro x hx
+        pexact mem_of_mem_of_ordinal(j, s, x)[and_left[cj], gt, hx]
+      pexact false_elim[not_injectsInto_of_mem_cardinal(i, s)[cs, hi,
+          injectsInto_trans(s, j, i)[sj, injectsInto_of_equinumerous(j, i)[ji]]]]
+  pcases ordinal_trichotomy(j, k)[and_left[cj], and_left[ck]] with lt | eq | gt
+  · papply injectsInto_trans(i, j, k)[ij]
+    papply injectsInto_of_subset(j, k)
+    pintro x hx
+    pexact mem_of_mem_of_ordinal(k, j, x)[and_left[ck], lt, hx]
+  · prw [← eq]
+    pexact ij
+  · pexact false_elim[between(j)[js, gt, cj]]
 
 end ZF
 
