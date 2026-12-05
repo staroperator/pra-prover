@@ -1,7 +1,6 @@
 module
 
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Arithmetic
-public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Cofinality
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZFC.Cardinal
 
 /-!
@@ -10,9 +9,11 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZFC.Cardinal
 This module proves results about infinite cardinals in `ZFC`. It first shows that the
 successor of an infinite cardinal is regular, that is, equal to its own cofinality. It then
 proves König's theorem, `ZFC.konig_theorem`: if `g(i)` is smaller than `h(i)` for every index
-`i`, then the sum of the sets `g(i)` is smaller than the product of the sets `h(i)`. The last
-section applies König's theorem to an infinite cardinal and its cofinality, and concludes that
-the cofinality of the continuum is uncountable.
+`i`, then the sum of the sets `g(i)` is smaller than the product of the sets `h(i)`. The next
+two sections apply König's theorem to an infinite cardinal and its cofinality. They conclude
+that the cofinality of the continuum is uncountable, so the continuum is not `ℵ_ω`. The last
+two sections show that a regular cardinal is not a union of fewer smaller sets, and prove
+Hausdorff's formula for the powers of a successor cardinal.
 -/
 
 pra
@@ -327,6 +328,227 @@ fol_theorem not_countable_cofinality_powerset_omega : ZFC ⊢ ∀ w p m c, omega
   prw [ZF.omega_unique(v, w)[hv, hw]] at cInto
   pexact not_injectsInto_cofinality_powerset(w, p, m, c)[ZF.cardinal_omega(w)[hw],
       ZF.infinite_omega(w)[hw], power, cm, mp, hc, cInto]
+
+/-!
+## The cardinal `ℵ_ω`
+The cofinality of `ℵ_ω` is ω, so the two results of the previous section apply to it.
+- `not_equinumerous_aleph_omega_powerset_omega`: the continuum is not `ℵ_ω`.
+- `strictlyInjectsInto_functionSet_aleph_omega`: `ℵ_ω` is smaller than the set of functions
+  from ω to `ℵ_ω`.
+-/
+
+/-- The power set of ω is not equinumerous with `ℵ_ω`: the cofinality of `ℵ_ω` is countable,
+and the cofinality of the cardinal of the continuum is uncountable. -/
+fol_theorem not_equinumerous_aleph_omega_powerset_omega : ZFC ⊢ ∀ w k p, omega(w) →
+    aleph(w, k) → powerset w p → ¬ equinumerous(k, p) := by
+  pintro w k p hw hk power same
+  pexact not_countable_cofinality_powerset_omega(w, p, k, w)[hw, power,
+      and_left[and_right[hk]], same, ZF.cofinality_aleph_omega(w, k)[hw, hk],
+      ⟨w, hw, ZF.injectsInto_of_equinumerous(w, w)[ZF.equinumerous_refl(w)]⟩]
+
+/-- `ℵ_ω` is smaller than the set of functions from ω to `ℵ_ω`. -/
+fol_theorem strictlyInjectsInto_functionSet_aleph_omega : ZFC ⊢ ∀ w k p, omega(w) →
+    aleph(w, k) → functionSet(w, k, p) → strictlyInjectsInto(k, p) := by
+  pintro w k p hw hk hp
+  pexact strictlyInjectsInto_functionSet_cofinality(k, w, p)[and_left[and_right[hk]],
+      and_left[and_right[and_right[hk]]], ZF.cofinality_aleph_omega(w, k)[hw, hk], hp]
+
+/-!
+## Unions of fewer smaller sets
+`strictlyInjectsInto_iUnion_of_regularCardinal`: a union of sets smaller than a regular
+cardinal `k`, indexed by a set smaller than `k`, is smaller than `k`.
+-/
+
+/-- Let `k` be a regular cardinal, `d` a set smaller than `k`, and `h` a family on `d` of sets
+smaller than `k`. The union of the family is smaller than `k`. The cardinal `m` of `d` is a
+member of `k`, and composing `h` with a bijection from `m` onto `d` gives a family indexed by
+`m` with the same union, to which `ZF.not_injectsInto_iUnion_of_regularCardinal` applies. -/
+fol_theorem strictlyInjectsInto_iUnion_of_regularCardinal : ZFC ⊢ ∀ k d h u,
+    regularCardinal(k) → strictlyInjectsInto(d, k) → functionOn h d →
+    (∀ i a, i ∈ d → valueAt h i a → strictlyInjectsInto(a, k)) → iUnion h d u →
+    strictlyInjectsInto(u, k) := by
+  pintro k d h u regular ⟨_, notBelow⟩ hGraph small hu
+  phave ok : ordinal k := and_left[and_left[regular]]
+  pcases exists_cardinal_equinumerous(d) with ⟨m, cm, md⟩
+  phave mk : m ∈ k
+  · pcases ZF.ordinal_trichotomy(m, k)[and_left[cm], ok] with lt | rest
+    · pexact lt
+    · pexfalso
+      papply notBelow
+      papply ZF.injectsInto_trans(k, m, d)
+      · pcases rest with eq | gt
+        · prw [eq]
+          pexact ZF.injectsInto_of_equinumerous(k, k)[ZF.equinumerous_refl(k)]
+        · papply ZF.injectsInto_of_subset(k, m)
+          pintro x hx
+          pexact ZF.mem_of_mem_of_ordinal(m, k, x)[and_left[cm], gt, hx]
+      · pexact ZF.injectsInto_of_equinumerous(m, d)[md]
+  pcases md with ⟨e, eGraph, eInto, eOnto⟩
+  pcases ZF.functionGraph_comp(m, d, e, h)[eGraph, hGraph, eInto] with ⟨g, gGraph, spec⟩
+  phave notBack : ¬ injectsInto(k, u)
+  · papply ZF.not_injectsInto_iUnion_of_regularCardinal(k, m, g, u)[regular, mk, gGraph]
+    · pintro i a hi value
+      pcases and_left[and_left[spec(i, a), value]] with ⟨t, td, _, ta⟩
+      pexact and_right[small(t, a)[td, ta]]
+    · pintro x
+      pconstructor
+      · pintro xu
+        pcases and_left[hu(x), xu] with ⟨t, a, td, ta, xa⟩
+        pcases eOnto(t)[td] with ⟨i, hi, et, _⟩
+        pexact ⟨i, a, hi, and_right[spec(i, a), ⟨⟨t, td, et, ta⟩, hi⟩], xa⟩
+      · pintro ⟨i, a, hi, value, xa⟩
+        pcases and_left[and_left[spec(i, a), value]] with ⟨t, td, _, ta⟩
+        pexact and_right[hu(x), ⟨t, a, td, ta, xa⟩]
+  pcases cardinalComparability(u, k) with into | back
+  · pexact ⟨into, notBack⟩
+  · pexact false_elim[notBack[back]]
+
+/-!
+## Hausdorff's formula
+Write `k^l` for the set of functions from `l` to `k`.
+- `functionSet_injectsInto_cartesianProduct_of_mem_cofinality`: for a cardinal `l` below the
+  cofinality of an infinite cardinal `k`, the set `k^l` is the union of the sets `a^l` over
+  the members `a` of `k`. If each `a^l` injects into `b`, then `k^l` injects into `k × b`.
+- `hausdorff_formula`: for the successor `s` of an infinite cardinal `k` and a nonzero cardinal
+  `l`, the set `s^l` is equinumerous with `k^l × s`.
+-/
+
+/-- Let `c` be the cofinality of an infinite cardinal `k`, and `l` a member of `c`. The values
+of a function from `l` to `k` lie below some member `a` of `k`, since the function would
+otherwise be a cofinal map on `l`. So the set `p` of functions from `l` to `k` is the union,
+over the members `a` of `k`, of the sets of functions from `l` to `a`. If each of these sets
+injects into `b`, then `p` injects into `k × b`. -/
+fol_theorem functionSet_injectsInto_cartesianProduct_of_mem_cofinality : ZFC ⊢ ∀ k c l p b q,
+    cardinal(k) → infinite(k) → cofinality(k, c) → l ∈ c → functionSet(l, k, p) →
+    (∀ a t, a ∈ k → functionSet(l, a, t) → injectsInto(t, b)) → cartesianProduct(k, b, q) →
+    injectsInto(p, q) := by
+  pintro k c l p b q ck infK hc lc hp small product
+  phave ok : ordinal k := and_left[ck]
+  phave limit : limitOrdinal k := ZF.limitOrdinal_of_infinite_cardinal(k)[ck, infK]
+  papply (indexed_union_injectsInto_product (fun a t => functionSet(l, a, t)))(k, p, b, q)
+  · pintro a ha
+    pcases ZF.exists_functionSet(l, a) with ⟨t, ht⟩
+    pexists t
+    pconstructor
+    · pexact ht
+    · pintro r hr
+      papply ZF.extensionality(r, t)
+      pintro x
+      pconstructor
+      · pintro xr
+        pexact and_right[ht(x), and_left[hr(x), xr]]
+      · pintro xt
+        pexact and_right[hr(x), and_left[ht(x), xt]]
+  · pintro x
+    pconstructor
+    · pintro xp
+      pcases and_left[hp(x), xp] with ⟨xGraph, into⟩
+      phave bounded : ∃ a, a ∈ k ∧ ∀ i y, i ∈ l → valueAt x i y → y ∈ a
+      · pcontradiction
+        pintro unbounded
+        papply and_right[and_right[hc]](l)[lc]
+        pexists x
+        pconstructor
+        · pexact xGraph
+        pconstructor
+        · pexact into
+        · pintro z zk
+          pcontradiction
+          pintro missing
+          pcases ZF.successor_exists(z) with ⟨a, succ⟩
+          papply unbounded
+          pexists a
+          pconstructor
+          · pexact ZF.successor_mem_of_mem_limitOrdinal(k, z, a)[limit, zk, succ]
+          · pintro i y hi xy
+            papply succ(y)
+            pcases ZF.ordinal_trichotomy(y, z)[
+                ZF.ordinal_of_mem(k, y)[ok, into(i, y)[hi, xy]],
+                ZF.ordinal_of_mem(k, z)[ok, zk]] with lt | eq | gt
+            · pexact or_left[lt]
+            · pexact or_right[eq]
+            · pexact false_elim[missing[⟨i, y, hi, xy, or_left[gt]⟩]]
+      pcases bounded with ⟨a, ha, below⟩
+      pcases ZF.exists_functionSet(l, a) with ⟨t, ht⟩
+      pexact ⟨a, t, ha, ht, and_right[ht(x), ⟨xGraph, below⟩]⟩
+    · pintro ⟨a, t, ha, ht, xt⟩
+      pcases and_left[ht(x), xt] with ⟨xGraph, into⟩
+      papply hp(x)
+      pconstructor
+      · pexact xGraph
+      · pintro i y hi xy
+        pexact ZF.mem_of_mem_of_ordinal(k, a, y)[ok, ha, into(i, y)[hi, xy]]
+  · pexact product
+  · pexact small
+
+/-- Hausdorff's formula. Let `s` be the successor of an infinite cardinal `k`, and `l` a nonzero
+cardinal. Write `p` for the set of functions from `l` to `s` and `q` for the set of functions
+from `l` to `k`. Then `p` is equinumerous with `q × s`.
+
+Both `q` and `s` inject into `p`, and `p × p` is equinumerous with `p`, so `q × s` injects into
+`p`. For the other direction, suppose first that `l` is a member of `s`. Since `s` is regular,
+`p` is the union over the members `a` of `s` of the sets of functions from `l` to `a`, and each
+`a` injects into `k`. Otherwise `s` injects into `l`, and then `p` and `q` are both equinumerous
+with the power set of `l`. -/
+fol_theorem hausdorff_formula : ZFC ⊢ ∀ k s l p q r, infinite(k) → successorCardinal(k, s) →
+    cardinal(l) → nonempty(l) → functionSet(l, s, p) → functionSet(l, k, q) →
+    cartesianProduct(q, s, r) → equinumerous(p, r) := by
+  pintro k s l p q r inf next cl ⟨n, nl⟩ hp hq hr
+  phave cs : cardinal(s) := and_left[and_right[next]]
+  phave ks : k ∈ s := and_left[and_right[and_right[next]]]
+  phave os : ordinal s := and_left[cs]
+  phave regular : regularCardinal(s) := regularCardinal_of_successorCardinal(k, s)[inf, next]
+  phave infS : infinite(s) := and_left[and_right[regular]]
+  pcases ZF.exists_omega with ⟨w, hw⟩
+  phave ws : injectsInto(w, s) :=
+    ZF.injectsInto_of_subset(w, s)[ZF.omega_subset_of_infinite_ordinal(w, s)[hw, os, infS]]
+  phave kInto : injectsInto(k, s)
+  · papply ZF.injectsInto_of_subset(k, s)
+    pintro x hx
+    pexact ZF.mem_of_mem_of_ordinal(s, k, x)[os, ks, hx]
+  phave qp : injectsInto(q, p) := ZF.functionSet_injectsInto(l, k, s, q, p)[hq, hp, kInto]
+  phave sp : injectsInto(s, p) := ZF.injectsInto_functionSet(l, s, p)[hp, ⟨n, nl⟩]
+  papply ZF.equinumerous_of_injectsInto(p, r)
+  · pcases ZF.ordinal_trichotomy(l, s)[and_left[cl], os] with below | rest
+    · pcases ZF.exists_cartesianProduct(s, q) with ⟨t, ht⟩
+      papply ZF.injectsInto_trans(p, t, r)
+      · papply functionSet_injectsInto_cartesianProduct_of_mem_cofinality(s, s, l, p, q, t)[
+            cs, infS, and_right[and_right[regular]], below, hp]
+        · pintro a b ha hb
+          pexact ZF.functionSet_injectsInto(l, a, k, b, q)[hb, hq,
+              ZF.injectsInto_of_mem_successorCardinal(k, s, a)[next, ha]]
+        · pexact ht
+      · pexact ZF.cartesianProduct_swap_injectsInto(s, q, t, r)[ht, hr]
+    · phave sl : injectsInto(s, l)
+      · pcases rest with eq | gt
+        · prw [eq]
+          pexact ZF.injectsInto_of_equinumerous(s, s)[ZF.equinumerous_refl(s)]
+        · papply ZF.injectsInto_of_subset(s, l)
+          pintro x hx
+          pexact ZF.mem_of_mem_of_ordinal(l, s, x)[and_left[cl], gt, hx]
+      phave infL : infinite(l) :=
+        ZF.infinite_of_omega_injectsInto(w, l)[hw, ZF.injectsInto_trans(w, s, l)[ws, sl]]
+      pcases ZF.powerSet(l) with ⟨m, power⟩
+      phave sm : injectsInto(s, m) :=
+        ZF.injectsInto_trans(s, l, m)[sl, ZF.injectsInto_powerset(l, m)[power]]
+      phave pm : equinumerous(p, m) :=
+        ZF.functionSet_equinumerous_powerset_of_infinite_cardinal(l, s, m, p)[cl, infL, power,
+          sm, ZF.exists_ne_mem_of_infinite_ordinal(s)[os, infS], hp]
+      phave qm : equinumerous(q, m) :=
+        ZF.functionSet_equinumerous_powerset_of_infinite_cardinal(l, k, m, q)[cl, infL, power,
+          ZF.injectsInto_trans(k, s, m)[kInto, sm],
+          ZF.exists_ne_mem_of_infinite_ordinal(k)[and_left[and_left[next]], inf], hq]
+      pexact ZF.injectsInto_trans(p, q, r)[
+          ZF.injectsInto_of_equinumerous(p, q)[
+            ZF.equinumerous_trans(p, m, q)[pm, ZF.equinumerous_symm(q, m)[qm]]],
+          ZF.injectsInto_cartesianProduct_left(q, s, r)[hr, ⟨k, ks⟩]]
+  · pcases ZF.exists_cartesianProduct(p, p) with ⟨t, square⟩
+    papply ZF.injectsInto_trans(r, t, p)
+    · pexact ZF.cartesianProduct_injectsInto(q, s, p, p, r, t)[hr, square, qp, sp]
+    · pexact ZF.injectsInto_of_equinumerous(t, p)[
+          ZF.infinite_square_equinumerous_of_ordinal(p, t)[exists_ordinal_equinumerous(p),
+            ZF.infinite_of_omega_injectsInto(w, p)[hw, ZF.injectsInto_trans(w, s, p)[ws, sp]],
+            square]]
 
 end ZFC
 

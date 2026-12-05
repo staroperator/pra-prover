@@ -9,6 +9,9 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Relation
 - `exists_hartogs` constructs the ordinal of all ordinals that inject into a given set.
 - `not_injectsInto_hartogs_domain` proves that this ordinal cannot itself inject into the set.
 - `hartogs_injectsInto_iterated_powerset` codes smaller ordinals by their sets of orderings.
+- `successorCardinal_of_hartogs` and `hartogs_of_successorCardinal` show that the Hartogs
+  ordinal of an initial ordinal `k` is the successor cardinal of `k`.
+- `exists_successorCardinal` concludes that every initial ordinal has a successor cardinal.
 -/
 
 pra
@@ -99,6 +102,53 @@ fol_theorem hartogs_injectsInto_double_powerset_of_square : ZF ⊢ ∀ a h c p q
   · pexact hartogs_injectsInto_iterated_powerset(a, h, c, u, v)[hg, product, pc, pu]
   · pexact powerset_injectsInto_of_injectsInto(u, p, v, q)[pu, pp,
         powerset_injectsInto_of_injectsInto(c, a, u, p)[pc, pa, square]]
+
+/-- The Hartogs ordinal `h` of an initial ordinal `k` is the successor cardinal of `k`. An
+ordinal equinumerous with `h` cannot be a member of `h`, because `h` would then inject into
+`k`. An initial ordinal between `k` and `h` would inject into `k` while containing `k`. -/
+fol_theorem successorCardinal_of_hartogs : ZF ⊢ ∀ k h, cardinal(k) → hartogs(k, h) →
+    successorCardinal(k, h) := by
+  pintro k h ck hh
+  pconstructor
+  · pexact ck
+  pconstructor
+  · pconstructor
+    · pexact and_left[hh]
+    · pintro j hj same
+      papply not_injectsInto_hartogs_domain(k, h)[hh]
+      pexact injectsInto_trans(h, j, k)[
+          injectsInto_of_equinumerous(h, j)[equinumerous_symm(j, h)[same]],
+          and_right[and_left[and_right[hh](j), hj]]]
+  pconstructor
+  · pexact and_right[and_right[hh](k),
+        ⟨and_left[ck], injectsInto_of_equinumerous(k, k)[equinumerous_refl(k)]⟩]
+  · pintro j hj kj cj
+    pexact not_injectsInto_of_mem_cardinal(k, j)[cj, kj,
+        and_right[and_left[and_right[hh](j), hj]]]
+
+/-- Every initial ordinal has a successor cardinal, namely its Hartogs ordinal. -/
+fol_theorem exists_successorCardinal : ZF ⊢ ∀ k, cardinal(k) → ∃ s, successorCardinal(k, s) := by
+  pintro k ck
+  pcases exists_hartogs(k) with ⟨h, hh⟩
+  pexact ⟨h, successorCardinal_of_hartogs(k, h)[ck, hh]⟩
+
+/-- The successor cardinal `s` of `k` is the Hartogs ordinal of `k`: its members are the
+ordinals that inject into `k`. -/
+fol_theorem hartogs_of_successorCardinal : ZF ⊢ ∀ k s, successorCardinal(k, s) →
+    hartogs(k, s) := by
+  pintro k s next
+  phave ck : cardinal(k) := and_left[next]
+  phave cs : cardinal(s) := and_left[and_right[next]]
+  pconstructor
+  · pexact and_left[cs]
+  · pintro i
+    pconstructor
+    · pintro hi
+      pexact ⟨ordinal_of_mem(s, i)[and_left[cs], hi],
+          injectsInto_of_mem_successorCardinal(k, s, i)[next, hi]⟩
+    · pintro ⟨oi, into⟩
+      pexact ordinal_mem_of_injectsInto_cardinal(i, k, s)[oi, ck, cs,
+          and_left[and_right[and_right[next]]], into]
 
 end ZF
 

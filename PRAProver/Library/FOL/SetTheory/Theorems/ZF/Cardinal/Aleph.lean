@@ -2,6 +2,7 @@ module
 
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Hartogs
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Omega
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.TransfiniteRecursion
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Union
 
 /-!
@@ -12,7 +13,9 @@ ordinals below `k` in increasing order. This module shows that every ordinal `i`
 one `ℵ_i` (`exists_aleph` and `aleph_unique`), that the alephs are exactly the infinite initial
 ordinals, indexed by the ordinals in increasing order, and that they satisfy the usual
 recursion: `ℵ_0` is ω, `ℵ_{i+1}` is the successor cardinal of `ℵ_i`, and at a limit index `ℵ_i`
-is the union of the earlier alephs. No proof uses the axiom of choice.
+is the union of the earlier alephs. The last section shows that the aleph function has
+arbitrarily large fixed points, that is, cardinals `k` with `ℵ_k = k`. No proof uses the axiom
+of choice.
 -/
 
 pra
@@ -309,6 +312,7 @@ fol_theorem exists_aleph_of_infinite_cardinal : ZF ⊢ ∀ k, cardinal(k) → in
 ## The recursion for alephs
 - `aleph_empty`: `ℵ_0` is ω.
 - `successorCardinal_of_aleph`: `ℵ_{i+1}` is the successor cardinal of `ℵ_i`.
+- `hartogs_of_aleph`: `ℵ_{i+1}` is the Hartogs ordinal of `ℵ_i`.
 - `aleph_limitOrdinal`: at a limit index, `ℵ_i` is the union of the earlier alephs.
 -/
 
@@ -363,6 +367,13 @@ fol_theorem successorCardinal_of_aleph : ZF ⊢ ∀ i j k s, aleph(i, k) → suc
     · prw [eq] at lm
       prw [aleph_unique(i, m, k)[lm, hk]] at km
       pexact not_mem_self(k)[km]
+
+/-- `ℵ_{i+1}` is the Hartogs ordinal of `ℵ_i`: its members are the ordinals that inject into
+`ℵ_i`. -/
+fol_theorem hartogs_of_aleph : ZF ⊢ ∀ i j k s, aleph(i, k) → successor i j → aleph(j, s) →
+    hartogs(k, s) := by
+  pintro i j k s hk succ hs
+  pexact hartogs_of_successorCardinal(k, s)[successorCardinal_of_aleph(i, j, k, s)[hk, succ, hs]]
 
 fol_theorem exists_empty_mem_of_ordinal : ZF ⊢ ∀ a, ordinal a → nonempty(a) →
     ∃ e, empty e ∧ e ∈ a := by
@@ -426,6 +437,119 @@ fol_theorem aleph_limitOrdinal : ZF ⊢ ∀ i k, limitOrdinal i → aleph(i, k) 
           and_left[and_right[ls]], and_left[and_right[and_right[next]]], xm]⟩
   · pintro ⟨j, y, hj, jy, xy⟩
     pexact mem_of_mem_of_ordinal(k, y, x)[ok, aleph_mem_aleph(j, i, y, k)[hj, jy, hk], xy]
+
+/-!
+## Fixed points
+- `mem_or_eq_of_aleph`: an index `i` is a member of `ℵ_i` or equal to it.
+- `exists_aleph_self`: above every ordinal there is a cardinal `k` with `ℵ_k = k`.
+-/
+
+/-- An index is a member of its aleph or equal to it. If `ℵ_j` were a member `y` of `j`, then
+`ℵ_y` would be a member of `y`, and `y` is a smaller index. -/
+fol_theorem mem_or_eq_of_aleph : ZF ⊢ ∀ i k, aleph(i, k) → i ∈ k ∨ i = k := by
+  pintro i k hk
+  phave oi : ordinal i := and_left[hk]
+  pcases successor_exists(i) with ⟨d, succ⟩
+  phave through : ∀ j, j ∈ d → ∀ y, aleph(j, y) → y ∉ j
+  · pintro j hj
+    pinduction j using ordinal_induction(d)
+    · pexact ordinal_successor(i, d)[oi, succ]
+    · pintro j hj previous y jy yj
+      pcases exists_aleph_mem(j, y, y)[jy, yj] with ⟨z, yz, zy⟩
+      pexact previous(y)[yj](z)[yz, zy]
+    · pexact hj
+  pcases ordinal_trichotomy(i, k)[oi, and_left[and_left[and_right[hk]]]] with lt | eq | gt
+  · pexact or_left[lt]
+  · pexact or_right[eq]
+  · pexact false_elim[through(i)[successor_mem_self(i, d)[succ]](k)[hk, gt]]
+
+/-- Above every ordinal `i` there is a fixed point of the aleph function. Starting from `i`,
+pass from an ordinal `j` to `ℵ_{j+1}`, which is above `j`, and let `d` be the limit of the
+ordinals reached after finitely many steps. A member of `ℵ_d` lies in `ℵ_j` for some `j` in
+`d`, and `ℵ_j` is below one of the ordinals reached, so `ℵ_d` is `d`. -/
+fol_theorem exists_aleph_self : ZF ⊢ ∀ i, ordinal i → ∃ k, i ∈ k ∧ aleph(k, k) := by
+  pintro i oi
+  phave iterate : ∀ i, ordinal i → ∃ r, i ∈ r ∧ (∀ j, j ∈ r → ordinal j) ∧
+      ∀ j, j ∈ r → ∃ k, k ∈ r ∧
+        ((∃ s, successor j s ∧ aleph(s, k)) ∨ k = j ∧ ¬ ordinal j)
+  · papply (exists_set_closed_under_iteration (fun u v =>
+        (∃ s, successor u s ∧ aleph(s, v)) ∨ v = u ∧ ¬ ordinal u))
+    · pintro u
+      phave cases : ordinal u ∨ ¬ ordinal u
+      · pcontradiction
+        pintro neither
+        pexact and_left[neither, and_right[neither]]
+      pcases cases with ou | notOrdinal
+      · pcases successor_exists(u) with ⟨s, succ⟩
+        pcases exists_aleph(s)[ordinal_successor(u, s)[ou, succ]] with ⟨v, sv⟩
+        pexists v
+        pconstructor
+        · pexact or_left[⟨s, succ, sv⟩]
+        · pintro t step
+          pcases step with found | other
+          · pcases found with ⟨r, succR, rt⟩
+            prw [successor_unique(u, r, s)[succR, succ]] at rt
+            pexact aleph_unique(s, t, v)[rt, sv]
+          · pexact false_elim[and_right[other, ou]]
+      · pexists u
+        pconstructor
+        · pexact or_right[⟨rfl, notOrdinal⟩]
+        · pintro t step
+          pcases step with found | other
+          · pcases found with ⟨s, succ, st⟩
+            pexact false_elim[notOrdinal[ordinal_of_mem(s, u)[and_left[st],
+                successor_mem_self(u, s)[succ]]]]
+          · pexact and_left[other]
+    · pintro u v ou step
+      pcases step with found | other
+      · pcases found with ⟨s, _, sv⟩
+        pexact and_left[and_left[and_right[sv]]]
+      · pexact false_elim[and_right[other, ou]]
+  pcases iterate(i)[oi] with ⟨r, start, ordinals, closed⟩
+  phave next : ∀ j, j ∈ r → ∃ s k, successor j s ∧ aleph(s, k) ∧ k ∈ r
+  · pintro j hj
+    pcases closed(j)[hj] with ⟨k, kr, step⟩
+    pcases step with found | other
+    · pcases found with ⟨s, succ, sk⟩
+      pexact ⟨s, k, succ, sk, kr⟩
+    · pexact false_elim[and_right[other, ordinals(j)[hj]]]
+  phave cofinal : ∃ d, limitOrdinal d ∧ (∀ j, j ∈ r → j ∈ d) ∧
+      ∀ x, x ∈ d → ∃ j, j ∈ r ∧ x ∈ j
+  · papply exists_limitOrdinal_cofinal(r)[⟨i, start⟩, ordinals]
+    pintro j hj
+    pcases next(j)[hj] with ⟨s, k, succ, sk, kr⟩
+    pexists k
+    pconstructor
+    · pexact kr
+    · pcases mem_or_eq_of_aleph(s, k)[sk] with lt | eq
+      · pexact mem_of_mem_of_ordinal(k, s, j)[ordinals(k)[kr], lt,
+            successor_mem_self(j, s)[succ]]
+      · prw [← eq]
+        pexact successor_mem_self(j, s)[succ]
+  pcases cofinal with ⟨d, limit, below, above⟩
+  phave od : ordinal d := and_left[limit]
+  pcases exists_aleph(d)[od] with ⟨m, dm⟩
+  phave same : m = d
+  · papply ZF.extensionality(m, d)
+    pintro x
+    pconstructor
+    · pintro xm
+      pcases and_left[aleph_limitOrdinal(d, m)[limit, dm](x), xm] with ⟨j, y, hj, jy, xy⟩
+      pcases above(j)[hj] with ⟨l, lr, jl⟩
+      pcases next(l)[lr] with ⟨s, k, succ, sk, kr⟩
+      phave yk : y ∈ k := aleph_mem_aleph(j, s, y, k)[and_right[succ(j), or_left[jl]], jy, sk]
+      pexact mem_of_mem_of_ordinal(d, k, x)[od, below(k)[kr],
+          mem_of_mem_of_ordinal(k, y, x)[ordinals(k)[kr], yk, xy]]
+    · pintro xd
+      pcases mem_or_eq_of_aleph(d, m)[dm] with lt | eq
+      · pexact mem_of_mem_of_ordinal(m, d, x)[and_left[and_left[and_right[dm]]], lt, xd]
+      · prw [← eq]
+        pexact xd
+  pexists d
+  pconstructor
+  · pexact below(i)[start]
+  · prw [same] at dm
+    pexact dm
 
 end ZF
 

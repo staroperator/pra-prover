@@ -1,6 +1,6 @@
 module
 
-public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Countable
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Cofinality
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Function
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Zorn
 
@@ -11,8 +11,9 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Zorn
 (`DC_of_AC`), that dependent choice gives the axiom of countable choice `CC` (`CC_of_DC`), and
 that the axiom of choice gives the partition principle `PP` (`PP_of_AC`). The last section
 derives consequences of countable choice, among them `countable_sUnion`: the union of a
-countable family of countable sets is countable. These consequences are proved in `ZF` with
-`CC` as a hypothesis, placed after the universal quantifiers of the statement.
+countable family of countable sets is countable, and `regularCardinal_aleph_one`: `ℵ_1` is a
+regular cardinal. These consequences are proved in `ZF` with `CC` as a hypothesis, placed after
+the universal quantifiers of the statement.
 -/
 
 pra
@@ -339,6 +340,8 @@ fol_theorem PP_of_AC : ZF ⊢ AC → PP := by
 - `omega_injectsInto_of_infinite` injects the set of finite ordinals into every infinite set.
 - `infinite_iff_omega_injectsInto` states that a set is infinite exactly when the set of finite
   ordinals injects into it.
+- `regularCardinal_of_successorCardinal_omega` and `regularCardinal_aleph_one` show that the
+  successor cardinal of ω, which is `ℵ_1`, is a regular cardinal.
 -/
 
 /-- Countable choice gives a function on a countable set `d` that selects, for every member
@@ -534,6 +537,71 @@ fol_theorem infinite_iff_omega_injectsInto : ZF ⊢ ∀ a w, CC → omega(w) →
   pconstructor
   · pexact omega_injectsInto_of_infinite(a, w)[choice, hw]
   · pexact infinite_of_omega_injectsInto(w, a)[hw]
+
+/-- Under countable choice, the successor cardinal `s` of ω is regular. A cofinal map from a
+member `c` of `s` would present `s` as the union of its values. The set of these values is
+countable, because `c` is, and each value is a countable ordinal. So `s` would be a countable
+union of countable sets. -/
+fol_theorem regularCardinal_of_successorCardinal_omega : ZF ⊢ ∀ w s, CC → omega(w) →
+    successorCardinal(w, s) → regularCardinal(s) := by
+  pintro w s choice hw next
+  phave cs : cardinal(s) := and_left[and_right[next]]
+  phave ws : w ∈ s := and_left[and_right[and_right[next]]]
+  phave os : ordinal s := and_left[cs]
+  phave infS : infinite(s)
+  · papply infinite_of_omega_subset(w, s)[hw]
+    pintro n hn
+    pexact mem_of_mem_of_ordinal(s, w, n)[os, ws, hn]
+  phave limit : limitOrdinal s := limitOrdinal_of_infinite_cardinal(s)[cs, infS]
+  pcases exists_cofinality(s)[os] with ⟨c, hc⟩
+  phave same : c = s
+  · pcases cofinality_mem_or_eq(s, c)[os, hc] with below | eq
+    · pexfalso
+      pcases and_left[and_right[hc]] with ⟨f, fGraph, fInto, fCofinal⟩
+      pcases (ZF.separate (fun d y => ∃ i, i ∈ c ∧ valueAt f i y))(s) with ⟨a, ha⟩
+      pcases ZF.unionSet(a) with ⟨u, hu⟩
+      phave small : countable(u)
+      · papply countable_sUnion(a, u)[choice]
+        · papply (countable_of_partial_surjection (fun i y => valueAt f i y))(c, a)
+          · pexact ⟨w, hw, injectsInto_of_mem_successorCardinal(w, s, c)[next, below]⟩
+          · pintro y ya
+            pexact and_right[and_left[ha(y), ya]]
+          · pintro i y z fy fz
+            pexact valueAt_unique(f, c, i, y, z)[fGraph, mem_of_valueAt(f, c, i, y)[fGraph, fy],
+                fy, fz]
+        · pintro y ya
+          pexact ⟨w, hw, injectsInto_of_mem_successorCardinal(w, s, y)[next,
+              and_left[and_left[ha(y), ya]]]⟩
+        · pexact hu
+      pcases small with ⟨v, hv, uInto⟩
+      prw [omega_unique(v, w)[hv, hw]] at uInto
+      papply not_injectsInto_of_mem_cardinal(w, s)[cs, ws]
+      papply injectsInto_trans(s, u, w)
+      · papply injectsInto_of_subset(s, u)
+        pintro x hx
+        pcases successor_exists(x) with ⟨n, succ⟩
+        pcases fCofinal(n)[successor_mem_of_mem_limitOrdinal(s, x, n)[limit, hx, succ]]
+            with ⟨i, y, hi, fy, above⟩
+        phave ys : y ∈ s := fInto(i, y)[hi, fy]
+        phave xy : x ∈ y
+        · pcases above with lt | eq
+          · pexact mem_of_mem_of_ordinal(y, n, x)[ordinal_of_mem(s, y)[os, ys], lt,
+                successor_mem_self(x, n)[succ]]
+          · prw [← eq]
+            pexact successor_mem_self(x, n)[succ]
+        pexact and_right[hu(x), ⟨y, and_right[ha(y), ⟨ys, i, hi, fy⟩], xy⟩]
+      · pexact uInto
+    · pexact eq
+  prw [same] at hc
+  pexact ⟨cs, infS, hc⟩
+
+/-- Under countable choice, `ℵ_1` is a regular cardinal. -/
+fol_theorem regularCardinal_aleph_one : ZF ⊢ ∀ e one k, CC → empty e → successor e one →
+    aleph(one, k) → regularCardinal(k) := by
+  pintro e one k choice he succ hk
+  pcases exists_omega with ⟨w, hw⟩
+  pexact regularCardinal_of_successorCardinal_omega(w, k)[choice, hw,
+      successorCardinal_of_aleph(e, one, w, k)[aleph_empty(e, w)[he, hw], succ, hk]]
 
 end ZF
 

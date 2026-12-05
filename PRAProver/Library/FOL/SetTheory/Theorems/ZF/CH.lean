@@ -8,11 +8,10 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Countable
 
 This module proves general facts about the continuum hypothesis CH and the generalized
 continuum hypothesis GCH in ZF. It first shows that `continuumHypothesisAt` is invariant under
-bijections. When every set has a cardinal representative, `continuumHypothesisAt(k)` follows
-from an injection of `𝒫(k)` into `k⁺`, and GCH follows once it holds at every infinite
-cardinal. Specializing GCH to ω gives CH. The last section compares, for one cardinal `k`, the
-statement that no size lies strictly between `k` and `𝒫(k)` with the statement that `k⁺` is
-equinumerous with `𝒫(k)`.
+bijections. When every infinite set has a cardinal representative, GCH follows once
+`continuumHypothesisAt` holds at every infinite cardinal. Specializing GCH to ω gives CH. The
+last section compares, for one cardinal `k`, three statements: `𝒫(k)` injects into `k⁺`, `k⁺`
+is equinumerous with `𝒫(k)`, and no size lies strictly between `k` and `𝒫(k)`.
 -/
 
 pra
@@ -26,10 +25,8 @@ open SetTheory
 /-!
 ## General reductions
 - `ZF.continuumHypothesisAt_of_equinumerous` transports the continuum hypothesis across bijections.
-- `ZF.continuumHypothesisAt_of_powerset_bound` derives `continuumHypothesisAt(k)` when `𝒫(k)`
-  injects into `k⁺` and sets have cardinal representatives.
-- `ZF.GCH_of_cardinals` reduces GCH to infinite cardinals when every infinite set has a cardinal
-  representative.
+- `ZF.GCH_of_continuumHypothesisAt_cardinal` reduces GCH to infinite cardinals when every
+  infinite set has a cardinal representative.
 - `ZF.CH_of_GCH` specializes GCH to ω.
 -/
 
@@ -47,28 +44,8 @@ fol_theorem continuumHypothesisAt_of_equinumerous : ZF ⊢ ∀ a b, continuumHyp
   · pexact or_left[equinumerous_trans(b, a, c)[equinumerous_symm(a, b)[ab], first]]
   · pexact or_right[equinumerous_trans(c, p, q)[last, pq]]
 
-/-- A power-set bound by the successor cardinal rules out intermediate sizes. -/
-fol_theorem continuumHypothesisAt_of_powerset_bound : ZF ⊢
-    ∀ k s, (∀ a, ∃ j, cardinal(j) ∧ equinumerous(j, a)) →
-      successorCardinal(k, s) →
-      (∀ p, powerset k p → injectsInto(p, s)) → continuumHypothesisAt(k) := by
-  pintro k s representatives next bound p b power kb bp
-  phave representative := representatives(b)
-  pcases representative with ⟨j, card, jb⟩
-  phave ps : injectsInto(p, s) := bound(p)[power]
-  phave bj := equinumerous_symm(j, b)[jb]
-  phave kj : injectsInto(k, j) := injectsInto_trans(..)[kb, injectsInto_of_equinumerous(..)[bj]]
-  phave js : injectsInto(j, s) :=
-      injectsInto_trans(..)[injectsInto_of_equinumerous(..)[jb], injectsInto_trans(..)[bp, ps]]
-  pcases eq_or_eq_of_successorCardinal(k, j, s)[next, card, kj, js] with small | large
-  · psubst small
-    pexact or_left[jb]
-  · prw [large] at bj
-    pexact or_right[equinumerous_trans(b, s, p)[bj,
-        equinumerous_powerset_of_successorCardinal(k, s, p)[representatives, next, power, ps]]]
-
 /-- For sets with cardinal representatives, the gap statement at infinite cardinals implies GCH. -/
-fol_theorem GCH_of_cardinals : ZF ⊢
+fol_theorem GCH_of_continuumHypothesisAt_cardinal : ZF ⊢
     (∀ a, infinite(a) → ∃ k, cardinal(k) ∧ equinumerous(k, a)) →
     (∀ k, cardinal(k) → infinite(k) → continuumHypothesisAt(k)) → GCH := by
   pintro representatives ordinalGCH a ha
@@ -85,11 +62,34 @@ fol_theorem CH_of_GCH : ZF ⊢ GCH → CH := by
 /-!
 ## Successor cardinals and power sets
 Let `s` be the successor cardinal of `k` and `p` the power set of `k`.
+- `equinumerous_powerset_of_successorCardinal`: if `p` injects into `s`, then `s` is
+  equinumerous with `p`.
 - `continuumHypothesisAt_of_equinumerous_powerset`: if `s` is equinumerous with `p`, no size
   lies strictly between `k` and `p`.
-- `equinumerous_powerset_of_continuumHypothesisAt`: the converse, when `p` is equinumerous
-  with a cardinal.
+- `continuumHypothesisAt_of_powerset_bound`: if `p` injects into `s`, no size lies strictly
+  between `k` and `p`.
+- `equinumerous_powerset_of_continuumHypothesisAt`: if no size lies strictly between `k` and
+  `p`, and `p` is equinumerous with a cardinal, then `s` is equinumerous with `p`.
 -/
+
+/-- If the power set `p` of `k` injects into the successor cardinal `s` of `k`, then `s` is
+equinumerous with `p`. Since `p` injects into an ordinal, it is equinumerous with a cardinal.
+That cardinal lies between `k` and `s`, and by Cantor's theorem it differs from `k`. -/
+fol_theorem equinumerous_powerset_of_successorCardinal : ZF ⊢ ∀ k s p,
+    successorCardinal(k, s) → powerset k p → injectsInto(p, s) → equinumerous(s, p) := by
+  pintro k s p next power ps
+  phave os : ordinal s := and_left[and_left[and_right[next]]]
+  pcases exists_cardinal_equinumerous_of_ordinal(p)[
+      exists_ordinal_equinumerous_of_injectsInto_ordinal(p, s)[os, ps]] with ⟨j, card, jp⟩
+  phave kj : injectsInto(k, j) := injectsInto_trans(k, p, j)[injectsInto_powerset(k, p)[power],
+      injectsInto_of_equinumerous(p, j)[equinumerous_symm(j, p)[jp]]]
+  phave js : injectsInto(j, s) :=
+      injectsInto_trans(j, p, s)[injectsInto_of_equinumerous(j, p)[jp], ps]
+  pcases eq_or_eq_of_successorCardinal(k, j, s)[next, card, kj, js] with small | large
+  · prw [← small] at jp
+    pexact false_elim[not_equinumerous_powerset(k, p)[power, jp]]
+  · prw [← large]
+    pexact jp
 
 /-- If the successor cardinal `s` of `k` is equinumerous with the power set of `k`, no size
 lies strictly between `k` and its power set. A set between them injects into the ordinal `s`,
@@ -115,6 +115,15 @@ fol_theorem continuumHypothesisAt_of_equinumerous_powerset : ZF ⊢ ∀ k s p,
     pexact or_left[jb]
   · prw [large] at bj
     pexact or_right[equinumerous_trans(b, s, q)[bj, sq]]
+
+/-- If the power set of `k` injects into the successor cardinal `s` of `k`, no size lies
+strictly between `k` and its power set. -/
+fol_theorem continuumHypothesisAt_of_powerset_bound : ZF ⊢ ∀ k s, successorCardinal(k, s) →
+    (∀ p, powerset k p → injectsInto(p, s)) → continuumHypothesisAt(k) := by
+  pintro k s next bound
+  pcases ZF.powerSet(k) with ⟨p, power⟩
+  pexact continuumHypothesisAt_of_equinumerous_powerset(k, s, p)[next, power,
+      equinumerous_powerset_of_successorCardinal(k, s, p)[next, power, bound(p)[power]]]
 
 /-- Let the power set `p` of `k` be equinumerous with a cardinal `m`, and let no size lie
 strictly between `k` and `p`. Then the successor cardinal `s` of `k` is equinumerous with `p`.

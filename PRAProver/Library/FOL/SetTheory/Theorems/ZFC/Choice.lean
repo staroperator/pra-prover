@@ -9,10 +9,10 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.WellOrder
 
 Each theorem follows from its counterpart in `ZF`, which takes the axiom of choice or one of its
 consequences as a hypothesis. The theorems supply subset selectors and uniform choice graphs,
-well-order every set, assign every set an initial-ordinal cardinal representative, construct
-successor cardinals, and state the sentences that `ZF` proves equivalent to the axiom of choice
-and the weaker principles of dependent choice, countable choice and partition, with two
-consequences of countable choice for countable and infinite sets.
+well-order every set, assign every set an initial-ordinal cardinal representative, and state
+the sentences that `ZF` proves equivalent to the axiom of choice and the weaker principles of
+dependent choice, countable choice and partition, with two consequences of countable choice for
+countable and infinite sets.
 -/
 
 pra
@@ -46,8 +46,6 @@ fol_theorem exists_choice_graph (P : formula of 2) : ZFC ⊢ ∀ d c,
 - `ZFC.exists_ordinal_equinumerous` well-orders every set by placing it in bijection with an
   ordinal.
 - `ZFC.exists_cardinal_equinumerous` supplies an initial ordinal equinumerous with every set.
-- `ZFC.exists_successorCardinal` constructs the successor cardinal `k⁺` of any cardinal `k`.
-- `ZFC.equinumerous_powerset_of_successorCardinal` equates a power set bounded by `k⁺` with `k⁺`.
 -/
 
 /-- The well-ordering theorem in its ordinal enumeration form. -/
@@ -59,18 +57,6 @@ fol_theorem exists_ordinal_equinumerous : ZFC ⊢ ∀ a, ∃ d, ordinal d ∧ eq
 fol_theorem exists_cardinal_equinumerous : ZFC ⊢ ∀ a, ∃ k, cardinal(k) ∧ equinumerous(k, a) := by
   pintro a
   pexact ZF.exists_cardinal_equinumerous(a)[ZFC.AC]
-
-fol_theorem exists_successorCardinal : ZFC ⊢
-    ∀ k, cardinal(k) → ∃ s, successorCardinal(k, s) := by
-  pintro k card
-  pexact ZF.exists_successorCardinal(k)[exists_cardinal_equinumerous, card]
-
-fol_theorem equinumerous_powerset_of_successorCardinal : ZFC ⊢
-    ∀ k s p, successorCardinal(k, s) → powerset k p → injectsInto(p, s) →
-      equinumerous(s, p) := by
-  pintro k s p next power bound
-  pexact ZF.equinumerous_powerset_of_successorCardinal(k, s, p)[exists_cardinal_equinumerous,
-      next, power, bound]
 
 /-!
 ## Statements equivalent to the axiom of choice

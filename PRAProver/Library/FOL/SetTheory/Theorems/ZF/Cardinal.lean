@@ -7,8 +7,8 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Function.Inverse
 # Cardinal comparison and successor cardinals in ZF
 
 This module develops cardinal comparisons by injections and bijections in ZF without the Axiom
-of Choice, proves Cantor's theorem and the Cantor–Bernstein theorem, and constructs successor
-cardinals for sets that admit initial-ordinal representatives.
+of Choice, proves Cantor's theorem and the Cantor–Bernstein theorem, and proves the first
+properties of successor cardinals. Their existence is proved in `Hartogs.lean`.
 -/
 
 pra
@@ -312,8 +312,9 @@ fol_theorem exists_union_of_images : ZF ⊢ ∀ a h p f g, injectiveGraph(f, a, 
 
 /-!
 ## Cantor's theorem and the Cantor–Bernstein theorem
-- `ZF.not_equinumerous_powerset` proves by diagonalization that no set is equinumerous with its
-  power set.
+- `ZF.not_surjectiveGraph_powerset` proves by diagonalization that no function maps a set onto
+  its power set.
+- `ZF.not_equinumerous_powerset` proves that no set is equinumerous with its power set.
 - `ZF.equinumerous_of_injectsInto` proves the Cantor–Bernstein theorem from mutual injections by
   taking the relational closure of elements lacking preimages under the reverse map.
 - `ZF.mem_or_eq_of_cardinal_injectsInto` compares initial ordinals by injection.
@@ -344,6 +345,14 @@ fol_theorem exists_subset_not_valueAt : ZF ⊢ ∀ a f, functionOn f a →
   papply (exists_subset_omitted (fun x y => (valueAt f x y)))(a)
   pintro x u v hx hu hv
   pexact valueAt_unique(f, a, x, u, v)[graph, hx, hu, hv]
+
+/-- Cantor's theorem: no function maps a set onto its power set. -/
+fol_theorem not_surjectiveGraph_powerset : ZF ⊢ ∀ a p f, powerset a p →
+    ¬ surjectiveGraph(f, a, p) := by
+  pintro a p f power ⟨graph, _, onto⟩
+  pcases exists_subset_not_valueAt(a, f)[graph] with ⟨d, sub, omitted⟩
+  pcases onto(d)[and_right[power(d), sub]] with ⟨x, hx, value⟩
+  pexact omitted(x)[hx, value]
 
 fol_theorem not_equinumerous_powerset : ZF ⊢ ∀ a p,
     powerset a p → ¬ equinumerous(a, p) := by
@@ -530,9 +539,6 @@ fol_theorem not_injectsInto_of_mem_cardinal : ZF ⊢ ∀ j k,
 /-!
 ## Successor cardinals
 - `ZF.injectsInto_powerset` embeds every set into its power set via singletons.
-- `ZF.exists_successorCardinal` constructs the successor cardinal `k⁺` from initial-ordinal
-  representatives of the power set.
-- `ZF.equinumerous_powerset_of_successorCardinal` equates a power set bounded by `k⁺` with `k⁺`.
 - `ZF.ordinal_mem_of_injectsInto_cardinal` places an ordinal strictly below `k⁺` whenever it
   injects into `k`.
 - `ZF.injectsInto_of_mem_successorCardinal` injects every member of `k⁺` into `k`.
@@ -566,34 +572,6 @@ fol_theorem injectsInto_powerset : ZF ⊢ ∀ a p, powerset a p → injectsInto(
       phave xs : x ∈ s := unorderedPair_mem_left(x, x, s)[and_left[and_left[values(x, s), hxs]]]
       pexact unorderedPair_self_mem(y, s, x)[and_left[and_left[values(y, s), hys]], xs]
 
-/-- If all sets have cardinal representatives, every cardinal has a successor cardinal.
-Cantor's theorem supplies a larger cardinal by taking the representative of the power set. -/
-fol_theorem exists_successorCardinal : ZF ⊢
-    ∀ k, (∀ a, ∃ j, cardinal(j) ∧ equinumerous(j, a)) →
-      cardinal(k) → ∃ s, successorCardinal(k, s) := by
-  pintro k representatives card
-  pcases ZF.powerSet(k) with ⟨p, power⟩
-  pcases representatives(p) with ⟨t, ct, tp⟩
-  phave pt := equinumerous_symm(t, p)[tp]
-  phave kt : injectsInto(k, t) := injectsInto_trans(k, p, t)[injectsInto_powerset(k, p)[power],
-      injectsInto_of_equinumerous(p, t)[pt]]
-  phave larger : ∃ s, ordinal s ∧ cardinal(s) ∧ k ∈ s
-  · pcases mem_or_eq_of_cardinal_injectsInto(k, t)[card, ct, kt] with lt | eq
-    · pexact ⟨t, and_left[ct], ct, lt⟩
-    · prw [← eq] at tp
-      pexact false_elim[not_equinumerous_powerset(k, p)[power, tp]]
-  pcases (exists_least_ordinal (fun s => cardinal(s) ∧ k ∈ s))[larger]
-    with ⟨s, _, ⟨cs, ks⟩, noMiddle⟩
-  pexists s
-  pconstructor
-  · pexact card
-  · pconstructor
-    · pexact cs
-    · pconstructor
-      · pexact ks
-      · pintro j js kj cj
-        pexact noMiddle(j)[js, ⟨cj, kj⟩]
-
 /-- Between a cardinal and its successor, every cardinal equals an endpoint. -/
 fol_theorem eq_or_eq_of_successorCardinal : ZF ⊢ ∀ k j s, successorCardinal(k, s) →
     cardinal(j) → injectsInto(k, j) → injectsInto(j, s) → k = j ∨ j = s := by
@@ -603,22 +581,6 @@ fol_theorem eq_or_eq_of_successorCardinal : ZF ⊢ ∀ k j s, successorCardinal(
     · pexact false_elim[noMiddle(j)[mid, lt, cj]]
     · pexact or_right[eq]
   · pexact or_left[eq]
-
-/-- If the power set of k embeds into the successor of k, it has exactly that size. -/
-fol_theorem equinumerous_powerset_of_successorCardinal : ZF ⊢
-    ∀ k s p, (∀ a, ∃ j, cardinal(j) ∧ equinumerous(j, a)) →
-      successorCardinal(k, s) → powerset k p → injectsInto(p, s) → equinumerous(s, p) := by
-  pintro k s p representatives next power ps
-  pcases representatives(p) with ⟨j, card, jp⟩
-  phave kj : injectsInto(k, j) := injectsInto_trans(k, p, j)[injectsInto_powerset(k, p)[power],
-      injectsInto_of_equinumerous(p, j)[equinumerous_symm(j, p)[jp]]]
-  phave js : injectsInto(j, s) :=
-      injectsInto_trans(j, p, s)[injectsInto_of_equinumerous(j, p)[jp], ps]
-  pcases eq_or_eq_of_successorCardinal(k, j, s)[next, card, kj, js] with small | large
-  · prw [← small] at jp
-    pexact false_elim[not_equinumerous_powerset(k, p)[power, jp]]
-  · prw [← large]
-    pexact jp
 
 /-- An ordinal which injects into a smaller cardinal lies below the larger cardinal. -/
 fol_theorem ordinal_mem_of_injectsInto_cardinal : ZF ⊢ ∀ i k s,

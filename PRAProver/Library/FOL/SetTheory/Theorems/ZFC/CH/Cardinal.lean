@@ -165,65 +165,12 @@ fol_theorem functionSet_equinumerous_of_mem_cofinality : ZFC ⊢ ∀ k l c p, GC
     pintro n hn
     pexact ZF.mem_of_mem_of_ordinal(k, l, n)[ok, lk,
         ZF.omega_subset_of_infinite_ordinal(w, l)[hw, and_left[cl], infL](n)[hn]]
-  phave limit : limitOrdinal k := ZF.limitOrdinal_of_infinite_cardinal(k)[ck, infK]
   pcases ZF.exists_ne_mem_of_infinite_ordinal(l)[and_left[cl], infL] with ⟨n, _, nl, _, _⟩
   pcases ZF.exists_cartesianProduct(k, k) with ⟨q, square⟩
   papply ZF.equinumerous_of_injectsInto(p, k)
   · papply ZF.injectsInto_trans(p, q, k)
-    · papply (indexed_union_injectsInto_product (fun a t => functionSet(l, a, t)))(k, p, k, q)
-      · pintro a ha
-        pcases ZF.exists_functionSet(l, a) with ⟨t, ht⟩
-        pexists t
-        pconstructor
-        · pexact ht
-        · pintro r hr
-          papply ZF.extensionality(r, t)
-          pintro x
-          pconstructor
-          · pintro xr
-            pexact and_right[ht(x), and_left[hr(x), xr]]
-          · pintro xt
-            pexact and_right[hr(x), and_left[ht(x), xt]]
-      · pintro x
-        pconstructor
-        · pintro xp
-          pcases and_left[hp(x), xp] with ⟨xGraph, into⟩
-          phave bounded : ∃ a, a ∈ k ∧ ∀ i y, i ∈ l → valueAt x i y → y ∈ a
-          · pcontradiction
-            pintro unbounded
-            papply and_right[and_right[hc]](l)[lc]
-            pexists x
-            pconstructor
-            · pexact xGraph
-            pconstructor
-            · pexact into
-            · pintro z zk
-              pcontradiction
-              pintro missing
-              pcases ZF.successor_exists(z) with ⟨a, succ⟩
-              papply unbounded
-              pexists a
-              pconstructor
-              · pexact ZF.successor_mem_of_mem_limitOrdinal(k, z, a)[limit, zk, succ]
-              · pintro i y hi xy
-                papply succ(y)
-                pcases ZF.ordinal_trichotomy(y, z)[
-                    ZF.ordinal_of_mem(k, y)[ok, into(i, y)[hi, xy]],
-                    ZF.ordinal_of_mem(k, z)[ok, zk]] with lt | eq | gt
-                · pexact or_left[lt]
-                · pexact or_right[eq]
-                · pexact false_elim[missing[⟨i, y, hi, xy, or_left[gt]⟩]]
-          pcases bounded with ⟨a, ha, below⟩
-          pcases ZF.exists_functionSet(l, a) with ⟨t, ht⟩
-          pexact ⟨a, t, ha, ht, and_right[ht(x), ⟨xGraph, below⟩]⟩
-        · pintro ⟨a, t, ha, ht, xt⟩
-          pcases and_left[ht(x), xt] with ⟨xGraph, into⟩
-          papply hp(x)
-          pconstructor
-          · pexact xGraph
-          · pintro i y hi xy
-            pexact ZF.mem_of_mem_of_ordinal(k, a, y)[ok, ha, into(i, y)[hi, xy]]
-      · pexact square
+    · papply functionSet_injectsInto_cartesianProduct_of_mem_cofinality(k, c, l, p, k, q)[
+          ck, infK, hc, lc, hp]
       · pintro a t ha ht
         pcases ZF.exists_infinite_cardinal_mem_of_mem(k, l, a)[ck, cl, infL, lk, ha]
             with ⟨m, cm, infM, mk, am, lm⟩
@@ -232,7 +179,7 @@ fol_theorem functionSet_equinumerous_of_mem_cofinality : ZFC ⊢ ∀ k l c p, GC
         pcases ZF.exists_functionSet(l, m) with ⟨b, hb⟩
         pcases ZF.exists_functionSet(m, m) with ⟨g, hg⟩
         pcases ZF.powerSet(m) with ⟨r, power⟩
-        pcases exists_successorCardinal(m)[cm] with ⟨s, next⟩
+        pcases ZF.exists_successorCardinal(m)[cm] with ⟨s, next⟩
         phave tb := ZF.functionSet_injectsInto(l, a, m, t, b)[ht, hb, am]
         phave bg := ZF.functionSet_injectsInto_of_domain(l, m, m, b, g)[hb, hg, lm, ⟨u, um⟩]
         phave gr : equinumerous(g, r) :=
@@ -252,6 +199,7 @@ fol_theorem functionSet_equinumerous_of_mem_cofinality : ZFC ⊢ ∀ k l c p, GC
         pexact ZF.injectsInto_trans(t, b, k)[tb, ZF.injectsInto_trans(b, g, k)[bg,
             ZF.injectsInto_trans(g, s, k)[ZF.injectsInto_of_equinumerous(g, s)[
               ZF.equinumerous_trans(g, r, s)[gr, ZF.equinumerous_symm(s, r)[sr]]], sk]]]
+      · pexact square
     · pexact ZF.infinite_cardinal_square_injectsInto(k, q)[ck, infK, square]
   · pexact ZF.injectsInto_functionSet(l, k, p)[hp, ⟨n, nl⟩]
 

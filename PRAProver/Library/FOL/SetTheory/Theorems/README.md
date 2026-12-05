@@ -17,12 +17,16 @@ well-known results; the many lemmas behind them are in the files it links to.
 | Transfinite induction | `ZF.ordinal_induction` | [`ZF/Ordinal.lean`](ZF/Ordinal.lean) |
 | Transfinite recursion | `ZF.recursive_history_exists_unique` | [`ZF/TransfiniteRecursion.lean`](ZF/TransfiniteRecursion.lean) |
 | Mostowski collapse: a set on which membership is extensional is isomorphic to a transitive set | `ZF.mostowski_collapse` | [`ZF/Mostowski.lean`](ZF/Mostowski.lean) |
-| Cantor's theorem: no set is equinumerous with its power set | `ZF.not_equinumerous_powerset` | [`ZF/Cardinal.lean`](ZF/Cardinal.lean) |
+| Cantor's theorem: no function maps a set onto its power set, so no set is equinumerous with its power set | `ZF.not_surjectiveGraph_powerset`, `ZF.not_equinumerous_powerset` | [`ZF/Cardinal.lean`](ZF/Cardinal.lean) |
 | Cantor–Schröder–Bernstein theorem: two sets that inject into each other are equinumerous | `ZF.equinumerous_of_injectsInto` | [`ZF/Cardinal.lean`](ZF/Cardinal.lean) |
 | Hartogs' theorem: for every set there is a least ordinal that does not inject into it | `ZF.exists_hartogs` | [`ZF/Hartogs.lean`](ZF/Hartogs.lean) |
+| The Hartogs ordinal of a cardinal is its successor cardinal, so every cardinal has a successor cardinal | `ZF.successorCardinal_of_hartogs`, `ZF.hartogs_of_successorCardinal`, `ZF.exists_successorCardinal` | [`ZF/Hartogs.lean`](ZF/Hartogs.lean) |
 | Hessenberg's theorem: the square of an infinite cardinal injects into the cardinal | `ZF.infinite_cardinal_square_injectsInto` | [`ZF/Cardinal/Square.lean`](ZF/Cardinal/Square.lean) |
 | The cofinality of a limit ordinal is a regular cardinal | `ZF.regularCardinal_of_cofinality` | [`ZF/Cardinal/Cofinality.lean`](ZF/Cardinal/Cofinality.lean) |
 | The alephs are the infinite cardinals: every ordinal `i` has an `ℵ_i`, and every infinite cardinal is some `ℵ_i` | `ZF.exists_aleph`, `ZF.exists_aleph_of_infinite_cardinal` | [`ZF/Cardinal/Aleph.lean`](ZF/Cardinal/Aleph.lean) |
+| Fixed points of the aleph function: above every ordinal there is a cardinal `k` with `ℵ_k = k` | `ZF.exists_aleph_self` | [`ZF/Cardinal/Aleph.lean`](ZF/Cardinal/Aleph.lean) |
+| For a limit ordinal `i`, `ℵ_i` has the same cofinality as `i`; so `ℵ_ω` has cofinality ω and is a singular cardinal | `ZF.cofinality_aleph_of_limitOrdinal`, `ZF.cofinality_aleph_omega`, `ZF.not_regularCardinal_aleph_omega` | [`ZF/Cardinal/Cofinality.lean`](ZF/Cardinal/Cofinality.lean) |
+| Pigeonhole principle: a function from a regular cardinal `k` into a smaller ordinal takes some value at `k` many arguments | `ZF.exists_fiber_equinumerous_of_regularCardinal` | [`ZF/Cardinal/Cofinality.lean`](ZF/Cardinal/Cofinality.lean) |
 
 ## Cardinal arithmetic (`ZF`)
 
@@ -91,15 +95,18 @@ theorem ZF.CC_of_DC : ZF ⊢ DC → CC
 theorem ZF.PP_of_AC : ZF ⊢ AC → PP
 ```
 
-Countable choice already gives two familiar facts, proved in `ZF` with `CC` as a hypothesis in
-the same file: the union of a countable family of countable sets is countable
-(`ZF.countable_sUnion`), and every infinite set contains a copy of ω
-(`ZF.omega_injectsInto_of_infinite`).
+Countable choice already gives three familiar facts, proved in `ZF` with `CC` as a hypothesis
+in the same file: the union of a countable family of countable sets is countable
+(`ZF.countable_sUnion`), every infinite set contains a copy of ω
+(`ZF.omega_injectsInto_of_infinite`), and `ℵ_1` is a regular cardinal
+(`ZF.regularCardinal_aleph_one`).
 
 In `ZFC`, every set is equinumerous with a cardinal (`ZFC.exists_cardinal_equinumerous` in
 [`ZFC/Choice.lean`](ZFC/Choice.lean)), and the successor of an infinite cardinal is a regular
 cardinal (`ZFC.regularCardinal_of_successorCardinal` in
-[`ZFC/Cardinal/Cofinality.lean`](ZFC/Cardinal/Cofinality.lean)).
+[`ZFC/Cardinal/Cofinality.lean`](ZFC/Cardinal/Cofinality.lean)). A regular cardinal `k` is not
+a union of fewer than `k` sets that are each smaller than `k`
+(`ZFC.strictlyInjectsInto_iUnion_of_regularCardinal` in the same file).
 
 König's theorem compares sums and products of indexed families in `ZFC`
 ([`ZFC/Cardinal/Cofinality.lean`](ZFC/Cardinal/Cofinality.lean)). If `g(i)` is smaller than
@@ -116,7 +123,20 @@ Two consequences are proved in the same file: an infinite cardinal `k` is smalle
 of functions from its cofinality to `k` (`ZFC.strictlyInjectsInto_functionSet_cofinality`), and
 the cofinality of the cardinal of the power set of `k` does not inject into `k`
 (`ZFC.not_injectsInto_cofinality_powerset`). In particular the cofinality of the continuum is
-uncountable (`ZFC.not_countable_cofinality_powerset_omega`).
+uncountable (`ZFC.not_countable_cofinality_powerset_omega`), so the continuum is not `ℵ_ω`
+(`ZFC.not_equinumerous_aleph_omega_powerset_omega`), and `ℵ_ω` is smaller than the set of
+functions from ω to `ℵ_ω` (`ZFC.strictlyInjectsInto_functionSet_aleph_omega`).
+
+Hausdorff's formula, in the same file, computes the powers of a successor cardinal. Let `s` be
+the successor of an infinite cardinal `k`, and `l` a nonzero cardinal. Write `p` for the set of
+functions from `l` to `s` and `q` for the set of functions from `l` to `k`. Then `p` is
+equinumerous with the product `q × s`:
+
+```lean
+theorem ZFC.hausdorff_formula : ZFC ⊢ ∀ k s l p q r, infinite(k) → successorCardinal(k, s) →
+    cardinal(l) → nonempty(l) → functionSet(l, s, p) → functionSet(l, k, q) →
+    cartesianProduct(q, s, r) → equinumerous(p, r)
+```
 
 ## Gödel's constructible universe
 

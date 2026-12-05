@@ -55,7 +55,7 @@ fol_theorem GCH_iff_AC_and_aleph : ZF ⊢ GCH ↔ AC ∧ ∀ i j k s p, aleph(i,
           successorCardinal_of_aleph(i, j, k, s)[hk, succ, hs], power,
           gch(k)[and_left[and_right[and_right[hk]]]]]
   · pintro ⟨choice, form⟩
-    papply GCH_of_cardinals
+    papply GCH_of_continuumHypothesisAt_cardinal
     · pintro a _
       pexact exists_cardinal_equinumerous(a)[choice]
     · pintro k ck inf
