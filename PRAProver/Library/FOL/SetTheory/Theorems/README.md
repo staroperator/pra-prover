@@ -22,6 +22,7 @@ well-known results; the many lemmas behind them are in the files it links to.
 | Hartogs' theorem: for every set there is a least ordinal that does not inject into it | `ZF.exists_hartogs` | [`ZF/Hartogs.lean`](ZF/Hartogs.lean) |
 | Hessenberg's theorem: the square of an infinite cardinal injects into the cardinal | `ZF.infinite_cardinal_square_injectsInto` | [`ZF/Cardinal/Square.lean`](ZF/Cardinal/Square.lean) |
 | The cofinality of a limit ordinal is a regular cardinal | `ZF.regularCardinal_of_cofinality` | [`ZF/Cardinal/Cofinality.lean`](ZF/Cardinal/Cofinality.lean) |
+| The alephs are the infinite cardinals: every ordinal `i` has an `ℵ_i`, and every infinite cardinal is some `ℵ_i` | `ZF.exists_aleph`, `ZF.exists_aleph_of_infinite_cardinal` | [`ZF/Cardinal/Aleph.lean`](ZF/Cardinal/Aleph.lean) |
 
 ## Cardinal arithmetic (`ZF`)
 
@@ -54,6 +55,20 @@ The generalized continuum hypothesis gives the axiom of choice
 
 ```lean
 theorem ZF.AC_of_GCH : ZF ⊢ GCH → AC
+```
+
+With the aleph function, where `aleph(i, k)` says that `k` is `ℵ_i`, the two continuum
+hypotheses take their familiar forms: `ℵ_1` is equinumerous with the power set of ω, and every
+`ℵ_{i+1}` is equinumerous with the power set of `ℵ_i` ([`ZF/CH.lean`](ZF/CH.lean),
+[`ZFC/CH.lean`](ZFC/CH.lean)):
+
+```lean
+theorem ZF.GCH_iff_AC_and_aleph : ZF ⊢ GCH ↔ AC ∧ ∀ i j k s p, aleph(i, k) →
+    successor i j → aleph(j, s) → powerset k p → equinumerous(s, p)
+theorem ZFC.GCH_iff_aleph : ZFC ⊢ GCH ↔ ∀ i j k s p, aleph(i, k) → successor i j →
+    aleph(j, s) → powerset k p → equinumerous(s, p)
+theorem ZFC.CH_iff_aleph : ZFC ⊢ CH ↔ ∀ e one w k p, empty e → successor e one → omega(w) →
+    aleph(one, k) → powerset w p → equinumerous(k, p)
 ```
 
 The axiom of choice gives three weaker principles: dependent choice `DC`, countable choice `CC`,

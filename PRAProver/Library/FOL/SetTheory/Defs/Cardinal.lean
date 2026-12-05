@@ -12,6 +12,7 @@ public import PRAProver.Library.FOL.SetTheory.Defs.Ordinal
 - `cofinalMap(f, b, a)`, `cofinality(a, c)`, and `regularCardinal(k)` describe cofinal maps
   between ordinals, the cofinality of an ordinal, and regular cardinals.
 - `hartogs(a, h)` says that the members of h are the ordinals that inject into a.
+- `aleph(i, k)` says that `k` is the infinite initial ordinal with index `i`, written `ℵ_i`.
 - `infinite(a)` says that no finite ordinal is equinumerous with `a`.
 - `countable(a)` says that `a` injects into the set of finite ordinals.
 -/
@@ -65,6 +66,15 @@ fol_def countable over SetTheory : formula of 1 := fun a =>
 /-- The members of the Hartogs ordinal of `a` are the ordinals that inject into `a`. -/
 fol_def hartogs over SetTheory : formula of 2 := fun a h =>
   ordinal h ∧ ∀ i, i ∈ h ↔ ordinal i ∧ injectsInto(i, a)
+
+/-- `k` is the infinite initial ordinal with index `i`, written `ℵ_i`: some function `f` on the
+ordinal `i` lists the infinite initial ordinals below `k` in increasing order. So `ℵ_0` is ω,
+and `ℵ_i` is the least infinite initial ordinal above every `ℵ_j` with `j` in `i`. -/
+fol_def aleph over SetTheory : formula of 2 := fun i k =>
+  ordinal i ∧ cardinal(k) ∧ infinite(k) ∧ ∃ f, functionOn f i ∧
+    (∀ j y, j ∈ i → valueAt f j y → cardinal(y) ∧ infinite(y) ∧ y ∈ k) ∧
+    (∀ j l y z, l ∈ i → j ∈ l → valueAt f j y → valueAt f l z → y ∈ z) ∧
+    ∀ y, y ∈ k → cardinal(y) → infinite(y) → ∃ j, j ∈ i ∧ valueAt f j y
 
 end SetTheory
 

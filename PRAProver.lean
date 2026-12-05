@@ -130,6 +130,7 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.Constructible.ZF.Separati
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Basic
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.CH
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Aleph
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Arithmetic
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Choice
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Cofinality
