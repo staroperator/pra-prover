@@ -48,7 +48,7 @@ end SetTheory
 
 /-- Zermelo–Fraenkel set theory extended with the axiom of constructibility (`ZF + V = L`). -/
 fol_theory ZFL over SetTheory extends ZF where
-  /-- Every set belongs to Gödel's constructible universe `L` (`SetTheory.vEqualsL`). -/
+  /-- Every set belongs to Gödel's constructible universe `L`. -/
   axiom constructibility := SetTheory.vEqualsL
 
 end FOL

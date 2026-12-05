@@ -63,20 +63,19 @@ position one. -/
 fol_def unaryFormula over Arithmetic (graph : Nat → Nat → Nat) : formula of 2 :=
   ${graph (Term.var language 0) (Term.var language 1)}
 
-/-- `constGraph n y x` is the graph formula `y = num n` for the constant function with
-value `n`. -/
+/-- `constGraph n y x` is the graph formula for the constant function with value `n`. -/
 fol_def constGraph over Arithmetic (n : Nat) : term → term → formula := fun y x => y = ${num n}
 
-/-- `idGraph y x` is the graph formula `y = x` for the identity function. -/
+/-- `idGraph y x` is the graph formula for the identity function. -/
 fol_def idGraph over Arithmetic : term → term → formula := fun y x => y = x
 
-/-- `succGraph y x` is the graph formula `y = succ(x)` for the successor function. -/
+/-- `succGraph y x` is the graph formula for the successor function. -/
 fol_def succGraph over Arithmetic : term → term → formula := fun y x => y = succ(x)
 
-/-- `addGraph y x z` is the graph formula `y = x + z` for addition. -/
+/-- `addGraph y x z` is the graph formula for addition. -/
 fol_def addGraph over Arithmetic : term → term → term → formula := fun y x z => y = x + z
 
-/-- `mulGraph y x z` is the graph formula `y = x * z` for multiplication. -/
+/-- `mulGraph y x z` is the graph formula for multiplication. -/
 fol_def mulGraph over Arithmetic : term → term → term → formula := fun y x z => y = x * z
 
 /-- `pairGraph z x y` is the graph formula for Cantor pairing, characterized by twice its value.
@@ -86,12 +85,10 @@ fol_def pairGraph over Arithmetic : term → term → term → formula := fun z 
   x ≤ z ∧ y ≤ z ∧ z ≤ (x + y) * succ(x + y) + (x + x) ∧
     z + z = (x + y) * succ(x + y) + (x + x)
 
-/-- `leftGraph y x` is the graph formula `∃ z, (pairGraph x y z)` for the first component of a
-Cantor pair. -/
+/-- `leftGraph y x` is the graph formula for the first component of a Cantor pair. -/
 fol_def leftGraph over Arithmetic : term → term → formula := fun y x => ∃ z, pairGraph x y z
 
-/-- `rightGraph y x` is the graph formula `∃ z, (pairGraph x z y)` for the second component of
-a Cantor pair. -/
+/-- `rightGraph y x` is the graph formula for the second component of a Cantor pair. -/
 fol_def rightGraph over Arithmetic : term → term → formula := fun y x => ∃ z, pairGraph x z y
 
 end Arithmetic

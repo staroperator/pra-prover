@@ -13,6 +13,8 @@ A fixed axiom given by a named sentence uses that sentence's PRA code directly. 
 axiom gets a `.formula` declaration whose body refers to the definitions used in the axiom.
 An extension tests the parent's membership function together with its new axioms.
 `T.isAxiom_of_parent` is a checked PRA proof of inclusion of the parent axiom set.
+The docstring of an axiom ends with the axiom as written in first-order syntax. It documents the
+formula and the membership test of the axiom, in the declaring theory and in each extension.
 
 - `TheoryInfo` stores the language, named axioms and formula schemas used by the frontend.
 - `declareLanguage` elaborates symbol declarations into the numerical language definition and
@@ -392,13 +394,12 @@ def declareTheory (name lang : Name) (parent : Option Name) (entries : Array Syn
     let P ← findTheory parent
     unless P.language.name == L.name do throwError "the parent theory uses a different language"
     T := { T with axioms := P.axioms, parent := some P.name, inherited := P.axioms.size }
-  let mut axiomDocs : Array (Option String) := Array.replicate T.inherited none
   for s in entries do
     match s with
     | `(folAxiom| $[$doc:docComment]? axiom $n:ident $ps:praParam* $[assuming $guard:praExpr]?
         := $a:folFormula) =>
-      let axiomDoc? ← doc.mapM getDocStringText
       let axiomName := n.getId.eraseMacroScopes
+      let doc? ← documentationWithSource (← doc.mapM getDocStringText) axiomName s
       if T.axioms.any (fun entry => entry.name == axiomName) then throwErrorAt n "duplicate axiom"
       let mut parameters : Array SyntaxParameter := #[]
       let mut numericalBinders := #[]
@@ -417,11 +418,10 @@ def declareTheory (name lang : Name) (parent : Option Name) (entries : Array Syn
       let template ← parseFormula L [] a parameters.toList (useDefinitions := true)
         (numericalBinders := numericalBinders)
       let guard? ← elaborateAxiomGuard ps guard
-      T := { T with axioms := T.axioms.push { name := axiomName, parameters, template, guard? } }
-      axiomDocs := axiomDocs.push axiomDoc?
+      T := { T with
+        axioms := T.axioms.push { name := axiomName, parameters, template, guard?, doc? } }
     | _ => throwUnsupportedSyntax
-  for (info, axiomDoc?) in T.axioms.zip axiomDocs do
-    compileAxiom T.name L info source axiomDoc?
+  for info in T.axioms do compileAxiom T.name L info source
   let body := (T.axioms.toList.drop T.inherited).foldr (fun info rest => applyDefinition `bor
     [applyDefinition (T.name ++ info.name ++ `isAxiom) [.bvar 0], rest]) (numeral 0)
   let body := if let some parent := T.parent then

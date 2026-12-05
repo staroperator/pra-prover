@@ -37,54 +37,41 @@ fol_language PRA where
 properties of `succ`, the defining equations for Cantor pairing function `pair` and each primitive
 recursive function construction, and the quantifier-free induction schema. -/
 fol_theory PRA over PRA where
-  /-- Zero is never a successor (`∀ x, succ(x) ≠ 0`). -/
+  /-- Zero is never a successor. -/
   axiom succ_ne_zero := ∀ x, succ(x) ≠ 0
-  /-- Successor is injective (`∀ x y, succ(x) = succ(y) → x = y`). -/
+  /-- Successor is injective. -/
   axiom succ_injective := ∀ x y, succ(x) = succ(y) → x = y
-  /-- Defining equation of Cantor pairing function at `(0, 0)` (`pair(0, 0) = 0`). -/
+  /-- Defining equation of Cantor pairing function at `(0, 0)`. -/
   axiom pair_zero_zero := pair(0, 0) = 0
-  /-- Defining equation of Cantor pairing function at `(0, y + 1)`
-  (`∀ y, pair(0, succ(y)) = succ(pair(y, 0))`). -/
+  /-- Defining equation of Cantor pairing function at `(0, y + 1)`. -/
   axiom pair_zero_succ := ∀ y, pair(0, succ(y)) = succ(pair(y, 0))
-  /-- Defining equation of Cantor pairing function at `(x + 1, y)`
-  (`∀ x y, pair(succ(x), y) = succ(pair(x, succ(y)))`). -/
+  /-- Defining equation of Cantor pairing function at `(x + 1, y)`. -/
   axiom pair_succ := ∀ x y, pair(succ(x), y) = succ(pair(x, succ(y)))
-  /-- Every number `x` equals the pair of its left and right projections
-  (`∀ x, pair((eval Primrec.Code.left)(x), (eval Primrec.Code.right)(x)) = x`). -/
+  /-- Every number `x` equals the pair of its left and right projections. -/
   axiom pair_eval_left_right :=
     ∀ x, pair((eval Primrec.Code.left)(x), (eval Primrec.Code.right)(x)) = x
-  /-- Defining equation for the constant 0 program
-  (`∀ x, (eval Primrec.Code.zero)(x) = 0`). -/
+  /-- Defining equation for the constant 0 program. -/
   axiom eval_zero := ∀ x, (eval Primrec.Code.zero)(x) = 0
-  /-- Defining equation for the successor program
-  (`∀ x, (eval Primrec.Code.succ)(x) = succ(x)`). -/
+  /-- Defining equation for the successor program. -/
   axiom eval_succ := ∀ x, (eval Primrec.Code.succ)(x) = succ(x)
-  /-- Defining equation for the left projection program
-  (`∀ x y, (eval Primrec.Code.left)(pair(x, y)) = x`). -/
+  /-- Defining equation for the left projection program. -/
   axiom eval_left := ∀ x y, (eval Primrec.Code.left)(pair(x, y)) = x
-  /-- Defining equation for the right projection program
-  (`∀ x y, (eval Primrec.Code.right)(pair(x, y)) = y`). -/
+  /-- Defining equation for the right projection program. -/
   axiom eval_right := ∀ x y, (eval Primrec.Code.right)(pair(x, y)) = y
-  /-- Defining equation schema for paired programs
-  (`∀ x, (eval (Primrec.Code.pair f g))(x) = pair((eval f)(x), (eval g)(x))`). -/
+  /-- Defining equation schema for paired programs. -/
   axiom eval_pair (f g : Nat) :=
     ∀ x, (eval (Primrec.Code.pair f g))(x) = pair((eval f)(x), (eval g)(x))
-  /-- Defining equation schema for composed programs
-  (`∀ x, (eval (Primrec.Code.comp f g))(x) = (eval f)((eval g)(x))`). -/
+  /-- Defining equation schema for composed programs. -/
   axiom eval_comp (f g : Nat) :=
     ∀ x, (eval (Primrec.Code.comp f g))(x) = (eval f)((eval g)(x))
-  /-- Defining equation schema for primitive recursion at `0`
-  (`∀ x, (eval (Primrec.Code.rec f g))(pair(x, 0)) = (eval f)(x)`). -/
+  /-- Defining equation schema for primitive recursion at `0`. -/
   axiom eval_rec_zero (f g : Nat) :=
     ∀ x, (eval (Primrec.Code.rec f g))(pair(x, 0)) = (eval f)(x)
-  /-- Defining equation schema for primitive recursion at `succ(n)`:
-  `∀ x n, (eval (Primrec.Code.rec f g))(pair(x, succ(n))) =`
-  `(eval g)(pair(x, pair(n, (eval (Primrec.Code.rec f g))(pair(x, n)))))`. -/
+  /-- Defining equation schema for primitive recursion at `succ(n)`. -/
   axiom eval_rec_succ (f g : Nat) :=
     ∀ x n, (eval (Primrec.Code.rec f g))(pair(x, succ(n))) =
       (eval g)(pair(x, pair(n, (eval (Primrec.Code.rec f g))(pair(x, n)))))
-  /-- Induction schema restricted to quantifier-free formulas `P`
-  (`P(0) → (∀ x, P(x) → P(succ(x))) → ∀ x, P(x)`). -/
+  /-- Induction schema restricted to quantifier-free formulas `P`. -/
   axiom induction (P : formula of 1) assuming Formula.isQuantifierFree PRA.language P = 1 :=
     P(0) → (∀ x, P(x) → P(succ(x))) → ∀ x, P(x)
 

@@ -72,31 +72,28 @@ open SetTheory
 
 /-- The first-order theory of Zermelo–Fraenkel set theory `ZF`. -/
 fol_theory ZF over SetTheory where
-  /-- The *axiom of extensionality* (`∀ x y, (∀ z, z ∈ x ↔ z ∈ y) → x = y`). -/
+  /-- The *axiom of extensionality*: sets with the same members are equal. -/
   axiom extensionality := ∀ x y, (∀ z, z ∈ x ↔ z ∈ y) → x = y
-  /-- The *axiom of empty set*: empty set exists (`∃ e, (empty e)`). -/
+  /-- The *axiom of empty set*: empty set exists. -/
   axiom emptySet := ∃ e, empty e
-  /-- The *axiom of pairing*: unordered pair `{x, y}` exists for any set `x` and `y`
-  (`∀ x y, ∃ p, (unorderedPair x y p)`). -/
+  /-- The *axiom of pairing*: unordered pair `{x, y}` exists for any set `x` and `y`. -/
   axiom pairing := ∀ x y, ∃ p, unorderedPair x y p
-  /-- The *axiom of union*: union `⋃ a` exists for any set `a` (`∀ a, ∃ b, (sUnion a b)`). -/
+  /-- The *axiom of union*: union `⋃ a` exists for any set `a`. -/
   axiom unionSet := ∀ a, ∃ b, sUnion a b
-  /-- The *axiom of power set*: the power set `𝒫(a)` exists for any set `a`
-  (`∀ a, ∃ b, (powerset a b)`). -/
+  /-- The *axiom of power set*: the power set `𝒫(a)` exists for any set `a`. -/
   axiom powerSet := ∀ a, ∃ b, powerset a b
-  /-- The *axiom of infinity*: there exists an inductive set (`∃ a, (inductiveSet a)`). -/
+  /-- The *axiom of infinity*: there exists an inductive set. -/
   axiom infinity := ∃ a, SetTheory.inductiveSet a
-  /-- The *axiom of foundation*: every nonempty set `a` has an `∈`-minimal member disjoint from `a`
-  (`∀ a, (∃ x, x ∈ a) → ∃ x, x ∈ a ∧ ∀ y, y ∈ x → y ∉ a`). -/
+  /-- The *axiom of foundation*: every nonempty set `a` has an `∈`-minimal member disjoint from
+  `a`. -/
   axiom foundation := ∀ a, (∃ x, x ∈ a) →
     ∃ x, x ∈ a ∧ ∀ y, y ∈ x → y ∉ a
-  /-- The *axiom schema of separation*: any subcollection of `a` defined by `p(a, x)` forms a set
-  (`∀ a, (∀ x, p(a, x) → x ∈ a) → ∃ b, ∀ x, x ∈ b ↔ p(a, x)`). -/
+  /-- The *axiom schema of separation*: any subcollection of `a` defined by `p(a, x)` forms a
+  set. -/
   axiom separation (p : formula of 2) :=
     ∀ a, (∀ x, p(a, x) → x ∈ a) → ∃ b, ∀ x, x ∈ b ↔ p(a, x)
-  /-- The *axiom schema of replacement*: any functional relation `p(a, x, y)` maps `a` onto a set
-  (`∀ a, (∀ x, x ∈ a → ∃ y, p(a, x, y) ∧ (∀ z, p(a, x, z) → z = y)) → ∃ b, ∀ y, y ∈ b ↔ (∃ x, x ∈ a
-  ∧ p(a, x, y))`. -/
+  /-- The *axiom schema of replacement*: any functional relation `p(a, x, y)` maps `a` onto a
+  set. -/
   axiom replacement (p : formula of 3) :=
     ∀ a, (∀ x, x ∈ a → ∃ y, p(a, x, y) ∧ ∀ z, p(a, x, z) → z = y) →
       ∃ b, ∀ y, y ∈ b ↔ ∃ x, x ∈ a ∧ p(a, x, y)

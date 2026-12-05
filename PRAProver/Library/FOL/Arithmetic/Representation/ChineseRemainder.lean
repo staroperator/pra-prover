@@ -41,8 +41,7 @@ before developing general gcd theory and Bézout's theorem for coprime numbers. 
 fol_def bezout over Arithmetic : term → term → formula := fun a m =>
   ∃ x y, a * x = 1 + m * y
 
-/-- `betaModulus c i` is the modulus `succ(succ(i) * c)` at position `i` of a beta code with
-parameter `c`. -/
+/-- `betaModulus c i` is the modulus at position `i` of a beta code with parameter `c`. -/
 fol_def betaModulus over Arithmetic : term → term → term := fun c i => succ(succ(i) * c)
 
 /-- `(remainderPrefix p c n b)` states that `b` supplies a residue satisfying `p` at each

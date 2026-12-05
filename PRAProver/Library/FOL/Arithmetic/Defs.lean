@@ -70,35 +70,35 @@ fol_language Arithmetic where
 
 namespace Arithmetic
 
-/-- `le x y` is the less-equal formula `x ≤ y`, defined as `∃ z, z + x = y`. -/
+/-- `le x y` is the less-equal formula `x ≤ y`. -/
 fol_def le over Arithmetic : term → term → formula := fun x y => ∃ z, z + x = y
 
-/-- `lt x y` is the less-than formula `x < y`, defined as `succ(x) ≤ y`. -/
+/-- `lt x y` is the less-than formula `x < y`. -/
 fol_def lt over Arithmetic : term → term → formula := fun x y => succ(x) ≤ y
 
 end Arithmetic
 
 /-- The first-order theory of Robinson arithmetic `Q`. -/
 fol_theory Q over Arithmetic where
-  /-- Zero is never a successor (`∀ x, succ(x) ≠ 0`). -/
+  /-- Zero is never a successor. -/
   axiom succ_ne_zero := ∀ x, succ(x) ≠ 0
-  /-- Successor is injective (`∀ x y, succ(x) = succ(y) → x = y`). -/
+  /-- Successor is injective. -/
   axiom succ_injective := ∀ x y, succ(x) = succ(y) → x = y
-  /-- Every number is either zero or a successor (`∀ x, x = 0 ∨ ∃ y, x = succ(y)`). -/
+  /-- Every number is either zero or a successor. -/
   axiom zero_or_succ := ∀ x, x = 0 ∨ ∃ y, x = succ(y)
-  /-- Defining equation of addition at `0` (`∀ x, x + 0 = x`). -/
+  /-- Defining equation of addition at `0`. -/
   axiom add_zero := ∀ x, x + 0 = x
-  /-- Defining equation of addition at `succ(y)` (`∀ x y, x + succ(y) = succ(x + y)`). -/
+  /-- Defining equation of addition at `succ(y)`. -/
   axiom add_succ := ∀ x y, x + succ(y) = succ(x + y)
-  /-- Defining equation of multiplication at `0` (`∀ x, x * 0 = 0`). -/
+  /-- Defining equation of multiplication at `0`. -/
   axiom mul_zero := ∀ x, x * 0 = 0
-  /-- Defining equation of multiplication at `succ(y)` (`∀ x y, x * succ(y) = x * y + x`). -/
+  /-- Defining equation of multiplication at `succ(y)`. -/
   axiom mul_succ := ∀ x y, x * succ(y) = x * y + x
 
 /-- The first-order theory of Peano arithmetic `PA`, extending `Q` with the first-order induction
 schema. -/
 fol_theory PA over Arithmetic extends Q where
-  /-- Full first-order induction schema (`p(0) → (∀ x, p(x) → p(succ(x))) → ∀ x, p(x)`). -/
+  /-- Full first-order induction schema. -/
   axiom induction (p : formula of 1) :=
     p(0) → (∀ x, p(x) → p(succ(x))) → ∀ x, p(x)
 

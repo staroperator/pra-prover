@@ -15,6 +15,8 @@ The mathematical language is an ordinary numerical PRA definition.
 - `LanguageInfo.symbolTheorem` names the theorems that `fol_language` proves about a symbol.
 - `symbolTerm` and `memberTerm` refer to the PRA definition that `fol_language` creates for
   the number of a symbol, and `openSymbol` replaces such a reference by the number.
+- `documentationWithSource` adds to a docstring a code block that shows a first-order
+  declaration as it is written in the source file.
 -/
 
 public meta section
@@ -164,6 +166,60 @@ language, named `isConstant_c`, `isFunction_f`, `isRelation_R`, and `f_arity`. -
 def LanguageInfo.symbolTheorem (L : LanguageInfo) (label : String) (symbol : Name)
     (tail : String := "") : Name :=
   L.name ++ Name.mkSimple (label ++ symbol.toString ++ tail)
+
+/-- The source ranges of the tokens of `stx`, in order. Documentation comments are left out,
+and where the parser kept several readings of the same text, the first one supplies the tokens.
+Syntax that a macro produced has no source range and contributes nothing. -/
+private partial def sourceTokens (stx : Syntax)
+    (ranges : Array (String.Pos.Raw × String.Pos.Raw)) :
+    Array (String.Pos.Raw × String.Pos.Raw) :=
+  match stx with
+  | .node _ kind args =>
+    if kind == ``Lean.Parser.Command.docComment then ranges
+    else if kind == choiceKind then sourceTokens args[0]! ranges
+    else args.foldl (fun ranges arg => sourceTokens arg ranges) ranges
+  | .atom (.original _ start _ stop) _ | .ident (.original _ start _ stop) .. =>
+    ranges.push (start, stop)
+  | _ => ranges
+
+/-- The text of `stx` as written in the source file, from its first token to its last one, with
+the line breaks of the source. A documentation comment at the start is left out. Each line after
+the first loses the indentation of the first line, so a declaration that is indented in the
+source starts at the left margin. -/
+private def sourceText (stx : Syntax) : CommandElabM String := do
+  let ranges := sourceTokens stx #[]
+  let (some (start, _), some (_, stop)) := (ranges[0]?, ranges.back?) | return ""
+  let fileMap ← getFileMap
+  let indentation := (fileMap.toPosition start).column
+  let first :: rest := (String.Pos.Raw.extract fileMap.source start stop).splitOn "\n"
+    | return ""
+  let rest := rest.map fun line =>
+    (line.drop (min indentation (line.toList.takeWhile (· == ' ')).length)).trimAsciiEnd.toString
+  return "\n".intercalate (first.trimAsciiEnd.toString :: rest)
+
+/-- `text` as a Markdown code block marked as Lean code. The block is delimited by at least
+three backticks, and by one more than the longest run of backticks in `text`, so the text
+cannot end it early. -/
+private def codeBlock (text : String) : String :=
+  let (longest, _) := text.foldl (init := (0, 0)) fun (longest, run) c =>
+    if c == '`' then (max longest (run + 1), run + 1) else (longest, 0)
+  let fence := String.ofList (List.replicate (max 3 (longest + 1)) '`')
+  fence ++ "lean\n" ++ text ++ "\n" ++ fence
+
+/-- The docstring of the first-order declaration `name`: `doc?`, then the sentence
+"The first-order syntax of `name` is:" in italics, then a code block that shows the declaration
+`stx` as it is written in the source file. A reader of the generated PRA definition can compare
+its numerical code with this text. Without `doc?`, the sentence and the code block are the
+entire docstring. A declaration that a macro produced has no source text, and `doc?` is returned
+unchanged. -/
+def documentationWithSource (doc? : Option String) (name : Name) (stx : Syntax) :
+    CommandElabM (Option String) := do
+  let text ← sourceText stx
+  if text.isEmpty then return doc?
+  let source := s!"*The first-order syntax of `{name}` is:*\n\n{codeBlock text}"
+  return some <| match doc? with
+    | some doc => doc.trimAsciiEnd.toString ++ "\n\n" ++ source
+    | none => source
 
 def findLanguage (name : Name) : CommandElabM LanguageInfo := do
   let name := name.eraseMacroScopes

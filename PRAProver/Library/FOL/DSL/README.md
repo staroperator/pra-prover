@@ -267,6 +267,45 @@ The definitions and their constructor equations are in
 `Formula.substWithDepth f L A d`, passes the current binder depth and variable index to `f`,
 which determines the replacement term.
 
+### Docstrings of definitions and axioms
+
+A docstring before `fol_def`, or before an `axiom` in a theory, describes the meaning of the
+declaration. The command adds a sentence in italics and a code block that shows the declaration
+as it is written in the source file:
+
+```lean
+/-- `le(x, y)` says that `x` is at most `y`. -/
+fol_def le over Arith : formula of 2 := fun x y =>
+  ∃ z, add(z, x) = y
+```
+
+The docstring of `le` is then
+
+> `le(x, y)` says that `x` is at most `y`.
+>
+> *The first-order syntax of `le` is:*
+>
+> ```lean
+> fol_def le over Arith : formula of 2 := fun x y =>
+>   ∃ z, add(z, x) = y
+> ```
+
+The code block starts at the first word of the declaration, after the docstring, and keeps the
+line breaks of the source. An axiom is indented inside its theory; the code block shows it
+starting at the left margin, with the following lines moved left by the same amount.
+
+Editor hovers and the generated documentation pages show this text beside the numerical PRA
+definition, so a reader can compare the two. A docstring therefore has no need to repeat the
+formula. A declaration without a docstring gets the added sentence and code block as its
+documentation.
+
+The docstring of a definition belongs to the PRA function of the same name. The docstring of an
+axiom `ax` of a theory `T` belongs to its formula `T.ax.formula` and to its membership test
+`T.ax.isAxiom`. A theory that extends `T` declares the same two functions under its own name,
+with the same docstring. An axiom that is a named sentence, such as `axiom choice := AC`, uses
+the PRA function of that sentence as its formula, so its docstring belongs to the membership
+test alone.
+
 ### Quotations and splices
 
 First-order terms and formulas can be quoted as numerical codes inside ordinary PRA expressions, or

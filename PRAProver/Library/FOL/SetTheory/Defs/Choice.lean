@@ -131,7 +131,7 @@ end SetTheory
 /-- Zermelo–Fraenkel set theory with the axiom of choice (`ZFC`), extending `ZF` with
 `SetTheory.AC`. -/
 fol_theory ZFC over SetTheory extends ZF where
-  /-- Every family of nonempty sets has a choice function (`SetTheory.AC`). -/
+  /-- Every family of nonempty sets has a choice function. -/
   axiom choice := SetTheory.AC
 
 namespace ZFC

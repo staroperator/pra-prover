@@ -80,6 +80,25 @@ where
         delimiter.length)
       else go cs (c :: acc)
 
+/-- Split `input` at the first `delimiter` outside a code span. A delimiter of emphasis inside
+a code span, such as the `*` of a product, is part of the code. -/
+private partial def takeUntilOutsideCode (delimiter : List Char) (input : List Char) :
+    Option (String × List Char) :=
+  go input []
+where
+  go : List Char → List Char → Option (String × List Char)
+    | [], _ => none
+    | '`' :: cs, acc =>
+      let fence := '`' :: cs.takeWhile (· == '`')
+      let rest := cs.drop (fence.length - 1)
+      match takeUntil fence rest with
+      | some (body, rest) => go rest ((fence ++ body.toList ++ fence).reverse ++ acc)
+      | none => go rest (fence.reverse ++ acc)
+    | c :: cs, acc =>
+      if delimiter.isPrefixOf (c :: cs) then some (String.ofList acc.reverse, (c :: cs).drop
+        delimiter.length)
+      else go cs (c :: acc)
+
 private partial def markdownInline (text : String) : String := go text.toList
 where
   go : List Char → String
@@ -106,7 +125,7 @@ where
         let double := cs.head? == some c
         let delimiter := if double then [c, c] else [c]
         let rest := if double then cs.drop 1 else cs
-        match takeUntil delimiter rest with
+        match takeUntilOutsideCode delimiter rest with
         | some (body, rest) =>
           let tag := if double then "strong" else "em"
           "<" ++ tag ++ ">" ++ markdownInline body ++ "</" ++ tag ++ ">" ++ go rest

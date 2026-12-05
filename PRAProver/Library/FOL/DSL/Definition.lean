@@ -29,6 +29,9 @@ shifting without opening it. A definition whose body has a shape the proof does 
 no substitution theorem and is unfolded when needed. Registered calculation and substitution
 equations allow computational constructors to stay symbolic.
 
+The docstring of the generated PRA function ends with the definition as written in first-order
+syntax, so its numerical code can be compared with the source.
+
 - `proveSubstitution` proves the substitution theorem of a definition.
 - `elaborateDefinition` elaborates `fol_def`.
 -/
@@ -650,7 +653,11 @@ def elaborateDefinition : CommandElab := fun stx => do
     type ← `(praExpr| Nat → $type)
   let declaration ←
     `(praDecl| def $name:ident $binders:praParam* : $type:praExpr := $value:praExpr)
-  let declaration ← if let some doc := doc then
+  let declaration ←
+    if let some doc ← documentationWithSource (← doc.mapM getDocStringText)
+        name.getId.eraseMacroScopes entry then
+      let doc : TSyntax ``Parser.Command.docComment :=
+        ⟨mkNode ``Parser.Command.docComment #[mkAtom "/--", mkAtom (doc ++ "-/")]⟩
       `(praDecl| $doc:docComment $declaration:praDecl)
     else pure declaration
   elaborateDeclaration declaration

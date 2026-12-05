@@ -43,6 +43,8 @@ structure AxiomInfo where
   template : FormulaView
   /-- A numerical function of all arguments in declaration order, accepting when it returns `1`. -/
   guard? : Option Term := none
+  /-- The docstring of the axiom, ending with the axiom as written in first-order syntax. -/
+  doc? : Option String := none
   deriving Inhabited
 
 private def AxiomInfo.sentenceName? (info : AxiomInfo) : Option Name :=
@@ -483,9 +485,11 @@ private def reconstruct (build : List Term → Term) (actuals recovered : Array 
     current := next
   return equality
 
-/-- Compile one named axiom or schema into checked PRA definitions and introduction lemmas. -/
-def compileAxiom (theory : Name) (language : LanguageInfo) (info : AxiomInfo) (source : Syntax)
-    (doc? : Option String := none) : CommandElabM Unit := do
+/-- Compile one named axiom or schema into checked PRA definitions and introduction lemmas.
+The formula of the axiom and its membership test carry the docstring of the axiom. -/
+def compileAxiom (theory : Name) (language : LanguageInfo) (info : AxiomInfo) (source : Syntax) :
+    CommandElabM Unit := do
+  let doc? := info.doc?
   let L := languageTerm language
   let name := theory ++ info.name
   let formulaName := info.formulaName theory
@@ -511,7 +515,7 @@ def compileAxiom (theory : Name) (language : LanguageInfo) (info : AxiomInfo) (s
   if info.sentenceName?.isNone then
     let body ← encodeTemplate L actuals.toArray [] info.template
     let body := info.parameters.toList.foldr (fun p body => Term.lam p.name body) body
-    publishChecked (.function ⟨formulaName, [], n, body⟩) source
+    publishChecked (.function ⟨formulaName, [], n, body⟩) source doc?
   if n == 0 && info.guard?.isNone then
     publishChecked (.function ⟨testName, [], 1,
       .lam `A (applyDefinition `eqb [.bvar 0, applyDefinition formulaName])⟩) source doc?

@@ -30,7 +30,7 @@ pra
 namespace Arithmetic
 
 /-- `(boundedWitnesses p)(l, b)` states that every index below `l` has a witness for `p` at most
-`b`, defined as `∀ i, i < l → ∃ r, p(i, r) ∧ r ≤ b`. -/
+`b`. -/
 fol_def boundedWitnesses over Arithmetic (p : formula of 2) : formula of 2 := fun l b =>
   ∀ i, i < l → ∃ r, p(i, r) ∧ r ≤ b
 

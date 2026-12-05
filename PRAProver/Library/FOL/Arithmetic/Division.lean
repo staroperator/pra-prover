@@ -26,12 +26,11 @@ pra
 
 namespace Arithmetic
 
-/-- `remainder r b m` states that `r` is the Euclidean remainder of `b` modulo `m`, defined as
-`r < m ∧ ∃ q, b = m * q + r`. -/
+/-- `remainder r b m` states that `r` is the Euclidean remainder of `b` modulo `m`. -/
 fol_def remainder over Arithmetic : term → term → term → formula := fun r b m =>
   r < m ∧ ∃ q, b = m * q + r
 
-/-- `divides a b` states that `a` divides `b`, defined as `∃ q, b = a * q`. -/
+/-- `divides a b` states that `a` divides `b`. -/
 fol_def divides over Arithmetic : term → term → formula := fun a b => ∃ q, b = a * q
 
 end Arithmetic
