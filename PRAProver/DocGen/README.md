@@ -63,6 +63,10 @@ links back from `B` to each module that lists it. Both lists use alphabetical or
 The right sidebar lists the page's declarations. Search covers every declaration in the site.
 `manifest.json` records the module and declaration counts.
 
+Each page refers to the stylesheet and the scripts with a version number in the address, such
+as `style.css?v=…`. The number changes whenever these files change, so a browser that stored an
+older copy loads the new file together with the new page.
+
 The printer reconstructs expressions from Core syntax. It uses fresh binder names and named implicit
 schema arguments. Registered binary notation displays fully applied definitions with their symbols,
 such as `x ≤ y` for `LE x y`, using the parser's precedence and associativity. Other notation forms,

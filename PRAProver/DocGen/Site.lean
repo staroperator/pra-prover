@@ -282,7 +282,10 @@ private def navigation (modules : Array ModuleData) (current : String := "")
     moduleTree (modules.map fun m => (m.owner.splitOn ".", m.owner)) current ++
     "</div></details></nav>"
 
-private def sitePage (title content : String) (dependencies : Bool := false)
+/-- One page of the site. `version` is added to the addresses of the stylesheet and the scripts.
+It changes whenever one of these files changes, so a browser that stored an older copy loads
+the new file together with the new page. -/
+private def sitePage (version title content : String) (dependencies : Bool := false)
     (graphModule : Option String := none) : String :=
   let graphHref := "dependencies.html" ++ (graphModule.map (fun m => "#module=" ++ url m)).getD ""
   let tab := fun (href label : String) (active : Bool) =>
@@ -291,27 +294,28 @@ private def sitePage (title content : String) (dependencies : Bool := false)
   "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">" ++
   "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" ++
   s!"<title>{escape title} · PRA Library</title>" ++
-  "<link rel=\"stylesheet\" href=\"style.css\"></head><body>" ++
+  s!"<link rel=\"stylesheet\" href=\"style.css?v={version}\"></head><body>" ++
   "<header><a class=\"brand\" href=\"index.html\">PRA Library</a>" ++
   "<nav class=\"site-tabs\" aria-label=\"Library sections\">" ++
   tab "index.html" "Definitions & theorems" (!dependencies) ++
   tab graphHref "Module dependencies" dependencies ++ "</nav>" ++
   "<a href=\"index.html#search\">Search</a></header>" ++ content ++ "</body></html>"
 
-private def shell (title nav body toc : String) (graphModule : Option String := none) : String :=
-  sitePage title (graphModule := graphModule) <| "<div class=\"layout\">" ++ nav ++
+private def shell (version title nav body toc : String) (graphModule : Option String := none) :
+    String :=
+  sitePage version title (graphModule := graphModule) <| "<div class=\"layout\">" ++ nav ++
   "<main id=\"content\">" ++ body ++ "</main>" ++
   "<nav class=\"toc\" aria-label=\"On this page\"><h2>On this page</h2>" ++
   link "#content" "Return to top" ++ toc ++
   "</nav></div>"
 
-private def dependencyPage (imports : ModuleImports) : String :=
+private def dependencyPage (version : String) (imports : ModuleImports) : String :=
   let graph := Json.mkObj (imports.toList.map fun (name, deps) => (name, toJson deps))
-  sitePage "Module dependencies" (dependencies := true) <|
+  sitePage version "Module dependencies" (dependencies := true) <|
     "<main class=\"dependency-map\"><h1>Module dependencies</h1>" ++
     "<noscript>Enable JavaScript to explore the map.</noscript>" ++
     s!"<div id=\"module-graph\" data-imports=\"{escape graph.compress}\"></div>" ++
-    "<script src=\"dependencies.js\"></script></main>"
+    s!"<script src=\"dependencies.js?v={version}\"></script></main>"
 
 /-- Remove the first `count` characters of `code`. -/
 private def dropCode (count : Nat) (code : Array CodeSpan) : Array CodeSpan := Id.run do
@@ -353,7 +357,7 @@ private def entryHtml (links : Links) (sourceFile : Option String) (entry : Entr
     "<div class=\"decl-header\">" ++ source ++ signature ++ "</div>" ++ doc ++ body ++
     "</section>"
 
-private def writeModulePage (dir : System.FilePath) (nav : String) (links : Links)
+private def writeModulePage (dir : System.FilePath) (version nav : String) (links : Links)
     (sourceUrlBase : Option String) (m : ModuleData) : IO Unit := do
   let declarations := "<h2>Declarations</h2><ul class=\"declaration-list\">" ++
     String.join (m.entries.toList.map fun e =>
@@ -377,7 +381,7 @@ private def writeModulePage (dir : System.FilePath) (nav : String) (links : Link
   let count := s!"<p class=\"muted\">{m.entries.size} PRA declarations</p>"
   let body := "<div class=\"breadcrumb\">Library / Module</div>" ++
     s!"<h1>{escape m.owner}</h1>" ++ count ++ String.join parts.toList
-  IO.FS.writeFile (dir / pageName m.owner) (shell m.owner nav body toc (some m.owner))
+  IO.FS.writeFile (dir / pageName m.owner) (shell version m.owner nav body toc (some m.owner))
 
 private def fileStamp (path : System.FilePath) : IO Json := do
   let info ← path.metadata
@@ -386,6 +390,11 @@ private def fileStamp (path : System.FilePath) : IO Json := do
     toString info.modified.sec, toString info.modified.nsec]
 
 private def siteAssets := ["style.css", "search.js", "dependencies.js"]
+
+/-- A number that changes whenever the stylesheet or a script of the site changes. -/
+private def assetVersion (assets : System.FilePath) : IO String := do
+  let contents ← siteAssets.mapM fun (name : String) => IO.FS.readFile (assets / name)
+  return toString (hash contents)
 
 private def siteInputs (dataDir assets : System.FilePath) (owners : List String)
     (sourceUrlBase : Option String) : IO Json := do
@@ -456,6 +465,7 @@ public def writeSite (dataDir directory assets : System.FilePath) (owners : List
     visibleImports := visibleImports.insert m.owner deps
     for dep in deps do
       importedBy := importedBy.insert dep ((importedBy.getD dep #[]).push m.owner)
+  let version ← assetVersion assets
   let temporary := directory.addExtension "next"
   if ← temporary.pathExists then IO.FS.removeDirAll temporary
   IO.FS.createDirAll temporary
@@ -466,15 +476,16 @@ public def writeSite (dataDir directory assets : System.FilePath) (owners : List
   for m in modules do
     let relations := importList "Imports" (visibleImports.getD m.owner #[]) ++
       importList "Imported by" (importedBy.getD m.owner #[])
-    writeModulePage temporary (navigation modules m.owner relations) links sourceUrlBase m
+    writeModulePage temporary version (navigation modules m.owner relations) links
+      sourceUrlBase m
     for e in m.entries do
       if e.kind == "theorem" then theorems := theorems + 1
       else definitions := definitions + 1
       search := search.push (toJson #[e.name, pageName m.owner, e.kind])
     manifest := manifest.push (Json.mkObj [("module", toJson m.owner),
       ("declarations", toJson m.entries.size), ("pages", toJson (1 : Nat))])
-  IO.FS.writeFile (temporary / "declarations.js")
-    ("window.praDeclarations=" ++ (Json.arr search).compress ++ ";\n")
+  let declarations := "window.praDeclarations=" ++ (Json.arr search).compress ++ ";\n"
+  IO.FS.writeFile (temporary / "declarations.js") declarations
   let summary := s!"{modules.size} modules · {definitions} definitions · {theorems} theorems"
   let listing := "<ul class=\"module-list\">" ++ String.join (modules.toList.map fun m =>
     "<li>" ++ link (pageName m.owner) m.owner ++
@@ -486,10 +497,11 @@ public def writeSite (dataDir directory assets : System.FilePath) (owners : List
     "<p id=\"search-status\" role=\"status\"></p><ul id=\"search-results\"></ul>" ++
     "<noscript>Search requires JavaScript.</noscript>" ++
     "<h2 id=\"modules\">Modules</h2>" ++ listing ++
-    "<script src=\"declarations.js\"></script><script src=\"search.js\"></script>"
+    s!"<script src=\"declarations.js?v={hash declarations}\"></script>" ++
+    s!"<script src=\"search.js?v={version}\"></script>"
   IO.FS.writeFile (temporary / "index.html")
-    (shell "Index" nav body (link "#modules" "Modules"))
-  IO.FS.writeFile (temporary / "dependencies.html") (dependencyPage visibleImports)
+    (shell version "Index" nav body (link "#modules" "Modules"))
+  IO.FS.writeFile (temporary / "dependencies.html") (dependencyPage version visibleImports)
   IO.FS.writeFile (temporary / "manifest.json") (Json.mkObj [
     ("modules", .arr manifest), ("definitions", toJson definitions),
     ("theorems", toJson theorems)]).pretty
