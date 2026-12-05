@@ -7,6 +7,7 @@ public import PRAProver.Library.FOL.SetTheory.Defs.Ordinal
 # Cardinal comparisons and initial ordinals
 
 - `injectsInto(a, b)` and `equinumerous(a, b)` compare sets by injections and bijections.
+- `strictlyInjectsInto(a, b)` says that `a` is strictly smaller than `b`.
 - `cardinal(k)` and `successorCardinal(k, s)` describe initial ordinals and their successors.
 - `hartogs(a, h)` says that the members of h are the ordinals that inject into a.
 - `infinite(a)` says that no finite ordinal is equinumerous with `a`.
@@ -24,6 +25,12 @@ fol_def injectsInto over SetTheory : formula of 2 := fun a b =>
 
 fol_def equinumerous over SetTheory : formula of 2 := fun a b =>
   ∃ f, bijectiveGraph(f, a, b)
+
+/-- The set `a` injects into `b`, and `b` does not inject into `a`. By the
+Cantor–Schröder–Bernstein theorem, this says that `a` injects into `b` and the two sets are not
+equinumerous. -/
+fol_def strictlyInjectsInto over SetTheory : formula of 2 := fun a b =>
+  injectsInto(a, b) ∧ ¬ injectsInto(b, a)
 
 fol_def cardinal over SetTheory : formula of 1 := fun k =>
   ordinal k ∧ ∀ j, j ∈ k → ¬ equinumerous(j, k)

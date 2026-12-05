@@ -22,6 +22,20 @@ well-known results; the many lemmas behind them are in the files it links to.
 | Hartogs' theorem: for every set there is a least ordinal that does not inject into it | `ZF.exists_hartogs` | [`ZF/Hartogs.lean`](ZF/Hartogs.lean) |
 | Hessenberg's theorem: the square of an infinite cardinal injects into the cardinal | `ZF.infinite_cardinal_square_injectsInto` | [`ZF/Cardinal/Square.lean`](ZF/Cardinal/Square.lean) |
 
+## Cardinal arithmetic (`ZF`)
+
+Sets are compared by injections. The sum of two sets is their disjoint union, the product is
+the Cartesian product, and the power `b^a` is the set of functions from `a` to `b`. The
+theorems are in [`ZF/Cardinal/Arithmetic.lean`](ZF/Cardinal/Arithmetic.lean); `k` is an
+infinite cardinal.
+
+| Result | Theorem |
+| --- | --- |
+| The functions from `a` to a set with two members correspond to the subsets of `a` | `ZF.functionSet_equinumerous_powerset` |
+| `k + a` is equinumerous with `k` when `a` injects into `k` | `ZF.disjointUnion_equinumerous_of_infinite_cardinal` |
+| `k × a` is equinumerous with `k` when `a` is nonempty and injects into `k` | `ZF.cartesianProduct_equinumerous_of_infinite_cardinal` |
+| `b^k` is equinumerous with the power set of `k` when `b` has two members and injects into that power set | `ZF.functionSet_equinumerous_powerset_of_infinite_cardinal` |
+
 ## The axiom of choice
 
 `ZF` proves that each of the following sentences is equivalent to the axiom of choice.
