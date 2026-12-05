@@ -8,16 +8,11 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Union
 # The aleph function in ZF
 
 `aleph(i, k)` says that `k` is `ℵ_i`: a function on the ordinal `i` lists the infinite initial
-ordinals below `k` in increasing order. This module shows that the alephs are exactly the
-infinite initial ordinals, indexed by the ordinals in increasing order, and that they satisfy
-the usual recursion. No proof uses the axiom of choice.
-
-- `exists_aleph` and `aleph_unique`: every ordinal `i` has exactly one `ℵ_i`.
-- `aleph_mem_aleph` and `aleph_inj`: the alephs increase with the index.
-- `exists_aleph_of_infinite_cardinal`: every infinite initial ordinal is an aleph.
-- `aleph_empty`, `successorCardinal_of_aleph`, and `aleph_limitOrdinal`: `ℵ_0` is ω, `ℵ_{i+1}`
-  is the successor cardinal of `ℵ_i`, and at a limit index `ℵ_i` is the union of the earlier
-  alephs.
+ordinals below `k` in increasing order. This module shows that every ordinal `i` has exactly
+one `ℵ_i` (`exists_aleph` and `aleph_unique`), that the alephs are exactly the infinite initial
+ordinals, indexed by the ordinals in increasing order, and that they satisfy the usual
+recursion: `ℵ_0` is ω, `ℵ_{i+1}` is the successor cardinal of `ℵ_i`, and at a limit index `ℵ_i`
+is the union of the earlier alephs. No proof uses the axiom of choice.
 -/
 
 pra

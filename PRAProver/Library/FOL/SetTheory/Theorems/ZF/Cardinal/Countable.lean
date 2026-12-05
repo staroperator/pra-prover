@@ -7,27 +7,13 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Omega
 /-!
 # Finite ordinals and countable sets
 
-The theorems of this module are proved in `ZF` without the axiom of choice. A partial surjection
-onto `b` is a relation that relates each input to at most one output and reaches every member
-of `b`.
-
-Finite ordinals:
-- `not_successor_injectsInto_of_finiteOrdinal` is the pigeonhole principle: the successor of a
-  finite ordinal does not inject into it.
-- `finiteOrdinal_injectsInto_of_infinite` injects every finite ordinal into an infinite set.
-- `infinite_of_omega_injectsInto` shows that a set is infinite when the set of finite ordinals
-  injects into it.
-
-Countable sets:
-- `injectsInto_ordinal_of_partial_surjection` injects a set into an ordinal that maps onto it,
-  by sending each member to its least index.
-- `countable_of_partial_surjection` shows that a set reached from a countable set is countable.
-- `countable_of_pair_partial_surjection` shows that a set whose members are indexed by pairs of
-  finite ordinals is countable.
-- `exists_ordinal_equinumerous_of_injectsInto_ordinal` places a set that injects into an ordinal
-  in bijection with an ordinal.
-- `omega_injectsInto_of_infinite_countable` injects the set of finite ordinals into every
-  infinite countable set.
+The theorems of this module are proved in `ZF` without the axiom of choice. The first section
+compares finite ordinals with other sets by injections, starting with the pigeonhole principle,
+`not_successor_injectsInto_of_finiteOrdinal`: the successor of a finite ordinal does not inject
+into it. The second section shows how to prove that sets are countable, using
+`countable_of_partial_surjection`: if a partial surjection maps a countable set onto `b`, then
+`b` is countable. Here a partial surjection onto `b` is a relation that relates each input to at
+most one output and reaches every member of `b`.
 -/
 
 pra
@@ -38,7 +24,14 @@ namespace ZF
 
 open SetTheory
 
-/-! ## Finite ordinals -/
+/-!
+## Finite ordinals
+- `not_successor_injectsInto_of_finiteOrdinal` is the pigeonhole principle: the successor of a
+  finite ordinal does not inject into it.
+- `finiteOrdinal_injectsInto_of_infinite` injects every finite ordinal into an infinite set.
+- `infinite_of_omega_injectsInto` shows that a set is infinite when the set of finite ordinals
+  injects into it.
+-/
 
 /-- The pigeonhole principle: the successor `m` of a finite ordinal `n` does not inject into
 `n`. In the induction step, an injection `f` from `k ∪ {k}` into `k = j ∪ {j}` gives an
@@ -183,7 +176,18 @@ fol_theorem infinite_of_omega_injectsInto : ZF ⊢ ∀ w a, omega(w) → injects
   papply injectsInto_trans(w, a, n)[wa]
   pexact injectsInto_of_equinumerous(a, n)[equinumerous_symm(n, a)[bij]]
 
-/-! ## Countable sets -/
+/-!
+## Countable sets
+- `injectsInto_ordinal_of_partial_surjection` injects a set into an ordinal that maps onto it,
+  by sending each member to its least index.
+- `countable_of_partial_surjection` shows that a set reached from a countable set is countable.
+- `countable_of_pair_partial_surjection` shows that a set whose members are indexed by pairs of
+  finite ordinals is countable.
+- `exists_ordinal_equinumerous_of_injectsInto_ordinal` places a set that injects into an ordinal
+  in bijection with an ordinal.
+- `omega_injectsInto_of_infinite_countable` injects the set of finite ordinals into every
+  infinite countable set.
+-/
 
 /-- If every member of `b` is the output of `R` at some index in the ordinal `d`, and each
 index has at most one output, then `b` injects into `d`: each member goes to its least

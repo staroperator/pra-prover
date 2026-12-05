@@ -18,13 +18,10 @@ choosing one element from every nonempty subset of `L_α`:
 - At a limit stage `L_λ`, a nonempty subset `b ⊆ L_λ` is intersected with the first earlier
   level `L_β` (`β < λ`) that meets `b`, and `L_β`'s selector chooses the element.
 
-Culminating theorems:
-- `ZF.exists_constructible_level_selector` proves that every constructible level `L_i` admits
-  a selector function on all of its nonempty subsets.
-- `ZF.AC_of_vEqualsL` proves `ZF ⊢ vEqualsL → AC` by covering the union of any
-  family of nonempty sets with a constructible level.
-- `ZFL.AC` concludes `ZFL ⊢ AC`.
-- `ZFC.subtheory_ZFL` carries ZFC proofs into ZFL using this derivation of choice.
+The recursion proves `ZF.exists_constructible_level_selector`: every constructible level has a
+selector on all of its nonempty subsets. `ZF.AC_of_vEqualsL` and `ZFL.AC` are the two forms of
+Gödel's theorem stated above, and `ZFC.subtheory_ZFL` concludes that every ZFC theorem is
+provable in ZFL.
 -/
 
 pra
@@ -778,6 +775,8 @@ end FOL
 ## Choice from constructibility
 `ZF.AC_of_vEqualsL` uses a level containing the family to choose one element from
 each of its members. `ZFL.AC` applies this implication to the axiom of constructibility.
+`ZFC.subtheory_ZFL` uses this proof of choice to show that every ZFC theorem is provable in
+ZFL.
 -/
 
 namespace FOL

@@ -10,20 +10,17 @@ This module proves in ZF the relativizations to `L` of all seven non-schema ZF a
 (Extensionality, Empty Set, Pairing, Union, Infinity, Power Set, and Foundation), together
 with constructibility of all ordinals and finite function graphs, and reduces the relativized
 constructibility sentence `(V = L)^L` to agreement between internal and ambient levels.
-
-- `bound_L` and `closed_vEqualsL` bound the free variables of `L x` and `V = L`.
-- `ZF.constructibility_in_L_of_level_witness` reduces `(V = L)^L` to finding an internal
-  level witness for each constructible set.
-- `ZF.relativize_extensionality`, `ZF.relativize_foundation`, `ZF.relativize_emptySet`,
-  `ZF.relativize_pairing`, `ZF.relativize_unionSet`, `ZF.relativize_infinity`, and
-  `ZF.relativize_powerSet` prove the `L`-relativized single-sentence axioms of ZF.
-- `ZF.ordinal_constructible` and `ZF.assignment_constructible` show that every ordinal, ω, and
-  every finite assignment of constructible sets belongs to `L`.
+Each relativized axiom has its own section: `ZF.relativize_extensionality`,
+`ZF.relativize_foundation`, `ZF.relativize_emptySet`, `ZF.relativize_pairing`,
+`ZF.relativize_unionSet`, `ZF.relativize_infinity`, and `ZF.relativize_powerSet`.
 -/
 
 pra
 
-/-! ## Free variables of the constructible-class formula -/
+/-!
+## Free variables of the constructible-class formula
+`bound_L` and `closed_vEqualsL` bound the free variables of `L x` and `V = L`.
+-/
 
 namespace FOL.SetTheory
 
@@ -100,7 +97,11 @@ extract_witness ZFL.all_constructible
 
 end FOL
 
-/-! ## Relativizing the constructibility sentence -/
+/-!
+## Relativizing the constructibility sentence
+`ZF.constructibility_in_L_of_level_witness` reduces `(V = L)^L` to finding an internal level
+witness for each constructible set.
+-/
 
 namespace FOL.SetTheory
 
@@ -662,7 +663,11 @@ theorem ZF.relativize_powerSet : Provable language ZF.isAxiom
 
 end FOL
 
-/-! ## Constructibility of finite function graphs -/
+/-!
+## Constructibility of finite function graphs
+`ZF.assignment_constructible` shows that every finite assignment with values in a constructible
+set belongs to `L`.
+-/
 
 namespace FOL.ZF
 

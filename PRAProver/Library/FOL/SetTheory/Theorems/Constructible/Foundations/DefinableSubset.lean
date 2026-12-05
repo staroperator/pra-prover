@@ -7,23 +7,17 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.Constructible.Foundations
 
 This module constructs explicit internal formula codes witnessing that standard set-theoretic
 operations over a transitive domain produce definable subsets, so those sets appear at the
-next successor stage of the constructible hierarchy.
-
-- `ZF.definableSubset_pair` and `ZF.definableSubset_successor` show that unordered pairs and
-  ordinal successors of elements in a domain are definable subsets of that domain.
-- `ZF.definableSubset_sUnion` shows that the union of an element of a transitive set is a
-  definable subset of that set.
-- `ZF.definableSubset_subsets` shows that the intersection of a transitive set with the power
-  set of one of its elements is a definable subset.
-- `ZF.definableSubset_ordinals` shows that the set of ordinals belonging to a transitive set
-  is a definable subset, defined without extra parameters.
+next successor stage of the constructible hierarchy. Each section treats one operation:
+unordered pairs, successors, unions of elements, subsets of an element, and the ordinals of a
+transitive set.
 -/
 
 pra
 
 /-!
 ## Defining an unordered pair by a formula
-`ZF.definableSubset_pair` uses the formula z = x ∨ z = y with the parameters x and y.
+`ZF.definableSubset_pair` shows that the unordered pair of two elements of a set is a definable
+subset of that set. It uses the formula z = x ∨ z = y with the parameters x and y.
 -/
 
 namespace FOL
@@ -93,8 +87,9 @@ end FOL
 
 /-!
 ## Defining the successor of an element of a transitive set
-`ZF.definableSubset_successor` defines the successor of x by the formula z ∈ x ∨ z = x
-with x as a parameter.
+`ZF.definableSubset_successor` shows that the successor of an element of a transitive set is a
+definable subset of that set. It defines the successor of x by the formula z ∈ x ∨ z = x with
+x as a parameter.
 -/
 
 namespace FOL
@@ -151,7 +146,11 @@ end ZF
 
 end FOL
 
-/-! ## Defining the union of an element -/
+/-!
+## Defining the union of an element
+`ZF.definableSubset_sUnion` shows that the union of an element of a transitive set is a
+definable subset of that set.
+-/
 
 namespace FOL
 
@@ -217,7 +216,11 @@ end ZF
 
 end FOL
 
-/-! ## Defining the subsets of an element -/
+/-!
+## Defining the subsets of an element
+`ZF.definableSubset_subsets` shows that the intersection of a transitive set with the power set
+of one of its elements is a definable subset.
+-/
 
 namespace FOL
 
@@ -284,7 +287,11 @@ end ZF
 
 end FOL
 
-/-! ## Defining the ordinals in a transitive set -/
+/-!
+## Defining the ordinals in a transitive set
+`ZF.definableSubset_ordinals` shows that the set of ordinals belonging to a transitive set is a
+definable subset, defined without extra parameters.
+-/
 
 namespace FOL
 

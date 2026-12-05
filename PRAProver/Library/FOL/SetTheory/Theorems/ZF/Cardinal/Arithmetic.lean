@@ -10,18 +10,13 @@ and `strictlyInjectsInto(a, b)` says that `a` is smaller than `b`. The sum of tw
 disjoint union, the product is the Cartesian product, and the power `b^a` is the set of
 functions from `a` to `b`. No proof in this module uses the axiom of choice.
 
-- `strictlyInjectsInto_powerset` is Cantor's theorem: every set is smaller than its power set.
-- `disjointUnion_injectsInto`, `functionSet_injectsInto`, and
-  `functionSet_injectsInto_of_domain` show that sums and powers respect injections.
-- `disjointUnion_comm` and `cartesianProduct_comm` exchange the two parts of a sum or product.
-- `functionSet_equinumerous_powerset`: the functions from `a` to a set with two members
-  correspond to the subsets of `a`.
-- `disjointUnion_equinumerous_of_infinite_cardinal` and
-  `cartesianProduct_equinumerous_of_infinite_cardinal`: the sum and the product of an infinite
-  cardinal `k` with a set that injects into `k` are equinumerous with `k`.
-- `functionSet_equinumerous_powerset_of_infinite_cardinal`: for an infinite cardinal `k`, the
-  power `b^k` is equinumerous with the power set of `k` when `b` has two members and injects
-  into that power set.
+The sections treat strict comparison, sums, products, and powers in turn, and show that sums,
+products, and powers preserve injections. The first section includes Cantor's theorem,
+`strictlyInjectsInto_powerset`: every set is smaller than its power set. The last section uses
+the fact that the square of an infinite initial ordinal `k` injects into `k`. It shows that the
+sum of `k` with any set injecting into `k`, and the product of `k` with any nonempty set
+injecting into `k`, are equinumerous with `k`, and that `b^k` is equinumerous with the power
+set of `k` when `b` has at least two distinct members and injects into that power set.
 -/
 
 pra

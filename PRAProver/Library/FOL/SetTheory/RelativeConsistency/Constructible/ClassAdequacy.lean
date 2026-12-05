@@ -7,17 +7,13 @@ meta import PRAProver.Library.Tactic.Witness.Scoped
 /-!
 # Class adequacy and parameter packing for reflected formulas
 
-This module constructs primitive recursive proof builders showing that the packed-tuple
-description `inL (formulaDescription A)` used by Levy reflection is equivalent in ZF to the
-direct syntactic relativization `A^L` whenever the coordinates of the tuple match the free
-variables of `A`, and packs arbitrary constructible parameters into nested ordered pairs.
-
-- `prependCoordinate_provable` updates coordinate-lookup assumptions when a new element is
-  prepended to a packed parameter tuple.
-- `sectionParameterWitness_of_packing` and `tuplePackingProof_correct` pack `n` constructible
-  free-variable parameters into a single constructible nested pair.
-- `classAdequacy_provable` proves by structural recursion on any formula code `A` that
-  `inL (formulaDescription A)` and `relativize L A` are equivalent under coordinate guards.
+This module builds primitive recursive functions that construct ZF proofs for two steps of the
+reflection argument. First, `classAdequacy_provable` shows by structural recursion on any formula
+code `A` that the packed-tuple description `inL (formulaDescription A)` used by Levy reflection
+is equivalent in ZF to the syntactic relativization `A^L` whenever the coordinates of the tuple
+match the free variables of `A`. Second, `tuplePackingProof_correct` combines proofs for the
+empty tuple and for each prepending step into ZF proofs that any `k` constructible parameters can
+be packed into one constructible nested ordered pair.
 -/
 
 pra
@@ -620,7 +616,11 @@ theorem classAdequacy_mem : ∀ i j,
 
 end FOL.SetTheory.Reflection
 
-/-! ## Updating coordinate guards after prepending -/
+/-! ## Updating coordinate guards after prepending
+
+`prependCoordinate_provable` updates coordinate-lookup assumptions when a new element is
+prepended to a packed parameter tuple.
+-/
 
 namespace FOL.SetTheory.Reflection
 
@@ -909,7 +909,12 @@ extract_scoped_witness prependCoordinate_provable
 
 end FOL.SetTheory.Reflection
 
-/-! ## Parameter witnesses for reflected Separation -/
+/-! ## Parameter witnesses for reflected Separation
+
+`sectionParameterWitness_of_packing` combines `sectionTest` with `sectionPacking`: for every
+constructible domain `d`, it gives a constructible parameter tuple whose section picks out the
+elements of `d` satisfying the predicate.
+-/
 
 namespace FOL.SetTheory
 

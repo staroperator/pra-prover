@@ -10,15 +10,11 @@ This module compiles any reflected formula into an internal formula code over a 
 level `L_β`, extracts the resulting truth-set section as an element of `L_{β+1}`, and proves
 that such coded sections yield Separation in `L`.
 
-- `ZF.separation_in_L_of_section` proves an instance of Separation in `L` once every
-  constructible domain admits a coded truth-set section over some level `L_β`.
-- `ZF.indexedRows_imp` and `ZF.indexedRows_all` propagate row truth sets across implication
-  and universal quantification.
-- `SetTheory.Reflection.rowTruth_formulaDescription` compiles any external formula `A` into a
-  ZF proof that `A`'s reflected description over `L_β` has a matching internal truth set.
-- `ZF.sectionRows_of_reflection_succ` and `ZF.sectionRows_of_reflection_zero` produce the
-  coded section assertion over `L_β` for Separation predicates with or without extra
-  parameters.
+The reduction theorem `ZF.separation_in_L_of_section` shows that an instance of Separation in
+`L` holds once every constructible domain has a coded truth-set section over some level `L_β`.
+The last section proves the coded section assertions over `L_β` from reflection:
+`ZF.sectionRows_of_reflection_succ` handles predicates with extra parameters and
+`ZF.sectionRows_of_reflection_zero` handles predicates without extra parameters.
 -/
 
 pra
@@ -183,7 +179,11 @@ fol_theorem separation_in_L_of_section (P : formula of 2) : ZF ⊢
 
 end FOL.ZF
 
-/-! ## Propagating row truth sets across connectives -/
+/-!
+## Propagating row truth sets across connectives
+`ZF.indexedRows_imp` and `ZF.indexedRows_all` propagate row truth sets across implication and
+universal quantification.
+-/
 
 namespace FOL.SetTheory.Reflection
 
@@ -489,7 +489,11 @@ theorem indexedRows_all : ∀ k P, bound language P ≤ 2 →
 
 end FOL.ZF
 
-/-! ## Compiling external formulas to internal row truth sets -/
+/-!
+## Compiling external formulas to internal row truth sets
+`ZF.rowTruth_formulaDescription` compiles any external formula `A` into a ZF proof that `A`'s
+reflected description over `L_β` has a matching internal truth set.
+-/
 
 namespace FOL.SetTheory.Reflection
 

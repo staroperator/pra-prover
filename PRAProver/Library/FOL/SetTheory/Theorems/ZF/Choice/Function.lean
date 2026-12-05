@@ -7,13 +7,9 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice
 # Right inverses of surjections and products of nonempty sets
 
 Two restatements of the axiom of choice in terms of functions, each proved equivalent to it in
-`ZF`.
-
-- `AC_iff_surjectionRightInverse`: the axiom of choice holds exactly when every surjection has a
-  right inverse.
-- `exists_iProduct` shows that the product of an indexed family of sets is a set.
-- `AC_iff_productNonempty`: the axiom of choice holds exactly when the product of every indexed
-  family of nonempty sets is nonempty.
+`ZF`. `AC_iff_surjectionRightInverse` shows that the axiom of choice holds exactly when every
+surjection has a right inverse. `AC_iff_productNonempty` shows that it holds exactly when the
+product of every indexed family of nonempty sets is nonempty.
 -/
 
 pra
@@ -90,7 +86,10 @@ fol_theorem AC_iff_surjectionRightInverse : ZF ⊢ AC ↔ surjectionRightInverse
     prw [unique(l)[atL]] at pairZ
     pexact and_right[orderedPair_inj(x, z, x, v, q)[pairZ, pair]]
 
-/-! ## Products of indexed families -/
+/-! ## Products of indexed families
+
+`exists_iProduct` shows that the product of an indexed family of sets is a set.
+-/
 
 /-- The product of a family `h` indexed by `d` exists: its members are graphs contained in the
 Cartesian product of `d` and the union of the family. -/

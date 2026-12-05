@@ -8,17 +8,9 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Basic
 
 This module develops the theory of ordinals in ZF: successor operations, membership and
 transfinite induction, trichotomy and least-element principles, and the construction of ω as
-the least nonzero limit ordinal.
-
-- `ZF.mem_induction_on`, `ZF.ordinal_induction`, `ZF.ordinal_induction_cases`, and
-  `ZF.finiteOrdinal_induction` establish induction over set membership, ordinals,
-  zero/successor/limit cases, and finite ordinals.
-- `ZF.ordinal_trichotomy` and `ZF.exists_least_ordinal` prove linearity of the membership order
-  on ordinals and existence of a least ordinal satisfying an inhabited property.
-- `ZF.exists_limitOrdinal_cofinal` constructs a limit ordinal above any given ordinal.
-- `ZF.exists_omega_limit` constructs ω as the nonzero limit ordinal whose members are the
-  finite ordinals. `ZF.exists_omega`, `ZF.omega_unique`, and `ZF.ordinal_omega` give its
-  existence, uniqueness, and ordinal property in terms of `omega(w)`.
+the least nonzero limit ordinal. The main results are the induction principles, such as
+`ZF.ordinal_induction` for ordinals and `ZF.finiteOrdinal_induction` for finite ordinals, and
+`ZF.exists_omega`, which gives the set ω of all finite ordinals.
 -/
 
 pra
@@ -411,7 +403,13 @@ end ZF
 
 end FOL
 
-/-! ## Ordinal comparison and least ordinals -/
+/-!
+## Ordinal comparison and least ordinals
+- `ZF.ordinal_trichotomy` and `ZF.exists_least_ordinal` prove linearity of the membership order
+  on ordinals and existence of a least ordinal satisfying an inhabited property.
+- `ZF.exists_limitOrdinal_cofinal` constructs a limit ordinal that contains every member of a
+  nonempty set of ordinals with no largest member, and in which that set is cofinal.
+-/
 
 namespace FOL
 
@@ -579,7 +577,13 @@ end ZF
 
 end FOL
 
-/-! ## The first infinite ordinal -/
+/-!
+## The first infinite ordinal
+- `ZF.exists_omega_limit` constructs ω as the nonzero limit ordinal whose members are the
+  finite ordinals.
+- `ZF.exists_omega`, `ZF.omega_unique`, and `ZF.ordinal_omega` give its existence, uniqueness,
+  and ordinal property in terms of `omega(w)`.
+-/
 
 namespace FOL
 

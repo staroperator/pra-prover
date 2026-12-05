@@ -9,15 +9,6 @@ This module provides bounded quantifier macros (`∀ᴸ`, `∃ᴸ`) and the `rel
 tactic for computing syntactic `L`-relativizations of defined formulas, and proves in ZF that
 finite ordinals, finite recursion histories, addition, multiplication, triangular numbers,
 Cantor pairing, and small numerals are absolute for `L`.
-
-- `relativize_definition` proves equalities `relativize guard (F ...) = FInL ...` by unfolding
-  the outer formula definition and applying connective and leaf relativization equations.
-- `ZF.finiteOrdinal_iff_in_L_forall` and `ZF.finiteRecursion_iff_in_L` prove absoluteness of
-  finite ordinals and finite recursion histories in `L`.
-- `ZF.natAdd_iff_in_L`, `ZF.natMul_iff_in_L`, `ZF.natTriangular_iff_in_L`, and
-  `ZF.natPair_iff_in_L` prove absoluteness of finite ordinal arithmetic and numerical pairing.
-- `ZF.natNum_three_iff_in_L` and `ZF.natNum_six_iff_in_L` prove absoluteness of the numeral
-  constants used in internal formula constructors.
 -/
 
 /-! ## Relativization equations and bounded quantifiers over L -/
@@ -155,7 +146,12 @@ end FOL.SetTheory.RelativizedFormulas
 
 end
 
-/-! ## Calculating the relativization of a defined formula -/
+/-!
+## Calculating the relativization of a defined formula
+The `relativize_definition` tactic proves equalities `relativize guard (F ...) = FInL ...` by
+unfolding the outer formula definition and applying connective and leaf relativization
+equations.
+-/
 
 public meta section
 
@@ -509,7 +505,10 @@ end
 
 pra
 
-/-! ## Finite ordinals inside L -/
+/-!
+## Finite ordinals inside L
+`ZF.finiteOrdinal_iff_in_L_forall` proves absoluteness of finite ordinals in `L`.
+-/
 
 namespace FOL.ZF
 
@@ -562,7 +561,11 @@ theorem finiteOrdinal_iff_relativize :
 
 end FOL.ZF
 
-/-! ## Finite recursion histories inside L -/
+/-!
+## Finite recursion histories inside L
+`ZF.finiteRecursion_iff_in_L` proves absoluteness of finite recursion histories in `L`
+whenever the recursion step is absolute.
+-/
 
 namespace FOL.SetTheory
 
@@ -694,7 +697,13 @@ fol_theorem finiteRecursion_iff_in_L (P Q : formula of 3) : ZF ⊢
 
 end FOL.ZF
 
-/-! ## Addition, multiplication, pairing, and numerals inside L -/
+/-!
+## Addition, multiplication, pairing, and numerals inside L
+- `ZF.natAdd_iff_in_L`, `ZF.natMul_iff_in_L`, `ZF.natTriangular_iff_in_L`, and
+  `ZF.natPair_iff_in_L` prove absoluteness of finite ordinal arithmetic and numerical pairing.
+- `ZF.natNum_three_iff_in_L` and `ZF.natNum_six_iff_in_L` prove absoluteness of the numeral
+  constants used in internal formula constructors.
+-/
 
 namespace FOL.ZF
 

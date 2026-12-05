@@ -10,19 +10,18 @@ public import
 This module constructs and characterizes the truth sets of coded formulas over any set domain
 in ZF. Evaluation histories record the truth sets at earlier subformulas and assignment
 lengths; constructor disjointness and induction on formula codes ensure that every coded
-formula has at most one truth set at a given domain and arity.
-
-- `ZF.formulaExtension_falsum`, `ZF.formulaExtension_equal`, `ZF.formulaExtension_mem`,
-  `ZF.formulaExtension_imp`, and `ZF.formulaExtension_all` construct evaluation histories for
-  atomic formulas and propagate them across implication and universal quantification.
-- `ZF.formulaExtension_induction` provides structural induction over evaluated formula codes.
-- `ZF.formulaExtension_unique` and `ZF.definableSection_unique` prove uniqueness of truth sets
-  and parameter sections over any domain set.
+formula has at most one truth set at a given domain and arity (`ZF.formulaExtension_unique`).
+From this, `ZF.definableSection_unique` shows that a formula code and a fixed parameter
+assignment determine a unique subset of the domain.
 -/
 
 pra
 
-/-! ## Atomic truth sets for coded formulas -/
+/-!
+## Atomic truth sets for coded formulas
+`ZF.formulaExtension_falsum`, `ZF.formulaExtension_equal`, and `ZF.formulaExtension_mem`
+construct evaluation histories for atomic formulas.
+-/
 
 namespace FOL
 
@@ -94,7 +93,11 @@ end ZF
 
 end FOL
 
-/-! ## Truth sets for compound formulas -/
+/-!
+## Truth sets for compound formulas
+`ZF.formulaExtension_imp` and `ZF.formulaExtension_all` propagate evaluation histories across
+implication and universal quantification.
+-/
 
 namespace FOL
 
@@ -240,7 +243,10 @@ end ZF
 
 end FOL
 
-/-! ## Structural induction on evaluated formulas -/
+/-!
+## Structural induction on evaluated formulas
+`ZF.formulaExtension_induction` provides structural induction over evaluated formula codes.
+-/
 
 namespace FOL.ZF
 
@@ -298,7 +304,11 @@ fol_theorem formulaExtension_induction (P : formula of 4) : ZF ⊢
 
 end FOL.ZF
 
-/-! ## Uniqueness of truth sets and definable sections -/
+/-!
+## Uniqueness of truth sets and definable sections
+`ZF.formulaExtension_unique` and `ZF.definableSection_unique` prove uniqueness of truth sets
+and parameter sections over any domain set.
+-/
 
 namespace FOL.ZF
 

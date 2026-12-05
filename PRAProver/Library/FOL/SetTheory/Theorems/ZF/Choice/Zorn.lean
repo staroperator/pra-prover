@@ -7,15 +7,12 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Union
 /-!
 # Zorn's lemma and Hausdorff's maximal principle in ZF
 
-- `exists_maximal_of_equinumerous_ordinal` proves the conclusion of Zorn's lemma for a
-  partially ordered set that is in bijection with an ordinal.
-- `AC_iff_zornLemma` proves in `ZF` that the axiom of choice is equivalent to Zorn's lemma.
-- `hausdorffMaximalPrinciple_of_zornLemma` applies Zorn's lemma to the chains of a partially
-  ordered set, ordered by inclusion.
-- `zornLemma_of_hausdorffMaximalPrinciple` shows that an upper bound of a maximal chain is a
-  maximal member.
-- `AC_iff_hausdorffMaximalPrinciple` proves in `ZF` that the axiom of choice holds exactly when
-  every partially ordered set has a maximal chain.
+This module proves in `ZF` that the axiom of choice is equivalent to Zorn's lemma
+(`AC_iff_zornLemma`) and to Hausdorff's maximal principle, which says that every partially
+ordered set has a maximal chain (`AC_iff_hausdorffMaximalPrinciple`). The direction from choice
+to Zorn's lemma first finds a maximal member, by recursion along an ordinal, in a partially
+ordered set that is in bijection with that ordinal; choice supplies such a bijection for every
+set.
 -/
 
 pra
@@ -60,6 +57,9 @@ of `a`. Recursion on the index `i` keeps the member `e(i)` when it lies above `z
 earlier values, and takes `z` otherwise. The values form a chain. An upper bound `u` of this
 chain is maximal: any member above `u` lies above every earlier value at its own index, so the
 recursion keeps it, which places it in the chain and hence below `u`.
+
+`exists_maximal_of_equinumerous_ordinal` proves in this way the conclusion of Zorn's lemma for a
+partially ordered set that is in bijection with an ordinal.
 -/
 
 fol_theorem chainStep_exists_unique : ZF ⊢ ∀ r e z i k d, functionOn e d →
@@ -359,6 +359,11 @@ fol_theorem AC_iff_zornLemma : ZF ⊢ AC ↔ zornLemma := by
 
 Hausdorff's maximal principle and Zorn's lemma follow from each other in `ZF`, so the principle
 is equivalent to the axiom of choice.
+
+- `hausdorffMaximalPrinciple_of_zornLemma` applies Zorn's lemma to the chains of a partially
+  ordered set, ordered by inclusion.
+- `zornLemma_of_hausdorffMaximalPrinciple` shows that an upper bound of a maximal chain is a
+  maximal member.
 -/
 
 /-- Zorn's lemma gives a maximal chain in every partially ordered set. The chains of the set,

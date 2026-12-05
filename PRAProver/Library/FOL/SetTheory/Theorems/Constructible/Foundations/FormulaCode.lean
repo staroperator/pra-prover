@@ -8,21 +8,21 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Nat.Arithmetic
 
 This module relates external PRA formula codes in the membership language to internal finite
 ordinals in ZF. Finite ordinal arithmetic gives codes for the syntax constructors and shows
-that each subformula code lies strictly below the code of its compound formula.
-
-- `FOL.SetTheory.falsum_code`, `equal_code`, `mem_code`, `imp_code`, and `all_code` record the
-  numerical encodings of membership-language formulas.
-- `ZF.exists_equalCode`, `ZF.exists_memCode`, `ZF.exists_impCode`, and `ZF.exists_allCode`
-  construct the internal formula codes and prove uniqueness of their arithmetic steps.
-- `ZF.impCode_children_mem` and `ZF.allCode_child_mem` show that direct subformulas belong to
-  the ordinal code of a compound formula, supporting structural induction on formula codes.
+that each subformula code lies strictly below the code of its compound formula, which gives a
+membership bound for induction on formula codes.
 -/
 
 @[expose] public section
 
 pra
 
-/-! ## External formula code equations -/
+/-!
+## External formula code equations
+- `SetTheory.falsum_code`, `SetTheory.equal_code`, `SetTheory.mem_code`, `SetTheory.imp_code`,
+  and `SetTheory.all_code` record the numerical encodings of membership-language formulas.
+- `ZF.equalCode_unique`, `ZF.memCode_unique`, `ZF.impCode_unique`, and `ZF.allCode_unique` show
+  that the components of a formula determine its internal code uniquely.
+-/
 
 namespace FOL.SetTheory
 
@@ -128,7 +128,11 @@ fol_theorem allCode_unique : ZF ⊢ ∀ p x y, allCode p x → allCode p y → x
   prw [← product, ← tag] at hy
   pexact natAdd_unique(n, a, x, y)[hx, hy]
 
-/-! ## Existence of numerical syntax codes in ZF -/
+/-!
+## Existence of numerical syntax codes in ZF
+`ZF.exists_equalCode`, `ZF.exists_memCode`, `ZF.exists_impCode`, and `ZF.exists_allCode`
+construct the internal formula codes from finite ordinal components.
+-/
 
 fol_theorem exists_natNum_zero : ZF ⊢ ∃ z, finiteOrdinal z ∧ natNum 0 z := by
   pcases ZF.emptySet with ⟨z, hz⟩
@@ -195,7 +199,11 @@ end ZF
 
 end FOL
 
-/-! ## Ordinal bounds for formula constructors -/
+/-!
+## Ordinal bounds for formula constructors
+`ZF.impCode_children_mem` and `ZF.allCode_child_mem` show that direct subformulas belong to
+the ordinal code of a compound formula.
+-/
 
 namespace FOL.ZF
 

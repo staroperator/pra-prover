@@ -7,23 +7,19 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.Constructible.Absolutenes
 
 This module compares internal evaluation histories and definable subsets computed inside `L`
 with their ambient counterparts in ZF. Once `L` satisfies the relativized evaluation and
-section-existence sentences, internal and ambient truth sets coincide by induction on formula
-codes, so `(definablePowerset)^L` computes the true definable powerset of every constructible
-set.
-
-- `ZF.evaluationCorrect_of_operations` derives internal evaluation histories for all formula
-  codes over constructible domains from `evaluationOperationsInL`.
-- `ZF.formulaExtension_of_in_L` proves that any internal evaluation history in `L` is also a
-  valid ambient evaluation history.
-- `ZF.definableSubset_of_in_L` and `ZF.definableSubset_in_L_of_sections_and_evaluation` show
-  that internal and ambient `definableSubset` agree on constructible sets.
-- `ZF.definablePowerset_correct_in_L_of_sections_and_evaluation` concludes that
-  `definablePowersetInL a d` coincides with `definablePowerset a d` for every `a, d ∈ L`.
+section-existence sentences, internal and ambient truth sets agree by induction on formula
+codes, so `(definablePowerset)^L` computes the ambient definable powerset of every constructible
+set. The main theorem, `ZF.definablePowerset_correct_in_L_of_sections_and_evaluation`, shows
+that `definablePowersetInL a d` agrees with `definablePowerset a d` for every `a, d ∈ L`.
 -/
 
 pra
 
-/-! ## Internal evaluation histories from evaluation operations -/
+/-!
+## Internal evaluation histories from evaluation operations
+`ZF.evaluationCorrect_of_operations` derives internal evaluation histories for all formula
+codes over constructible domains from `evaluationOperationsInL`.
+-/
 
 namespace FOL.ZF
 
@@ -173,7 +169,11 @@ fol_theorem evaluationCorrect_of_operations : ZF ⊢ evaluationOperationsInL →
 
 end FOL.ZF
 
-/-! ## Soundness of internal evaluation histories -/
+/-!
+## Soundness of internal evaluation histories
+`ZF.formulaExtension_of_in_L` proves that any internal evaluation history in `L` is also a
+valid ambient evaluation history.
+-/
 
 namespace FOL.ZF
 
@@ -266,7 +266,13 @@ fol_theorem formulaExtension_of_in_L : ZF ⊢ ∀ a n e r, L(a) → L(n) → L(e
 
 end FOL.ZF
 
-/-! ## Absoluteness of definable subsets and the definable powerset -/
+/-!
+## Absoluteness of definable subsets and the definable powerset
+- `ZF.definableSubset_of_in_L` and `ZF.definableSubset_in_L_of_sections_and_evaluation` show
+  that internal and ambient `definableSubset` agree on constructible sets.
+- `ZF.definablePowerset_correct_in_L_of_sections_and_evaluation` concludes that
+  `definablePowersetInL a d` coincides with `definablePowerset a d` for every `a, d ∈ L`.
+-/
 
 namespace FOL.SetTheory
 

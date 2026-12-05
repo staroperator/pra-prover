@@ -11,12 +11,12 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Union
 This module bounds the Cartesian square of a set by the set itself in two cases. No proof here
 uses the axiom of choice.
 
-- `double_powerset_square_injectsInto`: the square of the double power set of a set that
-  contains ω injects into that double power set.
-- `infinite_cardinal_square_injectsInto`: the square of an infinite initial ordinal injects
-  into the ordinal.
-- `infinite_square_equinumerous_of_ordinal`: an infinite set in bijection with an ordinal is
-  equinumerous with its square.
+The first case is the double power set of a set that contains ω, handled by
+`double_powerset_square_injectsInto`. The second is an infinite initial ordinal `k`:
+`infinite_cardinal_square_injectsInto` shows that `k × k` injects into `k`, by enumerating the
+pairs in the canonical order of pairs of ordinals and by transfinite induction on initial
+ordinals. As a consequence, an infinite set in bijection with an ordinal is equinumerous with
+its square.
 -/
 
 pra

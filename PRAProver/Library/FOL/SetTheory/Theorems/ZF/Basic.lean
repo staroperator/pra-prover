@@ -5,22 +5,20 @@ public import PRAProver.Library.FOL.SetTheory.Defs.ZF
 /-!
 # Basic consequences of the ZF axioms
 
-This module derives the initial set-existence and uniqueness principles of ZF together with
-reusable class-relativized forms of extensionality, foundation, and the empty-set axiom.
-
-- `ZF.guarded_foundation` and `ZF.guarded_emptySet` derive foundation and the empty-set
-  axiom inside a class closed under membership and containing an empty set.
-- `ZF.exists_unique_empty` proves existence and uniqueness of the empty set.
-- `ZF.guarded_extensionality` derives extensionality inside any transitive class.
-- `ZF.separate` and `ZF.separate_bounded_predicate` derive ordinary separation and bounded
-  subset collection from the bounded comprehension schema of ZF.
+This module proves basic existence and uniqueness theorems in ZF together with class-relativized
+forms of extensionality, foundation, and the empty-set axiom. A class is given by a unary
+formula `C`, and its relativized axioms quantify only over sets that satisfy `C`.
 -/
 
 pra
 
 namespace FOL
 
-/-! ## Foundation and the empty set in a class -/
+/-!
+## Foundation and the empty set in a class
+`ZF.guarded_foundation` and `ZF.guarded_emptySet` derive foundation and the empty-set axiom
+inside a class closed under membership and containing an empty set.
+-/
 
 fol_theorem ZF.guarded_foundation (C : formula of 1) : ZF ⊢
     (∀ a x, C(a) → x ∈ a → C(x)) →
@@ -41,7 +39,10 @@ fol_theorem ZF.guarded_emptySet (C : formula of 1) : ZF ⊢
     pexact hz(z)
   pexact ⟨e, he, guarded⟩
 
-/-! ## The empty set in ZF -/
+/-!
+## The empty set in ZF
+`ZF.exists_unique_empty` proves existence and uniqueness of the empty set.
+-/
 
 namespace ZF
 
@@ -63,7 +64,10 @@ fol_theorem exists_unique_empty : ZF ⊢
     pexact eq_of_empty(a, e)[ha, he]
   pexact ⟨e, he, unique⟩
 
-/-! ## Extensionality in transitive classes -/
+/-!
+## Extensionality in transitive classes
+`ZF.guarded_extensionality` derives extensionality inside any transitive class.
+-/
 
 /-- A transitive class satisfies extensionality. The unary formula `C` describes the class,
 and the premise states its closure under membership. Any other free variables in `C` are
@@ -83,7 +87,11 @@ fol_theorem guarded_extensionality (C : formula of 1) : ZF ⊢
 
 end ZF
 
-/-! ## Separation in ZF -/
+/-!
+## Separation in ZF
+`ZF.separate` and `ZF.separate_bounded_predicate` derive ordinary separation and bounded subset
+collection from the bounded comprehension schema of ZF.
+-/
 
 fol_theorem ZF.separate (p : formula of 2) : ZF ⊢
     ∀ a, ∃ b, ∀ x, x ∈ b ↔ x ∈ a ∧ p(a, x) := by

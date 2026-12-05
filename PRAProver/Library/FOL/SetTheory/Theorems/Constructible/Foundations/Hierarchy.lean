@@ -11,19 +11,13 @@ establishes its structural properties: existence and uniqueness at every ordinal
 and cumulative growth, constructible ranks and covering levels, closure of limit levels under
 pairing, and the existence of an inductive constructible set.
 
-- `ZF.initial_constructible_levels` and `ZF.constructible_inhabited` compute `L_0` and `L_1`
-  and show that the empty set makes `L` inhabited.
-- `ZF.levelSequence_unique` and `ZF.constructibleLevel_unique` prove that level sequences
-  agree on common stages and determine a unique level at each ordinal.
-- `ZF.exists_unique_level` and `ZF.constructibleLevel_constructible` prove that every ordinal
-  has a constructible level `L_α` which itself belongs to `L`.
-- `ZF.transitive_L` and `ZF.level_transitive_and_contains_earlier` show that `L` and each
-  level `L_α` are transitive and cumulative.
-- `SetTheory.constructibleRank`, `ZF.exists_unique_constructibleRank`, and
-  `ZF.exists_level_covering` assign each constructible set its least witnessing ordinal and
-  cover any set of constructible elements by a single level.
-- `ZF.orderedPair_mem_limit_level` and `ZF.exists_constructible_inductiveSet` prove pairing
-  closure at limit levels and build an inductive set inside `L`.
+A level `L_α` is the value at `α` of a level sequence: a function on the ordinal `α + 1` that
+follows the empty, successor, and limit equations of the hierarchy. After computing `L_0` and
+`L_1`, the module shows that any two level sequences agree on their common domain, restricts and
+extends sequences, and builds a sequence at every ordinal by transfinite induction. Together
+these give `ZF.exists_unique_level`: every ordinal `α` has a unique constructible level `L_α`.
+The later sections prove transitivity, cumulative growth, ranks, limit-level pairing, and the
+existence of an inductive constructible set.
 -/
 
 pra
@@ -164,7 +158,11 @@ fol_theorem constructibleLevel_empty_successor : ZF ⊢ ∀ e one, empty e →
       pexact levelSequence_at_empty_successor(h, e, one, two)[he, hone, htwo, hdef, hfun, hzero]
   · pexact hfirst
 
-/-! ## The empty set in L -/
+/-!
+## The empty set in L
+`ZF.initial_constructible_levels` computes `L_0` and `L_1`, and `ZF.constructible_inhabited`
+shows that the empty set makes `L` inhabited.
+-/
 
 fol_theorem definablePowerset_empty : ZF ⊢ ∀ e one,
     empty e → successor e one → definablePowerset e one := by
@@ -795,7 +793,10 @@ namespace ZF
 
 open SetTheory
 
-/-! ## Transitivity of the constructible universe -/
+/-!
+## Transitivity of the constructible universe
+`ZF.transitive_L` shows that `L` is transitive.
+-/
 
 /-- Every member of a constructible set belongs to some constructible level. -/
 fol_theorem transitive_L : ZF ⊢ ∀ a x, L(a) → x ∈ a → L(x) := by
@@ -832,7 +833,11 @@ fol_theorem transitive_L : ZF ⊢ ∀ a x, L(a) → x ∈ a → L(x) := by
     · pexact hi
   pexact closed(alpha)[successor_mem_self(alpha, d)[succ]](b, a, x)[value, hab, hx]
 
-/-! ## The constructible levels are transitive and increasing -/
+/-!
+## The constructible levels are transitive and increasing
+`ZF.level_transitive_and_contains_earlier` shows that each level `L_α` is transitive and
+contains every earlier level.
+-/
 
 fol_theorem mem_definablePowerset_of_mem : ZF ⊢ ∀ a b x, transitive a →
     definablePowerset a b → x ∈ a → x ∈ b := by
@@ -904,7 +909,12 @@ end ZF
 
 end FOL
 
-/-! ## Constructible ranks and covering levels -/
+/-!
+## Constructible ranks and covering levels
+- `SetTheory.constructibleRank` and `ZF.exists_unique_constructibleRank` assign each
+  constructible set the least ordinal whose level contains it.
+- `ZF.exists_level_covering` covers any set of constructible elements by a single level.
+-/
 
 namespace FOL
 
@@ -984,7 +994,11 @@ end ZF
 
 end FOL
 
-/-! ## Pairing in limit levels -/
+/-!
+## Pairing in limit levels
+`ZF.orderedPair_mem_limit_level` shows that a limit level contains the ordered pair of any two
+of its elements.
+-/
 
 namespace FOL.ZF
 
@@ -1031,7 +1045,10 @@ fol_theorem orderedPair_mem_limit_level : ZF ⊢ ∀ d a x y p, limitOrdinal d �
 
 end FOL.ZF
 
-/-! ## An inductive set in the constructible hierarchy -/
+/-!
+## An inductive set in the constructible hierarchy
+`ZF.exists_constructible_inductiveSet` builds an inductive set inside `L`.
+-/
 
 namespace FOL.ZF
 

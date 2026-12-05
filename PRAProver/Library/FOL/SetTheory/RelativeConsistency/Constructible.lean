@@ -22,16 +22,6 @@ the closed `ZF` theorems for level existence, truth-set evaluation, and section 
 `internalLevelExistence` and `internalLevelCorrect`, and hierarchy absoluteness deduces `(V = L)^L`
 in `ZF`. Finally, adjoining `(V = L)^L` extends the theorem translator to all derivations in `ZFL`
 and establishes `ZFL.consistent_of_ZF`.
-
-- `ZF.relativizeSeparationProof_correct` and `ZF.relativize_separation` prove every guarded
-  `L`-relativized Separation instance in `ZF`.
-- `ZF.exists_translateSingleAxiom_in_L` and `ZF.relativize_replacement` prove the single-sentence
-  `ZF` axioms and every guarded Replacement instance in `L`.
-- `ZF.provable_in_L` and `ZF.relativize_of_provable` translate arbitrary `ZF` derivations into `L`.
-- `ZF.internalLevelExistence_provable`, `ZF.internalLevelCorrect_provable`, and
-  `ZF.relativize_vEqualsL` prove `(V = L)^L` in `ZF` by hierarchy absoluteness.
-- `ZFL.relativize_of_provable` and `ZFL.consistent_of_ZF` translate `ZFL` sentences into `ZF` and
-  conclude that `ZF + V = L` is consistent relative to `ZF`.
 -/
 
 @[expose] public section
@@ -69,7 +59,11 @@ theorem ZFL.openInL_of_provable_relativize : ∀ A,
 
 end FOL
 
-/-! ## Uniform Levy reflection and Separation in L -/
+/-! ## Uniform Levy reflection and Separation in L
+
+`ZF.relativizeSeparationProof_correct` and `ZF.relativize_separation` prove every guarded
+`L`-relativized Separation instance in `ZF`.
+-/
 
 namespace FOL.SetTheory.Reflection
 
@@ -252,7 +246,12 @@ theorem ZF.relativize_separation : ∀ p,
 
 end FOL
 
-/-! ## Single-sentence axioms, Replacement, and ZF derivations in L -/
+/-! ## Single-sentence axioms, Replacement, and ZF derivations in L
+
+- `ZF.exists_translateSingleAxiom_in_L` and `ZF.relativize_replacement` prove the single-sentence
+  `ZF` axioms and every guarded Replacement instance in `L`.
+- `ZF.provable_in_L` and `ZF.relativize_of_provable` translate arbitrary `ZF` derivations into `L`.
+-/
 
 namespace FOL
 
@@ -370,7 +369,11 @@ theorem ZF.relativize_of_provable_eq : ∀ A B, Closed language A →
 
 end FOL
 
-/-! ## Hierarchy absoluteness and (V = L)^L in ZF -/
+/-! ## Hierarchy absoluteness and (V = L)^L in ZF
+
+`ZF.internalLevelExistence_provable`, `ZF.internalLevelCorrect_provable`, and
+`ZF.relativize_vEqualsL` prove `(V = L)^L` in `ZF` by hierarchy absoluteness.
+-/
 
 namespace FOL
 
@@ -430,7 +433,11 @@ theorem ZF.relativize_vEqualsL :
 
 end FOL
 
-/-! ## Translating ZFL derivations and relative consistency -/
+/-! ## Translating ZFL derivations and relative consistency
+
+`ZFL.relativize_of_provable` and `ZFL.consistent_of_ZF` translate `ZFL` sentences into `ZF` and
+conclude that `ZF + V = L` is consistent relative to `ZF`.
+-/
 
 namespace FOL.ZFL
 

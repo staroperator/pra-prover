@@ -6,25 +6,21 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Ordinal
 /-!
 # Ordered pairs and function graphs in ZF
 
-This module builds Kuratowski ordered pairs and set-sized function graphs in ZF, proves graph
-formation from functional relations via Replacement and Separation, and supplies restriction
-and one-point extension operations on graphs.
-
-- `ZF.unorderedPair_exists`, `ZF.orderedPair_exists`, `ZF.orderedPair_eq_iff`, and
-  `ZF.exists_cartesianProduct` construct unordered pairs, ordered pairs, and Cartesian products
-  and prove coordinate injectivity.
-- `ZF.functionOn_empty`, `ZF.functionOn_adjoin`, `ZF.functionOn_successor_empty`, and
-  `ZF.functionOn_successor_successor_empty` build finite function graphs by adjoining pairs.
-- `ZF.functionGraph_exists` collects any functional relation on a domain set into a function
-  graph.
-- `ZF.functionOn_restrict`, `ZF.functionOn_append`, and `ZF.iUnion_exists` restrict a function
-  graph to a subset of its domain, append a single new value, and form the indexed union of its
-  values.
+This module constructs Kuratowski ordered pairs and set-sized function graphs in ZF. The main
+construction is `ZF.functionGraph_exists`, which uses Replacement to collect any functional
+relation on a domain set into a function graph. Later sections restrict a graph to a subset of
+its domain, extend a graph by one value, and form Cartesian products and indexed unions.
 -/
 
 pra
 
-/-! ## Unordered pairs, ordered pairs, and finite graphs -/
+/-!
+## Unordered pairs, ordered pairs, and finite graphs
+- `ZF.unorderedPair_exists` and `ZF.orderedPair_exists` construct unordered and ordered pairs,
+  and `ZF.orderedPair_inj` proves that equal ordered pairs have equal coordinates.
+- `ZF.functionOn_unorderedPair`, `ZF.functionOn_successor_empty`, and
+  `ZF.functionOn_successor_successor_empty` build function graphs with one or two values.
+-/
 
 namespace FOL
 
@@ -253,7 +249,11 @@ fol_theorem graph_subset_of_values : ZF ⊢ ∀ h k d, functionOn h d →
   phave value := values(i, a)[hi, valueAt_of_orderedPair(h, i, a, p)[hp, pair]]
   pexact mem_graph_of_valueAt(k, i, a, p)[value, pair]
 
-/-! ## The graph of a functional relation -/
+/-!
+## The graph of a functional relation
+`ZF.functionGraph_exists` collects any functional relation on a domain set into a function
+graph.
+-/
 
 fol_theorem functionGraph_exists (P : formula of 2) : ZF ⊢ ∀ d,
     (∀ i, i ∈ d → ∃ a, P(i, a) ∧ ∀ b, P(i, b) → b = a) →
@@ -313,7 +313,10 @@ namespace FOL
 
 open SetTheory
 
-/-! ## Restricting function graphs -/
+/-!
+## Restricting function graphs
+`ZF.functionOn_restrict` restricts a function graph to a subset of its domain.
+-/
 
 /-- Restrict a graph on `d` to a subset `f`, preserving its value at each input in `f`. -/
 fol_theorem ZF.functionOn_restrict : ZF ⊢
@@ -346,7 +349,13 @@ fol_theorem ZF.functionOn_restrict : ZF ⊢
       pexact hyUnique(z)[and_right[and_left[values(x, z), hz]]]
   · pexact values
 
-/-! ## Extending function graphs -/
+/-!
+## Extending function graphs
+- `ZF.functionOn_append` extends a graph on `d` to its successor by assigning a new value to
+  the input `d`.
+- `ZF.exists_cartesianProduct` constructs the Cartesian product of two sets.
+- `ZF.iUnion_exists` forms the union of the values of a function graph.
+-/
 
 namespace ZF
 

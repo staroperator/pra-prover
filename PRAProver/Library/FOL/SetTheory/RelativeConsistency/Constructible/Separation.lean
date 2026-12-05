@@ -11,19 +11,21 @@ packing into a single primitive recursive function that maps any Separation pred
 ZF proof of its `L`-relativized Separation instance, allowing arbitrarily many free
 parameters.
 
-- `ZF.separation.proofOfSection` reduces the guarded `L`-relativization of Separation for `p`
-  to proving `guardedSection p`.
-- `rowSection_provable` and `sectionTestProof_provable` supply the ZF proofs for coded row
-  sections over a reflecting level and equivalence between the reflected test and `p^L`.
-- `sectionPacking_provable` constructs the ZF proof packing `p`'s free parameters into a
-  constructible tuple.
-- `ZF.separation.guardedSectionProof_correct` assembles these uniform proof builders to prove
-  every relativized Separation instance in ZF.
+The first section reduces each relativized Separation instance to `guardedSection`, a statement
+about coded truth-set sections over a level `L_β`. The later sections construct the ZF proofs of
+the premises that `guardedSection` requires: a coded row section over a reflecting level, the
+equivalence between the reflected test and `p^L`, and the packing of free parameters into a
+constructible tuple. The main result, `ZF.separation.guardedSectionProof_correct`, puts these
+proofs together to prove `guardedSection p` for every predicate `p`.
 -/
 
 pra
 
-/-! ## Reducing relativized Separation to coded sections -/
+/-! ## Reducing relativized Separation to coded sections
+
+`ZF.separation.proofOfSection` reduces the guarded `L`-relativization of Separation for `p` to
+proving `guardedSection p`.
+-/
 
 namespace FOL.ZF.separation
 
@@ -128,7 +130,10 @@ theorem bound_conj_member_le : ∀ p, bound language (conj (member 0 1) p) ≤
 
 end FOL.ZF.separation
 
-/-! ## Row-section proofs over a reflecting level -/
+/-! ## Row-section proofs over a reflecting level
+
+`rowSection_provable` supplies the ZF proofs for coded row sections over a reflecting level.
+-/
 
 namespace FOL.ZF.separation
 
@@ -153,7 +158,11 @@ extract_scoped_witness rowSection_provable
 
 end FOL.ZF.separation
 
-/-! ## Evaluating the reflected Separation test on a packed tuple -/
+/-! ## Evaluating the reflected Separation test on a packed tuple
+
+`sectionTestProof_provable` supplies the ZF proof that the reflected test is equivalent to `p^L`
+on a packed tuple.
+-/
 
 namespace FOL.ZF
 
@@ -364,7 +373,11 @@ extract_scoped_witness sectionTestProof_provable
 
 end FOL.SetTheory.Reflection
 
-/-! ## Proof codes for packing Separation parameters -/
+/-! ## Proof codes for packing Separation parameters
+
+`sectionPacking_provable` constructs the ZF proof packing `p`'s free parameters into a
+constructible tuple.
+-/
 
 namespace FOL.SetTheory.Reflection
 

@@ -6,25 +6,25 @@ public import PRAProver.Library.FOL.SetTheory.RelativeConsistency.Relativization
 /-!
 # Axiom recognition and class relativization of ZF derivations
 
-This module decomposes arbitrary axioms of `ZF`—including universally closed instances of the
-Separation and Replacement schemas with free parameters—and translates any `ZF` proof tree
-into a class-relativized proof tree given proof builders for the seven single-sentence axioms
-and the two axiom schemas.
+This module recognizes arbitrary axioms of `ZF`, including universally closed instances of the
+Separation and Replacement schemas with free parameters, and translates any `ZF` proof tree
+into a class-relativized proof tree when given proof builders for the seven single-sentence
+axioms and the two axiom schemas.
 
-- `SetTheory.Separation.recover`, `ZF.replacement.recover`, and `closeProof` recognize
-  Separation and Replacement instances beneath arbitrary outer universal quantifiers and
-  re-close guarded open schema proofs.
-- `ZF.separation.isProofOf_guarded_of_formulaInClass` connects the syntactic relativization
-  of a Separation instance to its explicit class-relativized schema formula.
-- `ZF.relativizeAxiom` and `ZF.relativizeProof_correct` assemble a complete proof translator
-  for `ZF` derivations into any inhabited class `C`.
+The main result is `ZF.relativizeProof_correct`: for any class `C` proved to have a member,
+`ZF.relativizeProof` turns a `ZF` proof of `A` into a proof of `A^C` guarded by class-membership
+premises for the free variables of `A`, using `ZF.relativizeAxiom` on the axiom leaves.
 -/
 
 @[expose] public section
 
 pra
 
-/-! ## Recognizing separation and replacement instances -/
+/-! ## Recognizing separation and replacement instances
+
+`SetTheory.Separation.recover` reads the predicate of a Separation instance back from the
+formula.
+-/
 
 namespace FOL
 
@@ -192,6 +192,9 @@ end SetTheory
 
 /-! ## Replacement
 
+`ZF.replacement.recover` reads the predicate of a Replacement instance from its existence and
+uniqueness premise.
+
 The predicate uses slot 0 for the image, slot 1 for the input, and slot 2 for the domain.
 In the conclusion, substitution leaves a fresh slot for the output set.
 -/
@@ -226,7 +229,12 @@ end ZF.replacement
 
 end FOL
 
-/-! ## Universal closures of axiom schema instances -/
+/-! ## Universal closures of axiom schema instances
+
+`ZF.separation.closeProof` and `ZF.replacement.closeProof` extend proof builders for schema
+instances to their universal closures: they recognize an instance beneath any number of outer
+universal quantifiers and close its guarded proof by guarded generalization.
+-/
 
 namespace FOL
 
@@ -425,7 +433,11 @@ end ZF.replacement
 
 end FOL
 
-/-! ## Relativizing the ZF Separation schema -/
+/-! ## Relativizing the ZF Separation schema
+
+`ZF.separation.isProofOf_guarded_of_formulaInClass` connects the syntactic relativization of a
+Separation instance to its explicit class-relativized schema formula.
+-/
 
 namespace FOL.ZF.separation
 

@@ -5,9 +5,11 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal
 /-!
 # A diagonal comparison for power sets
 
-- `exists_row_disjoint_from_image` finds a whole row of an injection on pairs of subsets
-  whose values lie outside the image of a function on the base set.
-- `powerset_injectsInto_of_cover` uses that row when two images cover the target.
+The main theorem, `powerset_injectsInto_of_cover`, compares the power set of `a` with a set
+`h`. Suppose the image of a function on `a` and the image of an injection on `h` together cover
+a set `d`. If the pairs of subsets of `a` inject into `d`, then all subsets of `a` inject into
+`h`. The proof uses a diagonal argument to find a subset `s` of `a` such that every pair with
+first entry `s` is sent outside the image of the function on `a`.
 -/
 
 pra
@@ -48,7 +50,11 @@ fol_theorem valueAtPair_inj : ZF ⊢ ∀ f c d x y u v s, injectiveGraph(f, c, d
   prw [eq] at pl
   pexact orderedPair_inj(x, y, u, v, k)[pk, pl]
 
-/-! ## Comparing a power set with a covering set -/
+/-!
+## Comparing a power set with a covering set
+`exists_row_disjoint_from_image` finds a whole row of an injection on pairs of subsets whose
+values lie outside the image of a function on the base set.
+-/
 
 fol_theorem exists_row_disjoint_from_image : ZF ⊢ ∀ a p c d f k, powerset a p →
     functionOn f a → injectiveGraph(k, c, d) → ∃ s, s ∈ p ∧

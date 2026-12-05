@@ -11,13 +11,12 @@ public import PRAProver.Library.FOL.Arithmetic.Representation.Recursion
 are output at zero and input at one. Inputs with several components use Cantor pairing, as in
 `Primrec.Computation`. The recursion formula selects the least code of a computation sequence.
 
-- `Arithmetic.rep_zero`, `Arithmetic.rep_succ`, `Arithmetic.rep_left`, `Arithmetic.rep_right`,
-  `Arithmetic.rep_pair`, `Arithmetic.rep_comp`, and `Arithmetic.rep_rec` give the formula for each
-  primitive-recursive operation.
-- `Q.rep_num_iff` proves the graph's output equivalence at every numeral input from a computation
-  of the program. `Q.represents` applies this to a function computed by that program.
-- `PA.rep_total` and `PA.rep_unique` give totality and uniqueness of the same graph for
-  every numerical program code.
+The module proves that this formula defines the graph of the function computed by `e`.
+`Q.represents` shows that it represents the function in Q at every numeral input, and
+`PA.rep_total` and `PA.rep_unique` show in PA that every input has a unique output. The proofs
+for the individual operations become functions that compute proof numbers, and course-of-values
+recursion combines them into a proof number for every program: over computation trees for Q, and
+over program codes for PA.
 
 Supporting Q and PA closure lemmas are grouped with their operations in the other
 representation modules.
@@ -27,7 +26,11 @@ namespace FOL
 
 set_option pra.maxDepth 8192
 
-/-! ## Graph formulas and proof checks -/
+/-! ## Graph formulas and proof checks
+
+`rep_zero`, `rep_succ`, `rep_left`, `rep_right`, `rep_pair`, `rep_comp`, and `rep_rec` give the
+formula for each primitive-recursive operation.
+-/
 
 pra
 
@@ -134,7 +137,11 @@ theorem proofCheck_iff (axioms : Nat → Nat) :
 
 end Arithmetic
 
-/-! ## Numeralwise representation in Q -/
+/-! ## Numeralwise representation in Q
+
+`rep_num_iff` proves the graph's output equivalence at every numeral input from a computation
+of the program. `represents` applies this to a function computed by that program.
+-/
 
 namespace Q
 
@@ -392,7 +399,11 @@ theorem represents (f : Nat → Nat) (e : Nat) :
 
 end Q
 
-/-! ## Totality and uniqueness in PA -/
+/-! ## Totality and uniqueness in PA
+
+`rep_total` and `rep_unique` give totality and uniqueness of the graph for every numerical
+program code.
+-/
 
 namespace PA
 

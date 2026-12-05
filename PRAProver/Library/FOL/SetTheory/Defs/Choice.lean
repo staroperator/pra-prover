@@ -9,38 +9,16 @@ public import PRAProver.Library.FOL.SetTheory.Defs.Order
 This module formulates the axiom of choice, statements equivalent to it, and weaker choice
 principles in the membership language, and defines `ZFC`.
 
-The axiom of choice:
-- `SetTheory.choiceFunction(a, f)` says that `f` is a function with domain `a` whose value at each
-  member `x` of `a` belongs to `x`.
-- `SetTheory.AC` asserts that every family of nonempty sets has a choice function (allowing an
-  empty family or overlapping members).
-- `SetTheory.subsetChoiceFunction(a, f)` says that `f` assigns to every nonempty subset `b` of `a`
-  a unique element belonging to `b`.
+`SetTheory.choiceFunction(a, f)` says that `f` is a function with domain `a` whose value at each
+member `x` of `a` belongs to `x`. The axiom of choice, `SetTheory.AC`, asserts that every family
+of nonempty sets has a choice function, allowing an empty family or overlapping members. The
+related formula `SetTheory.subsetChoiceFunction(a, f)` says that `f` assigns to every nonempty
+subset `b` of `a` a unique element belonging to `b`.
 
-Statements that `ZF` proves equivalent to `AC`:
-- `SetTheory.wellOrderingTheorem` asserts that every set has a well-order.
-- `SetTheory.zornLemma` asserts that a partially ordered set has a maximal member when each of
-  its chains has an upper bound.
-- `SetTheory.hausdorffMaximalPrinciple` asserts that every partially ordered set has a maximal
-  chain.
-- `SetTheory.cardinalComparability` asserts that of any two sets, one injects into the other.
-- `SetTheory.infiniteSquareEquinumerous` asserts that every infinite set is equinumerous with
-  its Cartesian square.
-- `SetTheory.surjectionRightInverse` asserts that every surjection has a right inverse.
-- `SetTheory.productNonempty` asserts that the product of an indexed family of nonempty sets is
-  nonempty.
-
-Weaker principles, with `ZF` proving `AC → DC`, `DC → CC`, and `AC → PP`:
-- `SetTheory.DC`, the principle of dependent choice, asserts that a relation in which every
-  member of a nonempty set has a successor admits an infinite sequence of successive members.
-- `SetTheory.CC`, the axiom of countable choice, asserts that every countable family of nonempty
-  sets has a choice function.
-- `SetTheory.PP`, the partition principle, asserts that a set injects into every set that maps
-  onto it.
-
-The theory:
-- `ZFC` is Zermelo–Fraenkel set theory with the axiom of choice, extending `ZF` by the sentence
-  `SetTheory.AC` (`ZFC.choice`), with `ZFC.AC` and `ZF.subtheory_ZFC`.
+The two sections define the equivalent statements, such as the well-ordering theorem and Zorn's
+lemma, and the weaker choice principles. Zermelo–Fraenkel set theory with the axiom of choice,
+`ZFC`, extends `ZF` with `SetTheory.AC` as the axiom `ZFC.choice`. `ZFC.AC` proves `SetTheory.AC`
+in `ZFC`, and `ZF.subtheory_ZFC` shows that every theorem of `ZF` is a theorem of `ZFC`.
 -/
 
 pra
@@ -66,7 +44,17 @@ fol_def subsetChoiceFunction over SetTheory : formula of 2 := fun a f =>
 
 /-! ## Statements equivalent to the axiom of choice
 
-`ZF` proves that each sentence below is equivalent to `AC`. -/
+`ZF` proves that each sentence below is equivalent to `AC`.
+- `wellOrderingTheorem` asserts that every set has a well-order.
+- `zornLemma` asserts that a partially ordered set has a maximal member when each of its chains
+  has an upper bound.
+- `hausdorffMaximalPrinciple` asserts that every partially ordered set has a maximal chain.
+- `cardinalComparability` asserts that of any two sets, one injects into the other.
+- `infiniteSquareEquinumerous` asserts that every infinite set is equinumerous with its
+  Cartesian square.
+- `surjectionRightInverse` asserts that every surjection has a right inverse.
+- `productNonempty` asserts that the product of an indexed family of nonempty sets is nonempty.
+-/
 
 /-- Every set has a well-order. -/
 fol_def wellOrderingTheorem over SetTheory : formula :=
@@ -106,7 +94,13 @@ fol_def productNonempty over SetTheory : formula :=
 
 /-! ## Weak choice principles
 
-`ZF` proves `AC → DC`, `DC → CC`, and `AC → PP`. -/
+`ZF` proves `AC → DC`, `DC → CC`, and `AC → PP`.
+- `DC`, the principle of dependent choice, asserts that a relation in which every member of a
+  nonempty set has a successor admits an infinite sequence of successive members.
+- `CC`, the axiom of countable choice, asserts that every countable family of nonempty sets has
+  a choice function.
+- `PP`, the partition principle, asserts that a set injects into every set that maps onto it.
+-/
 
 /-- The principle of dependent choice: if every member `x` of a nonempty set `a` has a member
 `y` of `a` with `valueAt r x y`, then some sequence `f`, indexed by the set `w` of finite

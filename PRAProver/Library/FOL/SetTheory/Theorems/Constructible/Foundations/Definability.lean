@@ -7,23 +7,15 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Function.Assignment
 /-!
 # Variable assignments, definable relations, and the definable powerset
 
-This module proves that
-definable relations are closed under logical connectives and quantifiers, establishes total
-evaluation of all internal formula codes, and builds the definable powerset used at successor
-stages of the constructible hierarchy.
+This module proves that definable relations are closed under logical connectives and
+quantifiers, establishes total evaluation of all internal formula codes, and builds the definable
+powerset used at successor stages of the constructible hierarchy.
 
-- `ZF.prependAssignment_exists` extends an assignment when crossing a quantifier.
-- `ZF.exists_unique_definablePowerset` constructs the set of subsets of a domain definable
-  with parameters from that domain.
-- `SetTheory.definesRelation` expresses definability of a predicate on assignments of a fixed
-  length.
-- `ZF.definesRelation_equal`, `ZF.definesRelation_mem`, `ZF.definesRelation_imp`,
-  `ZF.definesRelation_all`, and `ZF.definesRelation_boundedAll` close definable relations
-  under atomic tests, Boolean connectives, and quantifiers.
-- `ZF.evaluationOperations_provable` and `ZF.sectionExistence_provable` record total truth-set
-  evaluation and section formation as closed sentences provable in ZF.
-- `ZF.definableSubset_of_relation` and `ZF.definableSubset_of_mem_transitive` specialize
-  definable relations with parameters to definable subsets.
+A predicate on assignments of a fixed length is definable (`SetTheory.definesRelation`) when
+some formula code has a truth set consisting of the assignments that satisfy the predicate. The
+closure theorems start with equality and membership between two entries of an assignment and
+continue through the connectives and quantifiers. `ZF.exists_unique_definablePowerset` constructs
+for every domain `a` the unique set of subsets of `a` definable with parameters from `a`.
 -/
 
 pra
@@ -126,7 +118,10 @@ fol_theorem unary_assignmentSet_exists : ZF ⊢ ∀ a e n, empty e → successor
     pcases and_right[graph](e)[successor_mem_self(e, n)[succ]] with ⟨x, value, _⟩
     pexact and_right[hr(s), ⟨x, range(e, x)[value], graph, value⟩]
 
-/-! ## Extending an assignment at a binder -/
+/-!
+## Extending an assignment at a binder
+`ZF.prependAssignment_exists` extends an assignment when crossing a quantifier.
+-/
 
 fol_theorem prependAssignment_head : ZF ⊢ ∀ p x s z, prependAssignment p x s →
     empty z → valueAt s z x := by
@@ -196,7 +191,11 @@ end ZF
 
 end FOL
 
-/-! ## The definable powerset of a set -/
+/-!
+## The definable powerset of a set
+`ZF.exists_unique_definablePowerset` constructs the set of subsets of a domain definable with
+parameters from that domain, and shows that it is unique.
+-/
 
 namespace FOL
 
@@ -359,7 +358,11 @@ namespace ZF
 
 open SetTheory
 
-/-! ## Atomic definable relations -/
+/-!
+## Atomic definable relations
+`ZF.definesRelation_equal` and `ZF.definesRelation_mem` show that equality and membership
+between two entries of an assignment are definable.
+-/
 
 fol_theorem assignment_separation (P : formula of 1) : ZF ⊢ ∀ a n,
     ∃ r, ∀ s, s ∈ r ↔ assignment a n s ∧ P(s) := by
@@ -420,7 +423,12 @@ fol_theorem definesRelation_false : ZF ⊢ ∀ a n, finiteOrdinal n →
   · pintro ⟨_, absurd⟩
     pexact false_elim[absurd]
 
-/-! ## Logical operations on definable relations -/
+/-!
+## Logical operations on definable relations
+`ZF.definesRelation_imp` and `ZF.definesRelation_all` close definable relations under
+implication and universal quantification over the domain. The section also covers negation,
+disjunction, conjunction, and existential quantification.
+-/
 
 fol_theorem definesRelation_imp (P Q : formula of 1) : ZF ⊢ ∀ a n, finiteOrdinal n →
     (definesRelation P)(a, n) → (definesRelation Q)(a, n) →
@@ -526,7 +534,13 @@ end ZF
 
 end FOL
 
-/-! ## Total evaluation operations and section existence -/
+/-!
+## Total evaluation operations and section existence
+- `ZF.evaluationOperations_provable` proves in ZF that atomic codes have truth sets and that a
+  compound code has one once its immediate subformulas do.
+- `ZF.sectionExistence_provable` proves in ZF that fixing the parameters of a truth set gives a
+  set.
+-/
 
 namespace FOL.SetTheory
 
@@ -599,7 +613,12 @@ fol_theorem sectionExistence_provable : ZF ⊢ sectionExistence := by
 
 end FOL.ZF
 
-/-! ## Bounded quantification over definable relations -/
+/-!
+## Bounded quantification over definable relations
+`ZF.definesRelation_boundedAll` shows that `∀ x ∈ a, P(s, x)` is definable on assignments `s`
+of length `n` when a definable relation on assignments of length `n + 1` agrees with `P(s, x)`
+at every extension of `s` by `x ∈ a`.
+-/
 
 namespace FOL.ZF
 

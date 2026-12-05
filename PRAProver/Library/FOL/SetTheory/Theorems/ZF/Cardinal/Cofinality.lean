@@ -9,12 +9,9 @@ A map from an ordinal `b` into an ordinal `a` is cofinal when every member of `a
 equal to one of its values. The cofinality of `a` is the least ordinal with a cofinal map into
 `a`, and a regular cardinal is an infinite initial ordinal that is its own cofinality.
 
-- `exists_cofinality` and `cofinality_unique`: every ordinal has exactly one cofinality.
-- `cofinality_mem_or_eq`: the cofinality of `a` is a member of `a` or equal to `a`.
-- `cardinal_of_cofinality`: a cofinality is an initial ordinal.
-- `cofinality_cofinality`: the cofinality of a limit ordinal is its own cofinality.
-- `regularCardinal_of_cofinality`: the cofinality of a limit ordinal is a regular cardinal.
-- `regularCardinal_omega`: ω is a regular cardinal.
+The first section shows that every ordinal has exactly one cofinality and that it is an initial
+ordinal. The second section proves `regularCardinal_of_cofinality`: the cofinality of a limit
+ordinal is a regular cardinal. From this it follows that ω is a regular cardinal.
 -/
 
 pra
@@ -28,9 +25,10 @@ open SetTheory
 /-!
 ## Existence and first properties
 - `exists_cofinalMap_self`: the identity on `a` is a cofinal map.
-- `exists_cofinality`, `cofinality_unique`, and `cofinality_mem_or_eq`.
-- `cardinal_of_cofinality`: composing a cofinal map with a bijection from a smaller ordinal
-  would give a cofinal map on that ordinal.
+- `exists_cofinality` and `cofinality_unique`: every ordinal has exactly one cofinality.
+- `cofinality_mem_or_eq`: the cofinality of `a` is a member of `a` or equal to `a`.
+- `cardinal_of_cofinality`: a cofinality is an initial ordinal, since composing a cofinal map
+  with a bijection from a smaller ordinal would give a cofinal map on that ordinal.
 -/
 
 fol_theorem exists_cofinalMap_self : ZF ⊢ ∀ a, ∃ f, cofinalMap(f, a, a) := by
@@ -104,7 +102,8 @@ Let `c` be the cofinality of a limit ordinal `a`, with a cofinal map `f`.
 - `cofinality_cofinality`: `c` is its own cofinality. A cofinal map `g` from a smaller ordinal
   `e` into `c` would give a cofinal map from `e` into `a`, which sends `m` to the least upper
   bound in `a` of the values of `f` below `g(m)`.
-- `regularCardinal_of_cofinality` and `regularCardinal_omega`.
+- `regularCardinal_of_cofinality`: `c` is a regular cardinal.
+- `regularCardinal_omega`: ω is a regular cardinal.
 -/
 
 fol_theorem mem_or_eq_trans : ZF ⊢ ∀ x v y, ordinal y → x ∈ v ∨ x = v → v ∈ y ∨ v = y →

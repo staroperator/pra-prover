@@ -7,28 +7,12 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Zorn
 /-!
 # Weak choice principles: dependent choice, countable choice, and the partition principle
 
-`ZF` proves that the axiom of choice gives the principle of dependent choice `DC`, that
-dependent choice gives the axiom of countable choice `CC`, and that the axiom of choice gives
-the partition principle `PP`. The consequences of countable choice are proved in `ZF` with `CC`
-as a hypothesis, placed after the universal quantifiers of the statement.
-
-The implications:
-- `DC_of_AC` iterates a choice graph of the relation along the finite ordinals.
-- `exists_choiceExtension` extends a partial choice function on a countable family by one step.
-- `choiceExtension_defined_below_successor` shows that such a step reaches the next index.
-- `choiceFunction_of_partialChoice_sequence` reads a choice function off a sequence of partial
-  choice functions.
-- `CC_of_DC` applies dependent choice to the partial choice functions on a countable family.
-- `CC_of_AC` restricts the axiom of choice to countable families.
-- `PP_of_AC` turns a right inverse of a surjection into an injection.
-
-Consequences of countable choice:
-- `exists_choice_graph_of_countable` selects a value of a total relation at every member of a
-  countable set.
-- `countable_sUnion` shows that the union of a countable family of countable sets is countable.
-- `omega_injectsInto_of_infinite` injects the set of finite ordinals into every infinite set.
-- `infinite_iff_omega_injectsInto` states that a set is infinite exactly when the set of finite
-  ordinals injects into it.
+`ZF` proves that the axiom of choice gives the principle of dependent choice `DC`
+(`DC_of_AC`), that dependent choice gives the axiom of countable choice `CC` (`CC_of_DC`), and
+that the axiom of choice gives the partition principle `PP` (`PP_of_AC`). The last section
+derives consequences of countable choice, among them `countable_sUnion`: the union of a
+countable family of countable sets is countable. These consequences are proved in `ZF` with
+`CC` as a hypothesis, placed after the universal quantifiers of the statement.
 -/
 
 pra
@@ -53,7 +37,10 @@ namespace ZF
 
 open SetTheory
 
-/-! ## Dependent choice from the axiom of choice -/
+/-! ## Dependent choice from the axiom of choice
+
+`DC_of_AC` iterates a choice graph of the relation along the finite ordinals.
+-/
 
 /-- The axiom of choice gives dependent choice. A choice graph `g` selects for each member of
 `a` a member related to it, and iterating `g` from any member of `a` gives the sequence. -/
@@ -125,6 +112,13 @@ applied to the partial choice functions on `a`, with the relation `choiceExtensi
 adds a value at the member of least index that has none. Along the resulting sequence, the
 members of index below `n` all have values after finitely many steps. The choice function takes
 at each member `x` the value given by the first graph of the sequence that has a value at `x`.
+
+- `exists_choiceExtension` extends a partial choice function on a countable family by one step.
+- `choiceExtension_defined_below_successor` shows that such a step reaches the next index.
+- `choiceFunction_of_partialChoice_sequence` reads a choice function off a sequence of partial
+  choice functions.
+- `CC_of_DC` applies dependent choice to the partial choice functions on a countable family.
+- `CC_of_AC` restricts the axiom of choice to countable families.
 -/
 
 /-- Every partial choice function `g` on a family `a` of nonempty sets that injects into an
@@ -323,7 +317,10 @@ fol_theorem CC_of_AC : ZF ⊢ AC → CC := by
   pintro choice a count inhabited
   pexact choice(a)[inhabited]
 
-/-! ## The partition principle from the axiom of choice -/
+/-! ## The partition principle from the axiom of choice
+
+`PP_of_AC` turns a right inverse of a surjection into an injection.
+-/
 
 /-- The axiom of choice gives the partition principle. Under choice, a surjection from `a` onto
 `b` has a right inverse, and a right inverse is an injection from `b` into `a`. -/
@@ -334,7 +331,15 @@ fol_theorem PP_of_AC : ZF ⊢ AC → PP := by
   pcases surjection with ⟨graph, _, _⟩
   pexact ⟨g, injectiveGraph_of_rightInverse(f, g, a, b)[graph, gGraph, rightInv]⟩
 
-/-! ## Consequences of countable choice -/
+/-! ## Consequences of countable choice
+
+- `exists_choice_graph_of_countable` selects a value of a total relation at every member of a
+  countable set.
+- `countable_sUnion` shows that the union of a countable family of countable sets is countable.
+- `omega_injectsInto_of_infinite` injects the set of finite ordinals into every infinite set.
+- `infinite_iff_omega_injectsInto` states that a set is infinite exactly when the set of finite
+  ordinals injects into it.
+-/
 
 /-- Countable choice gives a function on a countable set `d` that selects, for every member
 `b`, a value `v` in `c` with `P(b, v)`. The sets of admissible values form a countable family,

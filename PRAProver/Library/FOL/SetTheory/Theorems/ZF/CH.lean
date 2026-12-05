@@ -8,15 +8,13 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.GCHImpliesAC
 /-!
 # The continuum hypothesis in ZF
 
-- `ZF.continuumHypothesisAt_of_equinumerous` transports the continuum hypothesis across bijections.
-- `ZF.continuumHypothesisAt_of_powerset_bound` derives `continuumHypothesisAt(k)` when `𝒫(k)`
-  injects into `k⁺` and sets have cardinal representatives.
-- `ZF.GCH_of_cardinals` reduces GCH to infinite cardinals when every infinite set has a cardinal
-  representative.
-- `ZF.CH_of_GCH` specializes GCH to ω.
-- `ZF.CH_of_aleph`: CH holds when `ℵ_1` is equinumerous with the power set of ω.
-- `ZF.GCH_iff_AC_and_aleph`: GCH holds exactly when the axiom of choice holds and every
-  `ℵ_{i+1}` is equinumerous with the power set of `ℵ_i`.
+This module proves general facts about the continuum hypothesis CH and the generalized
+continuum hypothesis GCH in ZF, and then restates both with the aleph function. First it shows
+that `continuumHypothesisAt` is invariant under bijections. When every set has a cardinal
+representative, `continuumHypothesisAt(k)` follows from an injection of `𝒫(k)` into `k⁺`, and
+GCH follows once it holds at every infinite cardinal. Specializing GCH to ω gives CH. The main
+result of the second part, `ZF.GCH_iff_AC_and_aleph`, states that GCH holds exactly when the
+axiom of choice holds and every `ℵ_{i+1}` is equinumerous with the power set of `ℵ_i`.
 -/
 
 pra
@@ -26,6 +24,16 @@ namespace FOL
 namespace ZF
 
 open SetTheory
+
+/-!
+## General reductions
+- `ZF.continuumHypothesisAt_of_equinumerous` transports the continuum hypothesis across bijections.
+- `ZF.continuumHypothesisAt_of_powerset_bound` derives `continuumHypothesisAt(k)` when `𝒫(k)`
+  injects into `k⁺` and sets have cardinal representatives.
+- `ZF.GCH_of_cardinals` reduces GCH to infinite cardinals when every infinite set has a cardinal
+  representative.
+- `ZF.CH_of_GCH` specializes GCH to ω.
+-/
 
 /-- The continuum hypothesis at a set holds for every set of the same size. -/
 fol_theorem continuumHypothesisAt_of_equinumerous : ZF ⊢ ∀ a b, continuumHypothesisAt(a) →
@@ -83,7 +91,11 @@ Let `s` be the successor cardinal of `k` and `p` the power set of `k`.
   lies strictly between `k` and `p`.
 - `equinumerous_powerset_of_continuumHypothesisAt`: the converse, when `p` is equinumerous
   with a cardinal.
-- `CH_of_aleph` and `GCH_iff_AC_and_aleph` apply the two statements to `ℵ_i` and `ℵ_{i+1}`.
+- `CH_of_aleph` applies the first statement to ω and `ℵ_1`: CH holds when `ℵ_1` is
+  equinumerous with the power set of ω.
+- `GCH_iff_AC_and_aleph` applies both statements to `ℵ_i` and `ℵ_{i+1}`: GCH holds exactly
+  when the axiom of choice holds and every `ℵ_{i+1}` is equinumerous with the power set of
+  `ℵ_i`.
 -/
 
 /-- If the successor cardinal `s` of `k` is equinumerous with the power set of `k`, no size

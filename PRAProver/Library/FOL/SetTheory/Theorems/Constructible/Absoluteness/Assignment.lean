@@ -5,25 +5,19 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.Constructible.ZF.Axioms
 /-!
 # Absoluteness of ordinals, pairs, and assignments in L
 
-This module proves in ZF that basic set-theoretic predicates—ordinals, limit ordinals,
-unordered and ordered pairs, function-graph lookups, variable assignments, assignment
-extension, and unions of earlier levels—are absolute between the ambient universe and `L` for
-constructible arguments.
-
-- `ZF.ordinal_iff_in_L` and `ZF.ordinal_iff_relativize` prove absoluteness of `ordinal` on
-  constructible sets by transitivity of `L`.
-- `ZF.unorderedPair_iff_in_L`, `ZF.orderedPair_iff_in_L`, and `ZF.valueAt_iff_in_L` prove
-  absoluteness of pairs and graph lookup and show that members and coordinates of
-  constructible pairs belong to `L`.
-- `ZF.functionOn_iff_in_L`, `ZF.assignment_iff_in_L`, and `ZF.prependAssignment_iff_in_L`
-  prove absoluteness of function graphs, variable assignments, and prepending an entry.
-- `ZF.limitOrdinal_in_L` and `ZF.iUnion_of_in_L` prove absoluteness of limit ordinals
-  and level unions.
+This module proves in ZF that basic set-theoretic predicates are absolute between the ambient
+universe and `L` for constructible arguments: ordinals, limit ordinals, unordered and ordered
+pairs, function-graph lookups, variable assignments, assignment extension, and unions of earlier
+levels.
 -/
 
 pra
 
-/-! ## Ordinals in a transitive class -/
+/-!
+## Ordinals in a transitive class
+`ZF.ordinal_iff_in_L` and `ZF.ordinal_iff_relativize` prove absoluteness of `ordinal` on
+constructible sets by transitivity of `L`.
+-/
 
 namespace FOL.SetTheory
 
@@ -155,7 +149,12 @@ theorem ordinal_iff_relativize :
 
 end FOL.ZF
 
-/-! ## Pairs and graph values inside L -/
+/-!
+## Pairs and graph values inside L
+`ZF.unorderedPair_iff_in_L`, `ZF.orderedPair_iff_in_L`, and `ZF.valueAt_iff_in_L` prove
+absoluteness of pairs and graph lookup. The section also shows that members and coordinates of
+constructible pairs belong to `L`.
+-/
 
 namespace FOL.SetTheory
 
@@ -353,7 +352,11 @@ fol_theorem valueAt_output_in_L : ZF ⊢ ∀ f x y, L(f) → valueAt f x y → L
 
 end FOL.ZF
 
-/-! ## Function graphs and assignments inside L -/
+/-!
+## Function graphs and assignments inside L
+`ZF.functionOn_iff_in_L` and `ZF.assignment_iff_in_L` prove absoluteness of function graphs
+and variable assignments.
+-/
 
 namespace FOL.SetTheory
 
@@ -539,7 +542,11 @@ theorem assignment_iff_relativize :
 
 end FOL.ZF
 
-/-! ## Prepending an assignment entry inside L -/
+/-!
+## Prepending an assignment entry inside L
+`ZF.prependAssignment_iff_in_L` proves absoluteness of prepending an entry to a variable
+assignment.
+-/
 
 namespace FOL.SetTheory
 
@@ -759,7 +766,12 @@ theorem prependAssignment_iff_relativize :
 
 end FOL.ZF
 
-/-! ## Limit ordinals and level unions inside L -/
+/-!
+## Limit ordinals and level unions inside L
+`ZF.limitOrdinal_in_L` shows that a constructible limit ordinal is also a limit ordinal inside
+`L`, and `ZF.iUnion_of_in_L` shows that any constructible set satisfying `iUnionInL` for a
+constructible graph and domain is the ambient indexed union.
+-/
 
 namespace FOL.SetTheory
 

@@ -11,16 +11,12 @@ the membership language to a unary class formula `C`. Given any proof tree `p` o
 `A`, it translates every node of `p` into a proof of `A^C` guarded by class-membership
 premises `C(x_i)` for the free variables of `A`.
 
-- `FOL.SetTheory.relativize` and `FOL.SetTheory.relativizeToSet` restrict quantifiers to a
-  definable class or a set variable while preserving free-variable bounds.
-- `guardOpen`, `guarded`, `guardRotateProof`, `guardOpenAllProof`, `guardOpenContract`, and
-  `substProof` manipulate surrounding class-membership premises, generalize guarded variables,
-  discharge unused guards using an inhabitant of `C`, and substitute terms in derivations.
-- `guardedLogicalAxiom` proves the guarded relativization of every Hilbert logical and
-  equality axiom.
-- `translateProof` and `translateProof_correct` translate arbitrary first-order proof trees
-  once guarded proofs are supplied for theory axioms and `C` is proved inhabited.
-- `guardedConsequence` lifts closed implications to open guarded implications.
+`FOL.SetTheory.relativize` translates formulas by restricting every quantifier to `C`. The
+middle sections construct proofs that add, reorder, and discharge class-membership premises,
+substitute terms simultaneously, and prove the guarded relativization of every logical and
+equality axiom. The main result is `translateProof_correct`: given guarded proofs of the theory
+axioms and a proof that `C` has a member, `translateProof` turns any proof tree into a guarded
+relativized proof tree.
 -/
 
 @[expose] public section
@@ -204,7 +200,11 @@ theorem relativize_subst_of_bound_le_one (f : Nat → Nat) : ∀ C,
 
 end FOL.SetTheory
 
-/-! ## Free variables of a relativized formula -/
+/-! ## Free variables of a relativized formula
+
+`bound_relativize`: relativizing to a class that uses only free variable `0` preserves the
+free-variable bound of a formula.
+-/
 
 namespace FOL.SetTheory
 
@@ -240,7 +240,11 @@ theorem bound_relativize : ∀ C, bound language C ≤ 1 →
 
 end FOL.SetTheory
 
-/-! ## Relativizing formulas to a set variable -/
+/-! ## Relativizing formulas to a set variable
+
+`relativizeToSet` restricts every quantifier of a formula to the members of the set in the new
+free variable `0`.
+-/
 
 namespace FOL.SetTheory
 
@@ -320,7 +324,11 @@ theorem relativizeToSet_all_equal_var : ∀ i,
 
 end FOL.SetTheory
 
-/-! ## Rotating free-variable class guards -/
+/-! ## Rotating free-variable class guards
+
+`guardRotateProof` moves free position `m` of a derivation to position zero by generalizing and
+instantiating the first `m + 1` positions.
+-/
 
 namespace FOL.SetTheory
 
@@ -456,7 +464,11 @@ theorem guardRotateProof_correct (T : Nat → Nat) : ∀ m A p,
 
 end FOL.SetTheory
 
-/-! ## Relativization with assumptions on free variables -/
+/-! ## Relativization with assumptions on free variables
+
+`guardOpen C n A` puts the class-membership premises for the first `n` free positions around
+`A`, and `guarded C n A` puts them around `A^C`.
+-/
 
 namespace FOL.SetTheory
 
@@ -672,7 +684,11 @@ theorem guardedGen_correct (T : Nat → Nat) : ∀ C, classAt C 0 = C →
 
 end FOL.SetTheory
 
-/-! ## Moving universal quantifiers past surrounding guards -/
+/-! ## Moving universal quantifiers past surrounding guards
+
+`guardOpenAllProof` moves a universal quantifier through the surrounding class-membership
+premises.
+-/
 
 namespace FOL.SetTheory
 
@@ -733,7 +749,11 @@ theorem provable_guardOpenAll (T : Nat → Nat) : ∀ C A, classAt C 0 = C →
 
 end FOL.SetTheory
 
-/-! ## Discharging unused class premises -/
+/-! ## Discharging unused class premises
+
+`guardOpenContract` uses a proof that `C` has a member to discharge class-membership premises
+for variables that do not appear free in the conclusion.
+-/
 
 namespace FOL.SetTheory
 
@@ -904,7 +924,10 @@ theorem guardOpenContract_correct (T : Nat → Nat) : ∀ C m n A inhabited p,
 
 end FOL.SetTheory
 
-/-! ## Simultaneous term substitution in derivations -/
+/-! ## Simultaneous term substitution in derivations
+
+`substProof` substitutes terms simultaneously for the first free variables of a derivation.
+-/
 
 namespace FOL.SetTheory
 
@@ -1191,7 +1214,11 @@ end FOL.SetTheory
 
 extract_witness FOL.SetTheory.relativize_quantifierImplication
 
-/-! ## Propositional and equality axioms under class relativization -/
+/-! ## Propositional and equality axioms under class relativization
+
+`guardedLogicalAxiom` proves the guarded relativization of every Hilbert logical and equality
+axiom.
+-/
 
 namespace FOL.SetTheory
 
@@ -1625,7 +1652,11 @@ theorem translateProof_correct (T U hyp : Nat → Nat) : ∀ C inhabited, bound 
 
 end FOL.SetTheory
 
-/-! ## Lifting implications to guarded open formulas -/
+/-! ## Lifting implications to guarded open formulas
+
+`guardedConsequence` combines a proof of `A^C → B^C` with a guarded proof of `A` to produce a
+guarded proof of `B`.
+-/
 
 namespace FOL.SetTheory
 

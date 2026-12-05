@@ -9,18 +9,6 @@ This module defines the `L`-relativized formulas for internal syntax constructor
 clauses, evaluation histories, and definable subsets, verifies that they match syntactic
 relativization, and proves in ZF that each constructor relation and single-step truth-set
 equation is absolute for constructible sets.
-
-- `equalCode_terms`, `memCode_terms`, `impCode_terms`, `allCode_terms`,
-  `evaluationOperations_terms`, and `sectionExistence_terms` identify the explicit `*InL`
-  definitions with `relativize guard (...)`.
-- `closed_evaluationOperations` and `closed_sectionExistence` verify that total evaluation and
-  section existence are closed sentences.
-- `ZF.equalTruthSet_iff_in_L`, `ZF.memTruthSet_iff_in_L`, `ZF.impTruthSet_iff_in_L`, and
-  `ZF.allTruthSet_iff_in_L` prove absoluteness of the truth-set equations on a constructible
-  domain `a` because assignments over `a` already belong to `L`.
-- `ZF.equalCode_iff_in_L`, `ZF.memCode_iff_in_L`, `ZF.impCode_iff_in_L`,
-  `ZF.allCode_iff_in_L`, and `ZF.extensionEntry_iff_in_L` prove absoluteness of the syntax
-  constructors and history lookups.
 -/
 
 pra
@@ -28,8 +16,9 @@ pra
 /-!
 ## Formula codes and truth-set entries inside L
 
-These equations compute the relativizations of the four nonzero formula constructors and the
-lookup of the truth set for a given code and assignment length.
+These equations compute the relativizations of the four nonzero formula constructors
+(`equalCode_terms`, `memCode_terms`, `impCode_terms`, and `allCode_terms`) and the lookup of
+the truth set for a given code and assignment length.
 -/
 
 namespace FOL.SetTheory
@@ -180,7 +169,14 @@ fol_def definablePowersetCorrectInL over SetTheory : formula :=
 
 end FOL.SetTheory
 
-/-! ## Relativizing evaluation histories and closed sentences -/
+/-!
+## Relativizing evaluation histories and closed sentences
+
+- `evaluationOperations_terms` and `sectionExistence_terms` identify `evaluationOperationsInL`
+  and `sectionExistenceInL` with `relativize guard (...)` applied to the ambient sentences.
+- `closed_evaluationOperations` and `closed_sectionExistence` verify that total evaluation and
+  section existence are closed sentences.
+-/
 
 namespace FOL.SetTheory
 
@@ -276,7 +272,13 @@ theorem closed_sectionExistence : Formula.Closed language sectionExistence := by
 
 end FOL.SetTheory
 
-/-! ## Absoluteness of truth-set equations -/
+/-!
+## Absoluteness of truth-set equations
+
+`ZF.equalTruthSet_iff_in_L`, `ZF.memTruthSet_iff_in_L`, `ZF.impTruthSet_iff_in_L`, and
+`ZF.allTruthSet_iff_in_L` prove absoluteness of the truth-set equations on a constructible
+domain `a` because assignments over `a` already belong to `L`.
+-/
 
 namespace FOL.ZF
 
@@ -441,7 +443,13 @@ fol_theorem allTruthSet_iff_in_L : ZF ⊢ ∀ a n r m u,
 
 end FOL.ZF
 
-/-! ## Absoluteness of formula constructors and history entries -/
+/-!
+## Absoluteness of formula constructors and history entries
+
+`ZF.equalCode_iff_in_L`, `ZF.memCode_iff_in_L`, `ZF.impCode_iff_in_L`, `ZF.allCode_iff_in_L`,
+and `ZF.extensionEntry_iff_in_L` prove absoluteness of the syntax constructors and history
+lookups.
+-/
 
 namespace FOL.ZF
 

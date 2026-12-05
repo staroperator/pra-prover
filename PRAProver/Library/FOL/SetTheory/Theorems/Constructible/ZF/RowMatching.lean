@@ -9,18 +9,9 @@ meta import PRAProver.Library.Tactic.Witness.Scoped
 This module bridges external formulas on nested ordered-pair environments (used by Levy
 reflection) and internal truth sets on finite function-graph assignments over a level `L_β`
 (used by `L_{β+1}`). It defines finite ordinal numeral formulas, proves row lookup and
-existence for every arity, and matches atomic truth sets on matching rows.
-
-- `ZF.section_of_codedTupleRelation` extracts a coded truth-set section whenever an internal
-  formula code defines a reflected predicate on matching assignment rows.
-- `SetTheory.finiteOrdinalNumeral`, `ZF.finiteOrdinalNumeral_exists`, and
-  `ZF.finiteOrdinalNumeral_mem` represent external natural numbers as finite ordinals in ZF
-  and mirror strict numerical inequalities as ordinal membership.
-- `ZF.rowTuple_lookup`, `ZF.rowTuple_exists_zero`, and `ZF.rowTuple_exists_succ` read
-  individual coordinates from a matching assignment row and construct a matching row on `L_β`
-  for any packed tuple of elements of `L_β`.
-- `ZF.indexedRows_false`, `ZF.indexedRows_equal`, and `ZF.indexedRows_mem` construct internal
-  codes evaluating atomic coordinate tests on matching rows.
+existence for every arity, and matches atomic truth sets on matching rows. An assignment row
+matches a packed tuple when both are built by the same sequence of prepending steps, so that at
+each index `i` below the row length, the row's value at `i` equals coordinate `i` of the tuple.
 -/
 
 pra
@@ -84,7 +75,11 @@ fol_theorem packedTail_agrees_at_succ (P : formula of 2) : ZF ⊢ ∀ p x s e t 
 
 end FOL.ZF
 
-/-! ## Truth sets for predicates on tuple rows -/
+/-!
+## Truth sets for predicates on tuple rows
+`ZF.section_of_codedTupleRelation` extracts a coded truth-set section whenever an internal
+formula code defines a reflected predicate on matching assignment rows.
+-/
 
 namespace FOL.SetTheory
 
@@ -267,7 +262,11 @@ fol_theorem codedTupleRelation_mem (M U V : formula of 2) : ZF ⊢ ∀ a n i j,
 
 end FOL.ZF
 
-/-! ## Finite ordinal numerals and row matching -/
+/-!
+## Finite ordinal numerals and row matching
+`SetTheory.finiteOrdinalNumeral` and `ZF.finiteOrdinalNumeral_exists` represent external
+natural numbers as finite ordinals in ZF.
+-/
 
 namespace FOL.SetTheory
 
@@ -661,7 +660,11 @@ theorem finiteOrdinalNumeral_finite : ∀ k,
 
 end FOL.ZF
 
-/-! ## Indexed coordinate lookup on matching rows -/
+/-!
+## Indexed coordinate lookup on matching rows
+`ZF.rowTuple_lookup` reads individual coordinates from a matching assignment row: for each `i`
+below the row length, the row's value at `i` equals coordinate `i` of the tuple.
+-/
 
 namespace FOL.SetTheory
 
@@ -822,7 +825,10 @@ theorem rowTuple_lookup : ∀ k i, i < k → Provable language isAxiom (rowLooku
 
 end FOL.ZF
 
-/-! ## Membership order of finite ordinal numerals -/
+/-!
+## Membership order of finite ordinal numerals
+`ZF.finiteOrdinalNumeral_mem` mirrors strict numerical inequalities as ordinal membership.
+-/
 
 namespace FOL.SetTheory
 
@@ -1007,7 +1013,11 @@ theorem finiteOrdinalNumeral_mem : ∀ k i,
 
 end FOL.ZF
 
-/-! ## Coded atomic predicates on indexed rows -/
+/-!
+## Coded atomic predicates on indexed rows
+`ZF.indexedRows_false`, `ZF.indexedRows_equal`, and `ZF.indexedRows_mem` construct internal
+codes evaluating atomic coordinate tests on matching rows.
+-/
 
 namespace FOL.SetTheory
 
@@ -1223,7 +1233,11 @@ theorem indexedRows_mem : ∀ k i j, i < k → j < k →
 
 end FOL.ZF
 
-/-! ## Constructing assignment rows for packed tuples -/
+/-!
+## Constructing assignment rows for packed tuples
+`ZF.rowTuple_exists_zero` and `ZF.rowTuple_exists_succ` construct a matching row on `L_β` for
+any packed tuple of elements of `L_β`.
+-/
 
 namespace FOL.SetTheory
 

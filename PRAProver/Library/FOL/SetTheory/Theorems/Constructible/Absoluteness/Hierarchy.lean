@@ -11,14 +11,10 @@ transfinite recursion absoluteness, internal level sequences satisfy the ambient
 equations and therefore match `L_α` at every ordinal, supplying an internal level witness in
 `L` for every constructible set.
 
-- `ZF.relativize_vEqualsL_of_level_agreement` derives `(V = L)^L` once every ambient level
-  `L_i` is also an internal level `(L_i)^L`.
-- `ZF.levelAgreement_of_internal_levels` reduces level agreement to internal level existence
-  `levelExistenceInL` and soundness of internal levels `internalLevelCorrect`.
-- `ZF.levelSequence_of_in_L` and
-  `ZF.hierarchyLevelCorrect_of_definablePowersetCorrect` prove by ordinal agreement that
-  internal level sequences coincide with ambient level sequences whenever
-  `definablePowersetCorrectInL` holds.
+The first section proves `ZF.relativize_vEqualsL_of_level_agreement`, which derives `(V = L)^L`
+once every ambient level `L_i` is also an internal level `(L_i)^L`. The later sections reduce
+that agreement to internal level existence and to `definablePowersetCorrectInL`, the agreement
+between the definable powerset computed inside `L` and the ambient definable powerset.
 -/
 
 pra
@@ -149,7 +145,7 @@ interpreted there. If each of these internal levels satisfies the ambient level 
 uniqueness identifies it with the ambient level at the same ordinal.
 - `relativize_levelExistence` computes the interpreted existence theorem.
 - `ZF.levelAgreement_of_internal_levels` derives downward agreement from internal existence
-  and the correctness of internal levels.
+  `internalLevelExistence` and the correctness of internal levels `internalLevelCorrect`.
 -/
 
 namespace FOL.SetTheory
@@ -228,7 +224,14 @@ fol_theorem levelAgreement_of_internal_levels (P : formula of 2) : ZF ⊢
 
 end FOL.ZF
 
-/-! ## Agreement of internal and ambient level sequences -/
+/-!
+## Agreement of internal and ambient level sequences
+Assume that `definablePowersetCorrectInL` holds.
+- `ZF.levelSequence_of_in_L` shows that a level sequence built inside `L` satisfies the ambient
+  defining equations of the hierarchy.
+- `ZF.hierarchyLevelCorrect_of_definablePowersetCorrect` concludes that every level computed
+  inside `L` equals the ambient level at the same ordinal.
+-/
 
 namespace FOL.SetTheory
 

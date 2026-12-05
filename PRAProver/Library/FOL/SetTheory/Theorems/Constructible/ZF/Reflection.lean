@@ -14,21 +14,20 @@ Collection and Replacement in `L` from Separation in `L`. For any external formu
 countable iteration of least-witness stages produces unboundedly many limit levels `L_β` that
 reflect the formula and all of its subformulas on packed parameter tuples.
 
-- `ZF.exists_level_with_witnesses`, `ZF.collection_in_L`, and
-  `ZF.replacement_in_L_of_range_separation` bound existential witnesses in `L` and reduce
-  Replacement in `L` to Separation in `L`.
-- `ZF.exists_witness_closed_level` and `ZF.reflect_all_packed_of_witness_closed` build limit
-  levels closed under witness queries and reflect universal quantifiers over packed tuples.
-- `ZF.equalPacked_iff` and `ZF.memPacked_iff` match atomic coordinate tests on nested ordered
-  pairs with shifted indexed coordinate formulas.
-- `SetTheory.Reflection.reflectingLevels_provable` constructs, by structural recursion on any
-  formula code `A`, a ZF proof that every `L`-level can be extended to a limit level
-  reflecting `A`.
+The reflection principle is `SetTheory.Reflection.reflectingLevels_provable`: by structural
+recursion on a formula code `A`, it constructs a ZF proof that every `L`-level can be extended
+to a limit level reflecting `A`. `ZF.collection_in_L` proves Collection in `L`, and
+`ZF.replacement_in_L_of_range_separation` reduces each instance of Replacement in `L` to a
+single instance of Separation in `L`.
 -/
 
 pra
 
-/-! ## Witness bounds in the constructible hierarchy -/
+/-!
+## Witness bounds in the constructible hierarchy
+`ZF.exists_level_with_witnesses` finds a single level that contains a witness for every member
+of a set that has a witness in `L`.
+-/
 
 namespace FOL
 
@@ -396,7 +395,8 @@ end FOL
 
 /-!
 ## Constructible levels closed under witnesses
-`ZF.exists_witness_closed_level` iterates the least witness stage along ω. At the limit,
+`ZF.exists_witness_closed_level` builds a limit level above any given ordinal that contains
+witnesses for its own elements, by iterating the least-witness stage along ω. At the limit,
 any input appeared at an earlier stage and a witness appeared by the next one.
 `ZF.exists_witness_closed_level_of_stages` proves this last step for a cofinal family of stages.
 -/
@@ -1004,7 +1004,11 @@ fol_theorem memPackedCoordinates_iff (P Q : formula of 2) : ZF ⊢ ∀ t x y,
 
 end FOL.ZF
 
-/-! ## Indexed coordinate agreement -/
+/-!
+## Indexed coordinate agreement
+`ZF.equalPacked_iff` and `ZF.memPacked_iff` match atomic coordinate tests on nested ordered
+pairs with shifted indexed coordinate formulas.
+-/
 
 namespace FOL.SetTheory
 

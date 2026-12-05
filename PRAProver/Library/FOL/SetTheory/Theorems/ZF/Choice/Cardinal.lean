@@ -10,14 +10,11 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Hartogs
 # Comparability of sets and squares of infinite sets
 
 Two statements about cardinal comparison, each proved in `ZF` to be equivalent to the axiom of
-choice.
-
-- `AC_iff_cardinalComparability`: the axiom of choice holds exactly when, of any two sets, one
-  injects into the other.
-- `injectsInto_hartogs_of_union_square` embeds a set into its Hartogs ordinal, given an
-  injection of the square of their union into that union.
-- `AC_iff_infiniteSquareEquinumerous` is Tarski's theorem: the axiom of choice holds exactly
-  when every infinite set is equinumerous with its square.
+choice. `AC_iff_cardinalComparability` shows that the axiom of choice holds exactly when, of any
+two sets, one injects into the other. `AC_iff_infiniteSquareEquinumerous` is Tarski's theorem:
+the axiom of choice holds exactly when every infinite set is equinumerous with its square. In
+both proofs, the direction towards choice embeds a set into its Hartogs ordinal, the ordinal of
+all ordinals that inject into the set.
 -/
 
 pra
@@ -64,7 +61,11 @@ fol_theorem AC_iff_cardinalComparability : ZF ⊢ AC ↔ cardinalComparability :
     · pexact ⟨h, and_left[hg], uh⟩
     · pexact false_elim[not_injectsInto_hartogs_domain(u, h)[hg, hu]]
 
-/-! ## Squares of infinite sets -/
+/-! ## Squares of infinite sets
+
+`injectsInto_hartogs_of_union_square` embeds a set into its Hartogs ordinal, given an injection
+of the square of their union into that union.
+-/
 
 /-- Let `h` be the Hartogs ordinal of `y` and let `f` inject the square of `s = y ∪ h` into
 `s`. For each `a` in `y`, the values `f(a, j)` with `j` in `h` cannot all lie in `y`, because

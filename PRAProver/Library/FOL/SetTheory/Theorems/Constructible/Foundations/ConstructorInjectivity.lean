@@ -10,12 +10,14 @@ This module proves that the five internal formula constructors (`falsum`, equali
 membership, implication, and universal quantification) have pairwise disjoint ranges and
 injective arguments on finite ordinals in ZF.
 
-- `ZF.natMul_six_of_three` and `ZF.natMul_add_positive_compare` relate multiples of three and
-  six with bounded remainders so constructor tags can be separated.
-- `ZF.equalCode_ne_memCode`, `ZF.equalCode_ne_impCode`, `ZF.impCode_ne_allCode`, and companion
-  disequalities prove pairwise disjointness of all five constructor tags.
-- `ZF.equalCode_injective`, `ZF.memCode_injective`, `ZF.impCode_injective`, and
-  `ZF.allCode_injective` recover unique immediate components from each compound code.
+The code of `falsum` is `0`, equality and membership have codes `6p + 1` and `6p + 4`,
+implication has code `3p + 2`, and universal quantification has code `3i + 3`, where `p` is the
+Cantor pair of the two component codes and `i` is the code of the quantified formula. The proofs
+write each code as a multiple of three or six plus a positive offset and compare the offsets.
+Ten disequality theorems, from `ZF.empty_not_equalCode` to `ZF.impCode_not_allCode`, show that
+no two constructors share a code, and `ZF.equalCode_injective`, `ZF.memCode_injective`,
+`ZF.impCode_injective`, and `ZF.allCode_injective` recover the immediate components of each
+compound code.
 -/
 
 pra
@@ -157,7 +159,11 @@ fol_theorem natMul_six_of_three : ZF ⊢ ∀ three six p v, natNum 3 three →
 
 end FOL.ZF
 
-/-! ## Disjointness and injectivity of formula constructors -/
+/-!
+## Disjointness and injectivity of formula constructors
+`ZF.natMul_add_positive_compare` separates multiples with bounded offsets: for finite ordinals
+with `i ∈ j`, `t ∈ k ∨ t = k`, and `s` nonempty, `k·i + t` differs from `k·j + s`.
+-/
 
 namespace FOL.ZF
 

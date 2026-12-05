@@ -7,15 +7,12 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZFC.Cardinal
 /-!
 # Regular cardinals and König's theorem in ZFC
 
-- `ZFC.regularCardinal_of_successorCardinal`: the successor of an infinite cardinal is a
-  regular cardinal.
-- `ZFC.konig_theorem` is König's theorem: if `g(i)` is smaller than `h(i)` for every index
-  `i`, then the sum of the sets `g(i)` is smaller than the product of the sets `h(i)`.
-- `ZFC.strictlyInjectsInto_functionSet_cofinality`: an infinite cardinal `k` is smaller than
-  the set of functions from its cofinality to `k`.
-- `ZFC.not_injectsInto_cofinality_powerset`: the cofinality of the cardinal of the power set
-  of an infinite cardinal `k` does not inject into `k`. For `k = ω` this says that the
-  cofinality of the continuum is uncountable.
+This module proves results about infinite cardinals in `ZFC`. It first shows that the
+successor of an infinite cardinal is regular, that is, equal to its own cofinality. It then
+proves König's theorem, `ZFC.konig_theorem`: if `g(i)` is smaller than `h(i)` for every index
+`i`, then the sum of the sets `g(i)` is smaller than the product of the sets `h(i)`. The last
+section applies König's theorem to an infinite cardinal and its cofinality, and concludes that
+the cofinality of the continuum is uncountable.
 -/
 
 pra
@@ -28,6 +25,8 @@ open SetTheory
 
 /-!
 ## Successor cardinals
+`regularCardinal_of_successorCardinal`: the successor of an infinite cardinal is a regular
+cardinal.
 -/
 
 /-- The successor `s` of an infinite cardinal `k` is regular. A cofinal map from a member `c`
