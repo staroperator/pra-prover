@@ -185,86 +185,36 @@ fol_theorem recursionSteps_mono (p : formula of 2) (q : formula of 4)
     ∀ n x, (∀ i r, i < succ(n) → sourceRel(i, r) → targetRel(i, r)) →
     recursionSteps p q sourceRel n x → recursionSteps p q targetRel n x :=
     by
-  pintro n x preserve sequence
-  pcases sequence with ⟨base, steps⟩
+  pintro n x preserve ⟨⟨r, hpr, hbr⟩, steps⟩
   pconstructor
-  · pcases base with ⟨r, hr⟩
-    pcases hr with ⟨hpr, hbr⟩
-    pexists r
-    pconstructor
-    · passumption
-    · papply preserve[0, r]
-      · pexact Q.zero_lt_succ[n]
-      · passumption
+  · pexact ⟨r, hpr, preserve(0, r)[Q.zero_lt_succ(n), hbr]⟩
   · pintro i hi
-    phave old : ∃ a z,
-        sourceRel(i, a) ∧ q(x, a, i, z) ∧ sourceRel(succ(i), z)
-    · papply steps[i]
-      passumption
-    · pcases old with ⟨a, ha⟩
-      pcases ha with ⟨z, hz⟩
-      pcases hz with ⟨hba, hrest⟩
-      pcases hrest with ⟨hqz, hbz⟩
-      pexists a
-      pexists z
-      pconstructor
-      · papply preserve[i, a]
-        · papply lt_succ_of_lt[i, n]
-          passumption
-        · passumption
-      · pconstructor
-        · passumption
-        · papply preserve[succ(i), z]
-          · papply Q.succ_lt_succ_iff[i, n]
-            passumption
-          · passumption
+    pcases steps(i)[hi] with ⟨a, z, hba, hqz, hbz⟩
+    pexact ⟨a, z, preserve(i, a)[lt_succ_of_lt(i, n)[hi], hba], hqz,
+        preserve(succ(i), z)[and_right[Q.succ_lt_succ_iff(i, n), hi], hbz]⟩
 
 fol_theorem recursionSteps_succ (p : formula of 2) (q : formula of 4)
     (sourceRel : formula of 2) : PA ⊢
     ∀ n x u v, recursionSteps p q sourceRel n x →
     sourceRel(n, u) → q(x, u, n, v) → sourceRel(succ(n), v) →
     recursionSteps p q sourceRel succ(n) x := by
-  pintro n x u v sequence hu hv last
-  pcases sequence with ⟨base, steps⟩
+  pintro n x u v ⟨base, steps⟩ hu hv last
   pconstructor
-  · passumption
+  · pexact base
   · pintro i hi
-    phave cases : i < n ∨ i = n
-    · papply lt_succ_iff_lt_or_eq[i, n]
-      passumption
-    · pcases cases with hin | ein
-      · papply steps[i]
-        passumption
-      · psubst ein
-        pexists u
-        pexists v
-        pconstructor
-        · passumption
-        · pconstructor
-          · passumption
-          · passumption
-
-fol_theorem exists_exists_mono (p q : formula of 2) : PA ⊢
-    (∀ d e, p(e, d) → q(e, d)) → (∃ d e, p(e, d)) → ∃ d e, q(e, d) := by
-  pintro transform source
-  pcases source with ⟨d, hd⟩
-  pcases hd with ⟨e, he⟩
-  pexists d
-  pexists e
-  papply transform[d, e]
-  passumption
+    pcases and_left[lt_succ_iff_lt_or_eq(i, n), hi] with hin | ein
+    · pexact steps(i)[hin]
+    · psubst ein
+      pexact ⟨u, v, hu, hv, last⟩
 
 fol_theorem recursionSequence_of_succ (p : formula of 2) (q entry : formula of 4) : PA ⊢
     ∀ b c n x, recursionSequence p q entry b c succ(n) x →
     recursionSequence p q entry b c n x := by
-  pintro b c n x h
-  pcases h with ⟨base, steps⟩
+  pintro b c n x ⟨base, steps⟩
   pconstructor
-  · passumption
+  · pexact base
   · pintro i hi
-    papply steps[i]
-    papply lt_succ_of_lt[i, n]
-    passumption
+    pexact steps(i)[lt_succ_of_lt(i, n)[hi]]
 
 fol_theorem recursionSequence_mono (p : formula of 2) (q entry : formula of 4) : PA ⊢
     ∀ b c n x d e, (∀ i r, i < succ(n) → entry(i, c, b, r) → entry(i, e, d, r)) →
@@ -272,7 +222,7 @@ fol_theorem recursionSequence_mono (p : formula of 2) (q entry : formula of 4) :
     recursionSequence p q entry d e n x := by
   pintro b c n x d e
   papply (recursionSteps_mono (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun i r => entry(i, c, b, r)) (fun i r => entry(i, e, d, r)))[n, x]
+      (fun i r => entry(i, c, b, r)) (fun i r => entry(i, e, d, r)))(n, x)
 
 fol_theorem recursionSequence_succ (p : formula of 2) (q entry : formula of 4) : PA ⊢
     ∀ b c n x u v, recursionSequence p q entry b c n x →
@@ -290,119 +240,51 @@ fol_theorem exists_recursionSequence_succ (p : formula of 2) (q entry : formula 
     recursionSequence p q entry d e succ(n) x ∧
     entry(succ(n), e, d, v) := by
   pintro b c n v x u extension sequence hu hv
-  papply exists_exists_mono
-      (fun e d => (∀ i r, i < succ(n) → entry(i, c, b, r) → entry(i, e, d, r)) ∧
-      entry(succ(n), e, d, v)) (fun e d => recursionSequence p q entry d e succ(n) x ∧
-      entry(succ(n), e, d, v))
-  · pintro d e chosen
-    pcases chosen with ⟨preserve, last⟩
-    pconstructor
-    · papply (recursionSequence_succ (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-        (fun i c b r => entry(i, c, b, r)))[d, e, n, x, u, v]
-      · papply (recursionSequence_mono (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-          (fun i c b r => entry(i, c, b, r)))[b, c, n, x, d, e]
-        · passumption
-        · passumption
-      · papply preserve[n, u]
-        · pexact lt_succ_self[n]
-        · passumption
-      · passumption
-      · passumption
-    · passumption
-  · pexact extension[b, c, succ(n), v]
+  pcases extension(b, c, succ(n), v) with ⟨d, e, preserve, last⟩
+  phave moved := (recursionSequence_mono (fun s r => p(s, r))
+      (fun t s i r => q(t, s, i, r)) (fun i c b r => entry(i, c, b, r)))(b, c, n, x, d, e)[
+      preserve, sequence]
+  pexact ⟨d, e, (recursionSequence_succ (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
+      (fun i c b r => entry(i, c, b, r)))(d, e, n, x, u, v)[moved,
+      preserve(n, u)[lt_succ_self(n), hu], hv, last], last⟩
 
 fol_theorem recursionGraph_zero_elim (p : formula of 2) (q entry : formula of 4) : PA ⊢
     ∀ y x, entryUnique entry → recursionGraph p q entry y 0 x → p(x, y) := by
-  pintro y x unique
-  pintro h
-  pcases h with ⟨b, hb⟩
-  pcases hb with ⟨c, hc⟩
-  pcases hc with ⟨sequence, hy⟩
-  pcases sequence with ⟨base, steps⟩
-  pcases base with ⟨u, hu⟩
-  pcases hu with ⟨hpu, hub⟩
-  phave ey : y = u
-  · papply unique[y, u, b, c, 0]
-    · passumption
-    · passumption
-  · psubst ey
-    passumption
+  pintro y x unique ⟨b, c, ⟨⟨u, hpu, hub⟩, steps⟩, hy⟩
+  psubst unique(y, u, b, c, 0)[hy, hub]
+  pexact hpu
 
 fol_theorem recursionGraph_zero_intro (p : formula of 2) (q entry : formula of 4) : PA ⊢
     ∀ y x, sequenceExtendable entry → p(x, y) →
     recursionGraph p q entry y 0 x := by
-  pintro y x extension
-  pintro h
-  pcases extension[0, 0, 0, y] with ⟨b, hb⟩
-  pcases hb with ⟨c, hc⟩
-  pcases hc with ⟨previous, hy⟩
-  pexists b
-  pexists c
+  pintro y x extension h
+  pcases extension(0, 0, 0, y) with ⟨b, c, previous, hy⟩
+  pexists b, c
   pconstructor
   · pconstructor
-    · pexists y
-      pconstructor
-      · passumption
-      · passumption
+    · pexact ⟨y, h, hy⟩
     · pintro i hi
-      pexfalso
-      papply Q.not_lt_zero[i]
-      passumption
-  · passumption
+      pexact false_elim[Q.not_lt_zero(i)[hi]]
+  · pexact hy
 
 fol_theorem recursionGraph_succ_elim (p : formula of 2) (q entry : formula of 4) : PA ⊢
     ∀ y n x, entryUnique entry → recursionGraph p q entry y succ(n) x →
     ∃ u, recursionGraph p q entry u n x ∧ q(x, u, n, y) :=
           by
-  pintro y n x unique
-  pintro h
-  pcases h with ⟨b, hb⟩
-  pcases hb with ⟨c, hc⟩
-  pcases hc with ⟨sequence, hy⟩
-  phave previous : recursionSequence p q entry b c n x
-  · papply (recursionSequence_of_succ (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun i c b r => entry(i, c, b, r)))[b, c, n, x]
-    passumption
-  · pcases sequence with ⟨base, steps⟩
-    phave nextEntry : ∃ u v,
-        entry(n, c, b, u) ∧ q(x, u, n, v) ∧ entry(succ(n), c, b, v)
-    · papply steps[n]
-      pexact lt_succ_self[n]
-    · pcases nextEntry with ⟨u, hu⟩
-      pcases hu with ⟨v, hv⟩
-      pcases hv with ⟨hub, hrest⟩
-      pcases hrest with ⟨hqv, hvb⟩
-      pexists u
-      pconstructor
-      · pexists b
-        pexists c
-        pconstructor
-        · passumption
-        · passumption
-      · phave ey : y = v
-        · papply unique[y, v, b, c, succ(n)]
-          · passumption
-          · passumption
-        · psubst ey
-          passumption
+  pintro y n x unique ⟨b, c, sequence, hy⟩
+  phave previous := (recursionSequence_of_succ (fun s r => p(s, r))
+      (fun t s i r => q(t, s, i, r)) (fun i c b r => entry(i, c, b, r)))(b, c, n, x)[sequence]
+  pcases and_right[sequence](n)[lt_succ_self(n)] with ⟨u, v, hub, hqv, hvb⟩
+  psubst unique(y, v, b, c, succ(n))[hy, hvb]
+  pexact ⟨u, ⟨b, c, previous, hub⟩, hqv⟩
 
 fol_theorem recursionGraph_succ_intro (p : formula of 2) (q entry : formula of 4) : PA ⊢
     ∀ y n x, sequenceExtendable entry →
     (∃ u, recursionGraph p q entry u n x ∧ q(x, u, n, y)) →
     recursionGraph p q entry y succ(n) x := by
-  pintro y n x extension
-  pintro h
-  pcases h with ⟨u, hu⟩
-  pcases hu with ⟨previous, step⟩
-  pcases previous with ⟨b, hb⟩
-  pcases hb with ⟨c, hc⟩
-  pcases hc with ⟨sequence, value⟩
-  papply (exists_recursionSequence_succ (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun i c b r => entry(i, c, b, r)))[b, c, n, y, x, u]
-  · passumption
-  · passumption
-  · passumption
-  · passumption
+  pintro y n x extension ⟨u, ⟨b, c, sequence, value⟩, step⟩
+  pexact (exists_recursionSequence_succ (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
+      (fun i c b r => entry(i, c, b, r)))(b, c, n, y, x, u)[extension, sequence, value, step]
 
 fol_theorem recursion_total (p : formula of 2) (q : formula of 4) (graph : formula of 3) : PA ⊢
     (∀ y x, p(x, y) → graph(x, 0, y)) →
@@ -410,17 +292,11 @@ fol_theorem recursion_total (p : formula of 2) (q : formula of 4) (graph : formu
     → (∀ i u x, ∃ v, q(x, u, i, v)) → ∀ x n, ∃ y, graph(x, n, y) := by
   pintro base step hp hq x n
   pinduction n
-  · pcases hp[x] with ⟨y, hy⟩
-    pexists y
-    papply base[y, x]
-    passumption
-  · pintro k ih
-    pcases ih with ⟨u, hu⟩
-    pcases hq[k, u, x] with ⟨v, hv⟩
-    pexists v
-    papply step[v, k, x, u]
-    · passumption
-    · passumption
+  · pcases hp(x) with ⟨y, hy⟩
+    pexact ⟨y, base(y, x)[hy]⟩
+  · pintro k ⟨u, hu⟩
+    pcases hq(k, u, x) with ⟨v, hv⟩
+    pexact ⟨v, step(v, k, x, u)[hu, hv]⟩
 
 fol_theorem recursion_unique (p : formula of 2) (q : formula of 4) (graph : formula of 3) : PA ⊢
     (∀ y x, graph(x, 0, y) → p(x, y)) →
@@ -431,32 +307,12 @@ fol_theorem recursion_unique (p : formula of 2) (q : formula of 4) (graph : form
   pintro base step hp hq x n
   pinduction n
   · pintro y z hy hz
-    papply hp[x, y, z]
-    · papply base[y, x]
-      passumption
-    · papply base[z, x]
-      passumption
+    pexact hp(x, y, z)[base(y, x)[hy], base(z, x)[hz]]
   · pintro k ih y z hy hz
-    phave ystep : ∃ u,
-        graph(x, k, u) ∧ q(x, u, k, y)
-    · papply step[y, k, x]
-      passumption
-    · pcases ystep with ⟨u, hu⟩
-      pcases hu with ⟨recurY, stepY⟩
-      phave zstep : ∃ v,
-          graph(x, k, v) ∧ q(x, v, k, z)
-      · papply step[z, k, x]
-        passumption
-      · pcases zstep with ⟨v, hv⟩
-        pcases hv with ⟨recurZ, stepZ⟩
-        phave euv : u = v
-        · papply ih[u, v]
-          · passumption
-          · passumption
-        · papply hq[k, u, x, y, z]
-          · passumption
-          · psubst euv
-            passumption
+    pcases step(y, k, x)[hy] with ⟨u, recurY, stepY⟩
+    pcases step(z, k, x)[hz] with ⟨v, recurZ, stepZ⟩
+    prw [← ih(u, v)[recurY, recurZ]] at stepZ
+    pexact hq(k, u, x, y, z)[stepY, stepZ]
 
 fol_theorem recursionGraph_total (p : formula of 2) (q entry : formula of 4) : PA ⊢
     sequenceExtendable entry → (∀ x, ∃ y, p(x, y)) →
@@ -466,17 +322,11 @@ fol_theorem recursionGraph_total (p : formula of 2) (q entry : formula of 4) : P
   papply recursion_total (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
       (fun x n y => (recursionGraph p q entry y n x))
   · pintro y x
-    papply (recursionGraph_zero_intro (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-        (fun i c b r => entry(i, c, b, r)))[y, x]
-    passumption
+    pexact (recursionGraph_zero_intro (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
+        (fun i c b r => entry(i, c, b, r)))(y, x)[extension]
   · pintro y n x u previous step
-    papply (recursionGraph_succ_intro (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-        (fun i c b r => entry(i, c, b, r)))[y, n, x]
-    · passumption
-    · pexists u
-      pconstructor
-      · passumption
-      · passumption
+    pexact (recursionGraph_succ_intro (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
+        (fun i c b r => entry(i, c, b, r)))(y, n, x)[extension, ⟨u, previous, step⟩]
 
 fol_theorem recursionGraph_unique (p : formula of 2) (q entry : formula of 4) : PA ⊢
     entryUnique entry → (∀ x y z, p(x, y) → p(x, z) → y = z) →
@@ -487,24 +337,19 @@ fol_theorem recursionGraph_unique (p : formula of 2) (q entry : formula of 4) : 
   papply recursion_unique (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
       (fun x n y => (recursionGraph p q entry y n x))
   · pintro y x
-    papply (recursionGraph_zero_elim (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-        (fun i c b r => entry(i, c, b, r)))[y, x]
-    passumption
+    pexact (recursionGraph_zero_elim (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
+        (fun i c b r => entry(i, c, b, r)))(y, x)[unique]
   · pintro y n x
-    papply (recursionGraph_succ_elim (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-        (fun i c b r => entry(i, c, b, r)))[y, n, x]
-    passumption
+    pexact (recursionGraph_succ_elim (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
+        (fun i c b r => entry(i, c, b, r)))(y, n, x)[unique]
 
 fol_theorem betaSequence_of_succ (p q : Nat) : PA ⊢
     ∀ b c n x, betaSequence ${p} ${q} b c succ(n) x → betaSequence ${p} ${q} b c n x := by
-  pintro b c n x h
-  pcases h with ⟨base, steps⟩
+  pintro b c n x ⟨base, steps⟩
   pconstructor
-  · passumption
+  · pexact base
   · pintro i hi
-    papply steps[i]
-    papply lt_succ_of_lt[i, n]
-    passumption
+    pexact steps(i)[lt_succ_of_lt(i, n)[hi]]
 
 fol_theorem betaSequence_mono (p : formula of 2) (q : formula of 4) : PA ⊢
     ∀ b c n x d e,
@@ -512,7 +357,7 @@ fol_theorem betaSequence_mono (p : formula of 2) (q : formula of 4) : PA ⊢
     betaSequence p q b c n x → betaSequence p q d e n x := by
   pintro b c n x d e
   papply (recursionSteps_mono (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun i r => (betaBounded r b c i)) (fun i r => (betaBounded r d e i)))[n, x]
+      (fun i r => (betaBounded r b c i)) (fun i r => (betaBounded r d e i)))(n, x)
 
 fol_theorem betaSequence_succ (p : formula of 2) (q : formula of 4) : PA ⊢
     ∀ b c n x u v, betaSequence p q b c n x →
@@ -529,47 +374,41 @@ fol_theorem exists_betaSequence_succ (p : formula of 2) (q : formula of 4) : PA 
     betaBounded v d e succ(n) :=
             by
   pintro b c n v x u
-  papply (exists_recursionSequence_succ (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun i c b r => (betaBounded r b c i)))[b, c, n, v, x, u]
-  pexact betaBounded_extend
+  pexact (exists_recursionSequence_succ (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
+      (fun i c b r => (betaBounded r b c i)))(b, c, n, v, x, u)[betaBounded_extend]
 
 fol_theorem betaRecursionGraph_zero_elim (p : formula of 2) (q : formula of 4) : PA ⊢
     ∀ y x, betaRecursionGraph p q y 0 x → p(x, y) := by
   pintro y x
-  papply (recursionGraph_zero_elim (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun i c b r => (betaBounded r b c i)))[y, x]
-  pexact betaBounded_unique
+  pexact (recursionGraph_zero_elim (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
+      (fun i c b r => (betaBounded r b c i)))(y, x)[betaBounded_unique]
 
 fol_theorem betaRecursionGraph_zero_intro (p : formula of 2) (q : formula of 4) : PA ⊢
     ∀ y x, p(x, y) → betaRecursionGraph p q y 0 x := by
   pintro y x
-  papply (recursionGraph_zero_intro (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun i c b r => (betaBounded r b c i)))[y, x]
-  pexact betaBounded_extend
+  pexact (recursionGraph_zero_intro (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
+      (fun i c b r => (betaBounded r b c i)))(y, x)[betaBounded_extend]
 
 fol_theorem betaRecursionGraph_succ_elim (p : formula of 2) (q : formula of 4) : PA ⊢
     ∀ y n x, betaRecursionGraph p q y succ(n) x →
     ∃ u, betaRecursionGraph p q u n x ∧ q(x, u, n, y) := by
   pintro y n x
-  papply (recursionGraph_succ_elim (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun i c b r => (betaBounded r b c i)))[y, n, x]
-  pexact betaBounded_unique
+  pexact (recursionGraph_succ_elim (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
+      (fun i c b r => (betaBounded r b c i)))(y, n, x)[betaBounded_unique]
 
 fol_theorem betaRecursionGraph_succ_intro (p : formula of 2) (q : formula of 4) : PA ⊢
     ∀ y n x, (∃ u, betaRecursionGraph p q u n x ∧ q(x, u, n, y)) →
     betaRecursionGraph p q y succ(n) x := by
   pintro y n x
-  papply (recursionGraph_succ_intro (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun i c b r => (betaBounded r b c i)))[y, n, x]
-  pexact betaBounded_extend
+  pexact (recursionGraph_succ_intro (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
+      (fun i c b r => (betaBounded r b c i)))(y, n, x)[betaBounded_extend]
 
 /-- PA proves that primitive recursion is total when the base and step graphs are total. -/
 fol_theorem betaRecursionGraph_total (p : formula of 2) (q : formula of 4) : PA ⊢
     (∀ x, ∃ y, p(x, y)) → (∀ i u x, ∃ v, q(x, u, i, v)) →
     ∀ x n, ∃ y, betaRecursionGraph p q y n x := by
-  papply recursionGraph_total (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun i c b r => (betaBounded r b c i))
-  pexact betaBounded_extend
+  pexact (recursionGraph_total (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
+      (fun i c b r => (betaBounded r b c i)))[betaBounded_extend]
 
 /-- If the base and step graphs have unique outputs, the recursion graph does too. -/
 fol_theorem betaRecursionGraph_unique (p : formula of 2) (q : formula of 4) : PA ⊢
@@ -577,108 +416,43 @@ fol_theorem betaRecursionGraph_unique (p : formula of 2) (q : formula of 4) : PA
     (∀ i u x y z, q(x, u, i, y) → q(x, u, i, z) → y = z) → ∀ x n y z,
     betaRecursionGraph p q y n x →
     betaRecursionGraph p q z n x → y = z := by
-  papply recursionGraph_unique (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun i c b r => (betaBounded r b c i))
-  pexact betaBounded_unique
+  pexact (recursionGraph_unique (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
+      (fun i c b r => (betaBounded r b c i)))[betaBounded_unique]
 
 fol_theorem recStepGraph_total (q : formula of 2) : PA ⊢
     (∀ x, ∃ y, q(x, y)) → ∀ i u x, ∃ v, recStepGraph q v i u x := by
   pintro hq i u x
-  pcases pairGraph_total[i, u] with ⟨a, ha⟩
-  pcases pairGraph_total[x, a] with ⟨b, hb⟩
-  pcases hq[b] with ⟨v, hv⟩
-  pexists v
-  pexists a
-  pexists b
-  pconstructor
-  · passumption
-  · pconstructor
-    · passumption
-    · passumption
+  pcases pairGraph_total(i, u) with ⟨a, ha⟩
+  pcases pairGraph_total(x, a) with ⟨b, hb⟩
+  pcases hq(b) with ⟨v, hv⟩
+  pexact ⟨v, a, b, ha, hb, hv⟩
 
 fol_theorem recStepGraph_unique (q : formula of 2) : PA ⊢
     (∀ x y z, q(x, y) → q(x, z) → y = z) → ∀ i u x v w, recStepGraph q v i u x →
     recStepGraph q w i u x → v = w := by
-  pintro hq i u x v w hv hw
-  pcases hv with ⟨a, hv⟩
-  pcases hv with ⟨b, hv⟩
-  pcases hv with ⟨ha, hv⟩
-  pcases hv with ⟨hb, hqb⟩
-  pcases hw with ⟨c, hw⟩
-  pcases hw with ⟨d, hw⟩
-  pcases hw with ⟨hc, hw⟩
-  pcases hw with ⟨hd, hqd⟩
-  phave hac : a = c
-  · papply pairGraph_unique[i, u, a, c]
-    · passumption
-    · passumption
-  · phave hbd : b = d
-    · papply pairGraph_unique[x, c, b, d]
-      · phave h : pairGraph b x a → pairGraph b x c
-        · psubst hac
-          pintro h
-          passumption
-        · papply h
-          passumption
-      · passumption
-    · papply hq[d, v, w]
-      · phave h : q(b, v) → q(d, v)
-        · psubst hbd
-          pintro h
-          passumption
-        · papply h
-          passumption
-      · passumption
+  pintro hq i u x v w ⟨a, b, ha, hb, hqb⟩ ⟨c, d, hc, hd, hqd⟩
+  prw [pairGraph_unique(i, u, a, c)[ha, hc]] at hb
+  prw [pairGraph_unique(x, c, b, d)[hb, hd]] at hqb
+  pexact hq(d, v, w)[hqb, hqd]
 
 fol_theorem recWitness_total (p q : formula of 2) : PA ⊢
     (∀ x, ∃ y, p(x, y)) → (∀ x, ∃ y, q(x, y)) → ∀ z, ∃ t y, recWitness p q y z t :=
     by
   pintro hp hq
-  phave ht : ∀ x n, ∃ y, betaRecursionGraph p ${recStepFormula q} y n x
-  · papply betaRecursionGraph_total (fun x y => p(x, y))
-      (fun x u i v => ${recStepFormula q}[x, u, i, v])
-    · passumption
-    · papply recStepGraph_total (fun x y => q(x, y))
-      passumption
-  · pintro z
-    pcases pairGraph_surjective[z] with ⟨x, hex⟩
-    pcases hex with ⟨n, hxn⟩
-    pcases ht[x, n] with ⟨y, hy⟩
-    pcases hy with ⟨b, hex⟩
-    pcases hex with ⟨c, hc⟩
-    pcases hc with ⟨sequence, last⟩
-    pcases pairGraph_total[b, c] with ⟨t, hbc⟩
-    pexists t
-    pexists y
-    pexists x
-    pexists n
-    pexists b
-    pexists c
-    pconstructor
-    · passumption
-    · pconstructor
-      · passumption
-      · pconstructor
-        · passumption
-        · passumption
+  phave ht := (betaRecursionGraph_total (fun x y => p(x, y))
+      (fun x u i v => ${recStepFormula q}(x, u, i, v)))[hp,
+      (recStepGraph_total (fun x y => q(x, y)))[hq]]
+  pintro z
+  pcases pairGraph_surjective(z) with ⟨x, n, hxn⟩
+  pcases ht(x, n) with ⟨y, b, c, sequence, last⟩
+  pcases pairGraph_total(b, c) with ⟨t, hbc⟩
+  pexact ⟨t, y, x, n, b, c, hxn, hbc, sequence, last⟩
 
 fol_theorem exists_four_project (p q : formula of 2) (r : formula of 4) : PA ⊢
     (∃ x n b c, p(n, x) ∧ q(c, b) ∧ r(x, n, c, b)) → ∃ x n, p(n, x) ∧ ∃ b c,
     r(x, n, c, b) := by
-  pintro witness
-  pcases witness with ⟨x, witness⟩
-  pcases witness with ⟨n, witness⟩
-  pcases witness with ⟨b, witness⟩
-  pcases witness with ⟨c, witness⟩
-  pcases witness with ⟨hp, rest⟩
-  pcases rest with ⟨hq, hr⟩
-  pexists x
-  pexists n
-  pconstructor
-  · passumption
-  · pexists b
-    pexists c
-    passumption
+  pintro ⟨x, n, b, c, hp, hq, hr⟩
+  pexact ⟨x, n, hp, b, c, hr⟩
 
 fol_theorem recWitness_betaRecursionGraph (p q : Nat) : PA ⊢
     ∀ y z t, recWitness ${p} ${q} y z t →
@@ -693,40 +467,16 @@ fol_theorem pairGraph_exists_unique (p : formula of 3) : PA ⊢
     (∀ x n y v, p(x, n, y) → p(x, n, v) → y = v) → ∀ z y v,
     (∃ x n, pairGraph z x n ∧ p(x, n, y)) → (∃ x n, pairGraph z x n ∧ p(x, n, v)) → y =
     v := by
-  pintro unique z y v hy hv
-  pcases hy with ⟨x, hy⟩
-  pcases hy with ⟨n, hy⟩
-  pcases hy with ⟨hxn, hpy⟩
-  pcases hv with ⟨a, hv⟩
-  pcases hv with ⟨m, hv⟩
-  pcases hv with ⟨ham, hpv⟩
-  phave hx : x = a
-  · papply pairGraph_injective[z, x, n, a, m]
-    · passumption
-    · passumption
-  · phave hn : n = m
-    · papply pairGraph_injective[z, x, n, a, m]
-      · passumption
-      · passumption
-    · phave move : p(x, n, y) → p(a, m, y)
-      · psubst hx
-        psubst hn
-        pintro h
-        passumption
-      · papply unique[a, m, y, v]
-        · papply move
-          passumption
-        · passumption
+  pintro unique z y v ⟨x, n, hxn, hpy⟩ ⟨a, m, ham, hpv⟩
+  pcases pairGraph_injective(z, x, n, a, m)[hxn, ham] with ⟨hx, hn⟩
+  prw [hx, hn] at hpy
+  pexact unique(a, m, y, v)[hpy, hpv]
 
 fol_theorem unique_of_forall_imp (p : formula of 2) (q : formula of 3) : PA ⊢
     (∀ x y z, p(x, y) → p(x, z) → y = z) → (∀ y x t, q(t, x, y) → p(x, y)) → ∀ x y z t
     s, q(t, x, y) → q(s, x, z) → y = z := by
   pintro unique project x y z t s hy hz
-  papply unique[x, y, z]
-  · papply project[y, x, t]
-    passumption
-  · papply project[z, x, s]
-    passumption
+  pexact unique(x, y, z)[project(y, x, t)[hy], project(z, x, s)[hz]]
 
 fol_theorem recWitness_unique_of_betaRecursionGraph_unique (p q : Nat) : PA ⊢
     (∀ x n y v, betaRecursionGraph ${p} ${recStepFormula q} y n x →
@@ -734,14 +484,11 @@ fol_theorem recWitness_unique_of_betaRecursionGraph_unique (p q : Nat) : PA ⊢
     ∀ z y v t s, recWitness ${p} ${q} y z t →
     recWitness ${p} ${q} v z s → y = v := by
   pintro unique
-  papply unique_of_forall_imp
-      (fun z y => ∃ x n, pairGraph z x n ∧
-      betaRecursionGraph ${p} ${recStepFormula q} y n x) (fun t z y =>
-      recWitness ${p} ${q} y z t)
-  · papply pairGraph_exists_unique
-      (fun x n y => betaRecursionGraph ${p} ${recStepFormula q} y n x)
-    passumption
-  · pexact recWitness_betaRecursionGraph p q
+  phave determined := (pairGraph_exists_unique
+      (fun x n y => betaRecursionGraph ${p} ${recStepFormula q} y n x))[unique]
+  pexact (unique_of_forall_imp
+      (fun z y => ∃ x n, pairGraph z x n ∧ betaRecursionGraph ${p} ${recStepFormula q} y n x)
+      (fun t z y => recWitness ${p} ${q} y z t))[determined, (recWitness_betaRecursionGraph p q)]
 
 fol_theorem recWitness_unique (p q : formula of 2) : PA ⊢
     (∀ x y z, p(x, y) → p(x, z) → y = z) → (∀ x y z, q(x, y) → q(x, z) → y = z) → ∀ z y
@@ -749,26 +496,18 @@ fol_theorem recWitness_unique (p q : formula of 2) : PA ⊢
     → y = v := by
   have rule := recWitness_unique_of_betaRecursionGraph_unique p q
   pintro hp hq
-  papply rule
-  papply betaRecursionGraph_unique (fun x y => p(x, y))
-      (fun x u i v => ${recStepFormula q}[x, u, i, v])
-  · passumption
-  · papply recStepGraph_unique (fun x y => q(x, y))
-    passumption
+  pexact rule[(betaRecursionGraph_unique (fun x y => p(x, y))
+      (fun x u i v => ${recStepFormula q}(x, u, i, v)))[hp,
+      (recStepGraph_unique (fun x y => q(x, y)))[hq]]]
 
 /-- Total base and step graphs give a total least-witness recursion graph. -/
 fol_theorem leastRecursionGraph_total (p q : formula of 2) : PA ⊢
     (∀ x, ∃ y, p(x, y)) → (∀ x, ∃ y, q(x, y)) →
     ∀ x, ∃ y, leastRecursionGraph p q y x := by
   have selection := minGraph_total (recWitnessFormula p q)
-  have witness := recWitness_total p q
   rw [recWitnessFormula] at selection
-  rw [leastRecursionGraph]
   pintro hp hq
-  papply selection
-  papply witness
-  · passumption
-  · passumption
+  pexact selection[(recWitness_total p q)[hp, hq]]
 
 /-- Unique base and step outputs give a unique output of the least-witness graph. -/
 fol_theorem leastRecursionGraph_unique (p q : formula of 2) : PA ⊢
@@ -777,14 +516,9 @@ fol_theorem leastRecursionGraph_unique (p q : formula of 2) : PA ⊢
     leastRecursionGraph p q y x →
     leastRecursionGraph p q z x → y = z := by
   have selection := minGraph_unique (recWitnessFormula p q)
-  have witness := recWitness_unique p q
   rw [recWitnessFormula] at selection
-  rw [leastRecursionGraph, leastRecursionGraph]
   pintro hp hq
-  papply selection
-  papply witness
-  · passumption
-  · passumption
+  pexact selection[(recWitness_unique p q)[hp, hq]]
 
 end PA
 
@@ -794,56 +528,23 @@ open Arithmetic
 
 fol_theorem exists_eq_elim (p q : formula of 1) : Q ⊢
     ∀ a, (∀ x, p(x) → x = a) → (∃ x, p(x) ∧ q(x)) → q(a) := by
-  pintro a unique witness
-  pcases witness with ⟨x, witness⟩
-  pcases witness with ⟨hx, hqx⟩
-  phave eq : x = a
-  · papply unique[x]
-    passumption
-  · phave move : q(x) → q(a)
-    · psubst eq
-      pintro h
-      passumption
-    · papply move
-      passumption
+  pintro a unique ⟨x, hx, hqx⟩
+  prw [unique(x)[hx]] at hqx
+  pexact hqx
 
 fol_theorem exists_exists_eq_elim (p : formula of 1) (q : formula of 2) (r : formula of 1) : Q ⊢
     ∀ a b, (∀ x, p(x) → x = a) → (∀ y, q(a, y) → y = b) →
     (∃ x y, p(x) ∧ q(x, y) ∧ r(y)) → r(b) := by
-  pintro a b firstUnique secondUnique witness
-  pcases witness with ⟨x, witness⟩
-  pcases witness with ⟨y, witness⟩
-  pcases witness with ⟨hx, witness⟩
-  pcases witness with ⟨hy, hr⟩
-  phave ex : x = a
-  · papply firstUnique[x]
-    passumption
-  · phave ey : y = b
-    · papply secondUnique[y]
-      phave move : q(x, y) → q(a, y)
-      · psubst ex
-        pintro h
-        passumption
-      · papply move
-        passumption
-    · phave move : r(y) → r(b)
-      · psubst ey
-        pintro h
-        passumption
-      · papply move
-        passumption
+  pintro a b firstUnique secondUnique ⟨x, y, hx, hy, hr⟩
+  prw [firstUnique(x)[hx]] at hy
+  prw [secondUnique(y)[hy]] at hr
+  pexact hr
 
 fol_theorem exists_exists_conj_intro (p : formula of 1) (q : formula of 2)
     (r : formula of 1) : Q ⊢
     ∀ a b, p(a) → q(a, b) → r(b) → ∃ x y, p(x) ∧ q(x, y) ∧ r(y) := by
   pintro a b ha hb hr
-  pexists a
-  pexists b
-  pconstructor
-  · passumption
-  · pconstructor
-    · passumption
-    · passumption
+  pexact ⟨a, b, ha, hb, hr⟩
 
 end Q
 
@@ -879,37 +580,23 @@ fol_theorem betaBounded_num_unique (b c i : Nat) : Q ⊢
     betaBounded z ${num b} ${num c} ${num i} → y = z := by
   have represented := betaBounded_num_iff b c i
   pintro y z hy hz
-  phave ey : y = ${num (_root_.beta b c i)}
-  · papply represented[y]
-    passumption
-  · phave ez : z = ${num (_root_.beta b c i)}
-    · papply represented[z]
-      passumption
-    · prw [ey, ez]
+  prw [and_left[represented(y), hy], and_left[represented(z), hz]]
 
 theorem sequenceEntryEq_zero_of_isProofOf (p q b c n x r proof : Nat) :
     IsProofOf language isAxiom (representsAt p x r) proof →
     (Q ⊢ sequenceEntryEq ${p} ${q} b c n x 0 r) := by
   intro hb
   have base : Q ⊢ representsAt ${p} x (r) := ⟨proof, hb⟩
-  rw [representsAt] at base
-  rw [sequenceEntryEq]
-  have unique := betaBounded_num_unique b c 0
   phave entryUnique : ∀ y z, betaBounded y ${num b} ${num c} 0 →
-      betaBounded z ${num b} ${num c} 0 → y = z
-  · pexact unique
-  · phave baseValue : ∀ u, ${p}[${num x}, u] ↔ u = ${num r}
-    · pexact base
-    · pintro seq y hy
-      papply entryUnique[y, ${num r}]
-      · passumption
-      · papply (exists_eq_elim (fun z => ${p}[${num x}, z])
-          (fun z => betaBounded z ${num b} ${num c} 0))[${num r}]
-        · pintro z hz
-          papply baseValue[z]
-          passumption
-        · pcases seq with ⟨initial, steps⟩
-          passumption
+      betaBounded z ${num b} ${num c} 0 → y = z := (betaBounded_num_unique b c 0)
+  phave baseValue : ∀ u, ${p}(${num x}, u) ↔ u = ${num r} := base
+  pintro seq y hy
+  papply entryUnique(y, ${num r})[hy]
+  papply (exists_eq_elim (fun z => ${p}(${num x}, z))
+      (fun z => betaBounded z ${num b} ${num c} 0))(${num r})
+  · pintro z hz
+    pexact and_left[baseValue(z), hz]
+  · pexact and_left[seq]
 
 theorem sequenceEntryEq_succ_of_isProofOf (p q b c n x k r s previous proof : Nat) :
     k < n → IsProofOf language isAxiom (sequenceEntryEq p q b c n x k r) previous → IsProofOf
@@ -917,35 +604,21 @@ theorem sequenceEntryEq_succ_of_isProofOf (p q b c n x k r s previous proof : Na
         s}) := by
   intro hk hp hs
   have previous : Q ⊢ sequenceEntryEq ${p} ${q} b c n x k r := ⟨previous, hp⟩
-  have step : Q ⊢ stepRepresentsAt ${q} x k (r) (s) :=
-    ⟨proof, hs⟩
-  rw [sequenceEntryEq] at previous
-  rw [stepRepresentsAt] at step
+  have step : Q ⊢ stepRepresentsAt ${q} x k (r) (s) := ⟨proof, hs⟩
   rw [sequenceEntryEq, num_succ]
-  have bound := lt_num k n hk
-  have unique := betaBounded_num_unique b c (S k)
-  rw [num_succ] at unique
   phave entryUnique : ∀ y z, betaBounded y ${num b} ${num c} succ(${num k}) →
-      betaBounded z ${num b} ${num c} succ(${num k}) → y = z
-  · pexact unique
-  · phave past : sequenceEntryEq ${p} ${q} b c n x k r
-    · pexact previous
-    · phave stepValue : ∀ z, ${q}[${num x}, ${num r}, ${num k}, z] ↔ z = ${num s}
-      · pexact step
-      · pintro seq y hy
-        papply entryUnique[y, ${num s}]
-        · passumption
-        · papply (exists_exists_eq_elim (fun a => betaBounded a ${num b} ${num c} ${num k})
-            (fun a v => ${q}[${num x}, a, ${num k}, v])
-            (fun v => betaBounded v ${num b} ${num c} succ(${num k})))[${num r}, ${num s}]
-          · papply past
-            passumption
-          · pintro z hz
-            papply stepValue[z]
-            passumption
-          · pcases seq with ⟨initial, steps⟩
-            papply steps[${num k}]
-            pexact bound
+      betaBounded z ${num b} ${num c} succ(${num k}) → y = z := (betaBounded_num_unique b c (S k))
+  phave past := previous
+  phave stepValue : ∀ z, ${q}(${num x}, ${num r}, ${num k}, z) ↔ z = ${num s} := step
+  pintro seq y hy
+  papply entryUnique(y, ${num s})[hy]
+  papply (exists_exists_eq_elim (fun a => betaBounded a ${num b} ${num c} ${num k})
+      (fun a v => ${q}(${num x}, a, ${num k}, v))
+      (fun v => betaBounded v ${num b} ${num c} succ(${num k})))(${num r}, ${num s})
+  · pexact past[seq]
+  · pintro z hz
+    pexact and_left[stepValue(z), hz]
+  · pexact and_right[seq](${num k})[(lt_num k n hk)]
 
 extract_witness sequenceEntryEq_zero_of_isProofOf sequenceEntryEq_succ_of_isProofOf
 
@@ -984,44 +657,17 @@ theorem sequenceEntryEq_of_isProofOf (values proofs : Nat → Nat) (p q b c n x 
 fol_theorem exists_four_eq_elim (p q : formula of 2) (r : formula of 4) : Q ⊢
     ∀ a b c d, (∀ x y, p(y, x) → x = a ∧ y = b) → (∀ x y, q(y, x) → x = c ∧ y = d) →
     (∃ x y z w, p(y, x) ∧ q(w, z) ∧ r(x, y, w, z)) → r(a, b, d, c) := by
-  pintro a b c d inputUnique codeUnique witness
-  pcases witness with ⟨x, witness⟩
-  pcases witness with ⟨y, witness⟩
-  pcases witness with ⟨z, witness⟩
-  pcases witness with ⟨w, witness⟩
-  pcases witness with ⟨hp, witness⟩
-  pcases witness with ⟨hq, hr⟩
-  phave inputEqual : x = a ∧ y = b
-  · papply inputUnique[x, y]
-    passumption
-  · pcases inputEqual with ⟨hx, hy⟩
-    phave codeEqual : z = c ∧ w = d
-    · papply codeUnique[z, w]
-      passumption
-    · pcases codeEqual with ⟨hz, hw⟩
-      phave move : r(x, y, w, z) → r(a, b, d, c)
-      · psubst hx
-        psubst hy
-        psubst hz
-        psubst hw
-        pintro h
-        passumption
-      · papply move
-        passumption
+  pintro a b c d inputUnique codeUnique ⟨x, y, z, w, hp, hq, hr⟩
+  pcases inputUnique(x, y)[hp] with ⟨hx, hy⟩
+  pcases codeUnique(z, w)[hq] with ⟨hz, hw⟩
+  prw [hx, hy, hz, hw] at hr
+  pexact hr
 
 fol_theorem exists_four_intro (p q : formula of 2) (r : formula of 4) : Q ⊢
     ∀ a b c d, p(b, a) → q(d, c) → r(a, b, d, c) → ∃ x y z w, p(y, x) ∧ q(w, z) ∧
     r(x, y, w, z) := by
   pintro a b c d hp hq hr
-  pexists a
-  pexists b
-  pexists c
-  pexists d
-  pconstructor
-  · passumption
-  · pconstructor
-    · passumption
-    · passumption
+  pexact ⟨a, b, c, d, hp, hq, hr⟩
 
 fol_theorem recWitness_num_elim (p q z w : Nat) : Q ⊢
     ∀ y, recWitness ${p} ${q} y ${num z} ${num w} →
@@ -1031,37 +677,30 @@ fol_theorem recWitness_num_elim (p q z w : Nat) : Q ⊢
   have inputParts := pairGraph_components_num z
   have codeParts := pairGraph_components_num w
   pintro y witness
-  papply (exists_four_eq_elim (fun n x => pairGraph ${num z} x n)
+  pexact (exists_four_eq_elim (fun n x => pairGraph ${num z} x n)
       (fun c b => pairGraph ${num w} b c)
       (fun x n c b =>
-      betaSequence ${p} ${recStepFormula q} b c n x ∧ betaBounded y b c n))[
+      betaSequence ${p} ${recStepFormula q} b c n x ∧ betaBounded y b c n))(
       ${num (unpairLeft z)}, ${num (unpairRight z)}, ${num (unpairLeft w)},
-      ${num (unpairRight w)}]
-  · pexact inputParts
-  · pexact codeParts
-  · passumption
+      ${num (unpairRight w)})[inputParts, codeParts, witness]
 
 fol_theorem recWitness_intro (p q : Nat) : Q ⊢
     ∀ y z t x n b c, pairGraph z x n → pairGraph t b c →
     betaSequence ${p} ${recStepFormula q} b c n x → betaBounded y b c n →
     recWitness ${p} ${q} y z t := by
   pintro y z t x n b c inputPair codePair sequence last
-  papply (exists_four_intro (fun n x => (pairGraph z x n)) (fun c b => (pairGraph t b c))
+  pexact (exists_four_intro (fun n x => (pairGraph z x n)) (fun c b => (pairGraph t b c))
       (fun x n c b =>
-      betaSequence ${p} ${recStepFormula q} b c n x ∧ betaBounded y b c n))[x, n, b, c]
-  · passumption
-  · passumption
-  · pconstructor
-    · passumption
-    · passumption
+      betaSequence ${p} ${recStepFormula q} b c n x ∧ betaBounded y b c n))(x, n, b, c)[
+      inputPair, codePair, ⟨sequence, last⟩]
 
 theorem exists_betaBounded_of_isProofOf (q b c x i u v proof : Nat) :
     _root_.beta b c i = u → _root_.beta b c (S i) = v → IsProofOf language isAxiom
     (stepRepresentsAt q x i u v) proof →
     (Q ⊢ ${Formula.instantiate language (fol_formula[Arithmetic |
       ∃ u v, betaBounded u ${num b} ${num c} ${Term.var language 0} ∧
-        ${Formula.subst (liftSubst (shiftSubst language 1) language 4) language q}
-          [${num x}, u, ${Term.var language 0}, v] ∧
+        ${Formula.subst (liftSubst (shiftSubst language 1) language 4) language q}(
+          ${num x}, u, ${Term.var language 0}, v) ∧
         betaBounded v ${num b} ${num c} succ(${Term.var language 0})]) (num i)}) := by
   intro hu hv hp
   have current := betaBounded_num b c i
@@ -1069,16 +708,10 @@ theorem exists_betaBounded_of_isProofOf (q b c x i u v proof : Nat) :
   rw [hu] at current
   rw [hv, num_succ] at next
   have step : Q ⊢ stepRepresentsAt ${q} x i u v := ⟨proof, hp⟩
-  rw [stepRepresentsAt] at step
-  phave stepValue : ∀ z, ${q}[${num x}, ${num u}, ${num i}, z] ↔ z = ${num v}
-  · pexact step
-  · papply (exists_exists_conj_intro (fun a => betaBounded a ${num b} ${num c} ${num i})
-      (fun a v => ${q}[${num x}, a, ${num i}, v])
-      (fun v => betaBounded v ${num b} ${num c} succ(${num i})))[${num u}, ${num v}]
-    · pexact current
-    · papply stepValue[${num v}]
-      prefl
-    · pexact next
+  pexact (exists_exists_conj_intro (fun a => betaBounded a ${num b} ${num c} ${num i})
+      (fun a v => ${q}(${num x}, a, ${num i}, v))
+      (fun v => betaBounded v ${num b} ${num c} succ(${num i})))(${num u}, ${num v})[current,
+      and_right[step(${num v}), rfl], next]
 
 extract_witness exists_betaBounded_of_isProofOf
 
@@ -1091,8 +724,8 @@ theorem betaSequence_of_isProofOf (values proofs : Nat → Nat) (p q b c n x bas
   intro hb hs encoded
   have steps := boundedAll_of_isProofOf (fol_formula[Arithmetic |
       ∃ u v, betaBounded u ${num b} ${num c} ${Term.var language 0} ∧
-        ${Formula.subst (liftSubst (shiftSubst language 1) language 4) language q}
-          [${num x}, u, ${Term.var language 0}, v] ∧
+        ${Formula.subst (liftSubst (shiftSubst language 1) language 4) language q}(
+          ${num x}, u, ${Term.var language 0}, v) ∧
         betaBounded v ${num b} ${num c} succ(${Term.var language 0})]) n
     (fun i => exists_betaBounded_of_isProofOf.witness
       q b c x i (values i) (values (S i)) (proofs i))
@@ -1101,37 +734,16 @@ theorem betaSequence_of_isProofOf (values proofs : Nat → Nat) (p q b c n x bas
       (encoded i (le_of_lt i n hi)) (encoded (S i) hi) (hs i hi))
   rw [boundedAll] at steps
   have initial : Q ⊢ representsAt ${p} x (values 0) := ⟨base, hb⟩
-  rw [representsAt] at initial
   have value := betaBounded_num b c 0
   rw [encoded 0 (_root_.zero_le n)] at value
-  phave initialValue : ∀ u, ${p}[${num x}, u] ↔ u = ${num (values 0)}
-  · pexact initial
-  · pconstructor
-    · phave witness : ∃ u, u = ${num (values 0)}
-      · pexists ${num (values 0)}
-        prefl
-      · pcases witness with ⟨u, hu⟩
-        pexists u
-        pconstructor
-        · papply initialValue[u]
-          passumption
-        · psubst hu
-          pexact value
-    · pexact steps
+  pexact ⟨⟨${num (values 0)}, and_right[initial(${num (values 0)}), rfl], value⟩, steps⟩
 
 fol_theorem forall_imp_of_and (p : formula) (q r s : formula of 1) : Q ⊢
     (p → ∀ y, q(y) → r(y)) → (∀ y, s(y) → p ∧ q(y)) → ∀ y, s(y) → r(y)
     := by
   pintro output decode y witness
-  phave facts : p ∧ q(y)
-  · papply decode[y]
-    passumption
-  · pcases facts with ⟨hp, hq⟩
-    phave values : ∀ z, q(z) → r(z)
-    · papply output
-      passumption
-    · papply values[y]
-      passumption
+  pcases decode(y)[witness] with ⟨hp, hq⟩
+  pexact output[hp](y)[hq]
 
 theorem eq_num_of_recWitness_of_isProofOf (values proofs : Nat → Nat) (p q x n w base : Nat) :
     IsProofOf language isAxiom (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
@@ -1144,13 +756,11 @@ theorem eq_num_of_recWitness_of_isProofOf (values proofs : Nat → Nat) (p q x n
     (unpairLeft w) (unpairRight w) n x base n hb hs (le_refl n)
   have decoded := recWitness_num_elim p q (pair x n) w
   rw [unpairLeft_pair, unpairRight_pair] at decoded
-  rw [sequenceEntryEq] at determined
-  papply forall_imp_of_and ((betaSequence ${p} ${recStepFormula q} ${num (unpairLeft w)}
+  pexact (forall_imp_of_and ((betaSequence ${p} ${recStepFormula q} ${num (unpairLeft w)}
       ${num (unpairRight w)} ${num n} ${num x})) (fun y =>
       betaBounded y ${num (unpairLeft w)} ${num (unpairRight w)} ${num n}) (fun y =>
-      y = ${num (values n)}) (fun y => recWitness ${p} ${q} y ${num (pair x n)} ${num w})
-  · pexact determined
-  · pexact decoded
+      y = ${num (values n)}) (fun y => recWitness ${p} ${q} y ${num (pair x n)} ${num w}))[
+      determined, decoded]
 
 fol_theorem eq_num_of_recStepGraph (q : formula of 2) (x i u v : Nat) : Q ⊢
     (∀ y, q(${num (pair x (pair i u))}, y) ↔ y = ${num v}) →
@@ -1158,17 +768,15 @@ fol_theorem eq_num_of_recStepGraph (q : formula of 2) (x i u v : Nat) : Q ⊢
   have firstPair := pairGraph_num_iff i u
   have secondPair := pairGraph_num_iff x (pair i u)
   pintro hq y witness
-  papply hq[y]
+  papply hq(y)
   papply (exists_exists_eq_elim (fun a => pairGraph a ${num i} ${num u})
       (fun a b => pairGraph b ${num x} a)
-      (fun b => q(b, y)))[${num (pair i u)}, ${num (pair x (pair i u))}]
+      (fun b => q(b, y)))(${num (pair i u)}, ${num (pair x (pair i u))})
   · pintro a ha
-    papply firstPair[a]
-    passumption
+    pexact and_left[firstPair(a), ha]
   · pintro b hb
-    papply secondPair[b]
-    passumption
-  · passumption
+    pexact and_left[secondPair(b), hb]
+  · pexact witness
 
 fol_theorem recStepGraph_of_eq_num (q : formula of 2) (x i u v : Nat) : Q ⊢
     (∀ y, q(${num (pair x (pair i u))}, y) ↔ y = ${num v}) → ∀ y, y = ${num v} →
@@ -1176,13 +784,10 @@ fol_theorem recStepGraph_of_eq_num (q : formula of 2) (x i u v : Nat) : Q ⊢
   have firstPair := pairGraph_num i u
   have secondPair := pairGraph_num x (pair i u)
   pintro hq y hy
-  papply (exists_exists_conj_intro (fun a => pairGraph a ${num i} ${num u})
+  pexact (exists_exists_conj_intro (fun a => pairGraph a ${num i} ${num u})
       (fun a b => pairGraph b ${num x} a)
-      (fun b => q(b, y)))[${num (pair i u)}, ${num (pair x (pair i u))}]
-  · pexact firstPair
-  · pexact secondPair
-  · papply hq[y]
-    passumption
+      (fun b => q(b, y)))(${num (pair i u)}, ${num (pair x (pair i u))})[firstPair,
+      secondPair, and_right[hq(y), hy]]
 
 fol_theorem recStepGraph_num_iff (q : formula of 2) (x i u v : Nat) : Q ⊢
     (∀ y, q(${num (pair x (pair i u))}, y) ↔ y = ${num v}) →
@@ -1190,16 +795,10 @@ fol_theorem recStepGraph_num_iff (q : formula of 2) (x i u v : Nat) : Q ⊢
   have forward := eq_num_of_recStepGraph q x i u v
   have backward := recStepGraph_of_eq_num q x i u v
   pintro hq
-  phave hf : ∀ y, recStepGraph q y ${num i} ${num u} ${num x} → y = ${num v}
-  · papply forward
-    passumption
-  · phave hb : ∀ y, y = ${num v} → recStepGraph q y ${num i} ${num u} ${num x}
-    · papply backward
-      passumption
-    · pintro y
-      pconstructor
-      · pexact hf[y]
-      · pexact hb[y]
+  phave hf := forward[hq]
+  phave hb := backward[hq]
+  pintro y
+  pexact ⟨hf(y), hb(y)⟩
 
 theorem eq_num_of_recWitness_instantiate_of_isProofOf (values proofs : Nat → Nat)
     (p q x n w base : Nat) :
@@ -1211,8 +810,7 @@ theorem eq_num_of_recWitness_instantiate_of_isProofOf (values proofs : Nat → N
         ${Formula.subst (liftSubst (shiftSubst language 1) language 2) language q} y
         ${num (pair x n)} ${Term.var language 0}) → y = ${num (values n)}]) (num w)}) := by
   intro hb hs
-  have outputInstance := eq_num_of_recWitness_of_isProofOf values proofs p q x n w base hb hs
-  pexact outputInstance
+  pexact eq_num_of_recWitness_of_isProofOf values proofs p q x n w base hb hs
 
 extract_witness eq_num_of_recWitness_instantiate_of_isProofOf
 
@@ -1220,12 +818,7 @@ fol_theorem forall_le_of_lt_succ (p : formula of 2) (w r : Nat) : Q ⊢
     (∀ t, t < succ(${num w}) → ∀ y, p(t, y) → y = ${num r}) → ∀ t y, t ≤ ${num w} → p(t, y) → y =
     ${num r} := by
   pintro bounded t y ht witness
-  phave output : ∀ z, p(t, z) → z = ${num r}
-  · papply bounded[t]
-    papply lt_succ_iff_le[t, ${num w}]
-    passumption
-  · papply output[y]
-    passumption
+  pexact bounded(t)[and_right[lt_succ_iff_le(t, ${num w}), ht]](y)[witness]
 
 theorem eq_num_of_recWitness_of_le_of_isProofOf (values proofs : Nat → Nat) (p q x n w base : Nat) :
     IsProofOf language isAxiom (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
@@ -1247,8 +840,7 @@ theorem eq_num_of_recWitness_of_le_of_isProofOf (values proofs : Nat → Nat) (p
       language 2) language p) (FOL.Formula.subst (FOL.liftSubst
       (FOL.shiftSubst language 2) language 2) language q) (Term.var
       language 0) (num (pair x n)) (Term.var language 1)
-  papply forall_le_of_lt_succ ${graph} w (values n)
-  pexact all
+  pexact (forall_le_of_lt_succ ${graph} w (values n))[all]
 
 theorem recWitness_of_isProofOf (values proofs : Nat → Nat) (p q b c x n base : Nat) :
     IsProofOf language isAxiom (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
@@ -1261,13 +853,9 @@ theorem recWitness_of_isProofOf (values proofs : Nat → Nat) (p q b c x n base 
     hb hs encoded
   have last := betaBounded_num b c n
   rw [encoded n (le_refl n)] at last
-  have introduction := recWitness_intro p q
-  papply introduction[${num (values n)}, ${num (pair x n)},
-    ${num (pair b c)}, ${num x}, ${num n}, ${num b}, ${num c}]
-  · pexact pairGraph_num x n
-  · pexact pairGraph_num b c
-  · pexact sequence
-  · pexact last
+  pexact (recWitness_intro p q)(${num (values n)}, ${num (pair x n)},
+    ${num (pair b c)}, ${num x}, ${num n}, ${num b}, ${num c})[(pairGraph_num x n),
+    (pairGraph_num b c), sequence, last]
 
 /-- At a numeral input, Q determines the last value of the recursive sequence from
 checked numeral-instance proofs for its base and steps. -/
@@ -1288,14 +876,11 @@ theorem leastRecursionGraph_num_iff_of_isProofOf (values proofs : Nat → Nat) (
   have selected := minGraph_num_iff_of_le (recWitnessFormula p q)
     (pair x n) (values n) (pair b c)
   rw [recWitnessFormula] at selected
-  rw [leastRecursionGraph]
-  papply selected
-  · pexact actual
-  · pexact bounded
+  pexact selected[actual, bounded]
 
 end Q
 
-extract_witness FOL.PA.exists_four_project FOL.PA.exists_exists_mono FOL.PA.pairGraph_exists_unique
+extract_witness FOL.PA.exists_four_project FOL.PA.pairGraph_exists_unique
   FOL.PA.betaRecursionGraph_total FOL.PA.betaRecursionGraph_unique FOL.PA.leastRecursionGraph_total
   FOL.PA.leastRecursionGraph_unique FOL.PA.recStepGraph_total FOL.PA.recStepGraph_unique
   FOL.PA.recWitness_betaRecursionGraph FOL.PA.recWitness_total FOL.PA.recWitness_unique

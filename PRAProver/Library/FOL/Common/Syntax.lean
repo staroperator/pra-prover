@@ -187,8 +187,8 @@ theorem constantIndex_const_of_le : ∀ L j, constants L ≤ j → constantIndex
   intro L j h
   let c := constants L
   let s := S (functionCount L + functionFamilyCount L)
-  rw [constantIndex, const, ltb_eq_zero_of_ge j c h, ite_zero]
-  rw [ltb_eq_zero_of_ge _ c (le_add_right c _), ite_zero, add_sub_self_left,
+  rw [constantIndex, const, ltb_eq_zero_of_ge j c h, ite_zero,
+    ltb_eq_zero_of_ge _ c (le_add_right c _), ite_zero, add_sub_self_left,
     div_mul_add_of_lt (S s) (j - c) s (succ_ne_zero s) (lt_succ_self s),
     add_comm, sub_add_cancel_of_le j c h]
 
@@ -250,19 +250,15 @@ theorem args_lt_app : ∀ L j args, args < app L j args := by
   have h := le_trans _ _ _ (le_trans _ _ _ hp hm) (le_add_right (m * xs) b)
   exact lt_of_lt_of_le _ _ _ (and_right (lt_succ _ _) h) (le_add_left (constants L) _)
 
-theorem var_mono : ∀ L i d, var L i ≤ var L (i + d) := by
-  intro L i d
-  exact add_le_add_left _ _ (constants L)
-    (mul_le_mul_left i (i + d) _ (le_add_right i d))
+theorem var_mono : ∀ L i d, var L i ≤ var L (i + d) :=
+  fun L i d => add_le_add_left _ _ (constants L) (mul_le_mul_left i (i + d) _ (le_add_right i d))
 
 theorem app_mono : ∀ L j xs ys, xs ≤ ys → app L j xs ≤ app L j ys := by
   intro L j xs ys h
   apply add_le_add_left
   apply add_le_add_right
   apply mul_le_mul_left
-  apply ite_mono
-  · exact h
-  exact pair_mono _ _ _ _ (le_refl _) h
+  exact ite_mono _ _ _ _ _ h (pair_mono _ _ _ _ (le_refl _) h)
 
 /-- Every number denotes a constant, variable, or application with a valid symbol index. -/
 theorem cases (P : Nat → Prop) : ∀ L,
@@ -328,11 +324,9 @@ theorem cases (P : Nat → Prop) : ∀ L,
           exact le_antisymm _ _ (and_left (lt_succ _ _) he) (le_of_not_lt _ _ h)
         let j := constants L + u / m
         have form : const L j = t := by
+          rw [hr] at hdiv
           rw [const, ltb_eq_zero_of_ge _ _ (le_add_right (constants L) (u / m)), ite_zero,
-            add_sub_self_left]
-          have hd := hdiv
-          rw [hr] at hd
-          rw [← hm', hd, add_comm, sub_add_cancel_of_le t (constants L) hle]
+            add_sub_self_left, ← hm', hdiv, add_comm, sub_add_cancel_of_le t (constants L) hle]
         rw [← form]
         apply hc j
         right
@@ -350,16 +344,13 @@ theorem induction_of_bool (P : Nat → Prop) (f : Nat → Nat) : ∀ L,
   intro L spec hc hv ha
   apply strong_induction_of_bool P f spec
   apply cases (fun t => (∀ u, u < t → P u) → P t) L
-  · intro j hj ih
-    exact hc j hj
-  · intro i ih
-    exact hv i
+  · exact fun j hj ih => hc j hj
+  · exact fun i ih => hv i
   · intro j args hj ih
     apply ha j args hj
     intro i hi
-    have h := args_lt_app L j args
-    exact ih (Tuple.get (functionSymbolArity L j) args i)
-      (lt_of_le_of_lt _ args _ (Tuple.get_le (functionSymbolArity L j) args i) h)
+    exact ih (Tuple.get (functionSymbolArity L j) args i) (lt_of_le_of_lt _ args _
+      (Tuple.get_le (functionSymbolArity L j) args i) (args_lt_app L j args))
 
 /-- Prove equations on term codes from their constant, variable, and application cases. -/
 theorem induction_eq (f g : Nat → Nat) : ∀ L,
@@ -371,14 +362,8 @@ theorem induction_eq (f g : Nat → Nat) : ∀ L,
           g (Tuple.get (Language.functionSymbolArity L j) args i)) →
       f (app L j args) = g (app L j args)) → ∀ t, f t = g t := by
   intro L
-  apply induction_of_bool (fun t => f t = g t) (fun t => eqb (f t) (g t)) L
-  intro t
-  constructor
-  · intro h
-    by_contra hn
-    exact h (and_right (eqb_eq_zero (f t) (g t)) hn)
-  · intro h hn
-    exact and_left (eqb_eq_zero (f t) (g t)) hn h
+  exact induction_of_bool (fun t => f t = g t) (fun t => eqb (f t) (g t)) L
+    (fun t => eqb_ne_zero (f t) (g t))
 
 end Term
 
@@ -482,8 +467,7 @@ theorem relationIndex_rel : ∀ L j args, IsRelation L j →
   · rw [and_right (ltb_eq_one j p) ho, ite_succ, and_right (ltb_eq_one j p) ho, ite_succ]
   · have hle := le_of_not_lt p j ho
     rw [ltb_eq_zero_of_ge j p hle, ite_zero, ltb_eq_zero_of_ge _ _ (le_add_right p _),
-      ite_zero, ite_zero, add_sub_self_left]
-    rw [unpairLeft_pair]
+      ite_zero, ite_zero, add_sub_self_left, unpairLeft_pair]
     change p + (f * ((j - p) / f) + (j - p) % f) = j
     rw [div_mod, add_comm, sub_add_cancel_of_le j p hle]
 
@@ -561,8 +545,7 @@ theorem args_le_rel : ∀ L j xs, xs ≤ rel L j xs := by
   have hp := le_ite (ltb b p) xs xs (pair k xs) (le_refl xs) (right_le_pair k xs)
   have hm := le_mul_of_pos args m (succ_ne_zero _)
   have ha := le_add_right (m * args) (S b)
-  have ht := le_mul_of_pos
-    (m * args + S b) 3 (succ_ne_zero 2)
+  have ht := le_mul_of_pos (m * args + S b) 3 (succ_ne_zero 2)
   exact le_trans _ _ _ hp (le_trans _ _ _ hm
     (le_trans _ _ _ ha (le_trans _ _ _ ht (le_succ_self _))))
 
@@ -646,8 +629,7 @@ theorem cases (P : Nat → Prop) : ∀ L, P falsum →
         rw [← form]
         exact hi (unpairLeft q) (unpairRight q)
       · rw [h2] at h
-        have form : all q = A := by
-          rw [all, h, succ_pred A hz]
+        have form : all q = A := by rw [all, h, succ_pred A hz]
         rw [← form]
         exact ha q
 
@@ -656,8 +638,7 @@ theorem imp_arg_of_head_eq_one : ∀ L A, ¬ A = 0 → head L A = 1 →
   intro L
   apply cases (fun A => ¬ A = 0 → head L A = 1 →
     imp (unpairLeft (arg L A)) (unpairRight (arg L A)) = A) L
-  · intro hz hh
-    exact false_elim (hz rfl)
+  · exact fun hz hh => false_elim (hz rfl)
   · intro t u hz hh
     rw [head_equal] at hh
     exact false_elim (zero_ne_succ 0 hh)
@@ -673,8 +654,7 @@ theorem imp_arg_of_head_eq_one : ∀ L A, ¬ A = 0 → head L A = 1 →
 theorem all_arg_of_head_eq_two : ∀ L A, ¬ A = 0 → head L A = 2 → all (arg L A) = A := by
   intro L
   apply cases (fun A => ¬ A = 0 → head L A = 2 → all (arg L A) = A) L
-  · intro hz hh
-    exact false_elim (hz rfl)
+  · exact fun hz hh => false_elim (hz rfl)
   · intro t u hz hh
     rw [head_equal] at hh
     exact false_elim (zero_ne_succ 1 hh)
@@ -719,9 +699,8 @@ theorem equalPremises_consequent : ∀ L n xs ys A,
   intro L n xs ys A
   let step := fun i B => imp
     (equal L (Tuple.get n xs (n - S i)) (Tuple.get n ys (n - S i))) B
-  have hstep : ∀ i B, unpairRight (arg L (step i B)) = B := by
-    intro i B
-    exact eq_trans (eq_congr unpairRight (arg_imp L _ B)) (unpairRight_pair _ B)
+  have hstep : ∀ i B, unpairRight (arg L (step i B)) = B := fun i B =>
+    eq_trans (eq_congr unpairRight (arg_imp L _ B)) (unpairRight_pair _ B)
   exact iter_primrec_eq_base (fun B => unpairRight (arg L B)) step A hstep n
 
 theorem equalPremises_one : ∀ L x y A,
@@ -784,12 +763,11 @@ theorem rec_const (var const : Nat → Nat) (app : Nat → Nat → Nat) :
     let c := constants L
     let s := S (functionCount L + functionFamilyCount L)
     have hle := le_of_not_lt c j ho
-    have hc := le_add_right c (S s * (j - c) + s)
     have hm : S (functionCount L + functionFamilyCount L + isPos (constantFamilyCount L)) =
         S s := by
       rw [and_right (isPos_eq_one _) hC, add_succ, add_zero]
     rw [Term.const, ltb_eq_zero_of_ge j c hle, ite_zero, rec, covrec,
-      ltb_eq_zero_of_ge _ _ hc, ite_zero, add_sub_self_left, hm,
+      ltb_eq_zero_of_ge _ _ (le_add_right c _), ite_zero, add_sub_self_left, hm,
       mod_mul_add_of_lt _ _ s (succ_ne_zero _) (lt_succ_self s),
       eqb_self, ite_succ, div_mul_add_of_lt _ _ s (succ_ne_zero _) (lt_succ_self s),
       add_comm, sub_add_cancel_of_le j c hle]
@@ -816,10 +794,8 @@ theorem rec_app (var const : Nat → Nat) (app : Nat → Nat → Nat) :
     (le_add_right (p + f) (isPos (constantFamilyCount L))))
   have hr : (Term.app L j args - constants L) % m = S b := by
     rw [Term.app, add_sub_self_left, mod_mul_add_of_lt _ _ _ (succ_ne_zero _) hb]
-  have hne : ¬ S b = S (p + f) := by
-    intro h
-    have he : b = p + f := succ_inj h
-    exact not_lt_self _ (eq_subst (fun n => n < p + f) he hj)
+  have hne : ¬ S b = S (p + f) := fun h =>
+    not_lt_self _ (eq_subst (fun n => n < p + f) (succ_inj h) hj)
   rw [rec, covrec,
     ltb_eq_zero_of_ge (Term.app L j args) (Language.constants L) (constants_le_app L j args),
     hr, and_right (eqb_eq_zero _ _) hne, ite_zero, head_app L j args hj, arg_app L j args hj,
@@ -858,9 +834,8 @@ theorem binder_rank_lt : ∀ A d, pair A (S d) < pair (all A) d := by
     exact le_trans _ _ _
       (and_right (succ_le_succ A (3 * A)) (le_mul_of_pos A 3 (succ_ne_zero 2)))
       (le_succ_self (S (3 * A)))
-  have hd := add_lt_add_right (S A) (all A) d h
-  rw [succ_add] at hd
-  exact hd
+  rw [add_succ, ← succ_add]
+  exact add_lt_add_right (S A) (all A) d h
 
 /-- Structural induction with a binder depth for a predicate represented by the numerical test
 `f`. At depth `d`, implication cases may use either child at depths at most `d`; the quantified
@@ -876,12 +851,9 @@ theorem inductionWithDepth_of_bool (P : Nat → Nat → Prop) (f : Nat → Nat �
   intro L spec hf he hr hi ha
   have step : ∀ A d, (∀ B e, pair B e < pair A d → P B e) → P A d := by
     apply cases (fun A => ∀ d, (∀ B e, pair B e < pair A d → P B e) → P A d) L
-    · intro d ih
-      exact hf d
-    · intro t u d ih
-      exact he t u d
-    · intro j xs hj d ih
-      exact hr j xs d hj
+    · exact fun d ih => hf d
+    · exact fun t u d ih => he t u d
+    · exact fun j xs hj d ih => hr j xs d hj
     · intro A B d ih
       exact hi A B d
         (fun e h => ih A e (pair_lt_left A e (imp A B) d (left_lt_imp A B) h))
@@ -895,8 +867,7 @@ theorem inductionWithDepth_of_bool (P : Nat → Nat → Prop) (f : Nat → Nat �
     apply strong_induction_of_bool
       (fun k => P (unpairLeft k) (unpairRight k))
       (fun k => f (unpairLeft k) (unpairRight k))
-    · intro k
-      exact spec (unpairLeft k) (unpairRight k)
+    · exact fun k => spec (unpairLeft k) (unpairRight k)
     · intro k ih
       apply step (unpairLeft k) (unpairRight k)
       intro B e h
@@ -919,12 +890,11 @@ theorem induction_of_bool (P : Nat → Prop) (f : Nat → Nat) : ∀ L,
     (∀ A B, P A → P B → P (imp A B)) →
     (∀ A, P A → P (all A)) → ∀ A, P A := by
   intro L spec hf he hr hi ha A
-  have h := inductionWithDepth_of_bool (fun A d => P A) (fun A d => f A) L
+  exact inductionWithDepth_of_bool (fun A d => P A) (fun A d => f A) L
     (fun A d => spec A) (fun d => hf) (fun t u d => he t u)
     (fun j xs d hj => hr j xs hj)
     (fun A B d hA hB => hi A B (hA d (le_refl d)) (hB d (le_refl d)))
     (fun A d hA => ha A (hA (S d) (le_refl (S d)))) A 0
-  exact h
 
 /-- Prove equations on formula codes and binder depths from their constructor cases.
 The quantified-body hypothesis is at depth `S d`; implication hypotheses are at depth `d`. -/
@@ -938,20 +908,12 @@ theorem induction_eq (f g : Nat → Nat → Nat) : ∀ L,
   intro L hf he hr hi ha
   apply inductionWithDepth_of_bool (fun A d => f A d = g A d)
     (fun A d => eqb (f A d) (g A d)) L
-  · intro A d
-    constructor
-    · intro h
-      by_contra hn
-      exact h (and_right (eqb_eq_zero (f A d) (g A d)) hn)
-    · intro h hn
-      exact and_left (eqb_eq_zero (f A d) (g A d)) hn h
+  · exact fun A d => eqb_ne_zero (f A d) (g A d)
   · exact hf
   · exact he
   · exact hr
-  · intro A B d hA hB
-    exact hi A B d (hA d (le_refl d)) (hB d (le_refl d))
-  · intro A d hA
-    exact ha A d (hA (S d) (le_refl (S d)))
+  · exact fun A B d hA hB => hi A B d (hA d (le_refl d)) (hB d (le_refl d))
+  · exact fun A d hA => ha A d (hA (S d) (le_refl (S d)))
 
 /--
 `Formula.recWithDepth falsum equal rel imp all L A d` processes formula code `A` in language
@@ -1050,13 +1012,7 @@ theorem recWithDepth_eq_zero_depth (equal rel imp : Nat → Nat → Nat) (all : 
     (fun _ x y => imp x y) (fun _ x => all x) L
   apply inductionWithDepth_of_bool (fun A d => R A d = R A 0)
     (fun A d => eqb (R A d) (R A 0)) L
-  · intro A d
-    constructor
-    · intro h
-      by_contra hn
-      exact h (and_right (eqb_eq_zero _ _) hn)
-    · intro h hn
-      exact and_left (eqb_eq_zero _ _) hn h
+  · exact fun A d => eqb_ne_zero (R A d) (R A 0)
   · intro d
     exact eq_trans
       (recWithDepth_falsum (fun _ => falsum) (fun _ t s => equal t s) (fun _ j xs => rel j xs)
@@ -1135,9 +1091,8 @@ theorem rec_imp (equal rel imp : Nat → Nat → Nat) (all : Nat → Nat) : ∀ 
 
 theorem rec_all (equal rel imp : Nat → Nat → Nat) (all : Nat → Nat) : ∀ L falsum A,
     rec equal rel imp all L falsum (Formula.all A) =
-      all (rec equal rel imp all L falsum A) := by
-  intro L falsum A
-  exact eq_trans (recWithDepth_all
+      all (rec equal rel imp all L falsum A) :=
+  fun L falsum A => eq_trans (recWithDepth_all
     (fun _ => falsum) (fun _ t s => equal t s) (fun _ j xs => rel j xs)
     (fun _ x y => imp x y) (fun _ x => all x) L A 0)
     (eq_congr all (recWithDepth_eq_zero_depth equal rel imp all L falsum A 1))

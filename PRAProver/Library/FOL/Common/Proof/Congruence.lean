@@ -572,19 +572,15 @@ theorem formulaRecord_valid (L : Nat) (T : Nat → Nat) (s t : Nat) : ∀ A d,
       rw [formulaTest_eq L T]
       apply and_right (recordTest_iff L T equivalenceFormula _ _ _ _)
       rw [formulaRecord_falsum L T,
-        FOL.Formula.substWithDepth_falsum (FOL.Term.instantiateAt L 0 s)
-          L d,
-        FOL.Formula.substWithDepth_falsum (FOL.Term.instantiateAt L 0 t)
-          L d]
+        FOL.Formula.substWithDepth_falsum (FOL.Term.instantiateAt L 0 s) L d,
+        FOL.Formula.substWithDepth_falsum (FOL.Term.instantiateAt L 0 t) L d]
       exact falsumRecord_valid L T _
     · intro a b d
       rw [formulaTest_eq L T]
       apply and_right (recordTest_iff L T equivalenceFormula _ _ _ _)
       rw [formulaRecord_equal L T,
-        FOL.Formula.substWithDepth_equal (FOL.Term.instantiateAt L 0 s)
-          L a b d,
-        FOL.Formula.substWithDepth_equal (FOL.Term.instantiateAt L 0 t)
-          L a b d]
+        FOL.Formula.substWithDepth_equal (FOL.Term.instantiateAt L 0 s) L a b d,
+        FOL.Formula.substWithDepth_equal (FOL.Term.instantiateAt L 0 t) L a b d]
       exact equalityRecord_valid L T _ _ _ _ _ _ _
         (termRecord_valid L T s t d a) (termRecord_valid L T s t d b)
     · intro j xs d hj
@@ -615,10 +611,8 @@ theorem formulaRecord_valid (L : Nat) (T : Nat → Nat) (s t : Nat) : ∀ A d,
       rw [formulaTest_eq L T]
       apply and_right (recordTest_iff L T equivalenceFormula _ _ _ _)
       rw [formulaRecord_imp L T,
-        FOL.Formula.substWithDepth_imp (FOL.Term.instantiateAt L 0 s)
-          L A B d,
-        FOL.Formula.substWithDepth_imp (FOL.Term.instantiateAt L 0 t)
-          L A B d]
+        FOL.Formula.substWithDepth_imp (FOL.Term.instantiateAt L 0 s) L A B d,
+        FOL.Formula.substWithDepth_imp (FOL.Term.instantiateAt L 0 t) L A B d]
       exact implicationRecord_valid L T _ _ _ _ _ _ _
         (and_left (recordTest_iff L T equivalenceFormula _ _ _ _) hA)
         (and_left (recordTest_iff L T equivalenceFormula _ _ _ _) hB)
@@ -627,10 +621,8 @@ theorem formulaRecord_valid (L : Nat) (T : Nat → Nat) (s t : Nat) : ∀ A d,
       rw [formulaTest_eq L T]
       apply and_right (recordTest_iff L T equivalenceFormula _ _ _ _)
       rw [formulaRecord_all L T,
-        FOL.Formula.substWithDepth_all (FOL.Term.instantiateAt L 0 s)
-          L A d,
-        FOL.Formula.substWithDepth_all (FOL.Term.instantiateAt L 0 t)
-          L A d]
+        FOL.Formula.substWithDepth_all (FOL.Term.instantiateAt L 0 s) L A d,
+        FOL.Formula.substWithDepth_all (FOL.Term.instantiateAt L 0 t) L A d]
       exact universalRecord_valid L T s t d _ _ _
         (and_left (recordTest_iff L T equivalenceFormula _ _ _ _) hA)
   intro A d

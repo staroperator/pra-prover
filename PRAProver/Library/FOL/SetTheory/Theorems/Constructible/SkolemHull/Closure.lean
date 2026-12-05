@@ -47,70 +47,31 @@ fol_theorem exists_finite_upper_bound (P : formula of 2) : ZF ⊢ ∀ w,
     pconstructor
     · pexact hj
     · pintro i hi
-      pexfalso
-      papply empty[i]
-      pexact hi
+      pexact false_elim[empty(i)[hi]]
   · pintro n m finite succ before bounds
     phave old : ∃ j, j ∈ w ∧ ∀ i, i ∈ n → P(i, j)
     · papply before
       pintro i hi
-      papply bounds[i]
-      papply succ[i]
-      pleft
-      pexact hi
-    phave new : ∃ j, j ∈ w ∧ P(n, j)
-    · papply bounds[n]
-      papply successor_mem_self[n, m]
-      pexact succ
+      pexact bounds(i)[and_right[succ(i), or_left[hi]]]
     pcases old with ⟨j, hj, earlier⟩
-    pcases new with ⟨k, hk, last⟩
-    phave both : ∃ l, l ∈ w ∧ subset j l ∧ subset k l
-    · papply exists_mem_subset_subset[w, j, k]
-      · pexact ow
-      · pexact hj
-      · pexact hk
-    pcases both with ⟨l, hl, jl, kl⟩
-    phave ol : ordinal l
-    · papply ordinal_of_mem[w, l]
-      · pexact ow
-      · pexact hl
+    pcases bounds(n)[successor_mem_self(n, m)[succ]] with ⟨k, hk, last⟩
+    pcases exists_mem_subset_subset(w, j, k)[ow, hj, hk] with ⟨l, hl, jl, kl⟩
+    phave ol := ordinal_of_mem(w, l)[ow, hl]
     phave comparison : ∀ u i, u ∈ w → subset u l → P(i, u) → P(i, l)
     · pintro u i hu incl start
-      phave ou : ordinal u
-      · papply ordinal_of_mem[w, u]
-        · pexact ow
-        · pexact hu
-      phave cases : u = l ∨ u ∈ l
-      · papply ordinal_eq_or_mem_of_subset[u, l]
-        · pexact ou
-        · pexact ol
-        · pexact incl
-      pcases cases with eq | lt
+      phave ou := ordinal_of_mem(w, u)[ow, hu]
+      pcases ordinal_eq_or_mem_of_subset(u, l)[ou, ol, incl] with eq | lt
       · prw [← eq]
         pexact start
-      · papply monotone[i, u, l]
-        · pexact hu
-        · pexact hl
-        · pexact lt
-        · pexact start
+      · pexact monotone(i, u, l)[hu, hl, lt, start]
     pexists l
     pconstructor
     · pexact hl
     · pintro i hi
-      phave member : i ∈ n ∨ i = n
-      · papply succ[i]
-        pexact hi
-      pcases member with previous | lastIndex
-      · papply comparison[j, i]
-        · pexact hj
-        · pexact jl
-        · papply earlier[i]
-          pexact previous
+      pcases and_left[succ(i), hi] with previous | lastIndex
+      · pexact comparison(j, i)[hj, jl, earlier(i)[previous]]
       · psubst lastIndex
-        papply comparison[k, n]
-        · pexact hk
-        · pexact kl
-        · pexact last
+        pexact comparison(k, n)[hk, kl, last]
   · pexact fn
 
 /-- A finite assignment whose values lie in an increasing union already has all its values
@@ -121,86 +82,34 @@ fol_theorem assignment_captured_by_stage : ZF ⊢ ∀ w h a n s,
     (∀ x, x ∈ a → ∃ i u, i ∈ w ∧ valueAt h i u ∧ x ∈ u) →
     finiteOrdinal n → assignment a n s →
     ∃ i u, i ∈ w ∧ valueAt h i u ∧ assignment u n s := by
-  pintro w h a n s ow inhabited history monotone union finite row
-  pcases row with ⟨graph, into⟩
+  pintro w h a n s ow inhabited history monotone union finite ⟨graph, into⟩
   phave boundIndices : ∀ m, finiteOrdinal m →
       (∀ i, i ∈ m → ∃ j, j ∈ w ∧ ∀ x u, valueAt s i x → valueAt h j u → x ∈ u) →
       ∃ j, j ∈ w ∧ ∀ i, i ∈ m → ∀ x u, valueAt s i x → valueAt h j u → x ∈ u
   · papply (exists_finite_upper_bound
-      (fun i j => ∀ x u, valueAt s i x → valueAt h j u → x ∈ u))[w]
-    · pexact ow
-    · pexact inhabited
-    · pintro i j k hj hk jk earlier x u six hku
-      phave atJ : ∃ v, valueAt h j v ∧ ∀ z, valueAt h j z → z = v
-      · phave total : ∀ t, t ∈ w → ∃ v, valueAt h t v ∧ ∀ z, valueAt h t z → z = v
-        · pcases history with ⟨_, total⟩
-          pexact total
-        · papply total[j]
-          pexact hj
-      pcases atJ with ⟨v, hjv, _⟩
-      phave inclusion : subset v u
-      · papply monotone[j, k, v, u]
-        · pexact hj
-        · pexact hk
-        · pexact jk
-        · pexact hjv
-        · pexact hku
-      papply inclusion[x]
-      papply earlier[x, v]
-      · pexact six
-      · pexact hjv
+      (fun i j => ∀ x u, valueAt s i x → valueAt h j u → x ∈ u))(w)[ow, inhabited]
+    pintro i j k hj hk jk earlier x u six hku
+    pcases and_right[history](j)[hj] with ⟨v, hjv, _⟩
+    pexact monotone(j, k, v, u)[hj, hk, jk, hjv, hku](x)[earlier(x, v)[six, hjv]]
   phave bound : ∃ i, i ∈ w ∧ ∀ j, j ∈ n →
       ∀ x u, valueAt s j x → valueAt h i u → x ∈ u
-  · papply boundIndices[n]
-    · pexact finite
-    · pintro j hj
-      phave coordinate : ∃ x, valueAt s j x ∧ ∀ y, valueAt s j y → y = x
-      · pcases graph with ⟨_, total⟩
-        papply total[j]
-        pexact hj
-      pcases coordinate with ⟨x, sx, unique⟩
-      phave occurs : ∃ i u, i ∈ w ∧ valueAt h i u ∧ x ∈ u
-      · papply union[x]
-        papply into[j, x]
-        pexact sx
-      pcases occurs with ⟨i, u, hi, hiu, hxu⟩
-      pexists i
-      pconstructor
-      · pexact hi
-      · pintro y v sy hiv
-        phave sameCoordinate : y = x
-        · papply unique[y]
-          pexact sy
-        phave sameStage : v = u
-        · papply valueAt_unique[h, w, i, v, u]
-          · pexact history
-          · pexact hi
-          · pexact hiv
-          · pexact hiu
-        psubst sameCoordinate
-        psubst sameStage
-        pexact hxu
+  · papply boundIndices(n)[finite]
+    pintro j hj
+    pcases and_right[graph](j)[hj] with ⟨x, sx, unique⟩
+    pcases union(x)[into(j, x)[sx]] with ⟨i, u, hi, hiu, hxu⟩
+    pexists i
+    pconstructor
+    · pexact hi
+    · pintro y v sy hiv
+      psubst unique(y)[sy]
+      psubst valueAt_unique(h, w, i, v, u)[history, hi, hiv, hiu]
+      pexact hxu
   pcases bound with ⟨i, hi, covers⟩
-  pcases history with ⟨_, total⟩
-  phave stage : ∃ u, valueAt h i u ∧ ∀ v, valueAt h i v → v = u
-  · papply total[i]
-    pexact hi
-  pcases stage with ⟨u, hiu, _⟩
-  pexists i
-  pexists u
-  pconstructor
-  · pexact hi
-  · pconstructor
-    · pexact hiu
-    · pconstructor
-      · pexact graph
-      · pintro j x sjx
-        papply covers[j, x, u]
-        · papply mem_of_valueAt[s, n, j, x]
-          · pexact graph
-          · pexact sjx
-        · pexact sjx
-        · pexact hiu
+  pcases and_right[history](i)[hi] with ⟨u, hiu, _⟩
+  phave inStage : ∀ j x, valueAt s j x → x ∈ u
+  · pintro j x sjx
+    pexact covers(j)[mem_of_valueAt(s, n, j, x)[graph, sjx]](x, u)[sjx, hiu]
+  pexact ⟨i, u, hi, hiu, graph, inStage⟩
 
 /-- If each consecutive pair of values in a sequence on ω is increasing by inclusion,
 then every earlier value is included in every later one. -/
@@ -213,47 +122,19 @@ fol_theorem omega_iteration_monotone : ZF ⊢ ∀ w h, omega(w) → functionOn h
   · pintro k fk
     pinduction k using finiteOrdinal_induction
     · pintro e empty i u v hi hiu hev x hx
-      pexfalso
-      papply empty[i]
-      pexact hi
+      pexact false_elim[empty(i)[hi]]
     · pintro n k fn succ prior i u v hi hiu hkv
-      phave hn : n ∈ w
-      · papply members[n]
-        pexact fn
-      phave cases : i ∈ n ∨ i = n
-      · papply succ[i]
-        pexact hi
-      pcases cases with earlier | last
-      · phave nStage : ∃ z, valueAt h n z ∧ ∀ y, valueAt h n y → y = z
-        · pcases graph with ⟨_, total⟩
-          papply total[n]
-          pexact hn
-        pcases nStage with ⟨z, hnz, _⟩
-        phave nz : subset u z
-        · papply prior[i, u, z]
-          · pexact earlier
-          · pexact hiu
-          · pexact hnz
-        phave zv : subset z v
-        · papply next[n, k, z, v]
-          · pexact hn
-          · pexact succ
-          · pexact hnz
-          · pexact hkv
+      phave hn := and_right[members(n), fn]
+      pcases and_left[succ(i), hi] with earlier | last
+      · pcases and_right[graph](n)[hn] with ⟨z, hnz, _⟩
+        phave nz := prior(i, u, z)[earlier, hiu, hnz]
+        phave zv := next(n, k, z, v)[hn, succ, hnz, hkv]
         pintro x hx
-        papply zv[x]
-        papply nz[x]
-        pexact hx
-      · papply next[n, k, u, v]
-        · pexact hn
-        · pexact succ
-        · prw [← last]
-          pexact hiu
-        · pexact hkv
+        pexact zv(x)[nz(x)[hx]]
+      · prw [last] at hiu
+        pexact next(n, k, u, v)[hn, succ, hiu, hkv]
     · pexact fk
-  papply induction[j]
-  papply members[j]
-  pexact hj
+  pexact induction(j)[and_left[members(j), hj]]
 
 end ZF
 
@@ -274,44 +155,31 @@ open SetTheory
 fol_theorem exists_skolemStep (W : formula of 2) : ZF ⊢ ∀ a u,
     ∃ v, (skolemStep W)(a, u, v) ∧ ∀ z, (skolemStep W)(a, u, z) → z = v := by
   pintro a u
-  pcases unorderedPair_exists[u, a] with ⟨p, pair⟩
-  pcases ZF.unionSet[p] with ⟨d, union⟩
+  pcases unorderedPair_exists(u, a) with ⟨p, pair⟩
+  pcases ZF.unionSet(p) with ⟨d, union⟩
   phave stage : ∃ v, ∀ x, x ∈ v ↔ x ∈ u ∨ x ∈ a ∧ ∃ n e r q,
       finiteOrdinal n ∧ finiteOrdinal e ∧ assignment u n r ∧ orderedPair e r q ∧
         W(q, x)
   · papply (separate_bounded_predicate (fun x => x ∈ u ∨ x ∈ a ∧ ∃ n e r q,
         finiteOrdinal n ∧ finiteOrdinal e ∧ assignment u n r ∧ orderedPair e r q ∧
-          W(q, x)))[d]
+          W(q, x)))(d)
     pintro x hx
-    papply union[x]
-    pcases hx with old | added
-    · pexists u
-      pconstructor
-      · papply unorderedPair_mem_left[u, a, p]
-        pexact pair
-      · pexact old
-    · pcases added with ⟨ha, _⟩
-      pexists a
-      pconstructor
-      · papply unorderedPair_mem_right[u, a, p]
-        pexact pair
-      · pexact ha
+    papply union(x)
+    pcases hx with old | ⟨ha, _⟩
+    · pexact ⟨u, unorderedPair_mem_left(u, a, p)[pair], old⟩
+    · pexact ⟨a, unorderedPair_mem_right(u, a, p)[pair], ha⟩
   pcases stage with ⟨v, hv⟩
   pexists v
   pconstructor
   · pexact hv
   · pintro z hz
-    papply ZF.extensionality[z, v]
+    papply ZF.extensionality(z, v)
     pintro x
     pconstructor
     · pintro hx
-      papply hv[x]
-      papply hz[x]
-      pexact hx
+      pexact and_right[hv(x), and_left[hz(x), hx]]
     · pintro hx
-      papply hz[x]
-      papply hv[x]
-      pexact hx
+      pexact and_right[hz(x), and_left[hv(x), hx]]
 
 /-- Iterate the hull step over ω and take the union of the resulting stages. -/
 fol_theorem exists_skolem_history (W : formula of 2) : ZF ⊢ ∀ w a seed, omega(w) →
@@ -320,56 +188,22 @@ fol_theorem exists_skolem_history (W : formula of 2) : ZF ⊢ ∀ w a seed, omeg
         (skolemStep W)(a, u, v)) ∧
       ∀ x, x ∈ b ↔ ∃ i u, i ∈ w ∧ valueAt h i u ∧ x ∈ u := by
   pintro w a seed hw
-  phave history : ∃ h, functionOn h w ∧ (∀ e, empty e → valueAt h e seed) ∧
-      ∀ i j u v, i ∈ w → successor i j → valueAt h i u → valueAt h j v →
-        (skolemStep W)(a, u, v)
-  · papply (exists_omega_iteration (fun u v => (skolemStep W)(a, u, v)))[seed, w]
-    · pexact (exists_skolemStep W)[a]
-    · pexact hw
-  pcases history with ⟨h, graph, start, next⟩
-  phave range : ∃ d, ∀ u, u ∈ d ↔ ∃ i, i ∈ w ∧ valueAt h i u
-  · papply (ZF.replacement (fun s i u => (valueAt h i u)))[w]
-    pcases graph with ⟨_, total⟩
-    pexact total
+  pcases (exists_omega_iteration (fun u v => (skolemStep W)(a, u, v)))[
+      (exists_skolemStep W)(a)](seed, w)[hw] with ⟨h, graph, start, next⟩
+  phave range : ∃ d, ∀ u, u ∈ d ↔ ∃ i, i ∈ w ∧ valueAt h i u :=
+    (ZF.replacement (fun s i u => (valueAt h i u)))(w)[and_right[graph]]
   pcases range with ⟨d, hd⟩
-  pcases ZF.unionSet[d] with ⟨b, hb⟩
-  pexists h
-  pexists b
-  pconstructor
-  · pexact graph
-  · pconstructor
-    · pexact start
-    · pconstructor
-      · pexact next
-      · pintro x
-        pconstructor
-        · pintro hx
-          phave stage : ∃ u, u ∈ d ∧ x ∈ u
-          · papply hb[x]
-            pexact hx
-          pcases stage with ⟨u, hu, hxu⟩
-          phave entry : ∃ i, i ∈ w ∧ valueAt h i u
-          · papply hd[u]
-            pexact hu
-          pcases entry with ⟨i, hi, hiu⟩
-          pexists i
-          pexists u
-          pconstructor
-          · pexact hi
-          · pconstructor
-            · pexact hiu
-            · pexact hxu
-        · pintro entry
-          pcases entry with ⟨i, u, hi, hiu, hxu⟩
-          papply hb[x]
-          pexists u
-          pconstructor
-          · papply hd[u]
-            pexists i
-            pconstructor
-            · pexact hi
-            · pexact hiu
-          · pexact hxu
+  pcases ZF.unionSet(d) with ⟨b, hb⟩
+  phave members : ∀ x, x ∈ b ↔ ∃ i u, i ∈ w ∧ valueAt h i u ∧ x ∈ u
+  · pintro x
+    pconstructor
+    · pintro hx
+      pcases and_left[hb(x), hx] with ⟨u, hu, hxu⟩
+      pcases and_left[hd(u), hu] with ⟨i, hi, hiu⟩
+      pexact ⟨i, u, hi, hiu, hxu⟩
+    · pintro ⟨i, u, hi, hiu, hxu⟩
+      pexact and_right[hb(x), ⟨u, and_right[hd(u), ⟨i, hi, hiu⟩], hxu⟩]
+  pexact ⟨h, b, graph, start, next, members⟩
 
 /-- The union of a hull history contains the seed, stays within a, and contains each chosen
 witness for a finite row in the union. -/
@@ -382,162 +216,52 @@ fol_theorem skolem_history_closed (W : formula of 2) : ZF ⊢ ∀ w a seed h b, 
       ∀ n e p q x, finiteOrdinal n → finiteOrdinal e → assignment b n p →
         orderedPair e p q → W(q, x) → x ∈ a → x ∈ b := by
   pintro w a seed h b hw seedSub graph start next union
-  phave total : ∀ i, i ∈ w → ∃ u, valueAt h i u ∧ ∀ v, valueAt h i v → v = u
-  · pcases graph with ⟨_, unique⟩
-    pexact unique
   phave included : ∀ i, finiteOrdinal i → ∀ u, valueAt h i u → subset u a
   · pintro i fi
     pinduction i using finiteOrdinal_induction
     · pintro e empty u value
-      phave eq : u = seed
-      · papply valueAt_unique[h, w, e, u, seed]
-        · pexact graph
-        · papply hw[e]
-          papply finiteOrdinal_empty[e]
-          pexact empty
-        · pexact value
-        · papply start[e]
-          pexact empty
-      psubst eq
+      phave he := and_right[hw(e), finiteOrdinal_empty(e)[empty]]
+      psubst valueAt_unique(h, w, e, u, seed)[graph, he, value, start(e)[empty]]
       pexact seedSub
     · pintro i j fi succ prior v hjv x hx
-      phave hi : i ∈ w
-      · papply hw[i]
-        pexact fi
-      phave atI : ∃ u, valueAt h i u ∧ ∀ z, valueAt h i z → z = u
-      · papply total[i]
-        pexact hi
-      pcases atI with ⟨u, hiu, _⟩
-      phave step : (skolemStep W)(a, u, v)
-      · papply next[i, j, u, v]
-        · pexact hi
-        · pexact succ
-        · pexact hiu
-        · pexact hjv
-      phave member : x ∈ u ∨ x ∈ a ∧ ∃ n e p q,
-          finiteOrdinal n ∧ finiteOrdinal e ∧ assignment u n p ∧
-            orderedPair e p q ∧ W(q, x)
-      · papply step[x]
-        pexact hx
-      pcases member with old | added
-      · phave earlierStage : subset u a
-        · papply prior[u]
-          pexact hiu
-        · papply earlierStage[x]
-          pexact old
-      · pcases added with ⟨ha, _⟩
-        pexact ha
+      phave hi := and_right[hw(i), fi]
+      pcases and_right[graph](i)[hi] with ⟨u, hiu, _⟩
+      phave step := next(i, j, u, v)[hi, succ, hiu, hjv]
+      pcases and_left[step(x), hx] with old | ⟨ha, _⟩
+      · pexact prior(u)[hiu](x)[old]
+      · pexact ha
     · pexact fi
   pconstructor
   · pintro x hx
     pcases ZF.emptySet with ⟨e, empty⟩
-    papply union[x]
-    pexists e
-    pexists seed
-    pconstructor
-    · papply hw[e]
-      papply finiteOrdinal_empty[e]
-      pexact empty
-    · pconstructor
-      · papply start[e]
-        pexact empty
-      · pexact hx
+    papply union(x)
+    pexact ⟨e, seed, and_right[hw(e), finiteOrdinal_empty(e)[empty]], start(e)[empty], hx⟩
   · pconstructor
     · pintro x hx
-      phave entry : ∃ i u, i ∈ w ∧ valueAt h i u ∧ x ∈ u
-      · papply union[x]
-        pexact hx
-      pcases entry with ⟨i, u, hi, hiu, hxu⟩
-      phave atI : ∀ v, valueAt h i v → subset v a
-      · papply included[i]
-        papply hw[i]
-        pexact hi
-      phave stageSub : subset u a
-      · papply atI[u]
-        pexact hiu
-      · papply stageSub[x]
-        pexact hxu
+      pcases and_left[union(x), hx] with ⟨i, u, hi, hiu, hxu⟩
+      pexact included(i)[and_left[hw(i), hi]](u)[hiu](x)[hxu]
     · pintro n e p q x fn fe row pair witness ha
-      phave limit : limitOrdinal w
-      · papply limitOrdinal_omega[w]
-        pexact hw
-      pcases limit with ⟨ow, inhabited, _⟩
+      pcases limitOrdinal_omega(w)[hw] with ⟨ow, inhabited, _⟩
+      phave grows : ∀ k l y z, k ∈ w → successor k l → valueAt h k y → valueAt h l z →
+          subset y z
+      · pintro k l y z hk kl hky hlz r hr
+        pexact and_right[next(k, l, y, z)[hk, kl, hky, hlz](r), or_left[hr]]
       phave singleStage : ∃ i u, i ∈ w ∧ valueAt h i u ∧ assignment u n p
-      · papply assignment_captured_by_stage[w, h, b, n, p]
-        · pexact ow
-        · pexact inhabited
-        · pexact graph
+      · papply assignment_captured_by_stage(w, h, b, n, p)[ow, inhabited, graph]
         · pintro i j u v hi hj ij hiu hjv
-          phave monotone : ∀ k, k ∈ w → ∀ t y z, t ∈ k → valueAt h t y →
-              valueAt h k z → subset y z
-          · papply omega_iteration_monotone[w, h]
-            · pexact hw
-            · pexact graph
-            · pintro k l y z hk kl hky hlz r hr
-              phave step : (skolemStep W)(a, y, z)
-              · papply next[k, l, y, z]
-                · pexact hk
-                · pexact kl
-                · pexact hky
-                · pexact hlz
-              papply step[r]
-              pleft
-              pexact hr
-          phave atJ : ∀ t y z, t ∈ j → valueAt h t y →
-              valueAt h j z → subset y z
-          · papply monotone[j]
-            pexact hj
-          papply atJ[i, u, v]
-          · pexact ij
-          · pexact hiu
-          · pexact hjv
+          pexact omega_iteration_monotone(w, h)[hw, graph, grows](j)[hj](i, u, v)[ij, hiu, hjv]
         · pintro y hy
-          papply union[y]
-          pexact hy
+          pexact and_left[union(y), hy]
         · pexact fn
         · pexact row
       pcases singleStage with ⟨i, u, hi, hiu, inU⟩
-      pcases successor_exists[i] with ⟨j, ij⟩
-      phave hj : j ∈ w
-      · papply hw[j]
-        papply finiteOrdinal_successor[i, j]
-        · papply hw[i]
-          pexact hi
-        · pexact ij
-      phave atJ : ∃ v, valueAt h j v ∧ ∀ z, valueAt h j z → z = v
-      · papply total[j]
-        pexact hj
-      pcases atJ with ⟨v, hjv, _⟩
-      phave step : (skolemStep W)(a, u, v)
-      · papply next[i, j, u, v]
-        · pexact hi
-        · pexact ij
-        · pexact hiu
-        · pexact hjv
-      papply union[x]
-      pexists j
-      pexists v
-      pconstructor
-      · pexact hj
-      · pconstructor
-        · pexact hjv
-        · papply step[x]
-          pright
-          pconstructor
-          · pexact ha
-          · pexists n
-            pexists e
-            pexists p
-            pexists q
-            pconstructor
-            · pexact fn
-            · pconstructor
-              · pexact fe
-              · pconstructor
-                · pexact inU
-                · pconstructor
-                  · pexact pair
-                  · pexact witness
+      pcases successor_exists(i) with ⟨j, ij⟩
+      phave hj := and_right[hw(j), finiteOrdinal_successor(i, j)[and_left[hw(i), hi], ij]]
+      pcases and_right[graph](j)[hj] with ⟨v, hjv, _⟩
+      phave step := next(i, j, u, v)[hi, ij, hiu, hjv]
+      phave added : x ∈ v := and_right[step(x), or_right[⟨ha, n, e, p, q, fn, fe, inU, pair,
+          witness⟩]]
+      pexact and_right[union(x), ⟨j, v, hj, hjv, added⟩]
 
 /-- Every subset of a sits inside a subset of a closed under the designated finite-row
 witnesses from a. -/
@@ -547,21 +271,9 @@ fol_theorem exists_skolem_closed (W : formula of 2) : ZF ⊢ ∀ w a seed,
       ∀ n e p q x, finiteOrdinal n → finiteOrdinal e → assignment b n p →
         orderedPair e p q → W(q, x) → x ∈ a → x ∈ b := by
   pintro w a seed hw seedSub
-  phave history : ∃ h b, functionOn h w ∧ (∀ e, empty e → valueAt h e seed) ∧
-      (∀ i j u v, i ∈ w → successor i j → valueAt h i u → valueAt h j v →
-        (skolemStep W)(a, u, v)) ∧
-      ∀ x, x ∈ b ↔ ∃ i u, i ∈ w ∧ valueAt h i u ∧ x ∈ u
-  · papply (exists_skolem_history W)[w, a, seed]
-    pexact hw
-  pcases history with ⟨h, b, graph, start, next, union⟩
+  pcases (exists_skolem_history W)(w, a, seed)[hw] with ⟨h, b, graph, start, next, union⟩
   pexists b
-  papply (skolem_history_closed W)[w, a, seed, h, b]
-  · pexact hw
-  · pexact seedSub
-  · pexact graph
-  · pexact start
-  · pexact next
-  · pexact union
+  pexact (skolem_history_closed W)(w, a, seed, h, b)[hw, seedSub, graph, start, next, union]
 
 end ZF
 
@@ -587,50 +299,24 @@ open SetTheory
 /-- A selector chooses at most one counterexample for a given formula and row. -/
 fol_theorem skolemChoice_unique : ZF ⊢ ∀ a f q x y, subsetChoiceFunction(a, f) →
     skolemChoice(a, f, q, x) → skolemChoice(a, f, q, y) → x = y := by
-  pintro a f q x y select hx hy
-  pcases hx with ⟨e, p, d, ep, entries, dx, inD⟩
-  pcases hy with ⟨k, s, b, ks, otherEntries, pickedY, inB⟩
-  phave coordinates : k = e ∧ s = p
-  · papply orderedPair_inj[k, s, e, p, q]
-    · pexact ks
-    · pexact ep
-  pcases coordinates with ⟨ke, sp⟩
+  pintro a f q x y select ⟨e, p, d, ep, entries, dx, inD⟩
+  pintro ⟨k, s, b, ks, otherEntries, pickedY, inB⟩
+  pcases orderedPair_inj(k, s, e, p, q)[ks, ep] with ⟨ke, sp⟩
+  prw [ke, sp] at otherEntries
   phave eq : b = d
-  · papply ZF.extensionality[b, d]
+  · papply ZF.extensionality(b, d)
     pintro z
     pconstructor
     · pintro hz
-      papply entries[z]
-      prw [← ke]
-      prw [← sp]
-      papply otherEntries[z]
-      pexact hz
+      pexact and_right[entries(z), and_left[otherEntries(z), hz]]
     · pintro hz
-      papply otherEntries[z]
-      psubst ke
-      psubst sp
-      papply entries[z]
-      pexact hz
-  phave chosen : ∃ z, valueAt f d z ∧ z ∈ d ∧ ∀ u, valueAt f d u → u = z
-  · papply select[d]
-    pconstructor
-    · pexists x
-      pexact inD
-    · pintro z hz
-      phave counter : skolemCounterexample(a, e, p, z)
-      · papply entries[z]
-        pexact hz
-      pcases counter with ⟨ha, _⟩
-      pexact ha
-  pcases chosen with ⟨z, _, _, unique⟩
-  phave xz : x = z
-  · papply unique[x]
-    pexact dx
-  phave yz : y = z
-  · papply unique[y]
-    prw [← eq]
-    pexact pickedY
-  prw [xz, yz]
+      pexact and_right[otherEntries(z), and_left[entries(z), hz]]
+  phave inA : ∀ z, z ∈ d → z ∈ a
+  · pintro z hz
+    pexact and_left[and_left[entries(z), hz]]
+  pcases select(d)[⟨⟨x, inD⟩, inA⟩] with ⟨z, _, _, unique⟩
+  prw [eq] at pickedY
+  prw [unique(x)[dx], unique(y)[pickedY]]
 
 /-- Closure under the chosen witnesses gives the counterexample form of the witness criterion. -/
 fol_theorem counterexampleClosedSubset_of_skolem : ZF ⊢ ∀ a b f, subset b a →
@@ -639,104 +325,37 @@ fol_theorem counterexampleClosedSubset_of_skolem : ZF ⊢ ∀ a b f, subset b a 
       orderedPair e p q → skolemChoice(a, f, q, x) → x ∈ a → x ∈ b) →
     counterexampleClosedSubset(b, a) := by
   pintro a b f included select closed n m p e r row succ truth counter
-  phave ambientRow : assignment a n p
-  · papply assignment_of_subset[b, a, n, p]
-    · pexact included
-    · pexact row
+  phave ambientRow := assignment_of_subset(b, a, n, p)[included, row]
   phave candidates : ∃ d, ∀ x, x ∈ d ↔ skolemCounterexample(a, e, p, x)
-  · papply (separate_bounded_predicate (fun x => skolemCounterexample(a, e, p, x)))[a]
-    pintro x hx
-    pcases hx with ⟨ha, _⟩
+  · papply (separate_bounded_predicate (fun x => skolemCounterexample(a, e, p, x)))(a)
+    pintro x ⟨ha, _⟩
     pexact ha
   pcases candidates with ⟨d, entries⟩
   phave chosen : ∃ x, valueAt f d x ∧ x ∈ d ∧ ∀ y, valueAt f d y → y = x
-  · papply select[d]
+  · papply select(d)
     pconstructor
     · pcases counter with ⟨x, t, hx, prepend, ht, outside⟩
       pexists x
-      papply entries[x]
-      pconstructor
-      · pexact hx
-      · pexists n
-        pexists m
-        pexists r
-        pexists t
-        pconstructor
-        · pexact ambientRow
-        · pconstructor
-          · pexact succ
-          · pconstructor
-            · pexact truth
-            · pconstructor
-              · pexact prepend
-              · pconstructor
-                · pexact ht
-                · pexact outside
+      pexact and_right[entries(x), ⟨hx, n, m, r, t, ambientRow, succ, truth, prepend, ht, outside⟩]
     · pintro x hx
-      phave details : skolemCounterexample(a, e, p, x)
-      · papply entries[x]
-        pexact hx
-      pcases details with ⟨ha, _⟩
-      pexact ha
+      pexact and_left[and_left[entries(x), hx]]
   pcases chosen with ⟨x, picked, inD, _⟩
-  phave details : skolemCounterexample(a, e, p, x)
-  · papply entries[x]
-    pexact inD
-  pcases details with ⟨hx, i, j, u, t, aRow, iSucc, iTruth, prepend, extRow, missing⟩
-  phave sameN : i = n
-  · papply assignment_length_unique[a, p, i, n]
-    · pexact aRow
-    · pexact ambientRow
-  phave sameM : j = m
-  · papply successor_unique[n, j, m]
-    · prw [← sameN]
-      pexact iSucc
-    · pexact succ
-  phave sameR : u = r
-  · papply formulaExtension_unique[a, m, e, u, r]
-    · prw [← sameM]
-      pexact iTruth
-    · pexact truth
-  phave finiteN : finiteOrdinal n
-  · papply finiteOrdinal_of_mem[m, n]
-    · phave info : finiteOrdinal m ∧ ∃ g, extensionRule a g m e r ∧
-          ∀ l k v, extensionEntry g l k v → formulaExtension a l k v
-      · papply formulaExtension_cases[a, m, e, r]
-        pexact truth
-      · pcases info with ⟨fm, _⟩
-        pexact fm
-    · papply successor_mem_self[n, m]
-      pexact succ
-  pcases orderedPair_exists[e, p] with ⟨q, pair⟩
-  phave xb : x ∈ b
-  · papply closed[n, e, p, q, x]
-    · pexact finiteN
-    · papply finiteOrdinal_of_formulaExtension_code[a, m, e, r]
-      pexact truth
-    · pexact row
-    · pexact pair
-    · pexists e
-      pexists p
-      pexists d
-      pconstructor
-      · pexact pair
-      · pconstructor
-        · pexact entries
-        · pconstructor
-          · pexact picked
-          · pexact inD
-    · pexact hx
-  pexists x
-  pexists t
-  pconstructor
-  · pexact xb
-  · pconstructor
-    · pexact prepend
-    · pconstructor
-      · prw [← sameM]
-        pexact extRow
-      · prw [← sameR]
-        pexact missing
+  pcases and_left[entries(x), inD]
+      with ⟨hx, i, j, u, t, aRow, iSucc, iTruth, prepend, extRow, missing⟩
+  phave sameN := assignment_length_unique(a, p, i, n)[aRow, ambientRow]
+  prw [sameN] at iSucc
+  phave sameM := successor_unique(n, j, m)[iSucc, succ]
+  prw [sameM] at iTruth
+  prw [sameM] at extRow
+  phave sameR := formulaExtension_unique(a, m, e, u, r)[iTruth, truth]
+  prw [sameR] at missing
+  phave finiteM := and_left[formulaExtension_cases(a, m, e, r)[truth]]
+  phave finiteN := finiteOrdinal_of_mem(m, n)[finiteM, successor_mem_self(n, m)[succ]]
+  phave finiteE := finiteOrdinal_of_formulaExtension_code(a, m, e, r)[truth]
+  pcases orderedPair_exists(e, p) with ⟨q, pair⟩
+  phave choice : skolemChoice(a, f, q, x) := ⟨e, p, d, pair, entries, picked, inD⟩
+  phave xb := closed(n, e, p, q, x)[finiteN, finiteE, row, pair, choice, hx]
+  pexact ⟨x, t, xb, prepend, extRow, missing⟩
 
 end ZF
 
@@ -754,79 +373,29 @@ fol_theorem exists_small_skolem_closed_of_stage_bound (W : formula of 2) : ZFC �
       ∀ n e p q x, finiteOrdinal n → finiteOrdinal e → assignment b n p →
         orderedPair e p q → W(q, x) → x ∈ a → x ∈ b := by
   pintro w a seed k c hw seedSub seedBound product productBound stageBound
-  phave history : ∃ h b, functionOn h w ∧ (∀ e, empty e → valueAt h e seed) ∧
-      (∀ i j u v, i ∈ w → successor i j → valueAt h i u → valueAt h j v →
-        (skolemStep W)(a, u, v)) ∧
-      ∀ x, x ∈ b ↔ ∃ i u, i ∈ w ∧ valueAt h i u ∧ x ∈ u
-  · papply (ZF.exists_skolem_history W)[w, a, seed]
-    pexact hw
-  pcases history with ⟨h, b, graph, start, next, union⟩
-  phave closure : subset seed b ∧ subset b a ∧
-      ∀ n e p q x, finiteOrdinal n → finiteOrdinal e → assignment b n p →
-        orderedPair e p q → W(q, x) → x ∈ a → x ∈ b
-  · papply (ZF.skolem_history_closed W)[w, a, seed, h, b]
-    · pexact hw
-    · pexact seedSub
-    · pexact graph
-    · pexact start
-    · pexact next
-    · pexact union
-  pcases closure with ⟨seedIn, sub, closed⟩
-  phave total : ∀ i, i ∈ w → ∃ u, valueAt h i u ∧ ∀ v, valueAt h i v → v = u
-  · pcases graph with ⟨_, total⟩
-    pexact total
+  pcases (ZF.exists_skolem_history W)(w, a, seed)[hw] with ⟨h, b, graph, start, next, union⟩
+  pcases (ZF.skolem_history_closed W)(w, a, seed, h, b)[hw, seedSub, graph, start, next, union]
+      with ⟨seedIn, sub, closed⟩
   phave bounds : ∀ i, finiteOrdinal i → ∀ u, valueAt h i u → injectsInto(u, k)
   · pintro i fi
     pinduction i using ZF.finiteOrdinal_induction
     · pintro e empty u value
-      phave eq : u = seed
-      · papply ZF.valueAt_unique[h, w, e, u, seed]
-        · pexact graph
-        · papply hw[e]
-          papply ZF.finiteOrdinal_empty[e]
-          pexact empty
-        · pexact value
-        · papply start[e]
-          pexact empty
-      psubst eq
+      phave he := and_right[hw(e), ZF.finiteOrdinal_empty(e)[empty]]
+      psubst ZF.valueAt_unique(h, w, e, u, seed)[graph, he, value, start(e)[empty]]
       pexact seedBound
     · pintro i j fi succ prior v hjv
-      phave hi : i ∈ w
-      · papply hw[i]
-        pexact fi
-      phave atI : ∃ u, valueAt h i u ∧ ∀ z, valueAt h i z → z = u
-      · papply total[i]
-        pexact hi
-      pcases atI with ⟨u, hiu, _⟩
-      papply stageBound[u, v]
-      · papply prior[u]
-        pexact hiu
-      · papply next[i, j, u, v]
-        · pexact hi
-        · pexact succ
-        · pexact hiu
-        · pexact hjv
+      phave hi := and_right[hw(i), fi]
+      pcases and_right[graph](i)[hi] with ⟨u, hiu, _⟩
+      pexact stageBound(u, v)[prior(u)[hiu], next(i, j, u, v)[hi, succ, hiu, hjv]]
     · pexact fi
-  pexists b
-  pconstructor
-  · pexact seedIn
-  · pconstructor
-    · pexact sub
-    · pconstructor
-      · papply ZF.injectsInto_trans[b, c, k]
-        · papply (indexed_union_injectsInto_product (fun i u => (valueAt h i u)))[w, b, k, c]
-          · pexact total
-          · pexact union
-          · pexact product
-          · pintro i u hi value
-            phave atI : ∀ v, valueAt h i v → injectsInto(v, k)
-            · papply bounds[i]
-              papply hw[i]
-              pexact hi
-            papply atI[u]
-            pexact value
-        · pexact productBound
-      · pexact closed
+  phave bInto : injectsInto(b, k)
+  · papply ZF.injectsInto_trans(b, c, k)
+    · papply (indexed_union_injectsInto_product (fun i u => (valueAt h i u)))(w, b, k, c)[
+          and_right[graph], union, product]
+      pintro i u hi value
+      pexact bounds(i)[and_left[hw(i), hi]](u)[value]
+    · pexact productBound
+  pexact ⟨b, seedIn, sub, bInto, closed⟩
 
 /-!
 ## Infinite cardinal bounds for Skolem closure and hull seeds
@@ -845,117 +414,49 @@ fol_theorem skolemStep_injectsInto_of_square (W : formula of 2) : ZFC ⊢ ∀ a 
     (skolemStep W)(a, u, v) → omega(w) → injectsInto(w, k) → injectsInto(u, k) →
     cartesianProduct(k, k, q) → injectsInto(q, k) → injectsInto(v, k) := by
   pintro a u v w k q unique step numbers wInto uInto square qInto
-  pcases ZF.exists_finiteAssignmentSet[u] with ⟨t, assignments⟩
-  pcases ZF.exists_cartesianProduct[w, t] with ⟨p, product⟩
+  pcases ZF.exists_finiteAssignmentSet(u) with ⟨t, assignments⟩
+  pcases ZF.exists_cartesianProduct(w, t) with ⟨p, product⟩
   phave image : ∃ d, ∀ x, x ∈ d ↔ x ∈ v ∧ x ∈ a ∧ ∃ n e s c,
       finiteOrdinal n ∧ finiteOrdinal e ∧ assignment u n s ∧
       orderedPair e s c ∧ W(c, x)
   · papply (ZF.separate (fun v x => x ∈ a ∧ ∃ n e s c,
       finiteOrdinal n ∧ finiteOrdinal e ∧ assignment u n s ∧
-      orderedPair e s c ∧ W(c, x)))[v]
+      orderedPair e s c ∧ W(c, x)))(v)
   pcases image with ⟨d, hd⟩
   phave dInto : injectsInto(d, k)
-  · papply ZF.injectsInto_trans[d, p, k]
+  · papply ZF.injectsInto_trans(d, p, k)
     · phave graph : ∃ f, functionOn f d ∧
           ∀ x c, x ∈ d → valueAt f x c → c ∈ p ∧ W(c, x)
-      · papply (ZFC.exists_choice_graph (fun x c => W(c, x)))[d, p]
+      · papply (ZFC.exists_choice_graph (fun x c => W(c, x)))(d, p)
         pintro x hx
-        phave source : x ∈ v ∧ x ∈ a ∧ ∃ n e s c,
-            finiteOrdinal n ∧ finiteOrdinal e ∧ assignment u n s ∧
-            orderedPair e s c ∧ W(c, x)
-        · papply hd[x]
-          pexact hx
-        pcases source with ⟨_, _, n, e, s, c, hn, he, hs, pair, chosen⟩
-        pexists c
-        pconstructor
-        · papply product[c]
-          pexists e
-          pexists s
-          pconstructor
-          · papply numbers[e]
-            pexact he
-          · pconstructor
-            · papply assignments[s]
-              pexists n
-              pconstructor
-              · pexact hn
-              · pexact hs
-            · pexact pair
-        · pexact chosen
+        pcases and_left[hd(x), hx] with ⟨_, _, n, e, s, c, hn, he, hs, pair, chosen⟩
+        phave sRow := and_right[assignments(s), ⟨n, hn, hs⟩]
+        pexact ⟨c, and_right[product(c), ⟨e, s, and_right[numbers(e), he], sRow, pair⟩], chosen⟩
       pcases graph with ⟨f, hf, values⟩
       pexists f
       pconstructor
       · pexact hf
       · pconstructor
         · pintro x c hx hxc
-          phave read : c ∈ p ∧ W(c, x)
-          · papply values[x, c]
-            · pexact hx
-            · pexact hxc
-          pcases read with ⟨hc, _⟩
-          pexact hc
+          pexact and_left[values(x, c)[hx, hxc]]
         · pintro x y c hx hy hxc hyc
-          phave readX : c ∈ p ∧ W(c, x)
-          · papply values[x, c]
-            · pexact hx
-            · pexact hxc
-          phave readY : c ∈ p ∧ W(c, y)
-          · papply values[y, c]
-            · pexact hy
-            · pexact hyc
-          pcases readX with ⟨_, wx⟩
-          pcases readY with ⟨_, wy⟩
-          papply unique[c, x, y]
-          · pexact wx
-          · pexact wy
-    · papply ZF.injectsInto_trans[p, q, k]
-      · papply cartesianProduct_injectsInto[w, t, k, k, p, q]
-        · pexact product
-        · pexact square
-        · pexact wInto
-        · papply finiteAssignmentSet_injectsInto_of_square[u, t, w, k, q]
-          · pexact assignments
-          · pexact numbers
-          · pexact wInto
-          · pexact uInto
-          · pexact square
-          · pexact qInto
-      · pexact qInto
-  papply union_injectsInto_of_square[u, d, v, w, k, q]
+          pexact unique(c, x, y)[and_right[values(x, c)[hx, hxc]], and_right[values(y, c)[hy, hyc]]]
+    · phave tInto := finiteAssignmentSet_injectsInto_of_square(u, t, w, k, q)[assignments,
+          numbers, wInto, uInto, square, qInto]
+      pexact ZF.injectsInto_trans(p, q, k)[
+          cartesianProduct_injectsInto(w, t, k, k, p, q)[product, square, wInto, tInto], qInto]
+  phave split : ∀ x, x ∈ v ↔ x ∈ u ∨ x ∈ d
   · pintro x
     pconstructor
     · pintro hx
-      phave included : x ∈ u ∨ x ∈ a ∧ ∃ n e s c,
-          finiteOrdinal n ∧ finiteOrdinal e ∧ assignment u n s ∧
-          orderedPair e s c ∧ W(c, x)
-      · papply step[x]
-        pexact hx
-      pcases included with old | added
-      · pleft
-        pexact old
-      · pright
-        papply hd[x]
-        pconstructor
-        · pexact hx
-        · pexact added
-    · pintro included
-      pcases included with old | added
-      · papply step[x]
-        pleft
-        pexact old
-      · phave source : x ∈ v ∧ x ∈ a ∧ ∃ n e s c,
-          finiteOrdinal n ∧ finiteOrdinal e ∧ assignment u n s ∧
-          orderedPair e s c ∧ W(c, x)
-        · papply hd[x]
-          pexact added
-        pcases source with ⟨hx, _⟩
-        pexact hx
-  · pexact numbers
-  · pexact wInto
-  · pexact uInto
-  · pexact dInto
-  · pexact square
-  · pexact qInto
+      pcases and_left[step(x), hx] with old | added
+      · pexact or_left[old]
+      · pexact or_right[and_right[hd(x), ⟨hx, added⟩]]
+    · pintro (old | added)
+      · pexact and_right[step(x), or_left[old]]
+      · pexact and_left[and_left[hd(x), added]]
+  pexact union_injectsInto_of_square(u, d, v, w, k, q)[split, numbers, wInto, uInto, dInto,
+      square, qInto]
 
 /-- An infinite cardinal bounds a hull grown by a partial function on coded queries. -/
 fol_theorem exists_small_skolem_closed (W : formula of 2) : ZFC ⊢ ∀ a seed k,
@@ -966,75 +467,39 @@ fol_theorem exists_small_skolem_closed (W : formula of 2) : ZFC ⊢ ∀ a seed k
         orderedPair e p q → W(q, x) → x ∈ a → x ∈ b := by
   pintro a seed k ck inf seedSub seedBound unique
   pcases ZF.exists_omega with ⟨w, numbers⟩
-  pcases ZF.exists_cartesianProduct[k, k] with ⟨q, square⟩
-  pcases ZF.exists_cartesianProduct[w, k] with ⟨p, product⟩
-  phave wInto : injectsInto(w, k)
-  · papply ZF.injectsInto_of_subset[w, k]
-    papply ZF.omega_subset_of_infinite_ordinal[w, k]
-    · pexact numbers
-    · pcases ck with ⟨ord, _⟩
-      pexact ord
-    · pexact inf
-  phave qInto : injectsInto(q, k)
-  · papply infinite_cardinal_square_injectsInto[k, q]
-    · pexact ck
-    · pexact inf
-    · pexact square
-  papply (exists_small_skolem_closed_of_stage_bound W)[w, a, seed, k, p]
-  · pexact numbers
-  · pexact seedSub
-  · pexact seedBound
-  · pexact product
-  · papply ZF.injectsInto_trans[p, q, k]
-    · papply cartesianProduct_injectsInto[w, k, k, k, p, q]
-      · pexact product
-      · pexact square
-      · pexact wInto
-      · papply ZF.injectsInto_of_subset[k, k]
-        pintro x hx
-        pexact hx
+  pcases ZF.exists_cartesianProduct(k, k) with ⟨q, square⟩
+  pcases ZF.exists_cartesianProduct(w, k) with ⟨p, product⟩
+  phave wInto := ZF.injectsInto_of_subset(w, k)[
+      ZF.omega_subset_of_infinite_ordinal(w, k)[numbers, and_left[ck], inf]]
+  phave qInto := infinite_cardinal_square_injectsInto(k, q)[ck, inf, square]
+  papply (exists_small_skolem_closed_of_stage_bound W)(w, a, seed, k, p)[numbers, seedSub,
+      seedBound, product]
+  · papply ZF.injectsInto_trans(p, q, k)
+    · papply cartesianProduct_injectsInto(w, k, k, k, p, q)[product, square, wInto]
+      papply ZF.injectsInto_of_subset(k, k)
+      pintro x hx
+      pexact hx
     · pexact qInto
   · pintro u v uInto step
-    papply (skolemStep_injectsInto_of_square W)[a, u, v, w, k, q]
-    · pexact unique
-    · pexact step
-    · pexact numbers
-    · pexact wInto
-    · pexact uInto
-    · pexact square
-    · pexact qInto
+    pexact (skolemStep_injectsInto_of_square W)(a, u, v, w, k, q)[unique, step, numbers,
+        wInto, uInto, square, qInto]
 
 /-- An infinite cardinal bounds a hull grown by selecting counterexamples from its ambient set. -/
 fol_theorem exists_small_counterexampleClosed : ZFC ⊢ ∀ a seed k,
     cardinal(k) → infinite(k) → subset seed a → injectsInto(seed, k) →
     ∃ b, subset seed b ∧ subset b a ∧ counterexampleClosedSubset(b, a) ∧ injectsInto(b, k) := by
   pintro a seed k ck inf seedSub seedBound
-  pcases ZFC.exists_subsetChoiceFunction[a] with ⟨f, select⟩
+  pcases ZFC.exists_subsetChoiceFunction(a) with ⟨f, select⟩
   phave hull : ∃ b, subset seed b ∧ subset b a ∧ injectsInto(b, k) ∧
       ∀ n e p q x, finiteOrdinal n → finiteOrdinal e → assignment b n p →
         orderedPair e p q → skolemChoice(a, f, q, x) → x ∈ a → x ∈ b
-  · papply (exists_small_skolem_closed (fun c x => skolemChoice(a, f, c, x)))[a, seed, k]
-    · pexact ck
-    · pexact inf
-    · pexact seedSub
-    · pexact seedBound
-    · pintro c x y first second
-      papply ZF.skolemChoice_unique[a, f, c, x, y]
-      · pexact select
-      · pexact first
-      · pexact second
+  · papply (exists_small_skolem_closed (fun c x => skolemChoice(a, f, c, x)))(a, seed, k)[ck,
+        inf, seedSub, seedBound]
+    pintro c x y first second
+    pexact ZF.skolemChoice_unique(a, f, c, x, y)[select, first, second]
   pcases hull with ⟨b, seedIn, sub, size, closed⟩
-  pexists b
-  pconstructor
-  · pexact seedIn
-  · pconstructor
-    · pexact sub
-    · pconstructor
-      · papply ZF.counterexampleClosedSubset_of_skolem[a, b, f]
-        · pexact sub
-        · pexact select
-        · pexact closed
-      · pexact size
+  phave counterexamples := ZF.counterexampleClosedSubset_of_skolem(a, b, f)[sub, select, closed]
+  pexact ⟨b, seedIn, sub, counterexamples, size⟩
 
 /-- The set κ ∪ {κ, x} has size at most κ and lies in the transitive ambient domain. -/
 fol_theorem exists_small_hull_seed : ZFC ⊢ ∀ a k x,
@@ -1042,101 +507,52 @@ fol_theorem exists_small_hull_seed : ZFC ⊢ ∀ a k x,
     ∃ seed, subset k seed ∧ k ∈ seed ∧ x ∈ seed ∧
       subset seed a ∧ injectsInto(seed, k) := by
   pintro a k x trans ka xa ck inf
-  pcases ZF.unorderedPair_exists[k, x] with ⟨p, hp⟩
-  pcases ZF.unorderedPair_exists[k, p] with ⟨r, hr⟩
-  pcases ZF.unionSet[r] with ⟨seed, hs⟩
+  pcases ZF.unorderedPair_exists(k, x) with ⟨p, hp⟩
+  pcases ZF.unorderedPair_exists(k, p) with ⟨r, hr⟩
+  pcases ZF.unionSet(r) with ⟨seed, hs⟩
   phave membership : ∀ y, y ∈ seed ↔ y ∈ k ∨ y ∈ p
   · pintro y
     pconstructor
     · pintro hy
-      phave existsSide : ∃ z, z ∈ r ∧ y ∈ z
-      · papply hs[y]
-        pexact hy
-      pcases existsSide with ⟨z, hz, hyz⟩
-      phave cases : z = k ∨ z = p
-      · papply ZF.unorderedPair_mem_cases[k, p, r, z]
-        · pexact hr
-        · pexact hz
-      pcases cases with eq | eq
-      · pleft
-        prw [← eq]
-        pexact hyz
-      · pright
-        prw [← eq]
-        pexact hyz
-    · pintro side
-      papply hs[y]
-      pcases side with hk | hp'
-      · pexists k
-        pconstructor
-        · papply ZF.unorderedPair_mem_left[k, p, r]
-          pexact hr
-        · pexact hk
-      · pexists p
-        pconstructor
-        · papply ZF.unorderedPair_mem_right[k, p, r]
-          pexact hr
-        · pexact hp'
+      pcases and_left[hs(y), hy] with ⟨z, hz, hyz⟩
+      pcases ZF.unorderedPair_mem_cases(k, p, r, z)[hr, hz] with eq | eq
+      · prw [eq] at hyz
+        pexact or_left[hyz]
+      · prw [eq] at hyz
+        pexact or_right[hyz]
+    · pintro (hk | hp')
+      · pexact and_right[hs(y), ⟨k, ZF.unorderedPair_mem_left(k, p, r)[hr], hk⟩]
+      · pexact and_right[hs(y), ⟨p, ZF.unorderedPair_mem_right(k, p, r)[hr], hp'⟩]
   pexists seed
   pconstructor
   · pintro y hy
-    papply membership[y]
-    pleft
+    pexact and_right[membership(y), or_left[hy]]
+  pconstructor
+  · pexact and_right[membership(k), or_right[ZF.unorderedPair_mem_left(k, x, p)[hp]]]
+  pconstructor
+  · pexact and_right[membership(x), or_right[ZF.unorderedPair_mem_right(k, x, p)[hp]]]
+  pconstructor
+  · pintro y hy
+    pcases and_left[membership(y), hy] with hky | hpy
+    · pexact trans(k, y)[ka, hky]
+    · pcases ZF.unorderedPair_mem_cases(k, x, p, y)[hp, hpy] with eq | eq
+      · psubst eq
+        pexact ka
+      · psubst eq
+        pexact xa
+  pcases ZF.exists_omega with ⟨w, numbers⟩
+  pcases ZF.exists_cartesianProduct(k, k) with ⟨q, square⟩
+  phave wink := ZF.injectsInto_of_subset(w, k)[
+      ZF.omega_subset_of_infinite_ordinal(w, k)[numbers, and_left[ck], inf]]
+  phave pInto := ZF.injectsInto_trans(p, w, k)[
+      ZF.unorderedPair_injectsInto_omega(k, x, p, w)[hp, numbers], wink]
+  phave kInto : injectsInto(k, k)
+  · papply ZF.injectsInto_of_subset(k, k)
+    pintro y hy
     pexact hy
-  · pconstructor
-    · papply membership[k]
-      pright
-      papply ZF.unorderedPair_mem_left[k, x, p]
-      pexact hp
-    · pconstructor
-      · papply membership[x]
-        pright
-        papply ZF.unorderedPair_mem_right[k, x, p]
-        pexact hp
-      · pconstructor
-        · pintro y hy
-          phave side : y ∈ k ∨ y ∈ p
-          · papply membership[y]
-            pexact hy
-          pcases side with hky | hpy
-          · papply trans[k, y]
-            · pexact ka
-            · pexact hky
-          · phave cases : y = k ∨ y = x
-            · papply ZF.unorderedPair_mem_cases[k, x, p, y]
-              · pexact hp
-              · pexact hpy
-            pcases cases with eq | eq
-            · psubst eq
-              pexact ka
-            · psubst eq
-              pexact xa
-        · pcases ZF.exists_omega with ⟨w, numbers⟩
-          pcases ZF.exists_cartesianProduct[k, k] with ⟨q, square⟩
-          phave wink : injectsInto(w, k)
-          · papply ZF.injectsInto_of_subset[w, k]
-            papply ZF.omega_subset_of_infinite_ordinal[w, k]
-            · pexact numbers
-            · pcases ck with ⟨ord, _⟩
-              pexact ord
-            · pexact inf
-          papply union_injectsInto_of_square[k, p, seed, w, k, q]
-          · pexact membership
-          · pexact numbers
-          · pexact wink
-          · papply ZF.injectsInto_of_subset[k, k]
-            pintro y hy
-            pexact hy
-          · papply ZF.injectsInto_trans[p, w, k]
-            · papply ZF.unorderedPair_injectsInto_omega[k, x, p, w]
-              · pexact hp
-              · pexact numbers
-            · pexact wink
-          · pexact square
-          · papply infinite_cardinal_square_injectsInto[k, q]
-            · pexact ck
-            · pexact inf
-            · pexact square
+  phave qInto := infinite_cardinal_square_injectsInto(k, q)[ck, inf, square]
+  pexact union_injectsInto_of_square(k, p, seed, w, k, q)[membership, numbers, wink, kInto,
+      pInto, square, qInto]
 
 end ZFC
 

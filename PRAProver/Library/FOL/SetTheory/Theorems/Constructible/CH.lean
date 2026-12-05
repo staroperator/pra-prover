@@ -32,26 +32,13 @@ fol_theorem GCH_of_level_bounds : ZFC ⊢
   pintro contains levelBound
   papply ZFC.GCH_of_powerset_bound
   pintro k s p inf next power
-  phave os : ordinal s
-  · pcases next with ⟨_, ⟨o, _⟩, _, _⟩
-    pexact o
-  phave level : ∃ a, constructibleLevel s a
-  · papply ZF.exists_level[s]
-    pexact os
-  pcases level with ⟨a, ha⟩
-  papply ZF.injectsInto_trans[p, a, s]
-  · papply ZF.injectsInto_of_subset[p, a]
+  phave os : ordinal s := and_left[and_left[and_right[next]]]
+  pcases ZF.exists_level(s)[os] with ⟨a, ha⟩
+  papply ZF.injectsInto_trans(p, a, s)
+  · papply ZF.injectsInto_of_subset(p, a)
     pintro x hx
-    papply contains[k, s, a, x]
-    · pexact inf
-    · pexact next
-    · pexact ha
-    · papply power[x]
-      pexact hx
-  · papply levelBound[k, s, a]
-    · pexact inf
-    · pexact next
-    · pexact ha
+    pexact contains(k, s, a, x)[inf, next, ha, and_left[power(x), hx]]
+  · pexact levelBound(k, s, a)[inf, next, ha]
 
 end ZFC
 
@@ -64,84 +51,36 @@ fol_theorem subset_mem_successor_cardinal_level : ZFL ⊢ ∀ k s a x,
     infinite(k) → successorCardinal(k, s) → constructibleLevel s a →
     subset x k → x ∈ a := by
   pintro k s a x inf next level xk
-  phave hull : ∃ h, x ∈ h ∧ subset k h ∧ injectsInto(h, k) ∧
-      condensationStageClosed(h) ∧ condensationSuccessorClosed(h)
-  · papply exists_condensation_hull[k, x]
-    · pcases next with ⟨ck, _⟩
-      pexact ck
-    · pexact inf
-  pcases hull with ⟨h, xh, kh, small, stages, definitions⟩
-  phave collapse : ∃ f m, collapseRecursion(h, h, f) ∧ transitive m ∧
-      (∀ b, b ∈ m ↔ ∃ y, y ∈ h ∧ valueAt f y b) ∧
-      (∀ y, y ∈ h → ∀ z b, z ∈ h → valueAt f y b → valueAt f z b → y = z) ∧
-      ∀ y z b c, y ∈ h → z ∈ h → valueAt f y b → valueAt f z c → (y ∈ z ↔ b ∈ c)
-  · papply ZF.mostowski_collapse[h]
-    pcases stages with ⟨_, _, _, _, _, ext⟩
+  pcases exists_condensation_hull(k, x)[and_left[next], inf]
+      with ⟨h, xh, kh, small, stages, definitions⟩
+  phave extensional : ∀ x y, x ∈ h → y ∈ h → (∀ z, z ∈ h → (z ∈ x ↔ z ∈ y)) → x = y
+  · pcases stages with ⟨_, _, _, _, _, ext⟩
     pexact ext
-  pcases collapse with ⟨f, m, rec, _, range, inj, _⟩
-  phave condensed : ∃ d, constructibleLevel d m ∧ subset d m
-  · papply ZF.exists_constructibleLevel_of_collapse[h, f, m]
-    · pexact stages
-    · pexact definitions
-    · pexact rec
-    · pexact range
+  pcases ZF.mostowski_collapse(h)[extensional] with ⟨f, m, rec, _, range, inj, _⟩
+  phave condensed : ∃ d, constructibleLevel d m ∧ subset d m :=
+      ZF.exists_constructibleLevel_of_collapse(h, f, m)[stages, definitions, rec, range]
   pcases condensed with ⟨d, lm, dm⟩
-  papply ZF.subset_mem_successor_level_of_small_collapse[k, s, a, x, h, f, m, d]
-  · pexact next
-  · pexact level
-  · pexact xh
-  · pexact xk
-  · pexact kh
-  · pexact small
-  · pexact rec
-  · pexact range
-  · pexact inj
-  · pexact lm
-  · pexact dm
+  pexact ZF.subset_mem_successor_level_of_small_collapse(k, s, a, x, h, f, m, d)[next, level, xh,
+      xk, kh, small, rec, range, inj, lm, dm]
 
 /-- In ZF with V = L, every infinite set satisfies the generalized continuum hypothesis. -/
 fol_theorem GCH : ZFL ⊢ SetTheory.GCH := by
-  papply ZFC.GCH_of_level_bounds
-  · pexact subset_mem_successor_cardinal_level
-  · pintro k s a inf next level
-    pcases next with ⟨ck, cs, ks, _⟩
-    pcases cs with ⟨os, initial⟩
-    papply ZFC.level_injectsInto_infinite_index[s, a]
-    · pexact os
-    · pintro finite
-      pcases finite with ⟨n, fn, ns⟩
-      phave cases : n ∈ s ∨ n = s ∨ s ∈ n
-      · papply ZF.ordinal_trichotomy[n, s]
-        · pcases fn with ⟨on, _⟩
-          pexact on
-        · pexact os
-      pcases cases with before | same | after
-      · papply initial[n]
-        · pexact before
-        · pexact ns
-      · papply inf
-        pexists k
-        pconstructor
-        · papply ZF.finiteOrdinal_of_mem[s, k]
-          · prw [← same]
-            pexact fn
-          · pexact ks
-        · pexact ZF.equinumerous_refl[k]
-      · papply inf
-        pexists k
-        pconstructor
-        · papply ZF.finiteOrdinal_of_mem[s, k]
-          · papply ZF.finiteOrdinal_of_mem[n, s]
-            · pexact fn
-            · pexact after
-          · pexact ks
-        · pexact ZF.equinumerous_refl[k]
-    · pexact level
+  papply ZFC.GCH_of_level_bounds[subset_mem_successor_cardinal_level]
+  pintro k s a inf next level
+  pcases next with ⟨ck, ⟨os, initial⟩, ks, _⟩
+  papply ZFC.level_injectsInto_infinite_index(s, a)[os]
+  · pintro ⟨n, fn, ns⟩
+    pcases ZF.ordinal_trichotomy(n, s)[and_left[fn], os] with before | same | after
+    · pexact initial(n)[before, ns]
+    · prw [same] at fn
+      pexact inf[⟨k, ZF.finiteOrdinal_of_mem(s, k)[fn, ks], ZF.equinumerous_refl(k)⟩]
+    · phave fs := ZF.finiteOrdinal_of_mem(n, s)[fn, after]
+      pexact inf[⟨k, ZF.finiteOrdinal_of_mem(s, k)[fs, ks], ZF.equinumerous_refl(k)⟩]
+  · pexact level
 
 /-- In ZF with V = L, the continuum hypothesis holds at ω. -/
 fol_theorem CH : ZFL ⊢ SetTheory.CH := by
-  papply ZF.CH_of_GCH
-  pexact GCH
+  pexact ZF.CH_of_GCH[GCH]
 
 end ZFL
 

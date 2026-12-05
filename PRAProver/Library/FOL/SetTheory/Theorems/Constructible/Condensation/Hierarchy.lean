@@ -69,17 +69,8 @@ fol_theorem mem_of_hullWitnessClosed_unique (P : formula of 2) : ZF ⊢ ∀ h,
     (hullWitnessClosed P)(h) → (∀ i x y, P(i, x) → P(i, y) → x = y) →
     ∀ i x, i ∈ h → P(i, x) → x ∈ h := by
   pintro h closed unique i x hi px
-  phave result : ∃ y, y ∈ h ∧ P(i, y)
-  · papply closed[i]
-    · pexact hi
-    · pexists x
-      pexact px
-  pcases result with ⟨y, hy, py⟩
-  phave eq : x = y
-  · papply unique[i, x, y]
-    · pexact px
-    · pexact py
-  prw [eq]
+  pcases closed(i)[hi, ⟨x, px⟩] with ⟨y, hy, py⟩
+  prw [unique(i, x, y)[px, py]]
   pexact hy
 
 /-- A witness in h for each nonempty difference makes membership on h extensional. -/
@@ -87,45 +78,19 @@ fol_theorem extensional_of_difference_witnesses : ZF ⊢ ∀ h,
     (∀ a b, a ∈ h → b ∈ h → (∃ z, z ∈ a ∧ z ∉ b) → ∃ z, z ∈ h ∧ z ∈ a ∧ z ∉ b) →
     ∀ x y, x ∈ h → y ∈ h → (∀ z, z ∈ h → (z ∈ x ↔ z ∈ y)) → x = y := by
   pintro h differences x y hx hy equalOnHull
-  papply ZF.extensionality[x, y]
+  papply ZF.extensionality(x, y)
   pintro u
   pconstructor
   · pintro ux
     pcontradiction
     pintro notUy
-    phave found : ∃ v, v ∈ h ∧ v ∈ x ∧ v ∉ y
-    · papply differences[x, y]
-      · pexact hx
-      · pexact hy
-      · pexists u
-        pconstructor
-        · pexact ux
-        · pexact notUy
-    pcases found with ⟨v, vh, vx, notVy⟩
-    phave same : v ∈ x ↔ v ∈ y
-    · papply equalOnHull[v]
-      pexact vh
-    papply notVy
-    papply same
-    pexact vx
+    pcases differences(x, y)[hx, hy, ⟨u, ux, notUy⟩] with ⟨v, vh, vx, notVy⟩
+    pexact notVy[and_left[equalOnHull(v)[vh], vx]]
   · pintro uy
     pcontradiction
     pintro notUx
-    phave found : ∃ v, v ∈ h ∧ v ∈ y ∧ v ∉ x
-    · papply differences[y, x]
-      · pexact hy
-      · pexact hx
-      · pexists u
-        pconstructor
-        · pexact uy
-        · pexact notUx
-    pcases found with ⟨v, vh, vy, notVx⟩
-    phave same : v ∈ x ↔ v ∈ y
-    · papply equalOnHull[v]
-      pexact vh
-    papply notVx
-    papply same
-    pexact vy
+    pcases differences(y, x)[hy, hx, ⟨u, uy, notUx⟩] with ⟨v, vh, vy, notVx⟩
+    pexact notVx[and_right[equalOnHull(v)[vh], vy]]
 
 end ZF
 
@@ -144,52 +109,31 @@ fol_theorem stage_closure_of_witnesses : ZFL ⊢ ∀ h z,
     condensationStageClosed(h) := by
   pintro h z pairs hz empty next previous levels ranks differenceQuery
   pconstructor
-  · pexists z
-    pconstructor
-    · pexact hz
-    · pexact empty
+  · pexact ⟨z, hz, empty⟩
   · pconstructor
-    · phave closed : ∀ i j, i ∈ h → successor i j → j ∈ h
-      · papply (ZF.mem_of_hullWitnessClosed_unique (fun i j => (successor i j)))[h]
-        · pexact next
-        · pexact ZF.successor_unique
+    · phave closed : ∀ i j, i ∈ h → successor i j → j ∈ h :=
+          (ZF.mem_of_hullWitnessClosed_unique (fun i j => (successor i j)))(h)[next,
+            ZF.successor_unique]
       pintro i j hi oi step
-      papply closed[i, j]
-      · pexact hi
-      · pexact step
+      pexact closed(i, j)[hi, step]
     · pconstructor
       · phave closed : ∀ j i, j ∈ h → successor i j → i ∈ h
-        · papply (ZF.mem_of_hullWitnessClosed_unique (fun j i => (successor i j)))[h]
-          · pexact previous
-          · pintro j i k first second
-            papply ZF.successor_inj[i, k, j]
-            · pexact first
-            · pexact second
+        · papply (ZF.mem_of_hullWitnessClosed_unique (fun j i => (successor i j)))(h)[previous]
+          pintro j i k first second
+          pexact ZF.successor_inj(i, k, j)[first, second]
         pintro i j hj step
-        papply closed[j, i]
-        · pexact hj
-        · pexact step
+        pexact closed(j, i)[hj, step]
       · pconstructor
         · pintro i hi oi
-          papply levels[i]
-          · pexact hi
-          · papply ZF.exists_level[i]
-            pexact oi
+          pexact levels(i)[hi, ZF.exists_level(i)[oi]]
         · pconstructor
           · pintro x hx
-            papply ranks[x]
-            · pexact hx
-            · phave existsRank : ∃ i, constructibleRank(x, i) ∧
-                  ∀ t, constructibleRank(x, t) → t = i
-              · papply ZF.exists_unique_constructibleRank[x]
-                pexact ZFL.all_constructible[x]
-              pcases existsRank with ⟨i, rank, _⟩
-              pexists i
-              pexact rank
-          · papply ZF.extensional_of_difference_witnesses[h]
-            papply (ZF.witnessClosed_of_packWitnessQuery (fun a b z => z ∈ a ∧ z ∉ b))[h]
-            · pexact pairs
-            · pexact differenceQuery
+            pcases ZF.exists_unique_constructibleRank(x)[ZFL.all_constructible(x)]
+                with ⟨i, rank, _⟩
+            pexact ranks(x)[hx, ⟨i, rank⟩]
+          · papply ZF.extensional_of_difference_witnesses(h)
+            pexact (ZF.witnessClosed_of_packWitnessQuery (fun a b z => z ∈ a ∧ z ∉ b))(h)[pairs,
+                differenceQuery]
 
 /-- One packed query ensures the ordinal, level, rank, and extensionality conditions. -/
 fol_theorem stage_closure_of_query : ZFL ⊢ ∀ h z o,
@@ -199,66 +143,23 @@ fol_theorem stage_closure_of_query : ZFL ⊢ ∀ h z o,
   pintro h z o pairs hz ho empty succ closed
   phave nonempty : ¬ empty o
   · pintro denied
-    papply denied[z]
-    papply ZF.successor_mem_self[z, o]
-    pexact succ
-  phave decoded : (hullWitnessClosed (fun p z => condensationOrdinalQuery(p, z)))(h) ∧
-      (hullWitnessClosed (fun p z => (combineWitnessQueries
-        (fun t v => condensationLevelQuery(t, v))
-        (fun t v => condensationDifferenceQuery(t, v)) p z)))(h)
-  · papply (ZF.witnessClosed_of_combineWitnessQueries
+    pexact denied(z)[ZF.successor_mem_self(z, o)[succ]]
+  pcases (ZF.witnessClosed_of_combineWitnessQueries
       (fun p z => condensationOrdinalQuery(p, z))
       (fun p z => (combineWitnessQueries (fun t v => condensationLevelQuery(t, v))
-        (fun t v => condensationDifferenceQuery(t, v)) p z)))[h, z, o]
-    · pexact pairs
-    · pexact hz
-    · pexact ho
-    · pexact empty
-    · pexact nonempty
-    · pexact closed
-  pcases decoded with ⟨ordinalQueries, remaining⟩
-  phave decodedOrdinal : (hullWitnessClosed (fun i j => (successor i j)))(h) ∧
-      (hullWitnessClosed (fun j i => (successor i j)))(h)
-  · papply (ZF.witnessClosed_of_combineWitnessQueries
-      (fun i j => (successor i j)) (fun j i => (successor i j)))[h, z, o]
-    · pexact pairs
-    · pexact hz
-    · pexact ho
-    · pexact empty
-    · pexact nonempty
-    · pexact ordinalQueries
-  pcases decodedOrdinal with ⟨next, previous⟩
-  phave decodedRemaining : (hullWitnessClosed (fun p z => condensationLevelQuery(p, z)))(h) ∧
-      (hullWitnessClosed (fun p z => condensationDifferenceQuery(p, z)))(h)
-  · papply (ZF.witnessClosed_of_combineWitnessQueries (fun p z => condensationLevelQuery(p, z))
-      (fun p z => condensationDifferenceQuery(p, z)))[h, z, o]
-    · pexact pairs
-    · pexact hz
-    · pexact ho
-    · pexact empty
-    · pexact nonempty
-    · pexact remaining
-  pcases decodedRemaining with ⟨levelQueries, differenceQuery⟩
-  phave decodedLevel : (hullWitnessClosed (fun i a => (constructibleLevel i a)))(h) ∧
-      (hullWitnessClosed (fun a i => constructibleRank(a, i)))(h)
-  · papply (ZF.witnessClosed_of_combineWitnessQueries
-      (fun i a => (constructibleLevel i a)) (fun a i => constructibleRank(a, i)))[h, z, o]
-    · pexact pairs
-    · pexact hz
-    · pexact ho
-    · pexact empty
-    · pexact nonempty
-    · pexact levelQueries
-  pcases decodedLevel with ⟨levels, ranks⟩
-  papply stage_closure_of_witnesses[h, z]
-  · pexact pairs
-  · pexact hz
-  · pexact empty
-  · pexact next
-  · pexact previous
-  · pexact levels
-  · pexact ranks
-  · pexact differenceQuery
+        (fun t v => condensationDifferenceQuery(t, v)) p z)))(h, z, o)[pairs, hz, ho, empty,
+      nonempty, closed] with ⟨ordinalQueries, remaining⟩
+  pcases (ZF.witnessClosed_of_combineWitnessQueries
+      (fun i j => (successor i j)) (fun j i => (successor i j)))(h, z, o)[pairs, hz, ho, empty,
+      nonempty, ordinalQueries] with ⟨next, previous⟩
+  pcases (ZF.witnessClosed_of_combineWitnessQueries (fun p z => condensationLevelQuery(p, z))
+      (fun p z => condensationDifferenceQuery(p, z)))(h, z, o)[pairs, hz, ho, empty, nonempty,
+      remaining] with ⟨levelQueries, differenceQuery⟩
+  pcases (ZF.witnessClosed_of_combineWitnessQueries
+      (fun i a => (constructibleLevel i a)) (fun a i => constructibleRank(a, i)))(h, z, o)[pairs,
+      hz, ho, empty, nonempty, levelQueries] with ⟨levels, ranks⟩
+  pexact stage_closure_of_witnesses(h, z)[pairs, hz, empty, next, previous, levels, ranks,
+      differenceQuery]
 
 end ZFL
 
@@ -270,118 +171,35 @@ open SetTheory
 fol_theorem constructibleRank_mem_of_mem_limit_level : ZF ⊢ ∀ x i j a,
     constructibleRank(x, i) → limitOrdinal j → constructibleLevel j a →
     x ∈ a → i ∈ j := by
-  pintro x i j a ir limit level hx
-  pcases ir with ⟨atI, minimal⟩
-  phave oi : ordinal i
-  · pcases atI with ⟨b, atLevel, _⟩
-    pcases atLevel with ⟨ord, _⟩
-    pexact ord
-  phave membership : ∀ y, y ∈ a ↔ ∃ k c, k ∈ j ∧ constructibleLevel k c ∧ y ∈ c
-  · papply mem_limit_level_iff[j, a]
-    · pexact limit
-    · pexact level
-  phave earlier : ∃ k c, k ∈ j ∧ constructibleLevel k c ∧ x ∈ c
-  · papply membership[x]
-    pexact hx
-  pcases earlier with ⟨k, c, kj, atK, hc⟩
-  phave ok : ordinal k
-  · pcases atK with ⟨ord, _⟩
-    pexact ord
-  phave cmp : i ∈ k ∨ i = k ∨ k ∈ i
-  · papply ordinal_trichotomy[i, k]
-    · pexact oi
-    · pexact ok
-  pcases cmp with less | same | greater
-  · papply mem_of_mem_of_ordinal[j, k, i]
-    · pcases limit with ⟨ord, _, _⟩
-      pexact ord
-    · pexact kj
-    · pexact less
+  pintro x i j a ⟨atI, minimal⟩ limit level hx
+  pcases atI with ⟨b, ⟨oi, _⟩, _⟩
+  pcases and_left[mem_limit_level_iff(j, a)[limit, level](x), hx] with ⟨k, c, kj, atK, hc⟩
+  pcases ordinal_trichotomy(i, k)[oi, and_left[atK]] with less | same | greater
+  · pexact mem_of_mem_of_ordinal(j, k, i)[and_left[limit], kj, less]
   · psubst same
     pexact kj
-  · pexfalso
-    papply minimal[k]
-    · pexact greater
-    · pexists c
-      pconstructor
-      · pexact atK
-      · pexact hc
+  · pexact false_elim[minimal(k)[greater, ⟨c, atK, hc⟩]]
 
 /-- A hull containing ranks and levels covers its members by levels that it witnesses. -/
 fol_theorem stage_cover_of_rank : ZF ⊢ ∀ h, condensationStageClosed(h) →
     ∀ x, x ∈ h → ∃ i a, i ∈ h ∧ a ∈ h ∧ constructibleLevel i a ∧ x ∈ a := by
-  pintro h closed x hx
-  pcases closed with ⟨_, _, _, levels, ranks, _⟩
-  phave rank : ∃ i, i ∈ h ∧ constructibleRank(x, i)
-  · papply ranks[x]
-    pexact hx
-  pcases rank with ⟨i, ih, atI, _⟩
-  pcases atI with ⟨b, levelB, xb⟩
-  phave oi : ordinal i
-  · pcases levelB with ⟨ord, _⟩
-    pexact ord
-  phave existsLevel : ∃ a, a ∈ h ∧ constructibleLevel i a
-  · papply levels[i]
-    · pexact ih
-    · pexact oi
-  pcases existsLevel with ⟨a, ah, levelA⟩
-  phave same : a = b
-  · papply constructibleLevel_unique[i, a, b]
-    · pexact levelA
-    · pexact levelB
-  pexists i
-  pexists a
-  pconstructor
-  · pexact ih
-  · pconstructor
-    · pexact ah
-    · pconstructor
-      · pexact levelA
-      · psubst same
-        pexact xb
+  pintro h ⟨_, _, _, levels, ranks, _⟩ x hx
+  pcases ranks(x)[hx] with ⟨i, ih, ⟨b, levelB, xb⟩, _⟩
+  pcases levels(i)[ih, and_left[levelB]] with ⟨a, ah, levelA⟩
+  prw [← constructibleLevel_unique(i, a, b)[levelA, levelB]] at xb
+  pexact ⟨i, a, ih, ah, levelA, xb⟩
 
 /-- At a limit, the same construction finds a witnessed level strictly below the limit. -/
 fol_theorem limit_stage_cover_of_rank : ZF ⊢ ∀ h j b x,
     condensationStageClosed(h) → limitOrdinal j → constructibleLevel j b →
     x ∈ h → x ∈ b → ∃ i a, i ∈ h ∧ i ∈ j ∧ a ∈ h ∧ constructibleLevel i a ∧ x ∈ a := by
-  pintro h j b x closed limit level hx xb
-  pcases closed with ⟨_, _, _, levels, ranks, _⟩
-  phave rank : ∃ i, i ∈ h ∧ constructibleRank(x, i)
-  · papply ranks[x]
-    pexact hx
-  pcases rank with ⟨i, ih, ri⟩
-  phave ij : i ∈ j
-  · papply constructibleRank_mem_of_mem_limit_level[x, i, j, b]
-    · pexact ri
-    · pexact limit
-    · pexact level
-    · pexact xb
-  pcases ri with ⟨atI, _⟩
-  pcases atI with ⟨c, levelC, xc⟩
-  phave oi : ordinal i
-  · pcases levelC with ⟨ord, _⟩
-    pexact ord
-  phave existsLevel : ∃ a, a ∈ h ∧ constructibleLevel i a
-  · papply levels[i]
-    · pexact ih
-    · pexact oi
-  pcases existsLevel with ⟨a, ah, levelA⟩
-  phave same : a = c
-  · papply constructibleLevel_unique[i, a, c]
-    · pexact levelA
-    · pexact levelC
-  pexists i
-  pexists a
-  pconstructor
-  · pexact ih
-  · pconstructor
-    · pexact ij
-    · pconstructor
-      · pexact ah
-      · pconstructor
-        · pexact levelA
-        · psubst same
-          pexact xc
+  pintro h j b x ⟨_, _, _, levels, ranks, _⟩ limit level hx xb
+  pcases ranks(x)[hx] with ⟨i, ih, ri⟩
+  phave ij : i ∈ j := constructibleRank_mem_of_mem_limit_level(x, i, j, b)[ri, limit, level, xb]
+  pcases ri with ⟨⟨c, levelC, xc⟩, _⟩
+  pcases levels(i)[ih, and_left[levelC]] with ⟨a, ah, levelA⟩
+  prw [← constructibleLevel_unique(i, a, c)[levelA, levelC]] at xc
+  pexact ⟨i, a, ih, ij, ah, levelA, xc⟩
 
 /-!
 ## Identifying the collapsed hierarchy as a constructible level
@@ -403,77 +221,30 @@ fol_theorem levelSequence_exists_of_relation (R : formula of 2) : ZF ⊢ ∀ d, 
       ∀ x, x ∈ b ↔ ∃ i a, i ∈ j ∧ R(i, a) ∧ x ∈ a) →
     ∃ h, levelSequence h d ∧ ∀ i a, valueAt h i a ↔ R(i, a) ∧ i ∈ d := by
   pintro d ord total zero next limit
-  phave sequence : ∃ h, functionOn h d ∧ ∀ i a, valueAt h i a ↔ R(i, a) ∧ i ∈ d
-  · papply (functionGraph_exists R)[d]
-    pexact total
-  pcases sequence with ⟨h, graph, values⟩
+  pcases (functionGraph_exists R)(d)[total] with ⟨h, graph, values⟩
   pexists h
   pconstructor
   · pconstructor
     · pexact graph
     · pintro j b hj hjb
-      phave present : R(j, b) ∧ j ∈ d
-      · papply values[j, b]
-        pexact hjb
-      pcases present with ⟨jb, _⟩
+      pcases and_left[values(j, b), hjb] with ⟨jb, _⟩
       pconstructor
       · pintro empty
-        papply zero[j, b]
-        · pexact hj
-        · pexact jb
-        · pexact empty
+        pexact zero(j, b)[hj, jb, empty]
       · pconstructor
         · pintro i a succ hia
-          phave predecessor : R(i, a) ∧ i ∈ d
-          · papply values[i, a]
-            pexact hia
-          pcases predecessor with ⟨ia, hi⟩
-          papply next[i, j, a, b]
-          · pexact hi
-          · pexact hj
-          · pexact ia
-          · pexact jb
-          · pexact succ
+          pcases and_left[values(i, a), hia] with ⟨ia, hi⟩
+          pexact next(i, j, a, b)[hi, hj, ia, jb, succ]
         · pintro limitJ
-          phave parts : ∀ x, x ∈ b ↔ ∃ i a, i ∈ j ∧ R(i, a) ∧ x ∈ a
-          · papply limit[j, b]
-            · pexact hj
-            · pexact jb
-            · pexact limitJ
+          phave parts := limit(j, b)[hj, jb, limitJ]
           pintro x
           pconstructor
           · pintro hx
-            phave earlier : ∃ i a, i ∈ j ∧ R(i, a) ∧ x ∈ a
-            · papply parts[x]
-              pexact hx
-            pcases earlier with ⟨i, a, hij, ia, hxa⟩
-            pexists i
-            pexists a
-            pconstructor
-            · pexact hij
-            · pconstructor
-              · papply values[i, a]
-                pconstructor
-                · pexact ia
-                · papply mem_of_mem_of_ordinal[d, j, i]
-                  · pexact ord
-                  · pexact hj
-                  · pexact hij
-              · pexact hxa
-          · pintro earlier
-            pcases earlier with ⟨i, a, hij, hia, hxa⟩
-            phave entry : R(i, a) ∧ i ∈ d
-            · papply values[i, a]
-              pexact hia
-            pcases entry with ⟨ia, _⟩
-            papply parts[x]
-            pexists i
-            pexists a
-            pconstructor
-            · pexact hij
-            · pconstructor
-              · pexact ia
-              · pexact hxa
+            pcases and_left[parts(x), hx] with ⟨i, a, hij, ia, hxa⟩
+            phave hi : i ∈ d := mem_of_mem_of_ordinal(d, j, i)[ord, hj, hij]
+            pexact ⟨i, a, hij, and_right[values(i, a), ⟨ia, hi⟩], hxa⟩
+          · pintro ⟨i, a, hij, hia, hxa⟩
+            pexact and_right[parts(x), ⟨i, a, hij, and_left[and_left[values(i, a), hia]], hxa⟩]
   · pexact values
 
 /-- At a limit height, the union of stages satisfying the constructible recursion is the
@@ -488,84 +259,31 @@ fol_theorem constructibleLevel_of_stage_relation (R : formula of 2) : ZF ⊢ ∀
       ∀ x, x ∈ b ↔ ∃ i a, i ∈ j ∧ R(i, a) ∧ x ∈ a) →
     (∀ x, x ∈ m ↔ ∃ i a, i ∈ d ∧ R(i, a) ∧ x ∈ a) →
     constructibleLevel d m ∧ ∀ i a, i ∈ d → R(i, a) → constructibleLevel i a := by
-  pintro d m hLimit total zero next limit cover
-  pcases hLimit with ⟨ord, inhabited, noPredecessor⟩
-  phave graph : ∃ h, levelSequence h d ∧ ∀ i a, valueAt h i a ↔ R(i, a) ∧ i ∈ d
-  · papply (levelSequence_exists_of_relation R)[d]
-    · pexact ord
-    · pexact total
-    · pexact zero
-    · pexact next
-    · pexact limit
-  pcases graph with ⟨h, seq, values⟩
+  pintro d m ⟨ord, ⟨e, ed⟩, noPredecessor⟩ total zero next limit cover
+  pcases (levelSequence_exists_of_relation R)(d)[ord, total, zero, next, limit]
+      with ⟨h, seq, values⟩
   pconstructor
-  · pcases successor_exists[d] with ⟨f, succ⟩
+  · pcases successor_exists(d) with ⟨f, succ⟩
     phave extended : ∃ k, levelSequence k f ∧ valueAt k d m
-    · papply levelSequence_append[h, d, f, m]
-      · pexact ord
-      · pexact seq
-      · pexact succ
+    · papply levelSequence_append(h, d, f, m)[ord, seq, succ]
+      pconstructor
+      · pintro empty
+        pexact false_elim[empty(e)[ed]]
       · pconstructor
-        · pintro empty
-          pexfalso
-          papply inhabited
-          pexact empty
-        · pconstructor
-          · pintro i a prev value
-            pexfalso
-            papply noPredecessor
-            pexists i
-            pexact prev
-          · pintro limitD x
-            pconstructor
-            · pintro hx
-              phave earlier : ∃ i a, i ∈ d ∧ R(i, a) ∧ x ∈ a
-              · papply cover[x]
-                pexact hx
-              pcases earlier with ⟨i, a, hi, ia, hxa⟩
-              pexists i
-              pexists a
-              pconstructor
-              · pexact hi
-              · pconstructor
-                · papply values[i, a]
-                  pconstructor
-                  · pexact ia
-                  · pexact hi
-                · pexact hxa
-            · pintro earlier
-              pcases earlier with ⟨i, a, hi, hia, hxa⟩
-              phave entry : R(i, a) ∧ i ∈ d
-              · papply values[i, a]
-                pexact hia
-              pcases entry with ⟨ia, _⟩
-              papply cover[x]
-              pexists i
-              pexists a
-              pconstructor
-              · pexact hi
-              · pconstructor
-                · pexact ia
-                · pexact hxa
+        · pintro i a prev value
+          pexact false_elim[noPredecessor[⟨i, prev⟩]]
+        · pintro limitD x
+          pconstructor
+          · pintro hx
+            pcases and_left[cover(x), hx] with ⟨i, a, hi, ia, hxa⟩
+            pexact ⟨i, a, hi, and_right[values(i, a), ⟨ia, hi⟩], hxa⟩
+          · pintro ⟨i, a, hi, hia, hxa⟩
+            pexact and_right[cover(x), ⟨i, a, hi, and_left[and_left[values(i, a), hia]], hxa⟩]
     pcases extended with ⟨k, kSeq, last⟩
-    pconstructor
-    · pexact ord
-    · pexists f
-      pexists k
-      pconstructor
-      · pexact succ
-      · pconstructor
-        · pexact kSeq
-        · pexact last
+    pexact ⟨ord, f, k, succ, kSeq, last⟩
   · pintro i a hi ia
-    papply constructibleLevel_of_valueAt[h, d, i, a]
-    · pexact ord
-    · pexact seq
-    · pexact hi
-    · papply values[i, a]
-      pconstructor
-      · pexact ia
-      · pexact hi
+    pexact constructibleLevel_of_valueAt(h, d, i, a)[ord, seq, hi, and_right[values(i, a), ⟨ia,
+        hi⟩]]
 
 end ZF
 
@@ -598,183 +316,62 @@ fol_theorem exists_level_of_condensation_hull : ZF ⊢ ∀ h f m,
       valueAt f b v → definablePowerset u v) →
     ∃ d, constructibleLevel d m ∧ subset d m := by
   pintro h f m hf ext range seed succClosed predClosed levels covers powerTransfer
-  phave height : ∃ d, limitOrdinal d ∧ subset d m ∧
-      ∀ j, j ∈ d ↔ ∃ i, i ∈ h ∧ ordinal i ∧ valueAt f i j
-  · papply exists_collapse_ordinal_height[h, f, m]
-    · pexact hf
-    · pintro i j hi hij
-      papply range[j]
-      pexists i
-      pconstructor
-      · pexact hi
-      · pexact hij
-    · pexact seed
-    · pexact succClosed
-  pcases height with ⟨d, dLimit, dm, indices⟩
-  phave graph : functionOn f h
-  · pcases hf with ⟨_, graph, _, _⟩
-    pexact graph
-  phave total : ∀ x, x ∈ h → ∃ y, valueAt f x y ∧ ∀ z, valueAt f x z → z = y
-  · pcases graph with ⟨_, total⟩
-    pexact total
+  phave inRange : ∀ i j, i ∈ h → valueAt f i j → j ∈ m
+  · pintro i j hi hij
+    pexact and_right[range(j), ⟨i, hi, hij⟩]
+  pcases exists_collapse_ordinal_height(h, f, m)[hf, inRange, seed, succClosed]
+      with ⟨d, dLimit, dm, indices⟩
+  phave graph : functionOn f h := and_left[and_right[hf]]
+  phave total : ∀ x, x ∈ h → ∃ y, valueAt f x y ∧ ∀ z, valueAt f x z → z = y := and_right[graph]
   phave inj : ∀ x y b, x ∈ h → y ∈ h → valueAt f x b → valueAt f y b → x = y
-  · phave guarded : ∀ x, x ∈ h → ∀ y b, y ∈ h →
-        valueAt f x b → valueAt f y b → x = y
-    · papply collapseRecursion_injective[h, f]
-      · pexact hf
-      · pexact ext
-    · pintro x y b hx hy hxb hyb
-      phave fixed : ∀ t v, t ∈ h → valueAt f x v → valueAt f t v → x = t
-      · papply guarded[x]
-        pexact hx
-      papply fixed[y, b]
-      · pexact hy
-      · pexact hxb
-      · pexact hyb
+  · pintro x y b hx hy hxb hyb
+    pexact collapseRecursion_injective(h, f)[hf, ext](x)[hx](y, b)[hy, hxb, hyb]
   phave membershipIff : ∀ x y a b, x ∈ h → y ∈ h →
-      valueAt f x a → valueAt f y b → (x ∈ y ↔ a ∈ b)
-  · papply collapseRecursion_mem_iff[h, f]
-    · pexact hf
-    · pexact ext
+      valueAt f x a → valueAt f y b → (x ∈ y ↔ a ∈ b) :=
+      collapseRecursion_mem_iff(h, f)[hf, ext]
   phave members : ∀ x a, x ∈ h → valueAt f x a →
-      ∀ b, b ∈ a ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt f y b
-  · pcases hf with ⟨_, _, _, rec⟩
-    pexact rec
+      ∀ b, b ∈ a ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt f y b := and_right[and_right[and_right[hf]]]
   phave levelImages : ∀ i a u v, i ∈ h → a ∈ h → constructibleLevel i a →
       valueAt f i u → valueAt f a v → collapsedLevel(h, f, u, v)
   · pintro i a u v hi ha lev fi fa
-    pexists i
-    pexists a
-    pconstructor
-    · pexact hi
-    · pconstructor
-      · pexact ha
-      · pconstructor
-        · pexact lev
-        · pconstructor
-          · pexact fi
-          · pexact fa
+    pexact ⟨i, a, hi, ha, lev, fi, fa⟩
   phave stageTotal : ∀ j, j ∈ d → ∃ b, collapsedLevel(h, f, j, b) ∧
       ∀ v, collapsedLevel(h, f, j, v) → v = b
   · pintro j hj
-    phave preimage : ∃ i, i ∈ h ∧ ordinal i ∧ valueAt f i j
-    · papply indices[j]
-      pexact hj
-    pcases preimage with ⟨i, hi, oi, fij⟩
-    phave lev : ∃ a, a ∈ h ∧ constructibleLevel i a
-    · papply levels[i]
-      · pexact hi
-      · pexact oi
-    pcases lev with ⟨a, ha, levelA⟩
-    phave image : ∃ b, valueAt f a b ∧ ∀ v, valueAt f a v → v = b
-    · papply total[a]
-      pexact ha
-    pcases image with ⟨b, fab, unique⟩
+    pcases and_left[indices(j), hj] with ⟨i, hi, oi, fij⟩
+    pcases levels(i)[hi, oi] with ⟨a, ha, levelA⟩
+    pcases total(a)[ha] with ⟨b, fab, unique⟩
     pexists b
     pconstructor
-    · papply levelImages[i, a, j, b]
-      · pexact hi
-      · pexact ha
-      · pexact levelA
-      · pexact fij
-      · pexact fab
-    · pintro v other
-      pcases other with ⟨t, c, th, ch, levelC, ftj, fcv⟩
-      phave eqI : t = i
-      · papply inj[t, i, j]
-        · pexact th
-        · pexact hi
-        · pexact ftj
-        · pexact fij
-      phave eqA : c = a
-      · papply constructibleLevel_unique[i, c, a]
-        · prw [← eqI]
-          pexact levelC
-        · pexact levelA
-      papply unique[v]
-      prw [← eqA]
-      pexact fcv
+    · pexact levelImages(i, a, j, b)[hi, ha, levelA, fij, fab]
+    · pintro v ⟨t, c, th, ch, levelC, ftj, fcv⟩
+      prw [inj(t, i, j)[th, hi, ftj, fij]] at levelC
+      prw [constructibleLevel_unique(i, c, a)[levelC, levelA]] at fcv
+      pexact unique(v)[fcv]
   phave zero : ∀ j b, j ∈ d → collapsedLevel(h, f, j, b) → empty j → empty b
-  · pintro j b hj image empty
-    pcases image with ⟨i, a, ih, ah, lev, fij, fab⟩
-    phave oi : ordinal i
-    · pcases lev with ⟨ord, _⟩
-      pexact ord
-    phave emptyI : empty i
-    · phave iffEmpty : empty i ↔ empty j
-      · papply collapseRecursion_empty_iff[h, f, i, j]
-        · pexact hf
-        · pexact seed
-        · pexact ih
-        · pexact oi
-        · pexact fij
-      · papply iffEmpty
-        pexact empty
-    phave eq : a = i
-    · papply constructibleLevel_zero_value[i, a]
-      · pexact emptyI
-      · pexact lev
-    prw [eq] at fab
-    phave bj : b = j
-    · papply valueAt_unique[f, h, i, b, j]
-      · pexact graph
-      · pexact ih
-      · pexact fab
-      · pexact fij
-    psubst bj
+  · pintro j b hj ⟨i, a, ih, ah, lev, fij, fab⟩ empty
+    phave emptyI : empty i :=
+        and_right[collapseRecursion_empty_iff(h, f, i, j)[hf, seed, ih, and_left[lev], fij], empty]
+    prw [constructibleLevel_zero_value(i, a)[emptyI, lev]] at fab
+    psubst valueAt_unique(f, h, i, b, j)[graph, ih, fab, fij]
     pexact empty
   phave next : ∀ j k u v, j ∈ d → k ∈ d → collapsedLevel(h, f, j, u) →
       collapsedLevel(h, f, k, v) → successor j k → definablePowerset u v
-  · pintro j k u v hj hk first second step
-    pcases first with ⟨i, a, ih, ah, levelA, fij, fau⟩
-    pcases second with ⟨t, b, th, bh, levelB, ftk, fbv⟩
-    phave oi : ordinal i
-    · pcases levelA with ⟨ord, _⟩
-      pexact ord
-    pcases successor_exists[i] with ⟨s, nextS⟩
-    phave sh : s ∈ h
-    · papply succClosed[i, s]
-      · pexact ih
-      · pexact oi
-      · pexact nextS
-    phave image : ∃ q, valueAt f s q ∧ ∀ w, valueAt f s w → w = q
-    · papply total[s]
-      pexact sh
-    pcases image with ⟨q, fsq, _⟩
-    phave qk : q = k
-    · papply successor_unique[j, q, k]
-      · papply collapseRecursion_successor[h, f, i, s, j, q]
-        · pexact hf
-        · pexact ih
-        · pexact sh
-        · pexact nextS
-        · pexact fij
-        · pexact fsq
-      · pexact step
-    phave st : s = t
-    · papply inj[s, t, k]
-      · pexact sh
-      · pexact th
-      · prw [← qk]
-        pexact fsq
-      · pexact ftk
-    prw [st] at nextS
-    papply powerTransfer[a, b, u, v]
-    · pexact ah
-    · pexact bh
-    · papply definablePowerset_of_successor_levels[i, t, a, b]
-      · pexact nextS
-      · pexact levelA
-      · pexact levelB
-    · pexact fau
-    · pexact fbv
+  · pintro j k u v hj hk ⟨i, a, ih, ah, levelA, fij, fau⟩ ⟨t, b, th, bh, levelB, ftk, fbv⟩ step
+    pcases successor_exists(i) with ⟨s, nextS⟩
+    phave sh : s ∈ h := succClosed(i, s)[ih, and_left[levelA], nextS]
+    pcases total(s)[sh] with ⟨q, fsq, _⟩
+    phave imageStep : successor j q :=
+        collapseRecursion_successor(h, f, i, s, j, q)[hf, ih, sh, nextS, fij, fsq]
+    prw [successor_unique(j, q, k)[imageStep, step]] at fsq
+    prw [inj(s, t, k)[sh, th, fsq, ftk]] at nextS
+    phave power : definablePowerset a b :=
+        definablePowerset_of_successor_levels(i, t, a, b)[nextS, levelA, levelB]
+    pexact powerTransfer(a, b, u, v)[ah, bh, power, fau, fbv]
   phave unions : ∀ j b, j ∈ d → collapsedLevel(h, f, j, b) → limitOrdinal j →
       ∀ y, y ∈ b ↔ ∃ k v, k ∈ j ∧ collapsedLevel(h, f, k, v) ∧ y ∈ v
-  · pintro j b hj atJ limitJ
-    pcases atJ with ⟨i, a, ih, ah, levelA, fij, fab⟩
-    phave oi : ordinal i
-    · pcases levelA with ⟨ord, _⟩
-      pexact ord
+  · pintro j b hj ⟨i, a, ih, ah, levelA, fij, fab⟩ limitJ
+    phave oi : ordinal i := and_left[levelA]
     phave limitI : limitOrdinal i
     · pconstructor
       · pexact oi
@@ -783,225 +380,51 @@ fol_theorem exists_level_of_condensation_hull : ZF ⊢ ∀ h f m,
           pintro noMember
           phave emptyI : empty i
           · pintro t ti
-            papply noMember
-            pexists t
-            pexact ti
-          papply empty_not_limitOrdinal[j]
-          · phave iffEmpty : empty i ↔ empty j
-            · papply collapseRecursion_empty_iff[h, f, i, j]
-              · pexact hf
-              · pexact seed
-              · pexact ih
-              · pexact oi
-              · pexact fij
-            papply iffEmpty
-            pexact emptyI
-          · pexact limitJ
-        · pintro predecessor
-          pcases predecessor with ⟨s, step⟩
-          phave sh : s ∈ h
-          · papply predClosed[i, s]
-            · pexact ih
-            · pexact oi
-            · pexact step
-          phave image : ∃ k, valueAt f s k ∧ ∀ v, valueAt f s v → v = k
-          · papply total[s]
-            pexact sh
-          pcases image with ⟨k, fsk, _⟩
-          papply successor_not_limitOrdinal[k, j]
-          · papply collapseRecursion_successor[h, f, s, i, k, j]
-            · pexact hf
-            · pexact sh
-            · pexact ih
-            · pexact step
-            · pexact fsk
-            · pexact fij
-          · pexact limitJ
-    phave preimages : ∀ y, y ∈ b ↔ ∃ x, x ∈ h ∧ x ∈ a ∧ valueAt f x y
-    · papply members[a, b]
-      · pexact ah
-      · pexact fab
+            pexact noMember[⟨t, ti⟩]
+          phave emptyJ : empty j :=
+              and_left[collapseRecursion_empty_iff(h, f, i, j)[hf, seed, ih, oi, fij], emptyI]
+          pexact empty_not_limitOrdinal(j)[emptyJ, limitJ]
+        · pintro ⟨s, step⟩
+          phave sh : s ∈ h := predClosed(i, s)[ih, oi, step]
+          pcases total(s)[sh] with ⟨k, fsk, _⟩
+          phave imageStep : successor k j :=
+              collapseRecursion_successor(h, f, s, i, k, j)[hf, sh, ih, step, fsk, fij]
+          pexact successor_not_limitOrdinal(k, j)[imageStep, limitJ]
+    phave preimages := members(a, b)[ah, fab]
     pintro y
     pconstructor
     · pintro hy
-      phave preimage : ∃ x, x ∈ h ∧ x ∈ a ∧ valueAt f x y
-      · papply preimages[y]
-        pexact hy
-      pcases preimage with ⟨x, xh, xa, fxy⟩
-      phave rankCover : ∃ t c, t ∈ h ∧ c ∈ h ∧ constructibleRank(x, t) ∧
-          constructibleLevel t c ∧ x ∈ c
-      · papply covers[x]
-        pexact xh
-      pcases rankCover with ⟨t, c, th, ch, rank, levelC, xc⟩
-      phave ti : t ∈ i
-      · papply constructibleRank_mem_of_mem_limit_level[x, t, i, a]
-        · pexact rank
-        · pexact limitI
-        · pexact levelA
-        · pexact xa
-      phave tImage : ∃ k, valueAt f t k ∧ ∀ z, valueAt f t z → z = k
-      · papply total[t]
-        pexact th
-      phave cImage : ∃ v, valueAt f c v ∧ ∀ z, valueAt f c z → z = v
-      · papply total[c]
-        pexact ch
-      pcases tImage with ⟨k, ftk, _⟩
-      pcases cImage with ⟨v, fcv, _⟩
-      pexists k
-      pexists v
-      pconstructor
-      · phave ordinalMembers : ∀ q, q ∈ j ↔ ∃ z, z ∈ h ∧ z ∈ i ∧ valueAt f z q
-        · papply members[i, j]
-          · pexact ih
-          · pexact fij
-        papply ordinalMembers[k]
-        pexists t
-        pconstructor
-        · pexact th
-        · pconstructor
-          · pexact ti
-          · pexact ftk
-      · pconstructor
-        · papply levelImages[t, c, k, v]
-          · pexact th
-          · pexact ch
-          · pexact levelC
-          · pexact ftk
-          · pexact fcv
-        · phave setMembers : ∀ q, q ∈ v ↔ ∃ z, z ∈ h ∧ z ∈ c ∧ valueAt f z q
-          · papply members[c, v]
-            · pexact ch
-            · pexact fcv
-          papply setMembers[y]
-          pexists x
-          pconstructor
-          · pexact xh
-          · pconstructor
-            · pexact xc
-            · pexact fxy
-    · pintro earlier
-      pcases earlier with ⟨k, v, kj, atK, yv⟩
-      pcases atK with ⟨t, c, th, ch, levelC, ftk, fcv⟩
-      phave ti : t ∈ i
-      · phave agrees : t ∈ i ↔ k ∈ j
-        · papply membershipIff[t, i, k, j]
-          · pexact th
-          · pexact ih
-          · pexact ftk
-          · pexact fij
-        · papply agrees
-          pexact kj
-      phave setMembers : ∀ q, q ∈ v ↔ ∃ z, z ∈ h ∧ z ∈ c ∧ valueAt f z q
-      · papply members[c, v]
-        · pexact ch
-        · pexact fcv
-      phave preimage : ∃ x, x ∈ h ∧ x ∈ c ∧ valueAt f x y
-      · papply setMembers[y]
-        pexact yv
-      pcases preimage with ⟨x, xh, xc, fxy⟩
-      phave earlierLevels : ∀ t c, t ∈ i → constructibleLevel t c → ∀ q, q ∈ c → q ∈ a
-      · phave all : ∀ b, constructibleLevel i b → transitive b ∧
-            ∀ t c, t ∈ i → constructibleLevel t c → ∀ q, q ∈ c → q ∈ b
-        · papply constructibleLevel_transitive_mono[i]
-          pexact oi
-        phave atA : transitive a ∧
-            ∀ t c, t ∈ i → constructibleLevel t c → ∀ q, q ∈ c → q ∈ a
-        · papply all[a]
-          pexact levelA
-        pcases atA with ⟨_, earlier⟩
-        pexact earlier
-      phave included : ∀ q, q ∈ c → q ∈ a
-      · papply earlierLevels[t, c]
-        · pexact ti
-        · pexact levelC
-      papply preimages[y]
-      pexists x
-      pconstructor
-      · pexact xh
-      · pconstructor
-        · papply included[x]
-          pexact xc
-        · pexact fxy
+      pcases and_left[preimages(y), hy] with ⟨x, xh, xa, fxy⟩
+      pcases covers(x)[xh] with ⟨t, c, th, ch, rank, levelC, xc⟩
+      phave ti : t ∈ i := constructibleRank_mem_of_mem_limit_level(..)[rank, limitI, levelA, xa]
+      pcases total(t)[th] with ⟨k, ftk, _⟩
+      pcases total(c)[ch] with ⟨v, fcv, _⟩
+      phave kj : k ∈ j := and_right[members(i, j)[ih, fij](k), ⟨t, th, ti, ftk⟩]
+      phave yv : y ∈ v := and_right[members(c, v)[ch, fcv](y), ⟨x, xh, xc, fxy⟩]
+      pexact ⟨k, v, kj, levelImages(t, c, k, v)[th, ch, levelC, ftk, fcv], yv⟩
+    · pintro ⟨k, v, kj, ⟨t, c, th, ch, levelC, ftk, fcv⟩, yv⟩
+      phave ti : t ∈ i := and_right[membershipIff(t, i, k, j)[th, ih, ftk, fij], kj]
+      pcases and_left[members(c, v)[ch, fcv](y), yv] with ⟨x, xh, xc, fxy⟩
+      phave included : ∀ q, q ∈ c → q ∈ a :=
+          and_right[constructibleLevel_transitive_mono(i)[oi](a)[levelA]](t, c)[ti, levelC]
+      pexact and_right[preimages(y), ⟨x, xh, included(x)[xc], fxy⟩]
   phave unionAll : ∀ y, y ∈ m ↔ ∃ j b, j ∈ d ∧ collapsedLevel(h, f, j, b) ∧ y ∈ b
   · pintro y
     pconstructor
     · pintro ym
-      phave preimage : ∃ x, x ∈ h ∧ valueAt f x y
-      · papply range[y]
-        pexact ym
-      pcases preimage with ⟨x, xh, fxy⟩
-      phave rankCover : ∃ i a, i ∈ h ∧ a ∈ h ∧ constructibleRank(x, i) ∧
-          constructibleLevel i a ∧ x ∈ a
-      · papply covers[x]
-        pexact xh
-      pcases rankCover with ⟨i, a, ih, ah, _, levelA, xa⟩
-      phave atI : ∃ j, valueAt f i j ∧ ∀ k, valueAt f i k → k = j
-      · papply total[i]
-        pexact ih
-      phave atA : ∃ b, valueAt f a b ∧ ∀ c, valueAt f a c → c = b
-      · papply total[a]
-        pexact ah
-      pcases atI with ⟨j, fij, _⟩
-      pcases atA with ⟨b, fab, _⟩
-      pexists j
-      pexists b
-      pconstructor
-      · papply indices[j]
-        pexists i
-        pconstructor
-        · pexact ih
-        · pconstructor
-          · pcases levelA with ⟨oi, _⟩
-            pexact oi
-          · pexact fij
-      · pconstructor
-        · papply levelImages[i, a, j, b]
-          · pexact ih
-          · pexact ah
-          · pexact levelA
-          · pexact fij
-          · pexact fab
-        · phave setMembers : ∀ q, q ∈ b ↔ ∃ z, z ∈ h ∧ z ∈ a ∧ valueAt f z q
-          · papply members[a, b]
-            · pexact ah
-            · pexact fab
-          papply setMembers[y]
-          pexists x
-          pconstructor
-          · pexact xh
-          · pconstructor
-            · pexact xa
-            · pexact fxy
-    · pintro earlier
-      pcases earlier with ⟨j, b, jd, atJ, yb⟩
-      pcases atJ with ⟨i, a, ih, ah, levelA, fij, fab⟩
-      phave setMembers : ∀ q, q ∈ b ↔ ∃ z, z ∈ h ∧ z ∈ a ∧ valueAt f z q
-      · papply members[a, b]
-        · pexact ah
-        · pexact fab
-      phave preimage : ∃ z, z ∈ h ∧ z ∈ a ∧ valueAt f z y
-      · papply setMembers[y]
-        pexact yb
-      pcases preimage with ⟨z, zh, _, fzy⟩
-      papply range[y]
-      pexists z
-      pconstructor
-      · pexact zh
-      · pexact fzy
-  phave identified : constructibleLevel d m ∧
-      ∀ j b, j ∈ d → collapsedLevel(h, f, j, b) → constructibleLevel j b
-  · papply (constructibleLevel_of_stage_relation (fun j b => collapsedLevel(h, f, j, b)))[d, m]
-    · pexact dLimit
-    · pexact stageTotal
-    · pexact zero
-    · pexact next
-    · pexact unions
-    · pexact unionAll
-  pcases identified with ⟨levelD, _⟩
-  pexists d
-  pconstructor
-  · pexact levelD
-  · pexact dm
+      pcases and_left[range(y), ym] with ⟨x, xh, fxy⟩
+      pcases covers(x)[xh] with ⟨i, a, ih, ah, _, levelA, xa⟩
+      pcases total(i)[ih] with ⟨j, fij, _⟩
+      pcases total(a)[ah] with ⟨b, fab, _⟩
+      phave jd : j ∈ d := and_right[indices(j), ⟨i, ih, and_left[levelA], fij⟩]
+      phave yb : y ∈ b := and_right[members(a, b)[ah, fab](y), ⟨x, xh, xa, fxy⟩]
+      pexact ⟨j, b, jd, levelImages(i, a, j, b)[ih, ah, levelA, fij, fab], yb⟩
+    · pintro ⟨j, b, jd, ⟨i, a, ih, ah, levelA, fij, fab⟩, yb⟩
+      pcases and_left[members(a, b)[ah, fab](y), yb] with ⟨z, zh, _, fzy⟩
+      pexact and_right[range(y), ⟨z, zh, fzy⟩]
+  pcases (constructibleLevel_of_stage_relation (fun j b => collapsedLevel(h, f, j, b)))(d, m)[
+      dLimit, stageTotal, zero, next, unions, unionAll] with ⟨levelD, _⟩
+  pexact ⟨d, levelD, dm⟩
 
 end ZF
 

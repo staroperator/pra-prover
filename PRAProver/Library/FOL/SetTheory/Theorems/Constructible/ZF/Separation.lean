@@ -58,49 +58,25 @@ fol_theorem separation_in_L_of_definesRelation (P : formula of 1) (Q : formula o
         (P(s) ↔ x ∈ d ∧ Q(d, x))) →
       ∃ b, L(b) ∧ ∀ x, x ∈ b ↔ x ∈ d ∧ Q(d, x) := by
   pintro i a d m p n level hd finite params succ defined agree
-  phave properties : transitive a ∧
-      ∀ j c, j ∈ i → constructibleLevel j c → ∀ x, x ∈ c → x ∈ a
-  · papply level_transitive_and_contains_earlier[i, a]
-    pexact level
-  pcases properties with ⟨trans, _⟩
+  pcases level_transitive_and_contains_earlier(i, a)[level] with ⟨trans, _⟩
   phave subset : ∃ b, ∀ x, x ∈ b ↔ x ∈ d ∧ Q(d, x)
-  · papply (separate_bounded_predicate (fun x => x ∈ d ∧ Q(d, x)))[d]
-    pintro x hx
-    pcases hx with ⟨member, _⟩
+  · papply (separate_bounded_predicate (fun x => x ∈ d ∧ Q(d, x)))(d)
+    pintro x ⟨member, _⟩
     pexact member
   pcases subset with ⟨b, members⟩
   pexists b
   pconstructor
-  · papply constructible_of_definableSubset[i, a, b]
-    · pexact level
-    · papply (definableSubset_of_relation P)[a, b, m, p, n]
-      · pexact finite
-      · pexact params
-      · pexact succ
-      · pexact defined
-      · pintro x hx
-        phave inDomain : x ∈ d ∧ Q(d, x)
-        · papply members[x]
-          pexact hx
-        pcases inDomain with ⟨member, _⟩
-        papply trans[d, x]
-        · pexact hd
-        · pexact member
-      · pintro x s hx prepended row
-        phave test : P(s) ↔ x ∈ d ∧ Q(d, x)
-        · papply agree[x, s]
-          · pexact hx
-          · pexact prepended
-          · pexact row
-        pconstructor
-        · pintro hp
-          papply members[x]
-          papply test
-          pexact hp
-        · pintro hb
-          papply test
-          papply members[x]
-          pexact hb
+  · papply constructible_of_definableSubset(i, a, b)[level]
+    papply (definableSubset_of_relation P)(a, b, m, p, n)[finite, params, succ, defined]
+    · pintro x hx
+      pexact trans(d, x)[hd, and_left[and_left[members(x), hx]]]
+    · pintro x s hx prepended row
+      phave test : P(s) ↔ x ∈ d ∧ Q(d, x) := agree(x, s)[hx, prepended, row]
+      pconstructor
+      · pintro hp
+        pexact and_right[members(x), and_left[test, hp]]
+      · pintro hb
+        pexact and_right[test, and_left[members(x), hb]]
   · pexact members
 
 /-- Sectioning a coded truth set at a fixed assignment gives a constructible subset of
@@ -113,104 +89,46 @@ fol_theorem constructible_section_of_formulaExtension : ZF ⊢
         ∀ x s, x ∈ a → prependAssignment p x s → assignment a n s →
           (x ∈ b ↔ s ∈ r) := by
   pintro i a m p n e r level finite params succ finiteCode extension
-  phave rules : finiteOrdinal n ∧ ∃ h, extensionRule a h n e r ∧
-      ∀ k f u, extensionEntry h k f u → formulaExtension a k f u
-  · papply formulaExtension_cases[a, n, e, r]
-    pexact extension
   phave rows : ∀ s, s ∈ r → assignment a n s
-  · pcases rules with ⟨_, h, rule, _⟩
+  · pcases formulaExtension_cases(a, n, e, r)[extension] with ⟨_, h, rule, _⟩
     pintro s hs
-    pcases rule with bot | equal | mem | imp | all
-    · pcases bot with ⟨_, empty⟩
-      pexfalso
-      papply empty[s]
-      pexact hs
-    · pcases equal with ⟨_, _, _, _, _, truth⟩
-      papply truth[s]
-      pexact hs
-    · pcases mem with ⟨_, _, _, _, _, truth⟩
-      papply truth[s]
-      pexact hs
-    · pcases imp with ⟨_, _, _, _, _, _, _, truth⟩
-      papply truth[s]
-      pexact hs
-    · pcases all with ⟨_, _, _, _, _, _, truth⟩
-      papply truth[s]
-      pexact hs
-  phave slice : ∃ b, ∀ x, x ∈ b ↔
-      x ∈ a ∧ ∃ s, prependAssignment p x s ∧ s ∈ r
-  · papply (separate (fun domain x => ∃ s, prependAssignment p x s ∧ s ∈ r))[a]
-  pcases slice with ⟨b, members⟩
+    pcases rule with ⟨_, empty⟩ | ⟨_, _, _, _, _, truth⟩ | ⟨_, _, _, _, _, truth⟩ |
+        ⟨_, _, _, _, _, _, _, truth⟩ | ⟨_, _, _, _, _, _, truth⟩
+    · pexact false_elim[empty(s)[hs]]
+    all_goals pexact and_left[and_left[truth(s), hs]]
+  pcases (separate (fun domain x => ∃ s, prependAssignment p x s ∧ s ∈ r))(a)
+    with ⟨b, members⟩
   pexists b
   pconstructor
-  · papply constructible_of_definableSubset[i, a, b]
-    · pexact level
-    · pexists m
-      pexists p
-      pexists n
-      pexists e
-      pexists r
-      pconstructor
-      · pexact finite
-      pconstructor
-      · pexact params
-      pconstructor
-      · pexact succ
-      pconstructor
-      · pexact finiteCode
-      pconstructor
-      · pexact extension
-      · pexact members
+  · pexact constructible_of_definableSubset(i, a, b)[level,
+        ⟨m, p, n, e, r, finite, params, succ, finiteCode, extension, members⟩]
   pconstructor
   · pintro x hx
-    papply members[x]
-    pexact hx
+    pexact and_left[and_left[members(x), hx]]
   · pintro x s hx cons hs
     pconstructor
     · pintro hb
-      phave cell : x ∈ a ∧ ∃ t, prependAssignment p x t ∧ t ∈ r
-      · papply members[x]
-        pexact hb
-      pcases cell with ⟨_, t, consT, hr⟩
-      phave ht : assignment a n t
-      · papply rows[t]
-        pexact hr
+      pcases and_left[members(x), hb] with ⟨_, t, consT, hr⟩
       pcases hs with ⟨graphS, _⟩
-      pcases ht with ⟨graphT, _⟩
+      pcases rows(t)[hr] with ⟨graphT, _⟩
       phave same : t = s
-      · papply ZF.extensionality[t, s]
+      · papply ZF.extensionality(t, s)
         pintro u
         pconstructor
         · phave subsetT : ∀ v, v ∈ t → v ∈ s
-          · papply graph_subset_of_values[t, s, n]
-            · pexact graphT
-            · pintro j y hj value
-              papply cons[j, y]
-              papply consT[j, y]
-              pexact value
-          pintro hu
-          papply subsetT[u]
-          pexact hu
+          · papply graph_subset_of_values(t, s, n)[graphT]
+            pintro j y hj value
+            pexact and_right[cons(j, y), and_left[consT(j, y), value]]
+          pexact subsetT(u)
         · phave subsetS : ∀ v, v ∈ s → v ∈ t
-          · papply graph_subset_of_values[s, t, n]
-            · pexact graphS
-            · pintro j y hj value
-              papply consT[j, y]
-              papply cons[j, y]
-              pexact value
-          pintro hu
-          papply subsetS[u]
-          pexact hu
+          · papply graph_subset_of_values(s, t, n)[graphS]
+            pintro j y hj value
+            pexact and_right[consT(j, y), and_left[cons(j, y), value]]
+          pexact subsetS(u)
       prw [← same]
       pexact hr
     · pintro hr
-      papply members[x]
-      pconstructor
-      · pexact hx
-      · pexists s
-        pconstructor
-        · pexact cons
-        · pexact hr
+      pexact and_right[members(x), ⟨hx, s, cons, hr⟩]
 
 /-- The section of a coded truth set gives the separating subset when prepending an element
 of the level to the parameter assignment tests membership in the domain and `Q`. -/
@@ -222,107 +140,46 @@ fol_theorem separation_in_L_of_formulaExtension (Q : formula of 2) :
         (s ∈ r ↔ x ∈ d ∧ Q(d, x))) →
       ∃ b, L(b) ∧ ∀ x, x ∈ b ↔ x ∈ d ∧ Q(d, x) := by
   pintro i a d m p n e r level hd finite params succ finiteCode extension agree
-  phave slice : ∃ b, L(b) ∧ (∀ x, x ∈ b → x ∈ a) ∧
-      ∀ x s, x ∈ a → prependAssignment p x s → assignment a n s →
-        (x ∈ b ↔ s ∈ r)
-  · papply constructible_section_of_formulaExtension[i, a, m, p, n, e, r]
-    · pexact level
-    · pexact finite
-    · pexact params
-    · pexact succ
-    · pexact finiteCode
-    · pexact extension
-  pcases slice with ⟨b, lb, sub, members⟩
-  phave properties : transitive a ∧
-      ∀ j c, j ∈ i → constructibleLevel j c → ∀ x, x ∈ c → x ∈ a
-  · papply level_transitive_and_contains_earlier[i, a]
-    pexact level
-  pcases properties with ⟨trans, _⟩
+  pcases constructible_section_of_formulaExtension(i, a, m, p, n, e, r)[level, finite,
+      params, succ, finiteCode, extension] with ⟨b, lb, sub, members⟩
+  pcases level_transitive_and_contains_earlier(i, a)[level] with ⟨trans, _⟩
   phave test : ∀ x, x ∈ a → (x ∈ b ↔ x ∈ d ∧ Q(d, x))
   · pintro x hx
-    phave existsRow : ∃ s, assignment a n s ∧ prependAssignment p x s
-    · papply prependAssignment_exists[a, m, n, p, x]
-      · pexact finite
-      · pexact succ
-      · pexact params
-      · pexact hx
-    pcases existsRow with ⟨s, hs, cons⟩
-    phave membership : x ∈ b ↔ s ∈ r
-    · papply members[x, s]
-      · pexact hx
-      · pexact cons
-      · pexact hs
-    phave related : s ∈ r ↔ x ∈ d ∧ Q(d, x)
-    · papply agree[x, s]
-      · pexact hx
-      · pexact cons
-      · pexact hs
+    pcases prependAssignment_exists(a, m, n, p, x)[finite, succ, params, hx]
+      with ⟨s, hs, cons⟩
+    phave membership : x ∈ b ↔ s ∈ r := members(x, s)[hx, cons, hs]
+    phave related : s ∈ r ↔ x ∈ d ∧ Q(d, x) := agree(x, s)[hx, cons, hs]
     pconstructor
     · pintro hb
-      papply related
-      papply membership
-      pexact hb
+      pexact and_left[related, and_left[membership, hb]]
     · pintro hdq
-      papply membership
-      papply related
-      pexact hdq
+      pexact and_right[membership, and_right[related, hdq]]
   pexists b
   pconstructor
   · pexact lb
   · pintro x
     pconstructor
     · pintro hb
-      papply test[x]
-      · papply sub[x]
-        pexact hb
-      · pexact hb
+      pexact and_left[test(x)[sub(x)[hb]], hb]
     · pintro hdq
-      papply test[x]
-      · papply trans[d, x]
-        · pexact hd
-        · pcases hdq with ⟨member, _⟩
-          pexact member
-      · pexact hdq
+      pexact and_right[test(x)[trans(d, x)[hd, and_left[hdq]]], hdq]
 
 /-- A coded section for each constructible domain suffices for the Separation instance in L. -/
 fol_theorem separation_in_L_of_section (P : formula of 2) : ZF ⊢
     separationSection P → separationInL P := by
   pintro sections d ld bounded
-  phave sectionForDomain : ∃ i a m t n e r, constructibleLevel i a ∧ d ∈ a ∧
-      finiteOrdinal m ∧ assignment a m t ∧ successor m n ∧ finiteOrdinal e ∧
-      formulaExtension a n e r ∧
-      ∀ x s, x ∈ a → prependAssignment t x s → assignment a n s →
-        (s ∈ r ↔ x ∈ d ∧ P(d, x))
-  · papply sections[d]
-    pexact ld
-  pcases sectionForDomain with ⟨i, a, m, t, n, e, r, level, hd, finite, params, succ,
+  pcases sections(d)[ld] with ⟨i, a, m, t, n, e, r, level, hd, finite, params, succ,
     finiteCode, extension, agree⟩
-  phave separated : ∃ b, L(b) ∧ ∀ x, x ∈ b ↔ x ∈ d ∧ P(d, x)
-  · papply (separation_in_L_of_formulaExtension P)[i, a, d, m, t, n, e, r]
-    · pexact level
-    · pexact hd
-    · pexact finite
-    · pexact params
-    · pexact succ
-    · pexact finiteCode
-    · pexact extension
-    · pexact agree
-  pcases separated with ⟨b, lb, members⟩
+  pcases (separation_in_L_of_formulaExtension P)(i, a, d, m, t, n, e, r)[level, hd, finite,
+      params, succ, finiteCode, extension, agree] with ⟨b, lb, members⟩
   pintro denied
-  papply denied[b]
-  · pexact lb
-  · pintro x lx
-    pconstructor
-    · pintro hx
-      papply members[x]
-      pexact hx
-    · pintro hp
-      papply members[x]
-      pconstructor
-      · papply bounded[x]
-        · pexact lx
-        · pexact hp
-      · pexact hp
+  papply denied(b)[lb]
+  pintro x lx
+  pconstructor
+  · pintro hx
+    pexact and_right[and_left[members(x), hx]]
+  · pintro hp
+    pexact and_right[members(x), ⟨bounded(x)[lx, hp], hp⟩]
 
 end FOL.ZF
 
@@ -510,13 +367,7 @@ fol_theorem indexedRows_imp_rule (M P Q : formula of 2) (N : formula of 1) : ZF 
     (∀ a n, N(n) → codedTupleRelation M Q a n) →
     ∀ a n, N(n) → codedTupleRelation M (packedLevelImp P Q) a n := by
   pintro finite left right a n hn
-  papply (codedTupleRelation_imp M P Q)[a, n]
-  · papply finite[n]
-    pexact hn
-  · papply left[a, n]
-    pexact hn
-  · papply right[a, n]
-    pexact hn
+  pexact (codedTupleRelation_imp M P Q)(a, n)[finite(n)[hn], left(a, n)[hn], right(a, n)[hn]]
 
 fol_theorem indexedRows_all_rule (M P : formula of 2) (N : formula of 1) : ZF ⊢
     (∀ n, N(n) → finiteOrdinal n) →
@@ -524,16 +375,9 @@ fol_theorem indexedRows_all_rule (M P : formula of 2) (N : formula of 1) : ZF �
       codedTupleRelation (extendedRowTuple M) P a m) →
     ∀ a n, N(n) → codedTupleRelation M (allPackedLevel P) a n := by
   pintro finite child a n hn
-  pcases successor_exists[n] with ⟨m, succ⟩
-  papply (codedTupleRelation_all M P)[a, n, m]
-  · papply finite[n]
-    pexact hn
-  · pexact succ
-  · papply child[a, m]
-    pexists n
-    pconstructor
-    · pexact hn
-    · pexact succ
+  pcases successor_exists(n) with ⟨m, succ⟩
+  pexact (codedTupleRelation_all M P)(a, n, m)[finite(n)[hn], succ,
+    child(a, m)[⟨n, hn, succ⟩]]
 
 namespace CodedReflection
 
@@ -1174,54 +1018,19 @@ fol_theorem codedSectionData_of_matching (M Q P : formula of 2) (N D : formula o
     ∀ i a d t, constructibleLevel i a → t ∈ a → D(t) →
       (∀ x f, x ∈ a → orderedPair x t f → (Q(a, f) ↔ x ∈ d ∧ P(d, x))) →
       (codedSectionData P)(a, d) := by
-  pintro numeral matching truth i a d t level ht deep evaluate
-  pcases numeral with ⟨n, hn, finite⟩
-  phave trans : transitive a
-  · papply level_transitive_and_contains_earlier[i, a]
-    pexact level
-  phave tail : ∃ p, assignment a n p ∧ M(p, t)
-  · papply matching[a, n, t]
-    · pexact trans
-    · pexact ht
-    · pexact hn
-    · pexact deep
-  pcases tail with ⟨p, assigned, matched⟩
-  pcases successor_exists[n] with ⟨m, next⟩
-  phave coded : ∃ e r, finiteOrdinal e ∧ formulaExtension a m e r ∧
-      ∀ x s, x ∈ a → prependAssignment p x s → assignment a m s →
-        (s ∈ r ↔ x ∈ d ∧ P(d, x))
-  · papply (section_of_codedTupleRelation M Q P)[a, m, p, t, d]
-    · pexact matched
-    · papply truth[a, m]
-      pexists n
-      pconstructor
-      · pexact hn
-      · pexact next
-    · pexact evaluate
-  pcases coded with ⟨e, r, formula, extension, agree⟩
-  pexists n
-  pexists p
-  pexists m
-  pexists e
-  pexists r
-  pconstructor
-  · pexact finite
-  pconstructor
-  · pexact assigned
-  pconstructor
-  · pexact next
-  pconstructor
-  · pexact formula
-  pconstructor
-  · pexact extension
-  · pexact agree
+  pintro ⟨n, hn, finite⟩ matching truth i a d t level ht deep evaluate
+  phave trans : transitive a := and_left[level_transitive_and_contains_earlier(i, a)[level]]
+  pcases matching(a, n, t)[trans, ht, hn, deep] with ⟨p, assigned, matched⟩
+  pcases successor_exists(n) with ⟨m, next⟩
+  pcases (section_of_codedTupleRelation M Q P)(a, m, p, t, d)[matched,
+      truth(a, m)[⟨n, hn, next⟩], evaluate] with ⟨e, r, formula, extension, agree⟩
+  pexact ⟨n, p, m, e, r, finite, assigned, next, formula, extension, agree⟩
 
 fol_theorem sectionRows_matching_zero_rule : ZF ⊢
     ∀ a n t, transitive a → t ∈ a → empty n → ¬ ⊥ →
     ∃ p, assignment a n p ∧ emptyRowTuple p t := by
   pintro a n t trans member empty triv
-  papply rowExistence_zero_rule[a, n, t]
-  pexact empty
+  pexact rowExistence_zero_rule(a, n, t)[empty]
 
 open Formula SetTheory.SectionRows SetTheory.IndexedRows OrdinalNumerals Reflection
 

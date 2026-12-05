@@ -32,17 +32,14 @@ open SetTheory
 /-- Choice on the family of nonempty subsets of a supplies a selector on a. -/
 fol_theorem exists_subsetChoiceFunction : ZFC ⊢ ∀ a, ∃ f, subsetChoiceFunction(a, f) := by
   pintro a
-  papply ZF.exists_subsetChoiceFunction[a]
-  pexact ZFC.AC
+  pexact ZF.exists_subsetChoiceFunction(a)[ZFC.AC]
 
 /-- Choice gives a function that selects a value of a total relation with values in a set. -/
 fol_theorem exists_choice_graph (P : formula of 2) : ZFC ⊢ ∀ d c,
     (∀ b, b ∈ d → ∃ v, v ∈ c ∧ P(b, v)) →
     ∃ f, functionOn f d ∧ ∀ b v, b ∈ d → valueAt f b v → v ∈ c ∧ P(b, v) := by
   pintro d c total
-  papply (ZF.exists_choice_graph P)[d, c]
-  · pexact ZFC.AC
-  · pexact total
+  pexact (ZF.exists_choice_graph P)(d, c)[ZFC.AC, total]
 
 /-!
 ## Zermelo well-ordering and initial-ordinal representatives
@@ -56,31 +53,24 @@ fol_theorem exists_choice_graph (P : formula of 2) : ZFC ⊢ ∀ d c,
 /-- The well-ordering theorem in its ordinal enumeration form. -/
 fol_theorem exists_ordinal_equinumerous : ZFC ⊢ ∀ a, ∃ d, ordinal d ∧ equinumerous(d, a) := by
   pintro a
-  papply ZF.exists_ordinal_equinumerous[a]
-  pexact ZFC.AC
+  pexact ZF.exists_ordinal_equinumerous(a)[ZFC.AC]
 
 /-- Every set is in bijection with an initial ordinal. -/
 fol_theorem exists_cardinal_equinumerous : ZFC ⊢ ∀ a, ∃ k, cardinal(k) ∧ equinumerous(k, a) := by
   pintro a
-  papply ZF.exists_cardinal_equinumerous[a]
-  pexact ZFC.AC
+  pexact ZF.exists_cardinal_equinumerous(a)[ZFC.AC]
 
 fol_theorem exists_successorCardinal : ZFC ⊢
     ∀ k, cardinal(k) → ∃ s, successorCardinal(k, s) := by
   pintro k card
-  papply ZF.exists_successorCardinal[k]
-  · pexact exists_cardinal_equinumerous
-  · pexact card
+  pexact ZF.exists_successorCardinal(k)[exists_cardinal_equinumerous, card]
 
 fol_theorem equinumerous_powerset_of_successorCardinal : ZFC ⊢
     ∀ k s p, successorCardinal(k, s) → powerset k p → injectsInto(p, s) →
       equinumerous(s, p) := by
   pintro k s p next power bound
-  papply ZF.equinumerous_powerset_of_successorCardinal[k, s, p]
-  · pexact exists_cardinal_equinumerous
-  · pexact next
-  · pexact power
-  · pexact bound
+  pexact ZF.equinumerous_powerset_of_successorCardinal(k, s, p)[exists_cardinal_equinumerous,
+      next, power, bound]
 
 /-!
 ## Statements equivalent to the axiom of choice
@@ -98,39 +88,32 @@ sentence.
 
 /-- Every set has a well-order. -/
 fol_theorem wellOrderingTheorem : ZFC ⊢ SetTheory.wellOrderingTheorem := by
-  papply ZF.AC_iff_wellOrderingTheorem
-  pexact ZFC.AC
+  pexact and_left[ZF.AC_iff_wellOrderingTheorem, ZFC.AC]
 
 /-- Zorn's lemma: a partially ordered set has a maximal member when each of its chains has an
 upper bound. -/
 fol_theorem zornLemma : ZFC ⊢ SetTheory.zornLemma := by
-  papply ZF.AC_iff_zornLemma
-  pexact ZFC.AC
+  pexact and_left[ZF.AC_iff_zornLemma, ZFC.AC]
 
 /-- Hausdorff's maximal principle: every partially ordered set has a maximal chain. -/
 fol_theorem hausdorffMaximalPrinciple : ZFC ⊢ SetTheory.hausdorffMaximalPrinciple := by
-  papply ZF.AC_iff_hausdorffMaximalPrinciple
-  pexact ZFC.AC
+  pexact and_left[ZF.AC_iff_hausdorffMaximalPrinciple, ZFC.AC]
 
 /-- Of any two sets, one injects into the other. -/
 fol_theorem cardinalComparability : ZFC ⊢ SetTheory.cardinalComparability := by
-  papply ZF.AC_iff_cardinalComparability
-  pexact ZFC.AC
+  pexact and_left[ZF.AC_iff_cardinalComparability, ZFC.AC]
 
 /-- Every infinite set is equinumerous with its square. -/
 fol_theorem infiniteSquareEquinumerous : ZFC ⊢ SetTheory.infiniteSquareEquinumerous := by
-  papply ZF.AC_iff_infiniteSquareEquinumerous
-  pexact ZFC.AC
+  pexact and_left[ZF.AC_iff_infiniteSquareEquinumerous, ZFC.AC]
 
 /-- Every surjection has a right inverse. -/
 fol_theorem surjectionRightInverse : ZFC ⊢ SetTheory.surjectionRightInverse := by
-  papply ZF.AC_iff_surjectionRightInverse
-  pexact ZFC.AC
+  pexact and_left[ZF.AC_iff_surjectionRightInverse, ZFC.AC]
 
 /-- The product of an indexed family of nonempty sets is nonempty. -/
 fol_theorem productNonempty : ZFC ⊢ SetTheory.productNonempty := by
-  papply ZF.AC_iff_productNonempty
-  pexact ZFC.AC
+  pexact and_left[ZF.AC_iff_productNonempty, ZFC.AC]
 
 /-!
 ## Weak choice principles
@@ -142,18 +125,15 @@ fol_theorem productNonempty : ZFC ⊢ SetTheory.productNonempty := by
 
 /-- The principle of dependent choice. -/
 fol_theorem DC : ZFC ⊢ SetTheory.DC := by
-  papply ZF.DC_of_AC
-  pexact ZFC.AC
+  pexact ZF.DC_of_AC[ZFC.AC]
 
 /-- The axiom of countable choice. -/
 fol_theorem CC : ZFC ⊢ SetTheory.CC := by
-  papply ZF.CC_of_AC
-  pexact ZFC.AC
+  pexact ZF.CC_of_AC[ZFC.AC]
 
 /-- The partition principle: a set injects into every set that maps onto it. -/
 fol_theorem PP : ZFC ⊢ SetTheory.PP := by
-  papply ZF.PP_of_AC
-  pexact ZFC.AC
+  pexact ZF.PP_of_AC[ZFC.AC]
 
 /-!
 ## Countable and infinite sets
@@ -170,28 +150,19 @@ a hypothesis.
 fol_theorem countable_sUnion : ZFC ⊢ ∀ a u, countable(a) →
     (∀ x, x ∈ a → countable(x)) → sUnion a u → countable(u) := by
   pintro a u count members un
-  papply ZF.countable_sUnion[a, u]
-  · pexact ZFC.CC
-  · pexact count
-  · pexact members
-  · pexact un
+  pexact ZF.countable_sUnion(a, u)[ZFC.CC, count, members, un]
 
 /-- The set of finite ordinals injects into every infinite set. -/
 fol_theorem omega_injectsInto_of_infinite : ZFC ⊢ ∀ a w, omega(w) → infinite(a) →
     injectsInto(w, a) := by
   pintro a w hw unbounded
-  papply ZF.omega_injectsInto_of_infinite[a, w]
-  · pexact ZFC.CC
-  · pexact hw
-  · pexact unbounded
+  pexact ZF.omega_injectsInto_of_infinite(a, w)[ZFC.CC, hw, unbounded]
 
 /-- A set is infinite exactly when the set of finite ordinals injects into it. -/
 fol_theorem infinite_iff_omega_injectsInto : ZFC ⊢ ∀ a w, omega(w) →
     (infinite(a) ↔ injectsInto(w, a)) := by
   pintro a w hw
-  papply ZF.infinite_iff_omega_injectsInto[a, w]
-  · pexact ZFC.CC
-  · pexact hw
+  pexact ZF.infinite_iff_omega_injectsInto(a, w)[ZFC.CC, hw]
 
 end ZFC
 

@@ -26,35 +26,20 @@ fol_theorem ZF.guarded_foundation (C : formula of 1) : ZF ⊢
     (∀ a x, C(a) → x ∈ a → C(x)) →
     ∀ a, C(a) → (∃ u, C(u) ∧ u ∈ a) →
       ∃ x, C(x) ∧ x ∈ a ∧ ∀ y, C(y) → y ∈ x → y ∉ a := by
-  pintro trans a ha member
-  pcases member with ⟨u, hu, hua⟩
-  phave ambient : ∃ v, v ∈ a
-  · pexists u
-    pexact hua
-  · phave minimal : ∃ x, x ∈ a ∧ ∀ y, y ∈ x → y ∉ a
-    · papply ZF.foundation[a]
-      pexact ambient
-    · pcases minimal with ⟨x, hxa, hx⟩
-      pexists x
-      pconstructor
-      · papply trans[a, x]
-        · pexact ha
-        · pexact hxa
-      · pconstructor
-        · pexact hxa
-        · pintro y hy hyx
-          papply hx[y]
-          pexact hyx
+  pintro trans a ha ⟨u, hu, hua⟩
+  pcases ZF.foundation(a)[⟨u, hua⟩] with ⟨x, hxa, hx⟩
+  phave minimal : ∀ y, C(y) → y ∈ x → y ∉ a
+  · pintro y hy hyx
+    pexact hx(y)[hyx]
+  pexact ⟨x, trans(a, x)[ha, hxa], hxa, minimal⟩
 
 fol_theorem ZF.guarded_emptySet (C : formula of 1) : ZF ⊢
     (∃ e, C(e) ∧ SetTheory.empty e) → ∃ e, C(e) ∧ ∀ z, C(z) → z ∉ e := by
-  pintro empty
-  pcases empty with ⟨e, he, hz⟩
-  pexists e
-  pconstructor
-  · pexact he
+  pintro ⟨e, he, hz⟩
+  phave guarded : ∀ z, C(z) → z ∉ e
   · pintro z h
-    pexact hz[z]
+    pexact hz(z)
+  pexact ⟨e, he, guarded⟩
 
 /-! ## The empty set in ZF -/
 
@@ -62,36 +47,21 @@ namespace ZF
 
 fol_theorem eq_of_empty : ZF ⊢ ∀ a b, SetTheory.empty a → SetTheory.empty b → a = b := by
   pintro a b ha hb
-  papply ZF.extensionality[a, b]
+  papply ZF.extensionality(a, b)
   pintro x
   pconstructor
   · pintro hx
-    pexfalso
-    papply ha[x]
-    pexact hx
+    pexact false_elim[ha(x)[hx]]
   · pintro hx
-    pexfalso
-    papply hb[x]
-    pexact hx
+    pexact false_elim[hb(x)[hx]]
 
 fol_theorem exists_unique_empty : ZF ⊢
     ∃ e, SetTheory.empty e ∧ ∀ a, SetTheory.empty a → a = e := by
   pcases ZF.emptySet with ⟨e, he⟩
-  pexists e
-  pconstructor
-  · pexact he
+  phave unique : ∀ a, SetTheory.empty a → a = e
   · pintro a ha
-    papply ZF.extensionality[a, e]
-    pintro z
-    pconstructor
-    · pintro hz
-      pexfalso
-      papply ha[z]
-      pexact hz
-    · pintro hz
-      pexfalso
-      papply he[z]
-      pexact hz
+    pexact eq_of_empty(a, e)[ha, he]
+  pexact ⟨e, he, unique⟩
 
 /-! ## Extensionality in transitive classes -/
 
@@ -103,21 +73,13 @@ fol_theorem guarded_extensionality (C : formula of 1) : ZF ⊢
     ∀ x, C(x) → ∀ y, C(y) →
     (∀ z, C(z) → (mem(z, x) ↔ mem(z, y))) → x = y := by
   pintro trans x hx y hy same
-  papply ZF.extensionality[x, y]
+  papply ZF.extensionality(x, y)
   pintro z
   pconstructor
   · pintro hzx
-    papply same[z]
-    · papply trans[x, z]
-      · pexact hx
-      · pexact hzx
-    · pexact hzx
+    pexact and_left[same(z)[trans(x, z)[hx, hzx]], hzx]
   · pintro hzy
-    papply same[z]
-    · papply trans[y, z]
-      · pexact hy
-      · pexact hzy
-    · pexact hzy
+    pexact and_right[same(z)[trans(y, z)[hy, hzy]], hzy]
 
 end ZF
 
@@ -126,19 +88,15 @@ end ZF
 fol_theorem ZF.separate (p : formula of 2) : ZF ⊢
     ∀ a, ∃ b, ∀ x, x ∈ b ↔ x ∈ a ∧ p(a, x) := by
   pintro a
-  phave h : (∀ x, x ∈ a ∧ p(a, x) → x ∈ a) →
-      ∃ b, ∀ x, x ∈ b ↔ x ∈ a ∧ p(a, x)
-  · pexact (ZF.separation (fun d x => x ∈ d ∧ p(d, x)))[a]
-  · papply h
-    pintro x hx
-    pcases hx with ⟨hm, hp⟩
-    pexact hm
+  papply (ZF.separation (fun d x => x ∈ d ∧ p(d, x)))(a)
+  pintro x ⟨hm, hp⟩
+  pexact hm
 
 /-- Collect the instances of a unary predicate that has already been bounded by a set. -/
 fol_theorem ZF.separate_bounded_predicate (q : formula of 1) : ZF ⊢ ∀ ambient,
     (∀ x, q(x) → x ∈ ambient) → ∃ d, ∀ x, x ∈ d ↔ q(x) := by
   pintro ambient
-  pexact (ZF.separation (fun domain x => q(x)))[ambient]
+  pexact (ZF.separation (fun domain x => q(x)))(ambient)
 
 end FOL
 

@@ -45,81 +45,31 @@ fol_def leastWitnessLevel over SetTheory (P : formula of 2) : formula of 2 :=
 
 fol_theorem exists_least_witness_level (P : formula of 2) : ZF ⊢
     ∀ x, (∃ y, L(y) ∧ P(x, y)) → ∃ a, (leastWitnessLevel P)(x, a) := by
-  pintro x witness
-  pcases witness with ⟨y, ⟨k, c, levelC, hyc⟩, hP⟩
-  phave minimize : (∃ j, ordinal j ∧ (witnessStage P)(x, j)) →
-      ∃ i, ordinal i ∧ (witnessStage P)(x, i) ∧
-        ∀ j, j ∈ i → ¬ (witnessStage P)(x, j)
-  · pexact (exists_least_ordinal (fun i => (witnessStage P)(x, i)))
-  phave least : ∃ i, ordinal i ∧ (witnessStage P)(x, i) ∧
-      ∀ j, j ∈ i → ¬ (witnessStage P)(x, j)
-  · papply minimize
-    pexists k
-    pconstructor
-    · pcases levelC with ⟨ok, _⟩
-      pexact ok
-    · pexists c
-      pconstructor
-      · pexact levelC
-      · pexists y
-        pconstructor
-        · pexact hyc
-        · pexact hP
-  pcases least with ⟨i, _, ⟨a, ha, atA⟩, beforeI⟩
-  pexists a
-  pexists i
-  pconstructor
-  · pexact ha
-  pconstructor
-  · pexact atA
-  · pexact beforeI
+  pintro x ⟨y, ⟨k, c, levelC, hyc⟩, hP⟩
+  phave stage : (witnessStage P)(x, k) := ⟨c, levelC, y, hyc, hP⟩
+  pcases (exists_least_ordinal (fun i => (witnessStage P)(x, i)))[⟨k, and_left[levelC], stage⟩]
+    with ⟨i, _, ⟨a, ha, atA⟩, beforeI⟩
+  pexact ⟨a, i, ha, atA, beforeI⟩
 
 fol_theorem leastWitnessLevel_unique (P : formula of 2) : ZF ⊢ ∀ x a b,
     (leastWitnessLevel P)(x, a) → (leastWitnessLevel P)(x, b) → b = a := by
-  pintro x a b leastA leastB
-  pcases leastA with ⟨i, levelA, atA, beforeI⟩
-  pcases leastB with ⟨j, levelB, atB, beforeJ⟩
-  phave compare : j ∈ i ∨ j = i ∨ i ∈ j
-  · papply ordinal_trichotomy[j, i]
-    · pcases levelB with ⟨oj, _⟩
-      pexact oj
-    · pcases levelA with ⟨oi, _⟩
-      pexact oi
-  pcases compare with hji | eq | hij
-  · pexfalso
-    papply beforeI[j]
-    · pexact hji
-    · pexists b
-      pconstructor
-      · pexact levelB
-      · pexact atB
-  · papply constructibleLevel_unique[i, b, a]
-    · prw [← eq]
-      pexact levelB
-    · pexact levelA
-  · pexfalso
-    papply beforeJ[i]
-    · pexact hij
-    · pexists a
-      pconstructor
-      · pexact levelA
-      · pexact atA
+  pintro x a b ⟨i, levelA, atA, beforeI⟩ ⟨j, levelB, atB, beforeJ⟩
+  pcases ordinal_trichotomy(j, i)[and_left[levelB], and_left[levelA]] with hji | eq | hij
+  · pexact false_elim[beforeI(j)[hji, ⟨b, levelB, atB⟩]]
+  · prw [eq] at levelB
+    pexact constructibleLevel_unique(i, b, a)[levelB, levelA]
+  · pexact false_elim[beforeJ(i)[hij, ⟨a, levelA, atA⟩]]
 
 fol_theorem exists_unique_witness_level (P : formula of 2) : ZF ⊢
     ∀ x, (∃ y, L(y) ∧ P(x, y)) → ∃ a, (leastWitnessLevel P)(x, a) ∧
       ∀ b, (leastWitnessLevel P)(x, b) → b = a := by
   pintro x witness
-  phave first : ∃ a, (leastWitnessLevel P)(x, a)
-  · papply (exists_least_witness_level P)[x]
-    pexact witness
-  pcases first with ⟨a, ha⟩
+  pcases (exists_least_witness_level P)(x)[witness] with ⟨a, ha⟩
   pexists a
   pconstructor
   · pexact ha
   · pintro b hb
-    papply (leastWitnessLevel_unique P)[x, a, b]
-    · pexact ha
-    · pexact hb
+    pexact (leastWitnessLevel_unique P)(x, a, b)[ha, hb]
 
 /-- A single level contains a witness for every member of s that has a constructible witness
 for P. The formula may have additional free set parameters. -/
@@ -127,65 +77,28 @@ fol_theorem exists_level_with_witnesses (P : formula of 2) : ZF ⊢ ∀ s,
     ∃ i b, constructibleLevel i b ∧
       ∀ x, x ∈ s → (∃ y, L(y) ∧ P(x, y)) → ∃ y, y ∈ b ∧ P(x, y) := by
   pintro s
-  phave domain : ∃ d, ∀ x, x ∈ d ↔ x ∈ s ∧ ∃ y, L(y) ∧ P(x, y)
-  · papply (separate (fun domain x => ∃ y, L(y) ∧ P(x, y)))[s]
-  pcases domain with ⟨d, hd⟩
-  phave levels : ∃ r, ∀ a, a ∈ r ↔ ∃ x, x ∈ d ∧ (leastWitnessLevel P)(x, a)
-  · phave collect : (∀ x, x ∈ d → ∃ a, (leastWitnessLevel P)(x, a) ∧
-          ∀ b, (leastWitnessLevel P)(x, b) → b = a) →
-        ∃ r, ∀ a, a ∈ r ↔ ∃ x, x ∈ d ∧ (leastWitnessLevel P)(x, a)
-    · pexact (ZF.replacement (fun domain x a => (leastWitnessLevel P)(x, a)))[d]
-    · papply collect
-      pintro x hx
-      phave inDomain : x ∈ s ∧ ∃ y, L(y) ∧ P(x, y)
-      · papply hd[x]
-        pexact hx
-      pcases inDomain with ⟨_, witness⟩
-      papply (exists_unique_witness_level P)[x]
-      pexact witness
-  pcases levels with ⟨r, hr⟩
-  phave cover : ∃ i b, constructibleLevel i b ∧ ∀ a, a ∈ r → a ∈ b
-  · papply exists_level_covering[r]
-    pintro a ha
-    phave located : ∃ x, x ∈ d ∧ (leastWitnessLevel P)(x, a)
-    · papply hr[a]
-      pexact ha
-    pcases located with ⟨x, _, ⟨i, levelA, _⟩⟩
-    papply constructibleLevel_constructible[i, a]
-    pexact levelA
-  pcases cover with ⟨i, b, levelB, contains⟩
-  phave trans : transitive b
-  · papply level_transitive_and_contains_earlier[i, b]
-    pexact levelB
-  pexists i
-  pexists b
+  pcases (separate (fun domain x => ∃ y, L(y) ∧ P(x, y)))(s) with ⟨d, hd⟩
+  phave unique : ∀ x, x ∈ d → ∃ a, (leastWitnessLevel P)(x, a) ∧
+      ∀ b, (leastWitnessLevel P)(x, b) → b = a
+  · pintro x hx
+    pexact (exists_unique_witness_level P)(x)[and_right[and_left[hd(x), hx]]]
+  pcases (ZF.replacement (fun domain x a => (leastWitnessLevel P)(x, a)))(d)[unique]
+    with ⟨r, hr⟩
+  phave inL : ∀ a, a ∈ r → L(a)
+  · pintro a ha
+    pcases and_left[hr(a), ha] with ⟨x, _, i, levelA, _⟩
+    pexact constructibleLevel_constructible(i, a)[levelA]
+  pcases exists_level_covering(r)[inL] with ⟨i, b, levelB, contains⟩
+  phave trans : transitive b := and_left[level_transitive_and_contains_earlier(i, b)[levelB]]
+  pexists i, b
   pconstructor
   · pexact levelB
   · pintro x hx witness
-    phave hxd : x ∈ d
-    · papply hd[x]
-      pconstructor
-      · pexact hx
-      · pexact witness
-    phave least : ∃ a, (leastWitnessLevel P)(x, a) ∧
-        ∀ c, (leastWitnessLevel P)(x, c) → c = a
-    · papply (exists_unique_witness_level P)[x]
-      pexact witness
-    pcases least with ⟨a, ha, _⟩
-    phave hab : a ∈ b
-    · papply contains[a]
-      papply hr[a]
-      pexists x
-      pconstructor
-      · pexact hxd
-      · pexact ha
+    phave hxd : x ∈ d := and_right[hd(x), ⟨hx, witness⟩]
+    pcases (exists_unique_witness_level P)(x)[witness] with ⟨a, ha, _⟩
+    phave hab : a ∈ b := contains(a)[and_right[hr(a), ⟨x, hxd, ha⟩]]
     pcases ha with ⟨j, levelA, ⟨y, hya, hP⟩, _⟩
-    pexists y
-    pconstructor
-    · papply trans[a, y]
-      · pexact hab
-      · pexact hya
-    · pexact hP
+    pexact ⟨y, trans(a, y)[hab, hya], hP⟩
 
 end ZF
 
@@ -227,16 +140,12 @@ fol_theorem collection_in_L (P : formula of 2) : ZF ⊢ ∀ a,
     (∀ x, x ∈ a → ∃ y, L(y) ∧ P(x, y)) →
     ∃ b, L(b) ∧ ∀ x, x ∈ a → ∃ y, y ∈ b ∧ P(x, y) := by
   pintro a total
-  pcases (exists_level_with_witnesses P)[a] with ⟨i, b, level, witnesses⟩
+  pcases (exists_level_with_witnesses P)(a) with ⟨i, b, level, witnesses⟩
   pexists b
   pconstructor
-  · papply constructibleLevel_constructible[i, b]
-    pexact level
+  · pexact constructibleLevel_constructible(i, b)[level]
   · pintro x hx
-    papply witnesses[x]
-    · pexact hx
-    · papply total[x]
-      pexact hx
+    pexact witnesses(x)[hx, total(x)[hx]]
 
 fol_def constructibleRangeBounds over SetTheory : formula :=
   (∀ a x, L(a) → x ∈ a → L(x)) ∧
@@ -247,89 +156,46 @@ fol_theorem constructibleRangeBounds_provable : ZF ⊢ constructibleRangeBounds 
   pconstructor
   · pexact transitive_L
   · pintro s elements
-    phave bounded : ∃ i b, constructibleLevel i b ∧ ∀ x, x ∈ s → x ∈ b
-    · papply exists_level_covering[s]
-      pexact elements
-    pcases bounded with ⟨i, b, level, contains⟩
-    pexists b
-    pconstructor
-    · papply constructibleLevel_constructible[i, b]
-      pexact level
-    · pexact contains
+    pcases exists_level_covering(s)[elements] with ⟨i, b, level, contains⟩
+    pexact ⟨b, constructibleLevel_constructible(i, b)[level], contains⟩
 
 /-- Ambient Replacement forms the range. The bound and the Separation instance place it in L. -/
 fol_theorem replacement_in_L_of_range_bound_and_separation (P : formula of 3) : ZF ⊢
     constructibleRangeBounds → rangeSeparationInL P → replacement.replacementInL P := by
-  pintro properties separate a ha functional
-  pcases properties with ⟨transitive, bound⟩
-  phave range : ∃ s, ∀ y, y ∈ s ↔ ∃ x, x ∈ a ∧ L(y) ∧ P(a, x, y)
-  · phave replace :
-        (∀ x, x ∈ a → ∃ y, (L(y) ∧ P(a, x, y)) ∧
-          ∀ z, L(z) ∧ P(a, x, z) → z = y) →
-        ∃ s, ∀ y, y ∈ s ↔ ∃ x, x ∈ a ∧ L(y) ∧ P(a, x, y)
-    · pexact (replacement (fun d x y => L(y) ∧ P(d, x, y)))[a]
-    · papply replace
-      pintro x hx
-      pcontradiction
-      pintro denied
-      papply functional[x]
-      · papply transitive[a, x]
-        · pexact ha
-        · pexact hx
-      · pexact hx
-      · pintro y hy value
-        pcases value with ⟨hxy, unique⟩
-        papply denied
-        pexists y
-        pconstructor
-        · pconstructor
-          · pexact hy
-          · pexact hxy
-        · pintro z hz
-          pcases hz with ⟨hlz, hxz⟩
-          papply unique[z]
-          · pexact hlz
-          · pexact hxz
-  pcases range with ⟨s, members⟩
+  pintro ⟨transitive, bound⟩ separate a ha functional
+  phave total : ∀ x, x ∈ a → ∃ y, (L(y) ∧ P(a, x, y)) ∧ ∀ z, L(z) ∧ P(a, x, z) → z = y
+  · pintro x hx
+    pcontradiction
+    pintro denied
+    papply functional(x)[transitive(a, x)[ha, hx], hx]
+    pintro y hy ⟨hxy, unique⟩
+    papply denied
+    pexists y
+    pconstructor
+    · pexact ⟨hy, hxy⟩
+    · pintro z ⟨hlz, hxz⟩
+      pexact unique(z)[hlz, hxz]
+  pcases (replacement (fun d x y => L(y) ∧ P(d, x, y)))(a)[total] with ⟨s, members⟩
   phave bounded : ∃ b, L(b) ∧ ∀ y, y ∈ s → y ∈ b
-  · papply bound[s]
+  · papply bound(s)
     pintro y hy
-    phave inRange : ∃ x, x ∈ a ∧ L(y) ∧ P(a, x, y)
-    · papply members[y]
-      pexact hy
-    pcases inRange with ⟨x, _, hly, _⟩
+    pcases and_left[members(y), hy] with ⟨x, _, hly, _⟩
     pexact hly
   pcases bounded with ⟨b, hb, contains⟩
-  phave atA : ∀ b, L(b) →
-      (∀ y, L(y) → ¬ (∀ x, L(x) → ¬ (x ∈ a ∧ P(a, x, y))) → y ∈ b) →
-      ¬ ∀ r, L(r) → ¬ ∀ y, L(y) → (y ∈ r ↔ ¬ ∀ x, L(x) → ¬ (x ∈ a ∧ P(a, x, y)))
-  · papply separate[a]
-    pexact ha
-  papply atA[b]
-  · pexact hb
-  · pintro y hy image
-    pcontradiction
-    pintro outside
-    papply image
-    pintro x hlx witness
-    pcases witness with ⟨hx, hxy⟩
-    papply outside
-    papply contains[y]
-    papply members[y]
-    pexists x
-    pconstructor
-    · pexact hx
-    pconstructor
-    · pexact hy
-    · pexact hxy
+  papply separate(a)[ha](b)[hb]
+  pintro y hy image
+  pcontradiction
+  pintro outside
+  papply image
+  pintro x hlx ⟨hx, hxy⟩
+  pexact outside[contains(y)[and_right[members(y), ⟨x, hx, hy, hxy⟩]]]
 
 extract_witness replacement_in_L_of_range_bound_and_separation
 
 /-- A single bounded Separation instance in L suffices for the given Replacement instance. -/
 fol_theorem replacement_in_L_of_range_separation (P : formula of 3) : ZF ⊢
     rangeSeparationInL P → replacement.replacementInL P := by
-  papply (replacement_in_L_of_range_bound_and_separation P)
-  pexact constructibleRangeBounds_provable
+  pexact (replacement_in_L_of_range_bound_and_separation P)[constructibleRangeBounds_provable]
 
 end FOL.ZF
 
@@ -364,78 +230,33 @@ fol_theorem witness_closed_of_packWitnessQuery (R : formula of 3) : ZF ⊢ ∀ d
       ∃ y, y ∈ b ∧ (packWitnessQuery R)(t, y)) →
     ∀ u x, u ∈ b → x ∈ b →
       (∃ y, L(y) ∧ R(u, x, y)) → ∃ y, y ∈ b ∧ R(u, x, y) := by
-  pintro d b limit level closed u x hu hx witness
-  pcases orderedPair_exists[u, x] with ⟨t, pair⟩
-  phave packed : ∃ y, y ∈ b ∧ (packWitnessQuery R)(t, y)
-  · papply closed[t]
-    · papply orderedPair_mem_limit_level[d, b, u, x, t]
-      · pexact limit
-      · pexact level
-      · pexact hu
-      · pexact hx
-      · pexact pair
-    · pcases witness with ⟨y, ly, related⟩
-      pexists y
-      pconstructor
-      · pexact ly
-      · pexists u
-        pexists x
-        pconstructor
-        · pexact pair
-        · pexact related
-  pcases packed with ⟨y, hy, v, z, other, related⟩
-  phave same : u = v ∧ x = z
-  · papply orderedPair_inj[u, x, v, z, t]
-    · pexact pair
-    · pexact other
-  pcases same with ⟨eqU, eqX⟩
-  pexists y
-  pconstructor
-  · pexact hy
-  · psubst eqU
-    psubst eqX
-    pexact related
+  pintro d b limit level closed u x hu hx ⟨w, lw, relatedW⟩
+  pcases orderedPair_exists(u, x) with ⟨t, pair⟩
+  phave ht : t ∈ b := orderedPair_mem_limit_level(d, b, u, x, t)[limit, level, hu, hx, pair]
+  pcases closed(t)[ht, ⟨w, lw, u, x, pair, relatedW⟩] with ⟨y, hy, v, z, other, related⟩
+  pcases orderedPair_inj(u, x, v, z, t)[pair, other] with ⟨eqU, eqX⟩
+  psubst eqU
+  psubst eqX
+  pexact ⟨y, hy, related⟩
 
 fol_theorem inductiveSet_of_limitOrdinal : ZF ⊢ ∀ d, limitOrdinal d → inductiveSet d := by
   pintro d limit
   pcases ZF.emptySet with ⟨e, empty⟩
-  phave ord : ordinal d
-  · pcases limit with ⟨od, _⟩
-    pexact od
-  phave comparison : e ∈ d ∨ e = d ∨ d ∈ e
-  · papply ordinal_trichotomy[e, d]
-    · papply ordinal_empty[e]
-      pexact empty
-    · pexact ord
+  phave comparison : e ∈ d ∨ e = d ∨ d ∈ e :=
+      ordinal_trichotomy(e, d)[ordinal_empty(e)[empty], and_left[limit]]
   pconstructor
   · pexists e
     pconstructor
     · pcases comparison with he | eq | hd
       · pexact he
-      · pcases limit with ⟨_, inhabited, _⟩
-        pcases inhabited with ⟨x, hx⟩
-        pexfalso
-        phave absent : x ∉ d
-        · phave reverse : d = e
-          · psymm
-            pexact eq
-          psubst reverse
-          pexact empty[x]
-        papply absent
-        pexact hx
-      · pexfalso
-        papply empty[d]
-        pexact hd
+      · pcases limit with ⟨_, ⟨x, hx⟩, _⟩
+        prw [← eq] at hx
+        pexact false_elim[empty(x)[hx]]
+      · pexact false_elim[empty(d)[hd]]
     · pexact empty
   · pintro i hi
-    pcases successor_exists[i] with ⟨j, next⟩
-    pexists j
-    pconstructor
-    · papply successor_mem_of_mem_limitOrdinal[d, i, j]
-      · pexact limit
-      · pexact hi
-      · pexact next
-    · pexact next
+    pcases successor_exists(i) with ⟨j, next⟩
+    pexact ⟨j, successor_mem_of_mem_limitOrdinal(d, i, j)[limit, hi, next], next⟩
 
 /-- Closure under the combined query supplies witnesses for each query inside the level. -/
 fol_theorem witness_closed_of_combineWitnessQueries (P : formula of 2) (Q : formula of 2) :
@@ -445,75 +266,29 @@ fol_theorem witness_closed_of_combineWitnessQueries (P : formula of 2) (Q : form
       (∀ x, x ∈ b → (∃ y, L(y) ∧ P(x, y)) → ∃ y, y ∈ b ∧ P(x, y)) ∧
       ∀ x, x ∈ b → (∃ y, L(y) ∧ Q(x, y)) → ∃ y, y ∈ b ∧ Q(x, y) := by
   pintro d b limit level closed
-  phave closedUnderSuccessor : inductiveSet b
-  · papply inductiveSet_of_limit_level[d, b]
-    · pexact limit
-    · papply inductiveSet_of_limitOrdinal[d]
-      pexact limit
-    · pexact level
+  phave closedUnderSuccessor : inductiveSet b :=
+      inductiveSet_of_limit_level(d, b)[limit, inductiveSet_of_limitOrdinal(d)[limit], level]
   pcases closedUnderSuccessor with ⟨⟨e, he, empty⟩, next⟩
-  phave existsOne : ∃ o, o ∈ b ∧ successor e o
-  · papply next[e]
-    pexact he
-  pcases existsOne with ⟨o, ho, succ⟩
+  pcases next(e)[he] with ⟨o, ho, succ⟩
   phave nonempty : ¬ empty o
   · pintro denied
-    papply denied[e]
-    papply successor_mem_self[e, o]
-    pexact succ
+    pexact denied(e)[successor_mem_self(e, o)[succ]]
   phave unpacked : ∀ t x, t ∈ b → x ∈ b →
       (∃ y, L(y) ∧ (taggedWitnessQuery P Q)(t, x, y)) →
       ∃ y, y ∈ b ∧ (taggedWitnessQuery P Q)(t, x, y)
-  · papply (witness_closed_of_packWitnessQuery
-      (fun t x y => (taggedWitnessQuery P Q)(t, x, y)))[d, b]
-    · pexact limit
-    · pexact level
-    · pexact closed
+  · pexact (witness_closed_of_packWitnessQuery
+      (fun t x y => (taggedWitnessQuery P Q)(t, x, y)))(d, b)[limit, level, closed]
   pconstructor
-  · pintro x hx witness
-    phave found : ∃ y, y ∈ b ∧ (taggedWitnessQuery P Q)(e, x, y)
-    · papply unpacked[e, x]
-      · pexact he
-      · pexact hx
-      · pcases witness with ⟨y, ly, related⟩
-        pexists y
-        pconstructor
-        · pexact ly
-        · pleft
-          pconstructor
-          · pexact empty
-          · pexact related
-    pcases found with ⟨y, hy, related⟩
-    pexists y
-    pconstructor
-    · pexact hy
-    · pcases related with ⟨_, hp⟩ | ⟨denied, _⟩
-      · pexact hp
-      · pexfalso
-        papply denied
-        pexact empty
-  · pintro x hx witness
-    phave found : ∃ y, y ∈ b ∧ (taggedWitnessQuery P Q)(o, x, y)
-    · papply unpacked[o, x]
-      · pexact ho
-      · pexact hx
-      · pcases witness with ⟨y, ly, related⟩
-        pexists y
-        pconstructor
-        · pexact ly
-        · pright
-          pconstructor
-          · pexact nonempty
-          · pexact related
-    pcases found with ⟨y, hy, related⟩
-    pexists y
-    pconstructor
-    · pexact hy
-    · pcases related with ⟨empty, _⟩ | ⟨_, hq⟩
-      · pexfalso
-        papply nonempty
-        pexact empty
-      · pexact hq
+  · pintro x hx ⟨w, lw, related⟩
+    pcases unpacked(e, x)[he, hx, ⟨w, lw, or_left[⟨empty, related⟩]⟩] with ⟨y, hy, tagged⟩
+    pcases tagged with ⟨_, hp⟩ | ⟨denied, _⟩
+    · pexact ⟨y, hy, hp⟩
+    · pexact false_elim[denied[empty]]
+  · pintro x hx ⟨w, lw, related⟩
+    pcases unpacked(o, x)[ho, hx, ⟨w, lw, or_right[⟨nonempty, related⟩]⟩] with ⟨y, hy, tagged⟩
+    pcases tagged with ⟨empty, _⟩ | ⟨_, hq⟩
+    · pexact false_elim[nonempty[empty]]
+    · pexact ⟨y, hy, hq⟩
 
 end ZF
 
@@ -566,113 +341,44 @@ fol_theorem exists_unique_leastOrdinalStep (Q : formula of 2) : ZF ⊢
     papply noValue
     pexists i
     pconstructor
-    · pright
-      pconstructor
-      · pexact notOrdinal
-      · prefl
-    · pintro k hk
-      pcases hk with h | h
-      · pcases h with ⟨hi, _⟩
-        pexfalso
-        papply notOrdinal
-        pexact hi
-      · pcases h with ⟨_, eq⟩
-        pexact eq
-  phave least : ∃ j, ordinal j ∧ Q(i, j) ∧ ∀ k, k ∈ j → ¬ Q(i, k)
-  · papply (exists_least_ordinal (fun j => Q(i, j)))
-    papply total[i]
-    pexact oi
-  pcases least with ⟨j, oj, hj, beforeJ⟩
+    · pexact or_right[⟨notOrdinal, rfl⟩]
+    · pintro k (⟨hi, _⟩ | ⟨_, eq⟩)
+      · pexact false_elim[notOrdinal[hi]]
+      · pexact eq
+  pcases (exists_least_ordinal (fun j => Q(i, j)))[total(i)[oi]] with ⟨j, oj, hj, beforeJ⟩
   papply noValue
   pexists j
   pconstructor
-  · pleft
-    pconstructor
-    · pexact oi
-    pconstructor
-    · pexact oj
-    pconstructor
-    · pexact hj
-    · pexact beforeJ
-  · pintro k hk
-    pcases hk with h | h
-    · pcases h with ⟨_, ok, qk, beforeK⟩
-      phave compare : k ∈ j ∨ k = j ∨ j ∈ k
-      · papply ordinal_trichotomy[k, j]
-        · pexact ok
-        · pexact oj
-      pcases compare with hkj | eq | hjk
-      · pexfalso
-        papply beforeJ[k]
-        · pexact hkj
-        · pexact qk
+  · pexact or_left[⟨oi, oj, hj, beforeJ⟩]
+  · pintro k (⟨_, ok, qk, beforeK⟩ | ⟨notOrdinal, _⟩)
+    · pcases ordinal_trichotomy(k, j)[ok, oj] with hkj | eq | hjk
+      · pexact false_elim[beforeJ(k)[hkj, qk]]
       · pexact eq
-      · pexfalso
-        papply beforeK[j]
-        · pexact hjk
-        · pexact hj
-    · pcases h with ⟨notOrdinal, _⟩
-      pexfalso
-      papply notOrdinal
-      pexact oi
+      · pexact false_elim[beforeK(j)[hjk, hj]]
+    · pexact false_elim[notOrdinal[oi]]
 
 fol_theorem exists_later_stage_with_witnesses (P : formula of 2) : ZF ⊢
     ∀ i, ordinal i → ∃ j, ordinal j ∧ i ∈ j ∧ (stageWitnesses P)(i, j) := by
   pintro i oi
-  phave level : ∃ a, constructibleLevel i a
-  · papply exists_level[i]
-    pexact oi
-  pcases level with ⟨a, ha⟩
-  phave witnesses : ∃ k c, constructibleLevel k c ∧
-      ∀ x, x ∈ a → (∃ y, L(y) ∧ P(x, y)) → ∃ y, y ∈ c ∧ P(x, y)
-  · pexact (exists_level_with_witnesses P)[a]
-  pcases witnesses with ⟨k, c, hc, atC⟩
-  phave bound : ∃ j, ordinal j ∧ i ∈ j ∧ k ∈ j
-  · papply ordinals_common_bound[i, k]
-    · pexact oi
-    · pcases hc with ⟨ok, _⟩
-      pexact ok
-  pcases bound with ⟨j, oj, hij, hkj⟩
+  pcases exists_level(i)[oi] with ⟨a, ha⟩
+  pcases (exists_level_with_witnesses P)(a) with ⟨k, c, hc, atC⟩
+  pcases ordinals_common_bound(i, k)[oi, and_left[hc]] with ⟨j, oj, hij, hkj⟩
   pexists j
   pconstructor
   · pexact oj
   pconstructor
   · pexact hij
-  · pintro a' b ha' hb x hx witness
-    phave eq : a' = a
-    · papply constructibleLevel_unique[i, a', a]
-      · pexact ha'
-      · pexact ha
-    phave fromC : ∃ y, y ∈ c ∧ P(x, y)
-    · papply atC[x]
-      · prw [← eq]
-        pexact hx
-      · pexact witness
-    pcases fromC with ⟨y, hy, hP⟩
-    phave properties : transitive b ∧
-        ∀ t d, t ∈ j → constructibleLevel t d → ∀ z, z ∈ d → z ∈ b
-    · papply level_transitive_and_contains_earlier[j, b]
-      pexact hb
-    pcases properties with ⟨_, contains⟩
-    phave includes : ∀ z, z ∈ c → z ∈ b
-    · papply contains[k, c]
-      · pexact hkj
-      · pexact hc
-    pexists y
-    pconstructor
-    · papply includes[y]
-      pexact hy
-    · pexact hP
+  pintro a' b ha' hb x hx witness
+  prw [constructibleLevel_unique(i, a', a)[ha', ha]] at hx
+  pcases atC(x)[hx, witness] with ⟨y, hy, hP⟩
+  phave contains := and_right[level_transitive_and_contains_earlier(j, b)[hb]]
+  pexact ⟨y, contains(k, c)[hkj, hc](y)[hy], hP⟩
 
 /-- The witness step is a total function, including at nonordinal inputs. -/
 fol_theorem exists_unique_witnessStageStep (P : formula of 2) : ZF ⊢
     ∀ i, ∃ j, (witnessStageStep P)(i, j) ∧ ∀ k, (witnessStageStep P)(i, k) → k = j := by
-  phave chooseLeast :
-      (∀ i, ordinal i → ∃ j, ordinal j ∧ i ∈ j ∧ (stageWitnesses P)(i, j)) →
-      ∀ i, ∃ j, (witnessStageStep P)(i, j) ∧ ∀ k, (witnessStageStep P)(i, k) → k = j
-  · pexact (exists_unique_leastOrdinalStep (fun i j => i ∈ j ∧ (stageWitnesses P)(i, j)))
-  · papply chooseLeast
-    pexact (exists_later_stage_with_witnesses P)
+  papply (exists_unique_leastOrdinalStep (fun i j => i ∈ j ∧ (stageWitnesses P)(i, j)))
+  pexact (exists_later_stage_with_witnesses P)
 
 /-- At an ordinal input, the witness step gives a strictly later level with the required
 witnesses. -/
@@ -680,18 +386,9 @@ fol_theorem witnessStageStep_of_ordinal (P : formula of 2) : ZF ⊢
     ∀ i j, ordinal i → (witnessStageStep P)(i, j) → ordinal j ∧ i ∈ j ∧
       ∀ a b, constructibleLevel i a → constructibleLevel j b →
         ∀ x, x ∈ a → (∃ y, L(y) ∧ P(x, y)) → ∃ y, y ∈ b ∧ P(x, y) := by
-  pintro i j oi step
-  pcases step with h | h
-  · pcases h with ⟨_, oj, ⟨hij, witnesses⟩, _⟩
-    pconstructor
-    · pexact oj
-    pconstructor
-    · pexact hij
-    · pexact witnesses
-  · pcases h with ⟨notOrdinal, _⟩
-    pexfalso
-    papply notOrdinal
-    pexact oi
+  pintro i j oi (⟨_, oj, ⟨hij, witnesses⟩, _⟩ | ⟨notOrdinal, _⟩)
+  · pexact ⟨oj, hij, witnesses⟩
+  · pexact false_elim[notOrdinal[oi]]
 
 end ZF
 
@@ -720,96 +417,31 @@ fol_theorem exists_witness_closed_level_of_stages (P : formula of 2) : ZF ⊢ �
   pintro s r hs ordinals next
   phave cofinal : ∃ d, limitOrdinal d ∧ (∀ i, i ∈ r → i ∈ d) ∧
       ∀ k, k ∈ d → ∃ i, i ∈ r ∧ k ∈ i
-  · papply exists_limitOrdinal_cofinal[r]
-    · pexists s
-      pexact hs
-    · pexact ordinals
-    · pintro i hi
-      phave witness : ∃ j, j ∈ r ∧ i ∈ j ∧ ∀ a b, constructibleLevel i a →
-          constructibleLevel j b → ∀ x, x ∈ a →
-          (∃ y, L(y) ∧ P(x, y)) → ∃ y, y ∈ b ∧ P(x, y)
-      · papply next[i]
-        pexact hi
-      pcases witness with ⟨j, hj, hij, _⟩
-      pexists j
-      pconstructor
-      · pexact hj
-      · pexact hij
+  · papply exists_limitOrdinal_cofinal(r)[⟨s, hs⟩, ordinals]
+    pintro i hi
+    pcases next(i)[hi] with ⟨j, hj, hij, _⟩
+    pexact ⟨j, hj, hij⟩
   pcases cofinal with ⟨d, limit, below, above⟩
-  phave existsB : ∃ b, constructibleLevel d b
-  · papply exists_level[d]
-    pcases limit with ⟨ord, _⟩
-    pexact ord
-  pcases existsB with ⟨b, level⟩
-  phave members : ∀ x, x ∈ b ↔ ∃ k u, k ∈ d ∧ constructibleLevel k u ∧ x ∈ u
-  · papply mem_limit_level_iff[d, b]
-    · pexact limit
-    · pexact level
-  pexists d
-  pexists b
+  pcases exists_level(d)[and_left[limit]] with ⟨b, level⟩
+  phave members : ∀ x, x ∈ b ↔ ∃ k u, k ∈ d ∧ constructibleLevel k u ∧ x ∈ u :=
+      mem_limit_level_iff(d, b)[limit, level]
+  pexists d, b
   pconstructor
   · pexact limit
   pconstructor
-  · papply below[s]
-    pexact hs
+  · pexact below(s)[hs]
   pconstructor
   · pexact level
-  · pintro x hx hasWitness
-    phave atK : ∃ k u, k ∈ d ∧ constructibleLevel k u ∧ x ∈ u
-    · papply members[x]
-      pexact hx
-    pcases atK with ⟨k, u, hk, hu, hxu⟩
-    phave later : ∃ i, i ∈ r ∧ k ∈ i
-    · papply above[k]
-      pexact hk
-    pcases later with ⟨i, hi, hki⟩
-    phave existsA : ∃ a, constructibleLevel i a
-    · papply exists_level[i]
-      papply ordinals[i]
-      pexact hi
-    pcases existsA with ⟨a, ha⟩
-    phave mono : transitive a ∧ ∀ k u, k ∈ i → constructibleLevel k u →
-        ∀ x, x ∈ u → x ∈ a
-    · papply level_transitive_and_contains_earlier[i, a]
-      pexact ha
-    pcases mono with ⟨_, includes⟩
-    phave inc : ∀ x, x ∈ u → x ∈ a
-    · papply includes[k, u]
-      · pexact hki
-      · pexact hu
-    phave after : ∃ j, j ∈ r ∧ i ∈ j ∧ ∀ a c, constructibleLevel i a →
-        constructibleLevel j c → ∀ x, x ∈ a →
-        (∃ y, L(y) ∧ P(x, y)) → ∃ y, y ∈ c ∧ P(x, y)
-    · papply next[i]
-      pexact hi
-    pcases after with ⟨j, hj, _, bounds⟩
-    phave existsC : ∃ c, constructibleLevel j c
-    · papply exists_level[j]
-      papply ordinals[j]
-      pexact hj
-    pcases existsC with ⟨c, hc⟩
-    phave bounded : ∀ z, z ∈ a → (∃ y, L(y) ∧ P(z, y)) → ∃ y, y ∈ c ∧ P(z, y)
-    · papply bounds[a, c]
-      · pexact ha
-      · pexact hc
-    phave witness : ∃ y, y ∈ c ∧ P(x, y)
-    · papply bounded[x]
-      · papply inc[x]
-        pexact hxu
-      · pexact hasWitness
-    pcases witness with ⟨y, hy, hP⟩
-    pexists y
-    pconstructor
-    · papply members[y]
-      pexists j
-      pexists c
-      pconstructor
-      · papply below[j]
-        pexact hj
-      pconstructor
-      · pexact hc
-      · pexact hy
-    · pexact hP
+  pintro x hx hasWitness
+  pcases and_left[members(x), hx] with ⟨k, u, hk, hu, hxu⟩
+  pcases above(k)[hk] with ⟨i, hi, hki⟩
+  pcases exists_level(i)[ordinals(i)[hi]] with ⟨a, ha⟩
+  phave inc : ∀ x, x ∈ u → x ∈ a :=
+      and_right[level_transitive_and_contains_earlier(i, a)[ha]](k, u)[hki, hu]
+  pcases next(i)[hi] with ⟨j, hj, _, bounds⟩
+  pcases exists_level(j)[ordinals(j)[hj]] with ⟨c, hc⟩
+  pcases bounds(a, c)[ha, hc](x)[inc(x)[hxu], hasWitness] with ⟨y, hy, hP⟩
+  pexact ⟨y, and_right[members(y), ⟨j, c, below(j)[hj], hc, hy⟩], hP⟩
 
 /-- Above any given ordinal there is a limit level closed under witnesses for the given formula.
 The formula may have additional free parameters. -/
@@ -822,34 +454,13 @@ fol_theorem exists_witness_closed_level (P : formula of 2) : ZF ⊢ ∀ s, ordin
   · papply (exists_set_closed_under_iteration (fun u v => (witnessStageStep P)(u, v)))
     · pexact (exists_unique_witnessStageStep P)
     · pintro u v ou step
-      papply (witnessStageStep_of_ordinal P)[u, v]
-      · pexact ou
-      · pexact step
-  phave orbit : ∃ r, s ∈ r ∧ (∀ j, j ∈ r → ordinal j) ∧
-      ∀ j, j ∈ r → ∃ k, k ∈ r ∧ (witnessStageStep P)(j, k)
-  · papply iterate[s]
-    pexact os
-  pcases orbit with ⟨r, start, ordinals, closed⟩
-  papply (exists_witness_closed_level_of_stages P)[s, r]
-  · pexact start
-  · pexact ordinals
-  · pintro i hi
-    phave later : ∃ j, j ∈ r ∧ (witnessStageStep P)(i, j)
-    · papply closed[i]
-      pexact hi
-    pcases later with ⟨j, hj, step⟩
-    phave bounds : ordinal j ∧ i ∈ j ∧ ∀ a b, constructibleLevel i a →
-        constructibleLevel j b → ∀ x, x ∈ a →
-        (∃ y, L(y) ∧ P(x, y)) → ∃ y, y ∈ b ∧ P(x, y)
-    · papply (witnessStageStep_of_ordinal P)[i, j]
-      · papply ordinals[i]
-        pexact hi
-      · pexact step
-    pcases bounds with ⟨_, properties⟩
-    pexists j
-    pconstructor
-    · pexact hj
-    · pexact properties
+      pexact and_left[(witnessStageStep_of_ordinal P)(u, v)[ou, step]]
+  pcases iterate(s)[os] with ⟨r, start, ordinals, closed⟩
+  papply (exists_witness_closed_level_of_stages P)(s, r)[start, ordinals]
+  pintro i hi
+  pcases closed(i)[hi] with ⟨j, hj, step⟩
+  pcases (witnessStageStep_of_ordinal P)(i, j)[ordinals(i)[hi], step] with ⟨_, properties⟩
+  pexact ⟨j, hj, properties⟩
 
 /-- The universal quantifier agrees between L and a level when its body agrees there
 and every constructible counterexample has a counterexample in the level. -/
@@ -861,32 +472,12 @@ fol_theorem reflect_all_of_witness_closed (P : formula of 2) (Q : formula of 2) 
   pintro d b level closed agree x hx
   pconstructor
   · pintro allL y hy
-    papply agree[x, y]
-    · pexact hx
-    · pexact hy
-    · papply allL[y]
-      pexists d
-      pexists b
-      pconstructor
-      · pexact level
-      · pexact hy
+    pexact and_left[agree(x, y)[hx, hy], allL(y)[⟨d, b, level, hy⟩]]
   · pintro allB y ly
     pcontradiction
     pintro counter
-    phave witness : ∃ z, z ∈ b ∧ ¬ P(x, z)
-    · papply closed[x]
-      · pexact hx
-      · pexists y
-        pconstructor
-        · pexact ly
-        · pexact counter
-    pcases witness with ⟨z, hz, fails⟩
-    papply fails
-    papply agree[x, z]
-    · pexact hx
-    · pexact hz
-    · papply allB[z]
-      pexact hz
+    pcases closed(x)[hx, ⟨y, ly, counter⟩] with ⟨z, hz, fails⟩
+    pexact fails[and_right[agree(x, z)[hx, hz], allB(z)[hz]]]
 
 end FOL.ZF
 
@@ -934,10 +525,7 @@ fol_theorem reflectsPacked_atom (W : formula of 2) (P : formula of 1) : ZF ⊢
     reflectsPacked W P (packedAtomLevel P) := by
   pintro d b limit level closed t ht
   pconstructor
-  · pintro h
-    pexact h
-  · pintro h
-    pexact h
+  all_goals (pintro h; pexact h)
 
 /-- Both subformulas agree on the same level when it supplies witnesses for the combined query. -/
 fol_theorem reflectsPacked_imp (W V : formula of 2) (P R : formula of 1)
@@ -945,61 +533,23 @@ fol_theorem reflectsPacked_imp (W V : formula of 2) (P R : formula of 1)
     reflectsPacked W P Q → reflectsPacked V R S →
     reflectsPacked (combineWitnessQueries W V) (packedImp P R) (packedLevelImp Q S) := by
   pintro agreeP agreeR d b limit level closed
-  phave split : witnessClosed W b ∧ witnessClosed V b
-  · papply (witness_closed_of_combineWitnessQueries W V)[d, b]
-    · pexact limit
-    · pexact level
-    · pexact closed
-  pcases split with ⟨closedW, closedV⟩
-  phave allLeft : ∀ t, t ∈ b → (P(t) ↔ Q(b, t))
-  · papply agreeP[d, b]
-    · pexact limit
-    · pexact level
-    · pexact closedW
-  phave allRight : ∀ t, t ∈ b → (R(t) ↔ S(b, t))
-  · papply agreeR[d, b]
-    · pexact limit
-    · pexact level
-    · pexact closedV
+  pcases (witness_closed_of_combineWitnessQueries W V)(d, b)[limit, level, closed]
+    with ⟨closedW, closedV⟩
   pintro t ht
-  phave left : P(t) ↔ Q(b, t)
-  · papply allLeft[t]
-    pexact ht
-  phave right : R(t) ↔ S(b, t)
-  · papply allRight[t]
-    pexact ht
+  phave left : P(t) ↔ Q(b, t) := agreeP(d, b)[limit, level, closedW](t)[ht]
+  phave right : R(t) ↔ S(b, t) := agreeR(d, b)[limit, level, closedV](t)[ht]
   pconstructor
   · pintro f q
-    papply right
-    papply f
-    papply left
-    pexact q
+    pexact and_left[right, f[and_right[left, q]]]
   · pintro f p
-    papply right
-    papply f
-    papply left
-    pexact p
+    pexact and_right[right, f[and_left[left, p]]]
 
 /-- A query certifying agreement supplies arbitrarily high levels reflecting the formula. -/
 fol_theorem exists_level_of_reflectsPacked (W : formula of 2) (P : formula of 1)
     (Q : formula of 2) : ZF ⊢ reflectsPacked W P Q → reflectingLevels P Q := by
   pintro agrees s ord
-  phave found : ∃ d b, limitOrdinal d ∧ s ∈ d ∧ constructibleLevel d b ∧ witnessClosed W b
-  · papply (exists_witness_closed_level W)[s]
-    pexact ord
-  pcases found with ⟨d, b, limit, above, level, closed⟩
-  pexists d
-  pexists b
-  pconstructor
-  · pexact limit
-  pconstructor
-  · pexact above
-  pconstructor
-  · pexact level
-  · papply agrees[d, b]
-    · pexact limit
-    · pexact level
-    · pexact closed
+  pcases (exists_witness_closed_level W)(s)[ord] with ⟨d, b, limit, above, level, closed⟩
+  pexact ⟨d, b, limit, above, level, agrees(d, b)[limit, level, closed]⟩
 
 /-- The reflecting level can contain every element of a prescribed set of parameters. -/
 fol_theorem exists_reflecting_level_covering (P : formula of 1) (Q : formula of 2) : ZF ⊢
@@ -1007,37 +557,14 @@ fol_theorem exists_reflecting_level_covering (P : formula of 1) (Q : formula of 
     ∃ d b, limitOrdinal d ∧ constructibleLevel d b ∧ (∀ x, x ∈ s → x ∈ b) ∧
       ∀ t, t ∈ b → (P(t) ↔ Q(b, t)) := by
   pintro reflect s parameters
-  phave start : ∃ i a, constructibleLevel i a ∧ ∀ x, x ∈ s → x ∈ a
-  · papply exists_level_covering[s]
-    pexact parameters
-  pcases start with ⟨i, a, first, contains⟩
-  phave found : ∃ d b, limitOrdinal d ∧ i ∈ d ∧ constructibleLevel d b ∧
-      ∀ t, t ∈ b → (P(t) ↔ Q(b, t))
-  · papply reflect[i]
-    pcases first with ⟨ord, _⟩
-    pexact ord
-  pcases found with ⟨d, b, limit, above, level, agreement⟩
-  phave props : transitive b ∧ ∀ j c, j ∈ d → constructibleLevel j c →
-      ∀ x, x ∈ c → x ∈ b
-  · papply level_transitive_and_contains_earlier[d, b]
-    pexact level
-  pcases props with ⟨_, earlier⟩
-  phave includes : ∀ x, x ∈ a → x ∈ b
-  · papply earlier[i, a]
-    · pexact above
-    · pexact first
-  pexists d
-  pexists b
-  pconstructor
-  · pexact limit
-  pconstructor
-  · pexact level
-  pconstructor
+  pcases exists_level_covering(s)[parameters] with ⟨i, a, first, contains⟩
+  pcases reflect(i)[and_left[first]] with ⟨d, b, limit, above, level, agreement⟩
+  phave includes : ∀ x, x ∈ a → x ∈ b :=
+      and_right[level_transitive_and_contains_earlier(d, b)[level]](i, a)[above, first]
+  phave covers : ∀ x, x ∈ s → x ∈ b
   · pintro x hx
-    papply includes[x]
-    papply contains[x]
-    pexact hx
-  · pexact agreement
+    pexact includes(x)[contains(x)[hx]]
+  pexact ⟨d, b, limit, level, covers, agreement⟩
 
 extract_witness reflectsPacked_atom
 
@@ -1089,19 +616,10 @@ fol_theorem allPackedL_iff_of_orderedPair (P R : formula of 1) : ZF ⊢ ∀ t,
   pintro t agrees
   pconstructor
   · pintro allTuples x lx
-    pcases orderedPair_exists[x, t] with ⟨f, pair⟩
-    papply agrees[x, f]
-    · pexact lx
-    · pexact pair
-    · papply allTuples[x, f]
-      · pexact lx
-      · pexact pair
+    pcases orderedPair_exists(x, t) with ⟨f, pair⟩
+    pexact and_left[agrees(x, f)[lx, pair], allTuples(x)[lx](f)[pair]]
   · pintro allValues x lx f pair
-    papply agrees[x, f]
-    · pexact lx
-    · pexact pair
-    · papply allValues[x]
-      pexact lx
+    pexact and_right[agrees(x, f)[lx, pair], allValues(x)[lx]]
 
 /-- Agreement for the subformula under closure for its query yields agreement for
 the universal quantifier under closure for the combined query. -/
@@ -1114,66 +632,26 @@ fol_theorem reflect_all_packed_of_witness_closed (W : formula of 2) (P : formula
       ∀ u, u ∈ b → (∃ x, L(x) ∧ ∃ t, orderedPair x u t ∧ ¬ P(t)) →
         ∃ x, x ∈ b ∧ ∃ t, orderedPair x u t ∧ ¬ P(t)
   · papply (witness_closed_of_combineWitnessQueries W
-      (fun u x => ∃ t, (orderedPair x u t) ∧ ¬ P(t)))[d, b]
-    · pexact limit
-    · pexact level
-    · prw [witnessClosed, allPackedWitnessQuery] at closed
-      pexact closed
+      (fun u x => ∃ t, (orderedPair x u t) ∧ ¬ P(t)))(d, b)[limit, level]
+    prw [witnessClosed, allPackedWitnessQuery] at closed
+    pexact closed
   pcases closures with ⟨closedW, closedCounter⟩
-  phave agree : ∀ t, t ∈ b → (P(t) ↔ Q(b, t))
-  · papply subformula[d, b]
-    · pexact limit
-    · pexact level
-    · pexact closedW
+  phave agree : ∀ t, t ∈ b → (P(t) ↔ Q(b, t)) := subformula(d, b)[limit, level, closedW]
   pintro e he
   phave pairMem : ∀ x t, x ∈ b → orderedPair x e t → t ∈ b
   · pintro x t hx pair
-    papply orderedPair_mem_limit_level[d, b, x, e, t]
-    · pexact limit
-    · pexact level
-    · pexact hx
-    · pexact he
-    · pexact pair
+    pexact orderedPair_mem_limit_level(d, b, x, e, t)[limit, level, hx, he, pair]
   prw [allPackedL, allPackedLevel]
   pconstructor
   · pintro allL x hx t pair
-    phave forPairs : ∀ u, orderedPair x e u → P(u)
-    · papply allL[x]
-      pexists d
-      pexists b
-      pconstructor
-      · pexact level
-      · pexact hx
-    papply agree[t]
-    · papply pairMem[x, t]
-      · pexact hx
-      · pexact pair
-    · papply forPairs[t]
-      pexact pair
+    phave ht : t ∈ b := pairMem(x, t)[hx, pair]
+    pexact and_left[agree(t)[ht], allL(x)[⟨d, b, level, hx⟩](t)[pair]]
   · pintro allB x lx t pair
     pcontradiction
     pintro counter
-    phave witness : ∃ z, z ∈ b ∧ ∃ u, orderedPair z e u ∧ ¬ P(u)
-    · papply closedCounter[e]
-      · pexact he
-      · pexists x
-        pconstructor
-        · pexact lx
-        · pexists t
-          pconstructor
-          · pexact pair
-          · pexact counter
-    pcases witness with ⟨z, hz, u, pairZ, fails⟩
-    phave forPairs : ∀ v, orderedPair z e v → Q(b, v)
-    · papply allB[z]
-      pexact hz
-    papply fails
-    papply agree[u]
-    · papply pairMem[z, u]
-      · pexact hz
-      · pexact pairZ
-    · papply forPairs[u]
-      pexact pairZ
+    pcases closedCounter(e)[he, ⟨x, lx, t, pair, counter⟩] with ⟨z, hz, u, pairZ, fails⟩
+    phave hu : u ∈ b := pairMem(z, u)[hz, pairZ]
+    pexact fails[and_right[agree(u)[hu], allB(z)[hz](u)[pairZ]]]
 
 end ZF
 
@@ -1460,38 +938,21 @@ fol_theorem packedHead_iff_of_orderedPair : ZF ⊢ ∀ x e t z, orderedPair x e 
     (packedHead t z ↔ z = x) := by
   pintro x e t z pair
   pconstructor
-  · pintro head
-    pcases head with ⟨f, other⟩
-    phave coordinates : z = x ∧ f = e
-    · papply orderedPair_inj[z, f, x, e, t]
-      · pexact other
-      · pexact pair
-    pcases coordinates with ⟨equal, _⟩
-    pexact equal
+  · pintro ⟨f, other⟩
+    pexact and_left[orderedPair_inj(z, f, x, e, t)[other, pair]]
   · pintro equal
     psubst equal
-    pexists e
-    pexact pair
+    pexact ⟨e, pair⟩
 
 fol_theorem packedTail_iff_of_orderedPair (P : formula of 2) : ZF ⊢ ∀ x e t z,
     orderedPair x e t → (packedTail P t z ↔ P(e, z)) := by
   pintro x e t z pair
   pconstructor
-  · pintro tail
-    pcases tail with ⟨y, f, other, value⟩
-    phave coordinates : y = x ∧ f = e
-    · papply orderedPair_inj[y, f, x, e, t]
-      · pexact other
-      · pexact pair
-    pcases coordinates with ⟨_, equal⟩
-    prw [equal] at value
+  · pintro ⟨y, f, other, value⟩
+    prw [and_right[orderedPair_inj(y, f, x, e, t)[other, pair]]] at value
     pexact value
   · pintro value
-    pexists x
-    pexists e
-    pconstructor
-    · pexact pair
-    · pexact value
+    pexact ⟨x, e, pair, value⟩
 
 fol_theorem packedCoordinate_zero_iff_of_orderedPair : ZF ⊢ ∀ x e t z,
     orderedPair x e t → ((packedCoordinate 0)(t, z) ↔ z = x) := by
@@ -1507,26 +968,15 @@ theorem packedCoordinate_succ_iff_of_orderedPair : ∀ i, (ZF ⊢ ∀ x e t z,
 
 fol_theorem packedHead_unique : ZF ⊢ ∀ t x y, packedHead t x → packedHead t y → x = y :=
     by
-  pintro t x y hx hy
-  pcases hx with ⟨e, pair⟩
-  phave result : y = x
-  · papply packedHead_iff_of_orderedPair[x, e, t, y]
-    · pexact pair
-    · pexact hy
-  psymm
-  pexact result
+  pintro t x y ⟨e, pair⟩ hy
+  pexact eq_symm[and_left[packedHead_iff_of_orderedPair(x, e, t, y)[pair], hy]]
 
 /-- Following the second component of a pair preserves uniqueness of the value read. -/
 fol_theorem packedTail_unique (P : formula of 2) : ZF ⊢
     (∀ e x y, P(e, x) → P(e, y) → x = y) →
     ∀ t x y, packedTail P t x → packedTail P t y → x = y := by
-  pintro unique t x y hx hy
-  pcases hx with ⟨z, e, pair, value⟩
-  papply unique[e, x, y]
-  · pexact value
-  · papply (packedTail_iff_of_orderedPair P)[z, e, t, y]
-    · pexact pair
-    · pexact hy
+  pintro unique t x y ⟨z, e, pair, value⟩ hy
+  pexact unique(e, x, y)[value, and_left[(packedTail_iff_of_orderedPair P)(z, e, t, y)[pair], hy]]
 
 /-- If each lookup has its specified value, the packed equality test compares those values. -/
 fol_theorem equalPackedCoordinates_iff (P Q : formula of 2) : ZF ⊢ ∀ t x y,
@@ -1534,26 +984,11 @@ fol_theorem equalPackedCoordinates_iff (P Q : formula of 2) : ZF ⊢ ∀ t x y,
     (equalPackedCoordinates P Q t ↔ x = y) := by
   pintro t x y first second
   pconstructor
-  · pintro test
-    pcases test with ⟨u, v, pu, qv, same⟩
-    phave hu : u = x
-    · papply first[u]
-      pexact pu
-    phave hv : v = y
-    · papply second[v]
-      pexact qv
-    prw [hu, hv] at same
+  · pintro ⟨u, v, pu, qv, same⟩
+    prw [and_left[first(u), pu], and_left[second(v), qv]] at same
     pexact same
   · pintro same
-    pexists x
-    pexists y
-    pconstructor
-    · papply first[x]
-      prefl
-    pconstructor
-    · papply second[y]
-      prefl
-    · pexact same
+    pexact ⟨x, y, and_right[first(x), rfl], and_right[second(y), rfl], same⟩
 
 /-- If each lookup has its specified value, the packed membership test compares those values. -/
 fol_theorem memPackedCoordinates_iff (P Q : formula of 2) : ZF ⊢ ∀ t x y,
@@ -1561,26 +996,11 @@ fol_theorem memPackedCoordinates_iff (P Q : formula of 2) : ZF ⊢ ∀ t x y,
     (memPackedCoordinates P Q t ↔ x ∈ y) := by
   pintro t x y first second
   pconstructor
-  · pintro test
-    pcases test with ⟨u, v, pu, qv, member⟩
-    phave hu : u = x
-    · papply first[u]
-      pexact pu
-    phave hv : v = y
-    · papply second[v]
-      pexact qv
-    prw [hu, hv] at member
+  · pintro ⟨u, v, pu, qv, member⟩
+    prw [and_left[first(u), pu], and_left[second(v), qv]] at member
     pexact member
   · pintro member
-    pexists x
-    pexists y
-    pconstructor
-    · papply first[x]
-      prefl
-    pconstructor
-    · papply second[y]
-      prefl
-    · pexact member
+    pexact ⟨x, y, and_right[first(x), rfl], and_right[second(y), rfl], member⟩
 
 end FOL.ZF
 

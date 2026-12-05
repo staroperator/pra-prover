@@ -95,29 +95,19 @@ fol_theorem add_comm : PA ⊢ ∀ x y, x + y = y + x := by
     prw [Q.add_succ, ih, succ_add]
 
 fol_theorem one_add_comm : PA ⊢ free x | 1 + x = x + 1 := by
-  pexact add_comm[1, x]
+  pexact add_comm(1, x)
 
 fol_theorem one_add : PA ⊢ ∀ x, 1 + x = succ(x) := by
   pintro x
-  phave h : 1 + x = x + 1
-  · pexact add_comm[1, x]
-  · prw [h, Q.add_succ, Q.add_zero]
+  prw [add_comm(1, x), Q.add_succ, Q.add_zero]
 
 fol_theorem add_right_comm : PA ⊢ ∀ x y z, x + y + z = x + z + y := by
   pintro x y z
-  phave h : y + z = z + y
-  · pexact add_comm[y, z]
-  · prw [add_assoc, h]
+  prw [add_assoc, add_comm(y, z)]
 
 fol_theorem add_left_comm : PA ⊢ ∀ x y z, x + (y + z) = y + (x + z) := by
   pintro x y z
-  ptrans x + y + z
-  · prw [add_assoc]
-  · ptrans y + x + z
-    · pcongr
-      · pexact add_comm[x, y]
-      · prefl
-    · prw [add_assoc]
+  prw [← add_assoc, add_comm(x, y)]
 
 fol_theorem add_right_cancel : PA ⊢ ∀ x y z, x + z = y + z → x = y := by
   pintro x y z
@@ -126,17 +116,13 @@ fol_theorem add_right_cancel : PA ⊢ ∀ x y z, x + z = y + z → x = y := by
     prw [Q.add_zero, h]
   · pintro k ih h
     papply ih
-    papply Q.succ_inj[x + k, y + k]
+    papply Q.succ_inj(x + k, y + k)
     prw [Q.add_succ, h]
 
 fol_theorem add_left_cancel : PA ⊢ ∀ x y z, z + x = z + y → x = y := by
   pintro x y z h
-  papply PA.add_right_cancel[x, y, z]
-  phave hx : z + x = x + z
-  · pexact add_comm[z, x]
-  · phave hy : z + y = y + z
-    · pexact add_comm[z, y]
-    · prw [hx, hy, h]
+  papply PA.add_right_cancel(x, y, z)
+  prw [add_comm(z, x), add_comm(z, y), h]
 
 fol_theorem zero_mul : PA ⊢ ∀ y, 0 * y = 0 := by
   pintro y
@@ -150,9 +136,7 @@ fol_theorem succ_mul : PA ⊢ ∀ x y, succ(x) * y = x * y + y := by
   pinduction y
   · prw [Q.mul_zero, Q.add_zero]
   · pintro k ih
-    phave h : x * k + k + x = x * k + x + k
-    · pexact add_right_comm[x * k, k, x]
-    · prw [Q.mul_succ, ih, Q.add_succ, h]
+    prw [Q.mul_succ, ih, Q.add_succ, add_right_comm(x * k, k, x)]
 
 fol_theorem mul_comm : PA ⊢ ∀ x y, x * y = y * x := by
   pintro x y
@@ -180,13 +164,7 @@ fol_theorem left_distrib : PA ⊢ ∀ x y z, x * (y + z) = x * y + x * z := by
 
 fol_theorem right_distrib : PA ⊢ ∀ x y z, (x + y) * z = x * z + y * z := by
   pintro x y z
-  phave h : (x + y) * z = z * (x + y)
-  · pexact mul_comm[x + y, z]
-  · phave hx : x * z = z * x
-    · pexact mul_comm[x, z]
-    · phave hy : y * z = z * y
-      · pexact mul_comm[y, z]
-      · prw [h, hx, hy, mul_add]
+  prw [mul_comm(x + y, z), mul_comm(x, z), mul_comm(y, z), mul_add]
 
 fol_theorem mul_assoc : PA ⊢ ∀ x y z, x * y * z = x * (y * z) := by
   pintro x y z
@@ -197,9 +175,7 @@ fol_theorem mul_assoc : PA ⊢ ∀ x y z, x * y * z = x * (y * z) := by
 
 fol_theorem mul_right_comm : PA ⊢ ∀ x y z, x * y * z = x * z * y := by
   pintro x y z
-  phave h : y * z = z * y
-  · pexact mul_comm[y, z]
-  · prw [mul_assoc, h]
+  prw [mul_assoc, mul_comm(y, z)]
 
 fol_theorem mul_one : PA ⊢ ∀ x, x * 1 = x := by
   pintro x
@@ -211,9 +187,7 @@ fol_theorem le_refl : PA ⊢ ∀ x, x ≤ x := by
   prw [zero_add]
 
 fol_theorem le_trans : PA ⊢ ∀ x y z, x ≤ y → y ≤ z → x ≤ z := by
-  pintro x y z hxy hyz
-  pcases hxy with ⟨a, ha⟩
-  pcases hyz with ⟨b, hb⟩
+  pintro x y z ⟨a, ha⟩ ⟨b, hb⟩
   pexists b + a
   prw [add_assoc, ha, hb]
 
@@ -224,225 +198,133 @@ fol_theorem le_succ_self : PA ⊢ ∀ x, x ≤ succ(x) := by
 
 fol_theorem lt_succ_self : PA ⊢ ∀ x, x < succ(x) := by
   pintro x
-  pexact le_refl[succ(x)]
+  pexact le_refl(succ(x))
 
 fol_theorem le_antisymm : PA ⊢ ∀ x y, x ≤ y → y ≤ x → x = y := by
-  pintro x y hxy hyx
-  pcases hxy with ⟨a, ha⟩
-  pcases hyx with ⟨b, hb⟩
+  pintro x y ⟨a, ha⟩ ⟨b, hb⟩
   phave hsum : b + a = 0
-  · papply PA.add_right_cancel[b + a, 0, x]
+  · papply PA.add_right_cancel(b + a, 0, x)
     prw [add_assoc, ha, hb, zero_add]
-  · phave hz : b = 0 ∧ a = 0
-    · papply Q.add_eq_zero_iff[b, a]
-      passumption
-    · pcases hz with ⟨hb0, ha0⟩
-      prw [ha0, zero_add, ha]
+  pcases and_left[Q.add_eq_zero_iff(b, a), hsum] with ⟨hb0, ha0⟩
+  prw [ha0, zero_add, ha]
 
 fol_theorem lt_iff_le_not_ge : PA ⊢ ∀ x y, x < y ↔ x ≤ y ∧ ¬ y ≤ x := by
   pintro x y
   pconstructor
-  · pintro h
-    pcases h with ⟨a, ha⟩
+  · pintro ⟨a, ha⟩
     pconstructor
     · pexists succ(a)
       prw [succ_add, Q.add_succ, ha]
-    · pintro hyx
-      pcases hyx with ⟨b, hb⟩
-      papply Q.succ_ne_zero[b + a]
-      papply PA.add_right_cancel[succ(b + a), 0, x]
+    · pintro ⟨b, hb⟩
+      papply Q.succ_ne_zero(b + a)
+      papply PA.add_right_cancel(succ(b + a), 0, x)
       phave hs : b + a + succ(x) = x
       · prw [add_assoc, ha, hb]
-      · prw [hs, succ_add, Q.add_succ, zero_add]
-  · pintro h
-    pcases h with ⟨hle, hng⟩
-    pcases hle with ⟨a, ha⟩
-    pcases Q.zero_or_succ[a] with ha0 | hex
+      prw [hs, succ_add, Q.add_succ, zero_add]
+  · pintro ⟨⟨a, ha⟩, hng⟩
+    pcases Q.zero_or_succ(a) with ha0 | ⟨b, hb⟩
     · pexfalso
       papply hng
       pexists 0
       prw [ha0, zero_add, ha]
-    · pcases hex with ⟨b, hb⟩
-      pexists b
+    · pexists b
       prw [hb, ha, succ_add, Q.add_succ]
 
 fol_theorem le_total : PA ⊢ ∀ x y, x ≤ y ∨ y ≤ x := by
   pintro x y
   pinduction x
-  · pleft
-    pexact Q.zero_le[y]
-  · pintro k ih
-    pcases ih with hky | hyk
-    · pcases hky with ⟨a, ha⟩
-      pcases Q.zero_or_succ[a] with ha0 | hex
+  · pexact or_left[Q.zero_le(y)]
+  · pintro k (⟨a, ha⟩ | hyk)
+    · pcases Q.zero_or_succ(a) with ha0 | ⟨b, hb⟩
       · pright
         pexists 1
         prw [ha0, ha, zero_add, one_add]
-      · pcases hex with ⟨b, hb⟩
-        pleft
+      · pleft
         pexists b
         prw [hb, ha, succ_add, Q.add_succ]
-    · pright
-      papply le_trans[y, k, succ(k)]
-      · passumption
-      · pexact le_succ_self[k]
+    · pexact or_right[le_trans(y, k, succ(k))[hyk, le_succ_self(k)]]
 
 fol_theorem le_succ_of_le : PA ⊢ ∀ x y, x ≤ y → x ≤ succ(y) := by
   pintro x y h
-  papply le_trans[x, y, succ(y)]
-  · passumption
-  · pexact le_succ_self[y]
+  pexact le_trans(x, y, succ(y))[h, le_succ_self(y)]
 
 fol_theorem lt_succ_of_lt : PA ⊢ ∀ x y, x < y → x < succ(y) := by
   pintro x y
-  pexact le_succ_of_le[succ(x), y]
+  pexact le_succ_of_le(succ(x), y)
 
 fol_theorem add_le_add : PA ⊢ ∀ x y z w, x ≤ y → z ≤ w → x + z ≤ y + w := by
-  pintro x y z w hxy hzw
-  pcases hxy with ⟨a, ha⟩
-  pcases hzw with ⟨b, hb⟩
+  pintro x y z w ⟨a, ha⟩ ⟨b, hb⟩
   pexists a + b
-  ptrans a + b + x + z
-  · prw [add_assoc]
-  · ptrans a + x + b + z
-    · pcongr
-      · pexact add_right_comm[a, b, x]
-      · prefl
-    · ptrans a + x + (b + z)
-      · prw [add_assoc]
-      · pcongr
-        · passumption
-        · passumption
+  prw [← add_assoc, add_right_comm(a, b, x), ← ha, ← hb]
 
 fol_theorem add_le_add_iff_left : PA ⊢ ∀ x y z, z + x ≤ z + y ↔ x ≤ y := by
   pintro x y z
   pconstructor
-  · pintro h
-    pcases h with ⟨a, ha⟩
+  · pintro ⟨a, ha⟩
     pexists a
-    papply PA.add_left_cancel[a + x, y, z]
-    ptrans a + (z + x)
-    · pexact add_left_comm[z, a, x]
-    · passumption
+    papply PA.add_left_cancel(a + x, y, z)
+    prw [add_left_comm(z, a, x), ha]
   · pintro h
-    papply add_le_add[z, z, x, y]
-    · pexact le_refl[z]
-    · passumption
+    pexact add_le_add(z, z, x, y)[le_refl(z), h]
 
 fol_theorem add_le_add_iff_right : PA ⊢ ∀ x y z, x + z ≤ y + z ↔ x ≤ y := by
   pintro x y z
   pconstructor
-  · pintro h
-    pcases h with ⟨a, ha⟩
+  · pintro ⟨a, ha⟩
     pexists a
-    papply PA.add_right_cancel[a + x, y, z]
+    papply PA.add_right_cancel(a + x, y, z)
     prw [add_assoc, ha]
   · pintro h
-    papply add_le_add[x, y, z, z]
-    · passumption
-    · pexact le_refl[z]
+    pexact add_le_add(x, y, z, z)[h, le_refl(z)]
 
 fol_theorem le_add_of_le_left : PA ⊢ ∀ x y z, x ≤ y → x ≤ z + y := by
-  pintro x y z h
-  pcases h with ⟨a, ha⟩
+  pintro x y z ⟨a, ha⟩
   pexists z + a
   prw [add_assoc, ha]
 
 fol_theorem le_add_of_le_right : PA ⊢ ∀ x y z, x ≤ y → x ≤ y + z := by
-  pintro x y z h
-  pcases h with ⟨a, ha⟩
+  pintro x y z ⟨a, ha⟩
   pexists a + z
-  phave hc : a + z + x = a + x + z
-  · pexact add_right_comm[a, z, x]
-  · prw [hc, ha]
+  prw [add_right_comm(a, z, x), ha]
 
 fol_theorem le_add_left : PA ⊢ ∀ x y, x ≤ y + x := by
   pintro x y
-  pexists y
-  prefl
+  pexact ⟨y, rfl⟩
 
 fol_theorem le_add_right : PA ⊢ ∀ x y, x ≤ x + y := by
   pintro x y
-  pexists y
-  pexact add_comm[y, x]
+  pexact ⟨y, add_comm(y, x)⟩
 
 fol_theorem add_lt_add_of_le_of_lt : PA ⊢ ∀ x y z w, x ≤ y → z < w → x + z < y + w := by
-  pintro x y z w hxy hzw
-  pcases hxy with ⟨a, ha⟩
-  pcases hzw with ⟨b, hb⟩
+  pintro x y z w ⟨a, ha⟩ ⟨b, hb⟩
   pexists a + b
-  ptrans a + b + (x + succ(z))
-  · prw [Q.add_succ]
-  · ptrans a + b + x + succ(z)
-    · prw [add_assoc]
-    · ptrans a + x + b + succ(z)
-      · pcongr
-        · pexact add_right_comm[a, b, x]
-        · prefl
-      · ptrans a + x + (b + succ(z))
-        · prw [add_assoc]
-        · pcongr
-          · passumption
-          · passumption
+  prw [Q.add_succ, ← add_assoc, add_right_comm(a, b, x), ← ha, ← hb]
 
 fol_theorem add_lt_add_of_lt_of_le : PA ⊢ ∀ x y z w, x < y → z ≤ w → x + z < y + w := by
-  pintro x y z w hxy hzw
-  pcases hxy with ⟨a, ha⟩
-  pcases hzw with ⟨b, hb⟩
+  pintro x y z w ⟨a, ha⟩ ⟨b, hb⟩
   pexists a + b
-  ptrans a + b + (succ(x) + z)
-  · prw [succ_add, Q.add_succ]
-  · ptrans a + b + succ(x) + z
-    · prw [add_assoc]
-    · ptrans a + succ(x) + b + z
-      · pcongr
-        · pexact add_right_comm[a, b, succ(x)]
-        · prefl
-      · ptrans a + succ(x) + (b + z)
-        · prw [add_assoc]
-        · pcongr
-          · passumption
-          · passumption
+  prw [succ_add, Q.add_succ, ← add_assoc, add_right_comm(a, b, x), ← ha, ← hb]
 
 fol_theorem lt_add_of_lt_left : PA ⊢ ∀ x y z, x < y → x < z + y := by
   pintro x y z
-  pexact le_add_of_le_left[succ(x), y, z]
+  pexact le_add_of_le_left(succ(x), y, z)
 
 fol_theorem lt_add_of_lt_right : PA ⊢ ∀ x y z, x < y → x < y + z := by
   pintro x y z
-  pexact le_add_of_le_right[succ(x), y, z]
+  pexact le_add_of_le_right(succ(x), y, z)
 
 fol_theorem mul_le_mul : PA ⊢ ∀ x y z w, x ≤ y → z ≤ w → x * z ≤ y * w := by
-  pintro x y z w hxy hzw
-  pcases hxy with ⟨a, ha⟩
-  pcases hzw with ⟨b, hb⟩
+  pintro x y z w ⟨a, ha⟩ ⟨b, hb⟩
   pexists a * b + x * b + a * z
-  ptrans a * b + x * b + (a * z + x * z)
-  · prw [add_assoc]
-  · ptrans (a + x) * b + (a + x) * z
-    · pcongr
-      · psymm
-        pexact right_distrib[a, x, b]
-      · psymm
-        pexact right_distrib[a, x, z]
-    · ptrans (a + x) * (b + z)
-      · psymm
-        pexact left_distrib[a + x, b, z]
-      · pcongr
-        · passumption
-        · passumption
+  prw [add_assoc, left_distrib(a + x, b, z), right_distrib, ← ha, ← hb]
 
 fol_theorem mul_le_mul_left : PA ⊢ ∀ x y z, x ≤ y → z * x ≤ z * y := by
   pintro x y z h
-  papply mul_le_mul[z, z, x, y]
-  · pexact le_refl[z]
-  · passumption
+  pexact mul_le_mul(z, z, x, y)[le_refl(z), h]
 
 fol_theorem mul_le_mul_right : PA ⊢ ∀ x y z, x ≤ y → x * z ≤ y * z := by
   pintro x y z h
-  papply mul_le_mul[x, y, z, z]
-  · passumption
-  · pexact le_refl[z]
+  pexact mul_le_mul(x, y, z, z)[h, le_refl(z)]
 
 fol_theorem le_iff_lt_or_eq : PA ⊢ ∀ x y, x ≤ y ↔ x < y ∨ x = y := by
   pintro x y
@@ -450,218 +332,128 @@ fol_theorem le_iff_lt_or_eq : PA ⊢ ∀ x y, x ≤ y ↔ x < y ∨ x = y := by
   · pintro h
     pcontradiction
     pintro hn
-    papply hn
-    pleft
-    papply lt_iff_le_not_ge[x, y]
-    pconstructor
-    · passumption
+    phave hng : ¬ y ≤ x
     · pintro hback
-      papply hn
-      pright
-      papply le_antisymm[x, y]
-      · passumption
-      · passumption
-  · pintro h
-    pcases h with hlt | he
-    · phave hp : x ≤ y ∧ ¬ y ≤ x
-      · papply lt_iff_le_not_ge[x, y]
-        passumption
-      · pcases hp with ⟨hle, hn⟩
-        passumption
+      pexact hn[or_right[le_antisymm(x, y)[h, hback]]]
+    pexact hn[or_left[and_right[lt_iff_le_not_ge(x, y), ⟨h, hng⟩]]]
+  · pintro (hlt | he)
+    · pexact and_left[and_left[lt_iff_le_not_ge(x, y), hlt]]
     · pexists 0
       prw [zero_add, he]
 
 fol_theorem lt_succ_iff_lt_or_eq : PA ⊢ ∀ x y, x < succ(y) ↔ x < y ∨ x = y := by
   pintro x y
-  pconstructor
-  · pintro h
-    papply le_iff_lt_or_eq[x, y]
-    papply Q.lt_succ_iff_le[x, y]
-    passumption
-  · pintro h
-    papply Q.lt_succ_iff_le[x, y]
-    papply le_iff_lt_or_eq[x, y]
-    passumption
+  prw [Q.lt_succ_iff_le(x, y)]
+  pexact le_iff_lt_or_eq(x, y)
 
 fol_theorem succ_not_le_self : PA ⊢ ∀ x, ¬ succ(x) ≤ x := by
   pintro x h
-  phave hp : x ≤ x ∧ ¬ x ≤ x
-  · papply lt_iff_le_not_ge[x, x]
-    passumption
-  · pcases hp with ⟨hy, hn⟩
-    pcontradiction
+  pcases and_left[lt_iff_le_not_ge(x, x), h] with ⟨hy, hn⟩
+  pcontradiction
 
 fol_theorem succ_ne_self : PA ⊢ ∀ x, succ(x) ≠ x := by
   pintro x h
-  papply succ_not_le_self[x]
+  papply succ_not_le_self(x)
   pexists 0
   prw [zero_add, h]
 
 fol_theorem lt_of_lt_of_le : PA ⊢ ∀ x y z, x < y → y ≤ z → x < z := by
   pintro x y z
-  pexact le_trans[succ(x), y, z]
+  pexact le_trans(succ(x), y, z)
 
 fol_theorem lt_of_le_of_lt : PA ⊢ ∀ x y z, x ≤ y → y < z → x < z := by
   pintro x y z hxy hyz
-  papply le_trans[succ(x), succ(y), z]
-  · papply Q.succ_le_succ_iff[x, y]
-    passumption
-  · passumption
+  pexact le_trans(succ(x), succ(y), z)[and_right[Q.succ_le_succ_iff(x, y), hxy], hyz]
 
 fol_theorem pos_of_lt : PA ⊢ ∀ x y, x < y → 0 < y := by
   pintro x y h
-  papply lt_of_le_of_lt[0, x, y]
-  · pexact Q.zero_le[x]
-  · passumption
+  pexact lt_of_le_of_lt(0, x, y)[Q.zero_le(x), h]
 
 fol_theorem zero_or_pos : PA ⊢ ∀ x, x = 0 ∨ 0 < x := by
   pintro x
-  pcases Q.zero_or_succ[x] with h | h
-  · pleft
-    passumption
-  · pcases h with ⟨a, ha⟩
-    pright
+  pcases Q.zero_or_succ(x) with h | ⟨a, ha⟩
+  · pexact or_left[h]
+  · pright
     pexists a
     prw [Q.add_one, ha]
 
 fol_theorem add_lt_add_iff_left : PA ⊢ ∀ x y z, z + x < z + y ↔ x < y := by
   pintro x y z
   pconstructor
-  · pintro h
-    pcases h with ⟨a, ha⟩
+  · pintro ⟨a, ha⟩
     pexists a
-    papply PA.add_left_cancel[a + succ(x), y, z]
-    ptrans a + (z + succ(x))
-    · pexact add_left_comm[z, a, succ(x)]
-    · ptrans a + succ(z + x)
-      · prw [Q.add_succ]
-      · passumption
+    papply PA.add_left_cancel(a + succ(x), y, z)
+    prw [add_left_comm(z, a, succ(x)), Q.add_succ, ha]
   · pintro h
-    papply add_lt_add_of_le_of_lt[z, z, x, y]
-    · pexact le_refl[z]
-    · passumption
+    pexact add_lt_add_of_le_of_lt(z, z, x, y)[le_refl(z), h]
 
 fol_theorem add_lt_add_iff_right : PA ⊢ ∀ x y z, x + z < y + z ↔ x < y := by
   pintro x y z
   pconstructor
-  · pintro h
-    pcases h with ⟨a, ha⟩
+  · pintro ⟨a, ha⟩
     pexists a
-    papply PA.add_right_cancel[a + succ(x), y, z]
-    ptrans a + (succ(x) + z)
-    · prw [add_assoc]
-    · ptrans a + succ(x + z)
-      · prw [succ_add]
-      · passumption
+    papply PA.add_right_cancel(a + succ(x), y, z)
+    prw [add_assoc, succ_add, ha]
   · pintro h
-    papply add_lt_add_of_lt_of_le[x, y, z, z]
-    · passumption
-    · pexact le_refl[z]
+    pexact add_lt_add_of_lt_of_le(x, y, z, z)[h, le_refl(z)]
 
 fol_theorem lt_add_of_pos_left : PA ⊢ ∀ x z, 0 < z → x < z + x := by
-  pintro x z h
-  pcases h with ⟨a, ha⟩
+  pintro x z ⟨a, ha⟩
   pexists a
-  ptrans succ(a) + x
-  · prw [Q.add_succ, succ_add]
-  · pcongr
-    · prw [Q.add_one, ha]
-    · prefl
+  prw [Q.add_one, ← ha, Q.add_succ, succ_add]
 
 fol_theorem lt_add_of_pos_right : PA ⊢ ∀ x z, 0 < z → x < x + z := by
-  pintro x z h
-  pcases h with ⟨a, ha⟩
+  pintro x z ⟨a, ha⟩
   pexists a
-  ptrans succ(a) + x
-  · prw [Q.add_succ, succ_add]
-  · ptrans z + x
-    · pcongr
-      · prw [Q.add_one, ha]
-      · prefl
-    · pexact add_comm[z, x]
+  prw [add_comm(x, z), Q.add_one, ← ha, Q.add_succ, succ_add]
 
 fol_theorem le_mul_of_le_left : PA ⊢ ∀ x y z, 0 < z → x ≤ y → x ≤ z * y := by
   pintro x y z hz hxy
-  phave hp : 1 * x ≤ z * y
-  · papply mul_le_mul[1, z, x, y]
-    · passumption
-    · passumption
-  · pcases hp with ⟨a, ha⟩
-    pexists a
-    prw [one_mul, ha]
+  pcases mul_le_mul(1, z, x, y)[hz, hxy] with ⟨a, ha⟩
+  pexists a
+  prw [one_mul, ha]
 
 fol_theorem le_mul_of_le_right : PA ⊢ ∀ x y z, 0 < z → x ≤ y → x ≤ y * z := by
   pintro x y z hz hxy
-  phave hp : x * 1 ≤ y * z
-  · papply mul_le_mul[x, y, 1, z]
-    · passumption
-    · passumption
-  · pcases hp with ⟨a, ha⟩
-    pexists a
-    prw [mul_one, ha]
+  pcases mul_le_mul(x, y, 1, z)[hxy, hz] with ⟨a, ha⟩
+  pexists a
+  prw [mul_one, ha]
 
 fol_theorem le_mul_left : PA ⊢ ∀ x z, 0 < z → x ≤ z * x := by
   pintro x z hz
-  papply le_mul_of_le_left[x, x, z]
-  · passumption
-  · pexact le_refl[x]
+  pexact le_mul_of_le_left(x, x, z)[hz, le_refl(x)]
 
 fol_theorem le_mul_right : PA ⊢ ∀ x z, 0 < z → x ≤ x * z := by
   pintro x z hz
-  papply le_mul_of_le_right[x, x, z]
-  · passumption
-  · pexact le_refl[x]
+  pexact le_mul_of_le_right(x, x, z)[hz, le_refl(x)]
 
 fol_theorem mul_lt_mul_left : PA ⊢ ∀ x y z, 0 < z → x < y → z * x < z * y := by
   pintro x y z hz hxy
-  papply lt_of_lt_of_le[z * x, z * succ(x), z * y]
+  papply lt_of_lt_of_le(z * x, z * succ(x), z * y)
   · pcases hz with ⟨a, ha⟩
     pexists a
-    ptrans z + z * x
-    · ptrans succ(a) + z * x
-      · prw [Q.add_succ, succ_add]
-      · pcongr
-        · prw [Q.add_one, ha]
-        · prefl
-    · ptrans z * x + z
-      · pexact add_comm[z, z * x]
-      · prw [Q.mul_succ]
-  · papply mul_le_mul_left[succ(x), y, z]
-    passumption
+    ptrans succ(a) + z * x
+    · prw [Q.add_succ, succ_add]
+    · prw [Q.add_one, ha, Q.mul_succ, add_comm(z, z * x)]
+  · pexact mul_le_mul_left(succ(x), y, z)[hxy]
 
 fol_theorem mul_lt_mul_right : PA ⊢ ∀ x y z, 0 < z → x < y → x * z < y * z := by
   pintro x y z hz hxy
-  phave hp : z * x < z * y
-  · papply mul_lt_mul_left[x, y, z]
-    · passumption
-    · passumption
-  · pcases hp with ⟨a, ha⟩
-    pexists a
-    phave hx : x * z = z * x
-    · pexact mul_comm[x, z]
-    · phave hy : y * z = z * y
-      · pexact mul_comm[y, z]
-      · prw [hx, hy, ha]
+  pcases mul_lt_mul_left(x, y, z)[hz, hxy] with ⟨a, ha⟩
+  pexists a
+  prw [mul_comm(x, z), mul_comm(y, z), ha]
 
 fol_theorem lt_mul_left : PA ⊢ ∀ x z, 0 < x → 1 < z → x < z * x := by
   pintro x z hx hz
-  phave hp : 1 * x < z * x
-  · papply mul_lt_mul_right[1, z, x]
-    · passumption
-    · passumption
-  · pcases hp with ⟨a, ha⟩
-    pexists a
-    prw [one_mul, ha]
+  pcases mul_lt_mul_right(1, z, x)[hx, hz] with ⟨a, ha⟩
+  pexists a
+  prw [one_mul, ha]
 
 fol_theorem lt_mul_right : PA ⊢ ∀ x z, 0 < x → 1 < z → x < x * z := by
   pintro x z hx hz
-  phave hp : x * 1 < x * z
-  · papply mul_lt_mul_left[1, z, x]
-    · passumption
-    · passumption
-  · pcases hp with ⟨a, ha⟩
-    pexists a
-    prw [mul_one, ha]
+  pcases mul_lt_mul_left(1, z, x)[hx, hz] with ⟨a, ha⟩
+  pexists a
+  prw [mul_one, ha]
 
 fol_theorem mul_le_mul_iff_left : PA ⊢ ∀ x y z, 0 < z → (z * x ≤ z * y ↔ x ≤ y) := by
   pintro x y z hz
@@ -669,88 +461,49 @@ fol_theorem mul_le_mul_iff_left : PA ⊢ ∀ x y z, 0 < z → (z * x ≤ z * y �
   · pintro hp
     pcontradiction
     pintro hn
-    phave hyx : y < x
-    · papply lt_iff_le_not_ge[y, x]
-      pconstructor
-      · pcases le_total[x, y] with hxy | hyx
-        · pexfalso
-          pcontradiction
-        · passumption
-      · passumption
-    · phave hlt : z * y < z * x
-      · papply mul_lt_mul_left[y, x, z]
-        · passumption
-        · passumption
-      · phave hpair : z * y ≤ z * x ∧ ¬ z * x ≤ z * y
-        · papply lt_iff_le_not_ge[z * y, z * x]
-          passumption
-        · pcases hpair with ⟨hle, hnot⟩
-          pcontradiction
-  · pexact mul_le_mul_left[x, y, z]
+    pcases le_total(x, y) with hxy | hyx
+    · pexact hn[hxy]
+    · phave hlt : z * y < z * x :=
+          mul_lt_mul_left(y, x, z)[hz, and_right[lt_iff_le_not_ge(y, x), ⟨hyx, hn⟩]]
+      pexact and_right[and_left[lt_iff_le_not_ge(z * y, z * x), hlt], hp]
+  · pexact mul_le_mul_left(x, y, z)
 
 fol_theorem mul_le_mul_iff_right : PA ⊢ ∀ x y z, 0 < z → (x * z ≤ y * z ↔ x ≤ y) := by
   pintro x y z hz
   pconstructor
-  · pintro hp
-    papply mul_le_mul_iff_left[x, y, z]
-    · passumption
-    · pcases hp with ⟨a, ha⟩
-      pexists a
-      phave hx : z * x = x * z
-      · pexact mul_comm[z, x]
-      · phave hy : z * y = y * z
-        · pexact mul_comm[z, y]
-        · prw [hx, hy, ha]
-  · pexact mul_le_mul_right[x, y, z]
+  · pintro ⟨a, ha⟩
+    papply and_left[mul_le_mul_iff_left(x, y, z)[hz]]
+    pexists a
+    prw [mul_comm(z, x), mul_comm(z, y), ha]
+  · pexact mul_le_mul_right(x, y, z)
 
 fol_theorem mul_pos_iff : PA ⊢ ∀ x y, 0 < x * y ↔ 0 < x ∧ 0 < y := by
   pintro x y
   pconstructor
-  · pintro hp
-    pcases zero_or_pos[x] with hx | hx
-    · pexfalso
-      papply Q.not_lt_zero[0]
-      pcases hp with ⟨a, ha⟩
-      pexists a
-      prw [hx, zero_mul, ha]
-    · pcases zero_or_pos[y] with hy | hy
-      · pexfalso
-        papply Q.not_lt_zero[0]
-        pcases hp with ⟨a, ha⟩
-        pexists a
-        prw [hy, Q.mul_zero, ha]
-      · pconstructor
-        · passumption
-        · passumption
-  · pintro hp
-    pcases hp with ⟨hx, hy⟩
-    phave hle : 1 * 1 ≤ x * y
-    · papply mul_le_mul[1, x, 1, y]
-      · passumption
-      · passumption
-    · pcases hle with ⟨a, ha⟩
-      pexists a
-      prw [one_mul, ha]
+  · pintro ⟨a, ha⟩
+    pcases zero_or_pos(x) with hx | hx
+    · prw [hx, zero_mul] at ha
+      pexact false_elim[Q.not_lt_zero(0)[⟨a, ha⟩]]
+    · pcases zero_or_pos(y) with hy | hy
+      · prw [hy, Q.mul_zero] at ha
+        pexact false_elim[Q.not_lt_zero(0)[⟨a, ha⟩]]
+      · pexact ⟨hx, hy⟩
+  · pintro ⟨hx, hy⟩
+    pcases mul_le_mul(1, x, 1, y)[hx, hy] with ⟨a, ha⟩
+    pexists a
+    prw [one_mul, ha]
 
 fol_theorem mul_eq_zero_iff : PA ⊢ ∀ x y, x * y = 0 ↔ x = 0 ∨ y = 0 := by
   pintro x y
   pconstructor
   · pintro h
-    pcases Q.zero_or_succ[x] with hx | hx
-    · pleft
-      passumption
-    · pcases hx with ⟨a, ha⟩
-      pcases Q.zero_or_succ[y] with hy | hy
-      · pright
-        passumption
-      · pcases hy with ⟨b, hb⟩
-        pexfalso
-        papply Q.succ_ne_zero[succ(a) * b + a]
-        ptrans x * y
-        · prw [ha, hb, Q.mul_succ, Q.add_succ]
-        · passumption
-  · pintro h
-    pcases h with hx | hy
+    pcases Q.zero_or_succ(x) with hx | ⟨a, ha⟩
+    · pexact or_left[hx]
+    · pcases Q.zero_or_succ(y) with hy | ⟨b, hb⟩
+      · pexact or_right[hy]
+      · prw [ha, hb, Q.mul_succ, Q.add_succ] at h
+        pexact false_elim[Q.succ_ne_zero(succ(a) * b + a)[h]]
+  · pintro (hx | hy)
     · prw [hx, zero_mul]
     · prw [hy, Q.mul_zero]
 
@@ -759,31 +512,18 @@ fol_theorem mul_eq_one_iff : PA ⊢ ∀ x y, x * y = 1 ↔ x = 1 ∧ y = 1 := by
   pconstructor
   · pintro h
     phave positive : 0 < x ∧ 0 < y
-    · papply mul_pos_iff[x, y]
+    · papply mul_pos_iff(x, y)
       pexists 0
       prw [Q.add_succ, Q.add_zero, h]
-    · pcases positive with ⟨hx, hy⟩
-      pconstructor
-      · papply le_antisymm[x, 1]
-        · phave bound : x ≤ x * y
-          · papply le_mul_right[x, y]
-            passumption
-          · pcases bound with ⟨a, ha⟩
-            pexists a
-            prw [ha, h]
-        · papply Q.one_le_iff_zero_lt[x]
-          passumption
-      · papply le_antisymm[y, 1]
-        · phave bound : y ≤ x * y
-          · papply le_mul_left[y, x]
-            passumption
-          · pcases bound with ⟨a, ha⟩
-            pexists a
-            prw [ha, h]
-        · papply Q.one_le_iff_zero_lt[y]
-          passumption
-  · pintro h
-    pcases h with ⟨hx, hy⟩
+    pcases positive with ⟨hx, hy⟩
+    pconstructor
+    · pcases le_mul_right(x, y)[hy] with ⟨a, ha⟩
+      prw [h] at ha
+      pexact le_antisymm(x, 1)[⟨a, ha⟩, and_right[Q.one_le_iff_zero_lt(x), hx]]
+    · pcases le_mul_left(y, x)[hx] with ⟨a, ha⟩
+      prw [h] at ha
+      pexact le_antisymm(y, 1)[⟨a, ha⟩, and_right[Q.one_le_iff_zero_lt(y), hy]]
+  · pintro ⟨hx, hy⟩
     prw [hx, hy, mul_one]
 
 fol_theorem strong_ind_bounded (p : Nat) : PA ⊢
@@ -792,28 +532,19 @@ fol_theorem strong_ind_bounded (p : Nat) : PA ⊢
   pintro hs x
   pinduction x
   · pintro y hy
-    pexfalso
-    papply Q.not_lt_zero[y]
-    passumption
+    pexact false_elim[Q.not_lt_zero(y)[hy]]
   · pintro k ih y hy
-    papply hs[y]
+    papply hs(y)
     pintro z hz
-    papply ih[z]
-    papply lt_of_lt_of_le[z, y, k]
-    · passumption
-    · papply Q.lt_succ_iff_le[y, k]
-      passumption
+    pexact ih(z)[lt_of_lt_of_le(z, y, k)[hz, and_left[Q.lt_succ_iff_le(y, k), hy]]]
 
 /-- Strong induction in `PA` for any formula code `p`, with position `0` as the induction variable
 and later positions as surrounding parameters. -/
 fol_theorem strong_ind (p : Nat) : PA ⊢ strongInduction p := by
   pintro hs
-  phave hb : ${FOL.Formula.all (belowAll p)}
-  · papply strong_ind_bounded p
-    passumption
-  · pintro x
-    papply hb[succ(x), x]
-    pexact lt_succ_self[x]
+  phave hb : ${FOL.Formula.all (belowAll p)} := (strong_ind_bounded p)[hs]
+  pintro x
+  pexact hb(succ(x), x)[lt_succ_self(x)]
 
 /-- The least-number principle in `PA`: every inhabited formula `p` has a least witness. -/
 fol_theorem exists_min (p : formula of 1) : PA ⊢ leastNumber p := by
@@ -824,86 +555,59 @@ fol_theorem exists_min (p : formula of 1) : PA ⊢ leastNumber p := by
   · papply strong_ind (FOL.Formula.neg p)
     pintro x ih hp
     papply hnone
-    pexists x
-    pconstructor
-    · passumption
-    · passumption
-  · pcases hex with ⟨x, hx⟩
-    papply noElements[x]
-    passumption
+    pexact ⟨x, hp, ih⟩
+  pcases hex with ⟨x, hx⟩
+  pexact noElements(x)[hx]
 
 fol_theorem lt_irrefl : PA ⊢ ∀ x, ¬ x < x := by
   pintro x h
-  phave hn : ¬ x ≤ x
-  · papply lt_iff_le_not_ge[x, x]
-    passumption
-  · papply hn
-    pexact le_refl[x]
+  pexact and_right[and_left[lt_iff_le_not_ge(x, x), h], le_refl(x)]
 
 fol_theorem not_lt_of_ge : PA ⊢ ∀ x y, y ≤ x → ¬ x < y := by
   pintro x y hle hlt
-  phave hp : x ≤ y ∧ ¬ y ≤ x
-  · papply lt_iff_le_not_ge[x, y]
-    passumption
-  · pcases hp with ⟨hxy, hn⟩
-    pcontradiction
+  pexact and_right[and_left[lt_iff_le_not_ge(x, y), hlt], hle]
 
 fol_theorem le_of_eq_left : PA ⊢ ∀ a b c, a = b → b ≤ c → a ≤ c := by
-  pintro a b c he h
-  pcases h with ⟨k, hk⟩
+  pintro a b c he ⟨k, hk⟩
   pexists k
   prw [he, hk]
 
 fol_theorem le_of_eq_right : PA ⊢ ∀ a b c, a ≤ b → b = c → a ≤ c := by
-  pintro a b c h he
-  pcases h with ⟨k, hk⟩
+  pintro a b c ⟨k, hk⟩ he
   pexists k
   prw [hk, he]
 
 fol_theorem lt_of_eq_left : PA ⊢ ∀ a b c, a = b → b < c → a < c := by
-  pintro a b c he h
-  pcases h with ⟨k, hk⟩
+  pintro a b c he ⟨k, hk⟩
   pexists k
   prw [he, hk]
 
 fol_theorem lt_of_eq_right : PA ⊢ ∀ a b c, a < b → b = c → a < c := by
-  pintro a b c h he
-  pcases h with ⟨k, hk⟩
+  pintro a b c ⟨k, hk⟩ he
   pexists k
   prw [hk, he]
 
 fol_theorem le_of_lt : PA ⊢ ∀ x y, x < y → x ≤ y := by
   pintro x y h
-  papply lt_iff_le_not_ge[x, y]
-  passumption
+  pexact and_left[and_left[lt_iff_le_not_ge(x, y), h]]
 
 fol_theorem lt_trans : PA ⊢ ∀ x y z, x < y → y < z → x < z := by
   pintro x y z hxy hyz
-  papply lt_of_lt_of_le[x, y, z]
-  · passumption
-  · papply le_of_lt[y, z]
-    passumption
+  pexact lt_of_lt_of_le(x, y, z)[hxy, le_of_lt(y, z)[hyz]]
 
 fol_theorem lt_or_ge : PA ⊢ ∀ x y, x < y ∨ y ≤ x := by
   pintro x y
-  pcases le_total[x, y] with h | h
-  · phave alternatives : x < y ∨ x = y
-    · papply le_iff_lt_or_eq[x, y]
-      passumption
-    · pcases alternatives with hlt | he
-      · pleft
-        passumption
-      · pright
-        pexists 0
-        prw [zero_add, he]
-  · pright
-    passumption
+  pcases le_total(x, y) with h | h
+  · pcases and_left[le_iff_lt_or_eq(x, y), h] with hlt | he
+    · pexact or_left[hlt]
+    · pright
+      pexists 0
+      prw [zero_add, he]
+  · pexact or_right[h]
 
 fol_theorem positive_predecessor : PA ⊢ ∀ m, 0 < m → ∃ k, m = succ(k) := by
-  pintro m h
-  pcases h with ⟨k, hk⟩
+  pintro m ⟨k, hk⟩
   pexists k
-  psymm
   prw [Q.add_succ, Q.add_zero, hk]
 
 end PA

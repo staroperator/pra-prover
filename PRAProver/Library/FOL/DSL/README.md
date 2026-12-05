@@ -25,6 +25,7 @@ scope. For example, write `p ↔ q ∧ r` and `isTotal p ∧ q`. Keep the parent
 | `Display` | Sequent and formula formatting for goals, hypotheses, and diagnostics. |
 | `Proof/Derivation`, `Proof/Logic`, `Proof/Emission`, `Proof/Contextual` | Hilbert derivation graphs, logical rules, and checked PRA proof emission under local assumptions. |
 | `Tactic/Context` | Goal decoding, local assumption management, definition opening, and rule resolution. |
+| `Tactic/ProofTerm` | Proof terms: instantiation of quantifiers, discharge of premises by modus ponens, and introductions. |
 | `Tactic/Basic` | Introductions, exact proofs, backward application, case splits, and propositional and quantifier steps. |
 | `Tactic/Rewrite` | Object-level equality proofs by reflexivity, symmetry, transitivity, congruence, and rewriting. |
 | `Tactic/Substitution` | Variable replacement across formulas using object-level equations (`psubst`). |
@@ -278,14 +279,14 @@ spliced from PRA expressions into FOL syntax:
 | `T ⊢ A` | PRA proposition `FOL.Provable L.language T.isAxiom fol_formula[L \| A]`. |
 | `T ⊢ free x y \| A` | Provability of `A` with free object variables `x`, `y` bound to variable codes `0`, `1`, ... |
 | `${e}` | Splice a numerical PRA expression `e` as a term or formula code, shifted past every bound variable in scope. |
-| `${p}[t₁, ..., tₙ]` | Fill the `n` places of a formula code `p` with the terms `t₁, ..., tₙ` (with `tₙ` at index `0`). |
+| `${p}(t₁, ..., tₙ)` | Fill the `n` places of a formula code `p` with the terms `t₁, ..., tₙ` (with `tₙ` at index `0`). |
 
 ```lean
 def reflFormula (t : Nat) : Nat :=
   fol_formula[Arith | ${t} = ${t}]
 
 fol_def boundedAll over Arith (b : term) (p : Nat) : formula :=
-  ∀ x, le(x, b) → ${p}[x]
+  ∀ x, le(x, b) → ${p}(x)
 ```
 
 In a quotation, `#0` names the first free object variable and `#1` the next. Under a quantifier,
@@ -338,20 +339,90 @@ It applies the proofs along a shortest chain from S to T.
 
 ## Logical and structural tactics
 
-In `pexact`, `papply`, and `pcases`, the bracketed list `[t₁, t₂, ...]` instantiates leading
-object-level universal quantifiers of the supplied rule. When no object terms are needed, the
-brackets can be omitted.
+`pexact`, `papply`, `pcases`, `phave … :=`, `psubst`, and each rule of `prw` take a proof term.
+A proof term states one formula. It starts with an atom, and groups may follow the atom
+without a space. Each group applies to the statement that the groups before it leave.
 
-A rule is a proof reference: a name, a name applied to arguments `h a₁ … aₘ`, the same in
-parentheses `(h a₁ … aₘ)`, or a splice `${e}` holding any PRA proof expression. The
-parentheses are optional in a tactic. The instantiation list `[t₁, ...]` follows a reference
-without a space, so it attaches to a name, a parenthesized reference, or a splice: `h[x]`,
-`(thm a b)[x]`, `${e}[x]`. Each argument is read by the declared type of the parameter it
+| Proof term | Meaning |
+| --- | --- |
+| `h` | An object assumption, an axiom, a theorem, or a local PRA hypothesis. |
+| `thm a₁ … aₘ` | The theorem `thm` applied to PRA arguments, which follow after spaces. This selects the statement and adds no step to the object derivation. |
+| `${e}` | Any PRA proof expression `e`. |
+| `p(t₁, …, tₙ)` | `p` with its leading universal quantifiers instantiated at the object terms `t₁, …, tₙ`. An item `_` stands for a term that the tactic finds, and a last item `..` for `_` at every remaining leading quantifier. |
+| `p[q₁, …, qₙ]` | `p` with its leading premises discharged by the proofs `q₁, …, qₙ`, by modus ponens. |
+| `and_left[p]`, `and_right[p]` | The left and the right side of the conjunction that `p` proves. For `A ∧ B ∧ C`, `and_left[and_right[p]]` proves `B`. For an equivalence `A ↔ B` the sides are its directions `A → B` and `B → A`. |
+| `or_left[p]`, `or_right[p]` | A proof of `A ∨ B` from a proof `p` of `A`, or of `B`. |
+| `false_elim[p]` | A proof of any statement from a proof `p` of `⊥`. |
+| `eq_symm[p]` | `b = a` from a proof `p` of `a = b`. |
+| `rfl` | A proof of `t = t`. |
+| `⟨a₁, …, aₙ⟩` | A proof of a conjunction from proofs of its parts, or of an existential statement from a witness term and a proof. A longer list associates to the right. |
+| `(p)` | Grouping. An applied theorem that takes a group is written `(thm a₁ … aₘ)(x)`. |
+
+For a theorem `trans : T ⊢ ∀ x y z, le(x, y) → le(y, z) → le(x, z)`, the proof term
+`trans(a, b, c)[hab, hbc]` proves `le(a, c)` from `hab : le(a, b)` and `hbc : le(b, c)`.
+
+The groups follow the statement from left to right. A parenthesis group needs a statement that
+starts with a universal quantifier, and a bracket group needs one that starts with a premise:
+for `h : ∀ x, P(x) → ∀ y, Q(x, y)`, the instance at `a` and `b` is `h(a)[hp](b)`. Adjacent
+groups of one kind can be merged, so `h(a)(b)` is `h(a, b)`. A group opens the definition at the
+head of the statement when it needs the body. A proof inside brackets may state its premise
+with definitions opened or closed.
+
+A bracket group needs a statement that is shown as an implication or a negation. A
+disjunction `A ∨ B` is the implication `¬ A → B`, so for `h : A ∨ B` and `hn : ¬ A` the proof
+term `h[hn]` proves `B`. A side of a conjunction, or a direction of an equivalence, is taken
+with `and_left` or `and_right` before its premise is discharged: for `iff : ∀ x, P(x) ↔ Q(x)`, the proof term `and_left[iff(a), hp]`
+proves `Q(a)` from `hp : P(a)`. An existential statement is taken apart with `pcases`.
+
+The rules `and_left`, `and_right`, `or_left`, `or_right`, `false_elim`, `eq_symm`, and `rfl`
+have the names of the PRA proof rules for `∧`, `∨`, `False`, and `=`, and do for first-order
+statements what those do for PRA statements. PRA applies a rule by juxtaposition, as in
+`and_left (iff a) hp`; a first-order rule takes the same proofs in brackets, because its
+arguments are first-order proofs. The formulas of a rule are never written.
+
+- `and_left[p]`, `and_right[p]`, and `eq_symm[p]` read the proof `p` on its own, so the terms
+  of `p` are written or determined inside `p`. They open the definition at the head of its
+  statement when needed. Further items and groups apply to the result: `and_left[p][q]` is
+  `and_left[p, q]`.
+- `or_left[p]`, `or_right[p]`, `false_elim[p]`, and `rfl` prove the statement that their
+  position expects, like an introduction, and nothing follows them.
+
+A term is supplied only at a quantifier that stands at the front of the statement. For
+`h : P → ∀ x, Q(x)`, the proof of `P` comes first, as in `h[hp](t)`, and `h(t)` is an error
+that shows the premise.
+
+An item `_` in parentheses stands for a term that the tactic finds, and `..` as the last item
+stands for `_` at every remaining leading quantifier: `trans(..)[hab, hbc]`. The terms are
+found by matching each premise against the statement of the proof supplied for it, and the
+resulting statement against the statement that the position expects: the goal of `pexact` and
+`papply`, the stated formula of `phave h : A := p`, or the premise that a bracket item
+discharges. The statements matched against are complete, so the terms are determined, and the
+proof is then checked exactly as if the terms were written. A term that these statements do not
+determine is an error, and the term has to be written. In `pcases p with pat` and
+`phave h := p` no statement is expected, so the supplied proofs must determine every term.
+
+An introduction `⟨a₁, …, aₙ⟩` is read against the statement that its position requires: the
+goal of `pexact`, the stated formula of `phave h : A := ⟨…⟩`, or the premise that a bracket
+item discharges. Each item is a term where that statement is existential and a proof where it
+is a conjunction.
+
+`rfl`, `or_left[p]`, `or_right[p]`, and `false_elim[p]` are read against the required
+statement in the same way, so they stand where an introduction can stand. Together with the
+groups, a proof term can express every introduction and elimination rule of the connectives
+that binds no variable and no assumption. The rules that bind one are tactics: `pintro` for
+`→` and `∀`, and `pcases` for `∨` and `∃`.
+
+An item that is read against its premise says nothing about a term left out with `_` or `..`:
+in `h(_)[rfl]` the term is found from the other proofs and from the expected statement, and
+`rfl` is read afterwards.
+
+Each PRA argument of `thm a₁ … aₘ` is read by the declared type of the parameter it
 fills, exactly as for a definition: the term reading for a term parameter, the formula
-reading for a formula parameter, and the PRA reading for any other parameter. The parameters of a theorem are its declaration
-parameters followed by the universal quantifiers at the front of its statement. A local PRA
-hypothesis applied to arguments, such as `h n`, takes PRA arguments.
-Names in a proof reference resolve like PRA names, through the current namespace and the open
+reading for a formula parameter, and the PRA reading for any other parameter. The parameters
+of a theorem are its declaration parameters followed by the universal quantifiers at the front
+of its statement. A local PRA hypothesis applied to arguments, such as `h n`, takes PRA
+arguments.
+Names in a proof term resolve like PRA names, through the current namespace and the open
 scopes: an axiom is the theorem `T.ax` that the theory declaration proved, so it is written
 `T.ax`, or `ax` inside `namespace T` or after `open T`. A theorem of a parent theory is used the
 same way; its proof is carried to the goal's theory.
@@ -365,23 +436,22 @@ tactic reports the required equation.
 
 | Tactic | Action |
 | --- | --- |
-| `pintro x₁ x₂ ...` | Introduce object universal variables (shifting assumptions in `Γ` and binding `xᵢ` at index `0`) or move implication premises into `Γ`. |
+| `pintro x₁ x₂ ...` | Introduce object universal variables (shifting assumptions in `Γ` and binding `xᵢ` at index `0`) or move implication premises into `Γ`. An item may be a pattern of `pcases`, which takes the introduced premise apart at once: `pintro x ⟨y, hy⟩ (h \| k)`. |
 | `passumption` | Close the goal using a matching object assumption (or an implication premise in the goal). |
-| `pexact h[t₁, ...]` | Close the goal with an assumption, axiom, or theorem `h` instantiated at `t₁, ...`. |
-| `pexact ax a₁ … aₘ`, `pexact (ax a₁ … aₘ)[t₁, ...]` | Instantiate the parameters of an axiom schema or a theorem `ax`, and its leading quantifiers at `t₁, ...`, and close the goal. |
-| `pexact ax a₁ … aₘ h` | Also supply a PRA proof `h` of a PRA antecedent of `ax`, such as the restriction of a schema. |
-| `pexact ${e}[t₁, ...]` | Close the goal with any PRA proof expression `e` instantiated at `t₁, ...`. |
-| `papply e[t₁, ...]` | Apply `e` (instantiated at `t₁, ...`) backward, projecting through conjunctions if needed and leaving premises as subgoals. |
-| `papply thm a₁ … aₘ`, `papply (thm a₁ … aₘ)[t₁, ...]` | Apply the theorem `thm` to its parameters, which may be formulas or terms, calculate the resulting formula, and apply it backward. |
-| `pcases e[t₁, ...] with pat` | Eliminate `e[t₁, ...]` and name its components using a pattern. |
+| `pexact p` | Close the goal with the proof term `p`. |
+| `pexact ax a₁ … aₘ h` | Close the goal with an axiom schema or a theorem `ax` applied to its parameters, and also to a PRA proof `h` of a PRA antecedent of `ax`, such as the restriction of a schema. |
+| `papply p` | Apply the proof term `p` backward, projecting through conjunctions if needed and leaving its remaining premises as subgoals. |
+| `pcases p with pat` | Eliminate the statement of the proof term `p` and name its components using a pattern. |
 | `pconstructor` | Split a conjunction (`A ∧ B`) or equivalence (`A ↔ B`) goal into two subgoals. |
 | `pleft`, `pright` | Reduce a disjunction goal `A ∨ B` to `A` or `B`. |
-| `pexists t` | Provide the object term `t` as a witness for an existential goal `∃ x, A`. |
+| `pexists t₁, …, tₙ` | Provide the object terms `t₁, …, tₙ` as witnesses for an existential goal `∃ x₁ … xₙ, A`. |
 | `phave h : A` | Open a subgoal to prove `A`, then add `h : A` to the local assumptions of the main goal. |
+| `phave h : A := p` | Add `h : A` to the local assumptions, proved by the proof term `p`. |
+| `phave h := p` | Add the statement of the proof term `p` to the local assumptions under the name `h`. |
 | `pexfalso` | Replace the current object goal with `⊥`. |
 | `pcontradiction` | When the goal is `⊥`, close it by modus ponens among local assumptions; otherwise replace the goal `A` with `¬¬ A`. |
 
-`pcases e with pat` combines elimination and introductions:
+`pcases p with pat` combines elimination and introductions:
 
 - `⟨x, hx⟩` names an existential witness and its property.
 - `⟨ha, hb⟩` names the two parts of a conjunction or equivalence.
@@ -390,9 +460,10 @@ tactic reports the required equation.
   branch contains a conjunction. A longer tuple such as `⟨x, ha, hb⟩` associates to the right.
 - `_` ignores a component.
 
-When `e` is a local hypothesis, it is removed from the resulting branches, so its name can be
-reused in the pattern. Patterns affect only the current goal; other pending goals keep their
-order. Every `pcases` invocation supplies a `with` pattern.
+When `p` is a local hypothesis, alone or followed by parenthesis groups, the hypothesis is
+removed from the resulting branches, so its name can be reused in the pattern. Patterns affect
+only the current goal; other pending goals keep their order. Every `pcases` invocation supplies
+a `with` pattern.
 
 When `pcontradiction` is used on a goal `A` other than `⊥`, it applies classical
 double-negation elimination and leaves `¬ A → ⊥`; follow with `pintro hn` to assume `hn : ¬ A`
@@ -431,10 +502,10 @@ fol_theorem le_trans : AddTheory ⊢ ∀ x y z, le(x, y) → le(y, z) → le(x, 
 fol_theorem le_of_eq : AddTheory ⊢ ∀ x y, x = y → le(x, y) := by
   pintro x y h
   psubst h
-  pexact le_refl[y]
+  pexact le_refl(y)
 ```
 
-In `prw [r₁, r₂, ...]`, each rule `rᵢ` is a proof reference to an equation or an equivalence,
+In `prw [r₁, r₂, ...]`, each rule `rᵢ` is a proof term for an equation or an equivalence,
 possibly universally quantified, from the theory, local assumptions, or PRA environment. On an
 equality goal, universal variables in a rule are matched against subterms from the inside out,
 earlier rules normalize later rules in the list, and both sides of the target equation are
@@ -471,7 +542,7 @@ agree only once a definition is opened, and no opened goal is shown. Setting
 
 ### First-order induction (`pinduction`)
 
-`pinduction x₁ … xₖ using thm[t₁, …]` applies an induction theorem `thm` to the goal and leaves
+`pinduction x₁ … xₖ using thm(t₁, …)` applies an induction theorem `thm` to the goal and leaves
 the premises of `thm` as goals. `thm` is the theorem of an induction axiom schema or any proved
 induction theorem.
 
@@ -516,18 +587,18 @@ fol_theorem mem_of_finiteOrdinal_of_inductiveSet : ZF ⊢ ∀ a, inductiveSet a 
   read as a formula in `x₁, …, xₖ`, so the proof never writes that formula.
 - The universal quantifiers in front of the conclusion of `thm` are instantiated in order. The
   last `k` take the induction variables. Each quantifier before them takes a term from the
-  brackets, and the brackets are left out when there is no such quantifier. For
+  parentheses, and the parentheses are left out when there is no such quantifier. For
   `ordinal_induction : ∀ d, ordinal d → … → ∀ i, i ∈ d → P(i)`, write
-  `pinduction i using ordinal_induction[d]`.
+  `pinduction i using ordinal_induction(d)`.
 - Every first-order premise of `thm` becomes a goal, in the order of the statement: the cases of
   the induction, and any side condition such as `finiteOrdinal n`. Each goal is the premise as
   the theorem states it, so a case that introduces a variable and an induction hypothesis starts
   with `pintro`.
 - Every term and every side condition is written in the proof. The tactic takes the terms from
-  the brackets and the variable list only, and each side condition is closed by its own bullet.
+  the parentheses and the variable list only, and each side condition is closed by its own bullet.
 - A restriction that a schema declares with `assuming` is a PRA antecedent of its theorem. It is
   discharged like any PRA antecedent: from a local PRA hypothesis or by calculation. A restriction
-  on quantifier-freeness holds for a formula `${P}[x]` whenever
+  on quantifier-freeness holds for a formula `${P}(x)` whenever
   `FOL.Formula.isQuantifierFree L P = 1` is a hypothesis, because substitution preserves
   quantifier-freeness.
 - Surrounding local assumptions remain fixed in the context across all goals. If an assumption

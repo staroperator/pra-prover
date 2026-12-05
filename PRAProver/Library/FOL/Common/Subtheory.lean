@@ -45,20 +45,17 @@ theorem isProof_cases (L : Nat) (T : Nat → Nat) : ∀ p, isProof L T p = 1 →
   rw [reconstruct] at node
   rw [node] at hp
   by_cases h0 : Proof.rule p = 0
-  · rw [h0] at hp
-    rw [eqb_self 0, ite_succ] at hp
+  · rw [h0, eqb_self 0, ite_succ] at hp
     by_cases hc : Proof.premises p = 0
     · rw [hc] at hp
       have hax : isLogicalAxiom L (Proof.conclusion p) = 1 := hp
       left
       exists Proof.conclusion p
-      constructor
-      · have form : S (pair (Proof.rule p) (pair (Proof.conclusion p) (Proof.premises p))) =
-            Proof.axiom (Proof.conclusion p) := by
-          rw [h0, hc]
-          rfl
-        exact eq_trans (eq_symm reconstruct) form
-      · exact hax
+      have form : S (pair (Proof.rule p) (pair (Proof.conclusion p) (Proof.premises p))) =
+          Proof.axiom (Proof.conclusion p) := by
+        rw [h0, hc]
+        rfl
+      exact ⟨eq_trans (eq_symm reconstruct) form, hax⟩
     · rw [and_right (eqb_eq_zero (Proof.premises p) 0) hc] at hp
       exact false_elim (zero_ne_succ 0 hp)
   rw [and_right (eqb_eq_zero (Proof.rule p) 0) h0] at hp
@@ -71,30 +68,25 @@ theorem isProof_cases (L : Nat) (T : Nat → Nat) : ∀ p, isProof L T p = 1 →
       right
       left
       exists Proof.conclusion p
-      constructor
-      · have form : S (pair (Proof.rule p) (pair (Proof.conclusion p) (Proof.premises p))) =
-            Proof.hypothesis (Proof.conclusion p) := by
-          rw [h1, hc]
-          rfl
-        exact eq_trans (eq_symm reconstruct) form
-      · exact and_left (eqb_eq_one _ _) ht
+      have form : S (pair (Proof.rule p) (pair (Proof.conclusion p) (Proof.premises p))) =
+          Proof.hypothesis (Proof.conclusion p) := by
+        rw [h1, hc]
+        rfl
+      exact ⟨eq_trans (eq_symm reconstruct) form, and_left (eqb_eq_one _ _) ht⟩
     · rw [and_right (eqb_eq_zero (Proof.premises p) 0) hc] at hp
       exact false_elim (zero_ne_succ 0 hp)
   rw [and_right (eqb_eq_zero (Proof.rule p) 1) h1] at hp
   by_cases h2 : Proof.rule p = 2
-  · rw [h2] at hp
+  · rw [h2, ite_zero, ite_zero, eqb_self 2, ite_succ] at hp
     let q := unpairLeft (Proof.premises p)
     let r := unpairRight (Proof.premises p)
-    rw [ite_zero, ite_zero, eqb_self 2, ite_succ] at hp
     have parts := and_left (band_eq_one _ _) hp
     have both := and_left (band_eq_one _ _)
       (and_right (bool_eq_one _ (band_bool _ _)) (and_left parts))
     right
     right
     left
-    exists Proof.conclusion p
-    exists q
-    exists r
+    exists Proof.conclusion p, q, r
     have form : S (pair (Proof.rule p) (pair (Proof.conclusion p) (Proof.premises p))) =
         Proof.mp (Proof.conclusion p) q r := by
       rw [h2, Proof.mp, pair_unpair]
@@ -179,15 +171,13 @@ theorem isProofOf_replace (L : Nat) (T U proof : Nat → Nat) :
       rfl
     have valid := and_right (bool_eq_one _ (isProof_bool L T p)) hv
     have result : IsProofOf L U (Proof.conclusion p) (Proof.replace proof p) := by
-      rcases isProof_cases L T p valid with ha | hh | hm | hg
-      · rcases ha with ⟨A, hpe, hax⟩
-        rw [hpe, Proof.replace_axiom proof A, Proof.conclusion_axiom A]
+      rcases isProof_cases L T p valid with
+        ⟨A, hpe, hax⟩ | ⟨A, hpe, ht⟩ | ⟨A, q, r, hpe, hq, hr, hc⟩ | ⟨q, hpe, hq⟩
+      · rw [hpe, Proof.replace_axiom proof A, Proof.conclusion_axiom A]
         exact ⟨isProof_axiom L U A hax, Proof.conclusion_axiom A⟩
-      · rcases hh with ⟨A, hpe, ht⟩
-        rw [hpe, Proof.replace_hypothesis proof A, Proof.conclusion_hypothesis A]
+      · rw [hpe, Proof.replace_hypothesis proof A, Proof.conclusion_hypothesis A]
         exact supplied A ht
-      · rcases hm with ⟨A, q, r, hpe, hq, hr, hc⟩
-        have hql : q < p := by
+      · have hql : q < p := by
           rw [hpe]
           exact Proof.left_lt_mp A q r
         have hrl : r < p := by
@@ -199,14 +189,12 @@ theorem isProofOf_replace (L : Nat) (T U proof : Nat → Nat) :
         rw [hpe, Proof.replace_mp proof A q r, Proof.conclusion_mp A q r]
         exact IsProofOf.mp L U (Proof.conclusion r) A (Proof.replace proof q)
           (Proof.replace proof r) pq pr
-      · rcases hg with ⟨q, hpe, hq⟩
-        have hql : q < p := by
+      · have hql : q < p := by
           rw [hpe]
           exact Proof.premise_lt_gen (Proof.conclusion q) q
-        have pq := earlier q hql hq
         rw [hpe, Proof.replace_gen proof (Proof.conclusion q) q,
           Proof.conclusion_gen (Proof.conclusion q) q]
-        exact IsProofOf.gen L U (Proof.conclusion q) (Proof.replace proof q) pq
+        exact IsProofOf.gen L U (Proof.conclusion q) (Proof.replace proof q) (earlier q hql hq)
     rw [ite_of_ne_zero _ _ _ hv, and_left result, and_right result]
   intro p valid
   have h := invariant p
@@ -216,8 +204,7 @@ theorem isProofOf_replace (L : Nat) (T U proof : Nat → Nat) :
 /-- A theory whose axioms all have explicit proofs in `U` is a subtheory of `U`. -/
 theorem subtheory_of_isProofOf (L : Nat) (T U proof : Nat → Nat) :
     (∀ A, T A = 1 → IsProofOf L U A (proof A)) → Subtheory L T U := by
-  intro supplied A provable
-  rcases provable with ⟨p, valid, conclusion⟩
+  rintro supplied A ⟨p, valid, conclusion⟩
   have h := isProofOf_replace L T U proof supplied p valid
   rw [conclusion] at h
   exact ⟨Proof.replace proof p, h⟩
@@ -226,8 +213,7 @@ theorem subtheory_of_isProofOf (L : Nat) (T U proof : Nat → Nat) :
 theorem subtheory_withAxiom_of_isProofOf (L : Nat) (T U proof : Nat → Nat) :
     ∀ A, (∀ B, T B = 1 → IsProofOf L U B (proof B)) → Provable L U A →
       Subtheory L (withAxiom T A) U := by
-  intro A axioms added
-  rcases added with ⟨p, hp⟩
+  rintro A axioms ⟨p, hp⟩
   apply subtheory_of_isProofOf L (withAxiom T A) U (fun B => ite (eqb B A) p (proof B))
   intro B h
   by_cases same : B = A

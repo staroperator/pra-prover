@@ -32,9 +32,7 @@ fol_theorem diagonal_lemma (p : formula of 1) : PRA ⊢
   have h := eval_num_of_evaluates e e (diagonal p) (diagonalStep.trace p e)
     (diagonalStep.computedBy p e)
   prw [← h]
-  pconstructor
-  · passumption
-  · passumption
+  pconstructor <;> passumption
 
 /-- Gödel's sentence of PRA. -/
 fol_def goedel over PRA : formula :=
@@ -50,38 +48,30 @@ theorem goedel_imp : PRA ⊢ goedel → ¬ pr language isAxiom.code ${num goedel
 theorem goedel_unprovable : Consistent language isAxiom → ¬ (PRA ⊢ goedel) := by
   intro h₁ h₂
   apply h₁
-  papply goedel_imp
-  · pexact h₂
-  · exact pr_of_provable _ _ _ _ isAxiom.computedBy _ h₂
+  pexact goedel_imp[h₂, (pr_of_provable _ _ _ _ isAxiom.computedBy _ h₂)]
 
 theorem goedel_iff_con : PRA ⊢ goedel ↔ con language isAxiom.code := by
   pconstructor
   · pintro h₁ h₂
-    prw [goedel_iff] at h₁
-    papply h₁
-    papply (pr_mp_num language isAxiom.code Formula.falsum goedel)
-    · pexact pr_of_provable _ _ _ _ isAxiom.computedBy _
-        (Provable.falsum_imp language isAxiom goedel)
-    · pexact h₂
+    papply and_left[goedel_iff, h₁]
+    pexact (pr_mp_num language isAxiom.code Formula.falsum goedel)[(pr_of_provable _ _ _ _
+        isAxiom.computedBy _ (Provable.falsum_imp language isAxiom goedel)), h₂]
   · prw [goedel_iff]
     pintro h₁ h₂
     papply h₁
     papply pr_mp_num language isAxiom.code
       (pr language isAxiom.code (num goedel)) Formula.falsum
-    · papply (pr_mp_num language isAxiom.code goedel
-        (fol_formula[PRA | ¬ pr language isAxiom.code ${num goedel}]))
-      · pexact pr_of_provable _ _ _ _ isAxiom.computedBy _ goedel_imp
-      · pexact h₂
-    · papply pr_pr_num language isAxiom.code goedel
-      pexact h₂
+    · pexact (pr_mp_num language isAxiom.code goedel
+        (fol_formula[PRA | ¬ pr language isAxiom.code ${num goedel}]))[
+          (pr_of_provable _ _ _ _ isAxiom.computedBy _ goedel_imp), h₂]
+    · pexact (pr_pr_num language isAxiom.code goedel)[h₂]
 
 /-- **Gödel's second incompleteness theorem** for PRA: assuming PRA is consistent, it can not prove
 its own consistency `con_PRA`. -/
 theorem con_unprovable : Consistent language isAxiom → ¬ (PRA ⊢ con language isAxiom.code) := by
   intro h₁ h₂
   apply goedel_unprovable h₁
-  prw [goedel_iff_con]
-  exact h₂
+  pexact and_right[goedel_iff_con, h₂]
 
 end FOL.PRA
 

@@ -21,17 +21,13 @@ open SetTheory
 
 fol_theorem natZero_unique : ZF ⊢ ∀ z w, natZero z → natZero w → z = w := by
   pintro z w hz hw
-  papply ZF.extensionality[z, w]
+  papply ZF.extensionality(z, w)
   pintro x
   pconstructor
   · pintro h
-    pexfalso
-    papply hz[x]
-    pexact h
+    pexact false_elim[hz(x)[h]]
   · pintro h
-    pexfalso
-    papply hw[x]
-    pexact h
+    pexact false_elim[hw(x)[h]]
 
 /-- Histories that start at the same value and follow a deterministic step agree at the end. -/
 fol_theorem finiteRecursion_unique_of_base_eq (step : formula of 3) : ZF ⊢
@@ -43,326 +39,110 @@ fol_theorem finiteRecursion_unique_of_base_eq (step : formula of 3) : ZF ⊢
   pcases rightHistory with ⟨_, f, c, g, rightTrace, rightStep⟩
   pcases leftTrace with ⟨zeroE, nextD, leftGraph, _, leftBase, leftLast, _⟩
   pcases rightTrace with ⟨zeroF, nextC, rightGraph, fMem, rightBase, rightLast, _⟩
-  phave domains : c = d
-  · papply successor_unique[n, c, d]
-    · pexact nextC
-    · pexact nextD
-  phave ordinalD : ordinal d
-  · papply ordinal_successor[n, d]
-    · pcases finite with ⟨ord, _⟩
-      pexact ord
-    · pexact nextD
-  pcases ordinalD with ⟨trans, _⟩
+  phave domains : c = d := successor_unique(n, c, d)[nextC, nextD]
+  pcases ordinal_successor(n, d)[and_left[finite], nextD] with ⟨trans, _⟩
   phave agreement : ∀ j, finiteOrdinal j →
       ∀ u v, j ∈ d → valueAt h j u → valueAt g j v → u = v
   · pintro j fj
     pinduction j using finiteOrdinal_induction
     · pintro j empty u v hj leftVal rightVal
-      phave je : j = e
-      · papply natZero_unique[j, e]
-        · pexact empty
-        · pexact zeroE
-      phave jf : j = f
-      · papply natZero_unique[j, f]
-        · pexact empty
-        · pexact zeroF
-      phave ub : u = b
-      · papply valueAt_unique[h, d, j, u, b]
-        · pexact leftGraph
-        · pexact hj
-        · pexact leftVal
-        · psubst je
-          pexact leftBase
-      phave vb : v = a
-      · papply valueAt_unique[g, c, j, v, a]
-        · pexact rightGraph
-        · psubst jf
-          pexact fMem
-        · pexact rightVal
-        · psubst jf
-          pexact rightBase
-      psubst ub
-      psubst vb
-      pexact baseEq
+      phave je : j = e := natZero_unique(j, e)[empty, zeroE]
+      phave jf : j = f := natZero_unique(j, f)[empty, zeroF]
+      prw [← je] at leftBase
+      prw [← jf] at fMem
+      prw [← jf] at rightBase
+      phave ub : u = b := valueAt_unique(h, d, j, u, b)[leftGraph, hj, leftVal, leftBase]
+      phave vb : v = a := valueAt_unique(g, c, j, v, a)[rightGraph, fMem, rightVal, rightBase]
+      prw [ub, vb, baseEq]
     · pintro i j finiteI next agree u v hj leftVal rightVal
-      phave hi : i ∈ d
-      · papply trans[j, i]
-        · pexact hj
-        · papply successor_mem_self[i, j]
-          pexact next
+      phave hi : i ∈ d := trans(j, i)[hj, successor_mem_self(i, j)[next]]
       phave jc : j ∈ c
       · psubst domains
         pexact hj
       phave ic : i ∈ c
       · psubst domains
         pexact hi
-      pcases leftGraph with ⟨_, leftTotal⟩
-      pcases rightGraph with ⟨_, rightTotal⟩
-      phave leftInput : ∃ x, valueAt h i x ∧ ∀ w, valueAt h i w → w = x
-      · papply leftTotal[i]
-        pexact hi
-      phave rightInput : ∃ x, valueAt g i x ∧ ∀ w, valueAt g i w → w = x
-      · papply rightTotal[i]
-        pexact ic
-      pcases leftInput with ⟨x, hx, _⟩
-      pcases rightInput with ⟨w, hw, _⟩
-      phave same : x = w
-      · papply agree[x, w]
-        · pexact hi
-        · pexact hx
-        · pexact hw
-      papply deterministic[i, x, u, v]
-      · papply leftStep[i, j, x, u]
-        · pexact hj
-        · pexact next
-        · pexact hx
-        · pexact leftVal
-      · papply rightStep[i, j, x, v]
-        · pexact jc
-        · pexact next
-        · psubst same
-          pexact hw
-        · pexact rightVal
+      pcases and_right[leftGraph](i)[hi] with ⟨x, hx, _⟩
+      pcases and_right[rightGraph](i)[ic] with ⟨w, hw, _⟩
+      phave same : x = w := agree(x, w)[hi, hx, hw]
+      prw [← same] at hw
+      pexact deterministic(i, x, u, v)[leftStep(i, j, x, u)[hj, next, hx, leftVal],
+          rightStep(i, j, x, v)[jc, next, hw, rightVal]]
     · pexact fj
-  papply agreement[n, y, z]
-  · pexact finite
-  · papply successor_mem_self[n, d]
-    pexact nextD
-  · pexact leftLast
-  · pexact rightLast
+  pexact agreement(n)[finite](y, z)[successor_mem_self(n, d)[nextD], leftLast, rightLast]
 
 fol_theorem finiteRecursion_unique (step : formula of 3) : ZF ⊢
     ∀ b n y z, (∀ i u v w, step(i, u, v) → step(i, u, w) → v = w) →
     finiteRecursion (fun i u v => step(i, u, v)) b n y →
     finiteRecursion (fun i u v => step(i, u, v)) b n z → y = z := by
   pintro b n y z deterministic leftHistory rightHistory
-  papply (finiteRecursion_unique_of_base_eq
-    (fun i u v => step(i, u, v)))[b, b, n, y, z]
-  · pexact deterministic
-  · prefl
-  · pexact leftHistory
-  · pexact rightHistory
+  pexact (finiteRecursion_unique_of_base_eq
+      (fun i u v => step(i, u, v)))(b, b, n, y, z)[deterministic, rfl, leftHistory, rightHistory]
 
 fol_theorem finiteRecursion_zero (step : formula of 3) : ZF ⊢
     ∀ z b, empty z → finiteOrdinal b →
       finiteRecursion (fun i u v => step(i, u, v)) b z b := by
   pintro z b hz hb
-  pcases successor_exists[z] with ⟨d, hd⟩
-  phave history : ∃ h, functionOn h d ∧ valueAt h z b
-  · papply functionOn_successor_empty[z, d, b]
-    · pexact hz
-    · pexact hd
-  pcases history with ⟨h, hh, initial⟩
-  pconstructor
-  · papply finiteOrdinal_empty[z]
-    pexact hz
-  pexists z
-  pexists d
-  pexists h
-  pconstructor
-  · pconstructor
-    · pexact hz
-    pconstructor
-    · pexact hd
-    pconstructor
-    · pexact hh
-    pconstructor
-    · papply successor_mem_self[z, d]
-      pexact hd
-    pconstructor
-    · pexact initial
-    pconstructor
-    · pexact initial
-    pintro i u hi hu
-    phave eq : i = z
-    · papply empty_successor_mem[z, d, i]
-      · pexact hz
-      · pexact hd
-      · pexact hi
-    · psubst eq
-      phave valueEq : u = b
-      · papply valueAt_unique[h, d, z, u, b]
-        · pexact hh
-        · papply successor_mem_self[z, d]
-          pexact hd
-        · phave reverse : z = i
-          · psymm
-            pexact eq
-          · psubst reverse
-            pexact hu
-        · pexact initial
-      · psubst valueEq
-        pexact hb
+  pcases successor_exists(z) with ⟨d, hd⟩
+  pcases functionOn_successor_empty(z, d, b)[hz, hd] with ⟨h, hh, initial⟩
+  phave zd : z ∈ d := successor_mem_self(z, d)[hd]
+  phave finite : ∀ i u, i ∈ d → valueAt h i u → finiteOrdinal u
+  · pintro i u hi hu
+    phave eq : i = z := and_left[empty_successor_mem(z, d, i)[hz, hd], hi]
+    prw [eq] at hu
+    prw [valueAt_unique(h, d, z, u, b)[hh, zd, hu, initial]]
+    pexact hb
+  phave steps : ∀ i j u v, j ∈ d → successor i j → valueAt h i u → valueAt h j v →
+      step(i, u, v)
   · pintro i j u v hj succ hu hv
-    phave eq : j = z
-    · papply empty_successor_mem[z, d, j]
-      · pexact hz
-      · pexact hd
-      · pexact hj
-    · psubst eq
-      pexfalso
-      papply empty_not_successor[z, i]
-      · pexact hz
-      · phave reverse : z = j
-        · psymm
-          pexact eq
-        · psubst reverse
-          pexact succ
+    phave eq : j = z := and_left[empty_successor_mem(z, d, j)[hz, hd], hj]
+    prw [eq] at succ
+    pexact false_elim[empty_not_successor(z, i)[hz, succ]]
+  pexact ⟨finiteOrdinal_empty(z)[hz], z, d, h, ⟨hz, hd, hh, zd, initial, initial, finite⟩,
+      steps⟩
 
 fol_theorem finiteRecursion_successor (step : formula of 3) : ZF ⊢
     ∀ b n d u v, finiteOrdinal n → successor n d → finiteOrdinal v →
       finiteRecursion (fun i u v => step(i, u, v)) b n u → step(n, u, v) →
       finiteRecursion (fun i u v => step(i, u, v)) b d v := by
   pintro b n d u v hn hd hv history next
-  phave ord : ordinal n
-  · pcases hn with ⟨ord, _⟩
-    pexact ord
-  pcases history with ⟨_, history⟩
-  pcases history with ⟨z, s, h, history, steps⟩
-  pcases history with ⟨hz, hs, hh, zd, initial, last, finite⟩
-  phave eq : s = d
-  · papply successor_unique[n, s, d]
-    · pexact hs
-    · pexact hd
-  phave reverse : d = s
-  · psymm
-    pexact eq
-  pcases successor_exists[d] with ⟨f, hf⟩
-  phave extended : ∃ k, functionOn k f ∧
-        (∀ i a, i ∈ d → (valueAt k i a ↔ valueAt h i a)) ∧ valueAt k d v
-  · papply functionOn_append[h, d, f, v]
-    · psubst reverse
-      pexact hh
-    · papply not_mem_self[d]
-    · pexact hf
-  pcases extended with ⟨k, hk, same, final⟩
-  phave nd : n ∈ d
-  · papply successor_mem_self[n, d]
-    pexact hd
-  phave df : d ∈ f
-  · papply successor_mem_self[d, f]
-    pexact hf
-  phave od : ordinal d
-  · papply ordinal_successor[n, d]
-    · pexact ord
-    · pexact hd
-  pconstructor
-  · papply finiteOrdinal_successor[n, d]
-    · pexact hn
-    · pexact hd
-  pexists z
-  pexists f
-  pexists k
-  pconstructor
-  · pconstructor
-    · pexact hz
-    pconstructor
-    · pexact hf
-    pconstructor
-    · pexact hk
-    pconstructor
-    · papply hf[z]
-      pleft
-      psubst reverse
-      pexact zd
-    pconstructor
-    · phave agree : valueAt k z b ↔ valueAt h z b
-      · papply same[z, b]
-        psubst reverse
-        pexact zd
-      papply agree
-      pexact initial
-    pconstructor
-    · pexact final
-    pintro i a hi ha
-    phave cases : i ∈ d ∨ i = d
-    · papply hf[i]
-      pexact hi
-    pcases cases with old | new
-    · phave closed : i ∈ d → valueAt h i a → finiteOrdinal a
-      · psubst reverse
-        pexact finite[i, a]
-      papply closed
-      · pexact old
-      · phave agree : valueAt k i a ↔ valueAt h i a
-        · papply same[i, a]
-          pexact old
-        papply agree
-        pexact ha
-    · phave eq : a = v
-      · papply valueAt_unique[k, f, d, a, v]
-        · pexact hk
-        · pexact df
-        · phave reverse : d = i
-          · psymm
-            pexact new
-          · psubst reverse
-            pexact ha
-        · pexact final
-      psubst eq
+  pcases history with ⟨_, z, s, h, ⟨hz, hs, hh, zd, initial, last, finite⟩, steps⟩
+  phave eq : s = d := successor_unique(n, s, d)[hs, hd]
+  prw [eq] at hh
+  prw [eq] at zd
+  prw [eq] at finite
+  prw [eq] at steps
+  pcases successor_exists(d) with ⟨f, hf⟩
+  pcases functionOn_append(h, d, f, v)[hh, not_mem_self(d), hf] with ⟨k, hk, same, final⟩
+  phave nd : n ∈ d := successor_mem_self(n, d)[hd]
+  phave df : d ∈ f := successor_mem_self(d, f)[hf]
+  phave od : ordinal d := ordinal_successor(n, d)[and_left[hn], hd]
+  phave zf : z ∈ f := and_right[hf(z), or_left[zd]]
+  phave extendedFinite : ∀ i a, i ∈ f → valueAt k i a → finiteOrdinal a
+  · pintro i a hi ha
+    pcases and_left[hf(i), hi] with old | new
+    · pexact finite(i, a)[old, and_left[same(i, a)[old], ha]]
+    · prw [new] at ha
+      prw [valueAt_unique(k, f, d, a, v)[hk, df, ha, final]]
       pexact hv
+  phave extendedSteps : ∀ i j a b', j ∈ f → successor i j → valueAt k i a →
+      valueAt k j b' → step(i, a, b')
   · pintro i j a b' hj hs ha hb'
-    phave cases : j ∈ d ∨ j = d
-    · papply hf[j]
-      pexact hj
-    pcases cases with old | new
-    · phave hi : i ∈ d
-      · papply mem_of_mem_of_ordinal[d, j, i]
-        · pexact od
-        · pexact old
-        · papply successor_mem_self[i, j]
-          pexact hs
-      phave agi : valueAt k i a ↔ valueAt h i a
-      · papply same[i, a]
-        pexact hi
-      phave agj : valueAt k j b' ↔ valueAt h j b'
-      · papply same[j, b']
-        pexact old
-      phave stepOld : j ∈ d → successor i j → valueAt h i a →
-          valueAt h j b' → step(i, a, b')
-      · psubst reverse
-        pexact steps[i, j, a, b']
-      papply stepOld
-      · pexact old
-      · pexact hs
-      · papply agi
-        pexact ha
-      · papply agj
-        pexact hb'
-    · phave revJ : d = j
-      · psymm
-        pexact new
-      phave eq : i = n
-      · papply successor_inj[i, n, d]
-        · psubst revJ
-          pexact hs
-        · pexact hd
-      psubst eq
-      phave agree : valueAt k n a ↔ valueAt h n a
-      · papply same[n, a]
-        pexact nd
-      phave useOld : a = u
-      · papply valueAt_unique[h, d, n, a, u]
-        · psubst reverse
-          pexact hh
-        · pexact nd
-        · papply agree
-          phave revI : n = i
-          · psymm
-            pexact eq
-          · psubst revI
-            pexact ha
-        · pexact last
-      phave useNew : b' = v
-      · papply valueAt_unique[k, f, d, b', v]
-        · pexact hk
-        · pexact df
-        · psubst revJ
-          pexact hb'
-        · pexact final
-      psubst useOld
-      psubst useNew
+    pcases and_left[hf(j), hj] with old | new
+    · phave hi : i ∈ d := mem_of_mem_of_ordinal(d, j, i)[od, old, successor_mem_self(i, j)[hs]]
+      pexact steps(i, j, a, b')[old, hs, and_left[same(i, a)[hi], ha], and_left[same(j, b')[old],
+          hb']]
+    · prw [new] at hs
+      prw [new] at hb'
+      phave eq : i = n := successor_inj(i, n, d)[hs, hd]
+      prw [eq] at ha
+      phave useOld : a = u := valueAt_unique(h, d, n, a, u)[hh, nd, and_left[same(n, a)[nd], ha],
+          last]
+      phave useNew : b' = v := valueAt_unique(k, f, d, b', v)[hk, df, hb', final]
+      prw [eq, useOld, useNew]
       pexact next
+  pexact ⟨finiteOrdinal_successor(n, d)[hn, hd], z, f, k,
+      ⟨hz, hf, hk, zf, and_right[same(z, b)[zd], initial], final, extendedFinite⟩, extendedSteps⟩
 
 /-- Each finite index has a history when the starting value and every step are finite. -/
 fol_theorem exists_finiteRecursion (step : formula of 3) : ZF ⊢
@@ -372,123 +152,62 @@ fol_theorem exists_finiteRecursion (step : formula of 3) : ZF ⊢
   pintro b n hb hn total
   pinduction n using finiteOrdinal_induction
   · pintro e empty
-    pexists b
-    pconstructor
-    · pexact hb
-    · papply (finiteRecursion_zero (fun i u v => step(i, u, v)))[e, b]
-      · pexact empty
-      · pexact hb
-  · pintro i j hi hs before
-    pcases before with ⟨u, hu, history⟩
-    phave extension : ∃ v, finiteOrdinal v ∧ step(i, u, v)
-    · papply total[i, u]
-      · pexact hi
-      · pexact hu
-    pcases extension with ⟨v, hv, next⟩
-    pexists v
-    pconstructor
-    · pexact hv
-    · papply (finiteRecursion_successor (fun i u v => step(i, u, v)))[b, i, j, u, v]
-      · pexact hi
-      · pexact hs
-      · pexact hv
-      · pexact history
-      · pexact next
+    pexact ⟨b, hb, (finiteRecursion_zero (fun i u v => step(i, u, v)))(e, b)[empty, hb]⟩
+  · pintro i j hi hs ⟨u, hu, history⟩
+    pcases total(i, u)[hi, hu] with ⟨v, hv, next⟩
+    pexact ⟨v, hv, (finiteRecursion_successor (fun i u v => step(i, u, v)))(..)[hi, hs, hv,
+        history, next]⟩
   · pexact hn
 
 fol_theorem natAdd_unique : ZF ⊢ ∀ a b x y, natAdd a b x → natAdd a b y → x = y := by
   pintro a b x y hx hy
-  papply (finiteRecursion_unique (fun i u v => (successor u v)))[a, b, x, y]
+  phave deterministic : ∀ i u v w, successor u v → successor u w → v = w
   · pintro i u v w hv hw
-    papply successor_unique[u, v, w]
-    · pexact hv
-    · pexact hw
-  · pexact hx
-  · pexact hy
+    pexact successor_unique(u, v, w)[hv, hw]
+  pexact (finiteRecursion_unique (fun i u v => (successor u v)))(a, b, x, y)[deterministic,
+      hx, hy]
 
 fol_theorem natMul_unique : ZF ⊢ ∀ a b x y, natMul a b x → natMul a b y → x = y := by
-  pintro a b x y hx hy
-  pcases hx with ⟨_, e, he, leftHistory⟩
-  pcases hy with ⟨_, f, hf, rightHistory⟩
-  phave same : e = f
-  · papply natZero_unique[e, f]
-    · pexact he
-    · pexact hf
-  papply (finiteRecursion_unique_of_base_eq
-    (fun i u v => (natAdd u a v)))[e, f, b, x, y]
+  pintro a b x y ⟨_, e, he, leftHistory⟩ ⟨_, f, hf, rightHistory⟩
+  phave deterministic : ∀ i u v w, natAdd u a v → natAdd u a w → v = w
   · pintro i u v w hv hw
-    papply natAdd_unique[u, a, v, w]
-    · pexact hv
-    · pexact hw
-  · pexact same
-  · pexact leftHistory
-  · pexact rightHistory
+    pexact natAdd_unique(u, a, v, w)[hv, hw]
+  pexact (finiteRecursion_unique_of_base_eq (fun i u v => (natAdd u a v)))(..)[deterministic,
+      natZero_unique(e, f)[he, hf], leftHistory, rightHistory]
 
 fol_theorem natTriangular_unique : ZF ⊢
     ∀ n x y, natTriangular n x → natTriangular n y → x = y := by
-  pintro n x y hx hy
-  pcases hx with ⟨e, he, leftHistory⟩
-  pcases hy with ⟨f, hf, rightHistory⟩
-  phave same : e = f
-  · papply natZero_unique[e, f]
-    · pexact he
-    · pexact hf
+  pintro n x y ⟨e, he, leftHistory⟩ ⟨f, hf, rightHistory⟩
   papply (finiteRecursion_unique_of_base_eq
-    (fun i u v => ∃ k, (successor i k) ∧ (natAdd u k v)))[e, f, n, x, y]
-  · pintro i u v w hv hw
-    pcases hv with ⟨j, hj, hv⟩
-    pcases hw with ⟨k, hk, hw⟩
-    phave sameIndex : j = k
-    · papply successor_unique[i, j, k]
-      · pexact hj
-      · pexact hk
-    papply natAdd_unique[u, j, v, w]
-    · pexact hv
-    · psubst sameIndex
-      pexact hw
-  · pexact same
+    (fun i u v => ∃ k, (successor i k) ∧ (natAdd u k v)))(e, f, n, x, y)
+  · pintro i u v w ⟨j, hj, hv⟩ ⟨k, hk, hw⟩
+    prw [← successor_unique(i, j, k)[hj, hk]] at hw
+    pexact natAdd_unique(u, j, v, w)[hv, hw]
+  · pexact natZero_unique(e, f)[he, hf]
   · pexact leftHistory
   · pexact rightHistory
 
 fol_theorem natPair_unique : ZF ⊢
     ∀ i j x y, natPair i j x → natPair i j y → x = y := by
-  pintro i j x y hx hy
-  pcases hx with ⟨n, t, hn, ht, hx⟩
-  pcases hy with ⟨m, u, hm, hu, hy⟩
-  phave sum : n = m
-  · papply natAdd_unique[i, j, n, m]
-    · pexact hn
-    · pexact hm
-  phave triangle : t = u
-  · papply natTriangular_unique[n, t, u]
-    · pexact ht
-    · psubst sum
-      pexact hu
-  papply natAdd_unique[t, i, x, y]
-  · pexact hx
-  · psubst triangle
-    pexact hy
+  pintro i j x y ⟨n, t, hn, ht, hx⟩ ⟨m, u, hm, hu, hy⟩
+  phave sum : n = m := natAdd_unique(i, j, n, m)[hn, hm]
+  prw [← sum] at hu
+  phave triangle : t = u := natTriangular_unique(n, t, u)[ht, hu]
+  prw [← triangle] at hy
+  pexact natAdd_unique(t, i, x, y)[hx, hy]
 
 fol_theorem exists_finiteOrdinal_successor : ZF ⊢
     ∀ n, finiteOrdinal n → ∃ k, finiteOrdinal k ∧ successor n k := by
   pintro n hn
-  pcases successor_exists[n] with ⟨k, hk⟩
-  pexists k
-  pconstructor
-  · papply finiteOrdinal_successor[n, k]
-    · pexact hn
-    · pexact hk
-  · pexact hk
+  pcases successor_exists(n) with ⟨k, hk⟩
+  pexact ⟨k, finiteOrdinal_successor(n, k)[hn, hk], hk⟩
 
 fol_theorem exists_natAdd : ZF ⊢ ∀ a b, finiteOrdinal a → finiteOrdinal b →
     ∃ c, finiteOrdinal c ∧ natAdd a b c := by
   pintro a b ha hb
-  papply (exists_finiteRecursion (fun i u v => (successor u v)))[a, b]
-  · pexact ha
-  · pexact hb
-  · pintro i u hi hu
-    papply exists_finiteOrdinal_successor[u]
-    pexact hu
+  papply (exists_finiteRecursion (fun i u v => (successor u v)))(a, b)[ha, hb]
+  pintro i u hi hu
+  pexact exists_finiteOrdinal_successor(u)[hu]
 
 fol_theorem exists_natMul : ZF ⊢ ∀ a b, finiteOrdinal a → finiteOrdinal b →
     ∃ c, finiteOrdinal c ∧ natMul a b c := by
@@ -496,24 +215,12 @@ fol_theorem exists_natMul : ZF ⊢ ∀ a b, finiteOrdinal a → finiteOrdinal b 
   pcases ZF.emptySet with ⟨z, hz⟩
   phave history : ∃ c, finiteOrdinal c ∧
       finiteRecursion (fun i u v => (natAdd u a v)) z b c
-  · papply (exists_finiteRecursion (fun i u v => (natAdd u a v)))[z, b]
-    · papply finiteOrdinal_empty[z]
-      pexact hz
-    · pexact hb
-    · pintro i u hi hu
-      papply exists_natAdd[u, a]
-      · pexact hu
-      · pexact ha
+  · papply (exists_finiteRecursion (fun i u v => (natAdd u a v)))(z, b)[
+        finiteOrdinal_empty(z)[hz], hb]
+    pintro i u hi hu
+    pexact exists_natAdd(u, a)[hu, ha]
   pcases history with ⟨c, hc, code⟩
-  pexists c
-  pconstructor
-  · pexact hc
-  · pconstructor
-    · pexact ha
-    · pexists z
-      pconstructor
-      · pexact hz
-      · pexact code
+  pexact ⟨c, hc, ha, z, hz, code⟩
 
 fol_theorem exists_natTriangular : ZF ⊢ ∀ n, finiteOrdinal n →
     ∃ t, finiteOrdinal t ∧ natTriangular n t := by
@@ -522,398 +229,158 @@ fol_theorem exists_natTriangular : ZF ⊢ ∀ n, finiteOrdinal n →
   phave history : ∃ t, finiteOrdinal t ∧
       finiteRecursion (fun i u v => ∃ j, (successor i j) ∧ (natAdd u j v)) z n t
   · papply (exists_finiteRecursion
-        (fun i u v => ∃ j, (successor i j) ∧ (natAdd u j v)))[z, n]
-    · papply finiteOrdinal_empty[z]
-      pexact hz
-    · pexact hn
-    · pintro i u hi hu
-      phave next : ∃ j, finiteOrdinal j ∧ successor i j
-      · papply exists_finiteOrdinal_successor[i]
-        pexact hi
-      pcases next with ⟨j, hj, succ⟩
-      phave sum : ∃ v, finiteOrdinal v ∧ natAdd u j v
-      · papply exists_natAdd[u, j]
-        · pexact hu
-        · pexact hj
-      pcases sum with ⟨v, hv, add⟩
-      pexists v
-      pconstructor
-      · pexact hv
-      · pexists j
-        pconstructor
-        · pexact succ
-        · pexact add
+        (fun i u v => ∃ j, (successor i j) ∧ (natAdd u j v)))(z, n)[
+        finiteOrdinal_empty(z)[hz], hn]
+    pintro i u hi hu
+    pcases exists_finiteOrdinal_successor(i)[hi] with ⟨j, hj, succ⟩
+    pcases exists_natAdd(u, j)[hu, hj] with ⟨v, hv, add⟩
+    pexact ⟨v, hv, j, succ, add⟩
   pcases history with ⟨t, ht, code⟩
-  pexists t
-  pconstructor
-  · pexact ht
-  · pexists z
-    pconstructor
-    · pexact hz
-    · pexact code
+  pexact ⟨t, ht, z, hz, code⟩
 
 fol_theorem exists_natPair : ZF ⊢ ∀ i j, finiteOrdinal i → finiteOrdinal j →
     ∃ p, finiteOrdinal p ∧ natPair i j p := by
   pintro i j hi hj
-  phave sum : ∃ n, finiteOrdinal n ∧ natAdd i j n
-  · papply exists_natAdd[i, j]
-    · pexact hi
-    · pexact hj
-  pcases sum with ⟨n, hn, add⟩
-  phave triangular : ∃ t, finiteOrdinal t ∧ natTriangular n t
-  · papply exists_natTriangular[n]
-    pexact hn
-  pcases triangular with ⟨t, ht, tri⟩
-  phave total : ∃ p, finiteOrdinal p ∧ natAdd t i p
-  · papply exists_natAdd[t, i]
-    · pexact ht
-    · pexact hi
-  pcases total with ⟨p, hp, last⟩
-  pexists p
-  pconstructor
-  · pexact hp
-  · pexists n
-    pexists t
-    pconstructor
-    · pexact add
-    pconstructor
-    · pexact tri
-    · pexact last
+  pcases exists_natAdd(i, j)[hi, hj] with ⟨n, hn, add⟩
+  pcases exists_natTriangular(n)[hn] with ⟨t, ht, tri⟩
+  pcases exists_natAdd(t, i)[ht, hi] with ⟨p, hp, last⟩
+  pexact ⟨p, hp, n, t, add, tri, last⟩
 
 fol_theorem finiteOrdinal_of_finiteHistory_result : ZF ⊢ ∀ z a n r d h,
     finiteHistory z a n r d h → finiteOrdinal r := by
-  pintro z a n r d h history
-  pcases history with ⟨_, next, _, _, _, result, finite⟩
-  papply finite[n, r]
-  · papply successor_mem_self[n, d]
-    pexact next
-  · pexact result
+  pintro z a n r d h ⟨_, next, _, _, _, result, finite⟩
+  pexact finite(n, r)[successor_mem_self(n, d)[next], result]
 
 fol_theorem finiteOrdinal_of_natAdd_result : ZF ⊢
     ∀ a b r, natAdd a b r → finiteOrdinal r := by
-  pintro a b r add
-  pcases add with ⟨_, z, d, h, trace, _⟩
-  papply finiteOrdinal_of_finiteHistory_result[z, a, b, r, d, h]
-  pexact trace
+  pintro a b r ⟨_, z, d, h, trace, _⟩
+  pexact finiteOrdinal_of_finiteHistory_result(z, a, b, r, d, h)[trace]
 
 fol_theorem finiteOrdinal_of_natMul_result : ZF ⊢
     ∀ a b r, natMul a b r → finiteOrdinal r := by
-  pintro a b r mul
-  pcases mul with ⟨_, z, _, _, e, d, h, trace, _⟩
-  papply finiteOrdinal_of_finiteHistory_result[e, z, b, r, d, h]
-  pexact trace
+  pintro a b r ⟨_, z, _, _, e, d, h, trace, _⟩
+  pexact finiteOrdinal_of_finiteHistory_result(e, z, b, r, d, h)[trace]
 
 fol_theorem finiteOrdinal_of_natAdd_left : ZF ⊢
     ∀ a b r, natAdd a b r → finiteOrdinal a := by
-  pintro a b r add
-  pcases add with ⟨_, z, d, h, trace, _⟩
-  pcases trace with ⟨_, _, _, hz, value, _, finite⟩
-  papply finite[z, a]
-  · pexact hz
-  · pexact value
+  pintro a b r ⟨_, z, d, h, ⟨_, _, _, hz, value, _, finite⟩, _⟩
+  pexact finite(z, a)[hz, value]
 
 /-- Adding a finite ordinal preserves or increases the starting value. If the number
 of successor steps has a member, at least one step occurred. -/
 fol_theorem natAdd_left_mem_or_eq : ZF ⊢ ∀ a b r, natAdd a b r →
     (a ∈ r ∨ a = r) ∧ ∀ k, k ∈ b → a ∈ r := by
   pintro a b r add
-  phave fa : finiteOrdinal a
-  · papply finiteOrdinal_of_natAdd_left[a, b, r]
-    pexact add
-  phave fb : finiteOrdinal b
-  · pcases add with ⟨fb, _⟩
-    pexact fb
+  phave fa : finiteOrdinal a := finiteOrdinal_of_natAdd_left(a, b, r)[add]
   phave monotone : ∀ j, finiteOrdinal j → ∃ u, finiteOrdinal u ∧ natAdd a j u ∧
       (a ∈ u ∨ a = u) ∧ ∀ k, k ∈ j → a ∈ u
   · pintro j fj
     pinduction j using finiteOrdinal_induction
     · pintro j empty
-      pexists a
-      pconstructor
-      · pexact fa
-      pconstructor
-      · papply (finiteRecursion_zero (fun i u v => (successor u v)))[j, a]
-        · pexact empty
-        · pexact fa
-      pconstructor
-      · pright
-        prefl
+      phave vacuous : ∀ k, k ∈ j → a ∈ a
       · pintro k hk
-        pexfalso
-        papply empty[k]
-        pexact hk
-    · pintro i j fi next previous
-      pcases previous with ⟨u, fu, addU, before, _⟩
-      phave existsV : ∃ v, finiteOrdinal v ∧ successor u v
-      · papply exists_finiteOrdinal_successor[u]
-        pexact fu
-      pcases existsV with ⟨v, fv, step⟩
-      phave av : a ∈ v
-      · papply step[a]
-        pexact before
-      pexists v
-      pconstructor
-      · pexact fv
-      pconstructor
-      · papply (finiteRecursion_successor (fun i u v => (successor u v)))[a, i, j, u, v]
-        · pexact fi
-        · pexact next
-        · pexact fv
-        · pexact addU
-        · pexact step
-      pconstructor
-      · pleft
-        pexact av
+        pexact false_elim[empty(k)[hk]]
+      pexact ⟨a, fa, (finiteRecursion_zero (fun i u v => (successor u v)))(j, a)[empty, fa],
+          or_right[rfl], vacuous⟩
+    · pintro i j fi next ⟨u, fu, addU, before, _⟩
+      pcases exists_finiteOrdinal_successor(u)[fu] with ⟨v, fv, step⟩
+      phave av : a ∈ v := and_right[step(a), before]
+      phave below : ∀ k, k ∈ j → a ∈ v
       · pintro k hk
         pexact av
+      pexact ⟨v, fv, (finiteRecursion_successor (fun i u v => (successor u v)))(..)[fi, next,
+          fv, addU, step], or_left[av], below⟩
     · pexact fj
-  phave existsU : ∃ u, finiteOrdinal u ∧ natAdd a b u ∧
-      (a ∈ u ∨ a = u) ∧ ∀ k, k ∈ b → a ∈ u
-  · papply monotone[b]
-    pexact fb
-  pcases existsU with ⟨u, _, addU, before, strict⟩
-  phave same : r = u
-  · papply natAdd_unique[a, b, r, u]
-    · pexact add
-    · pexact addU
-  psubst same
-  pconstructor
-  · pexact before
-  · pexact strict
+  pcases monotone(b)[and_left[add]] with ⟨u, _, addU, before, strict⟩
+  psubst natAdd_unique(a, b, r, u)[add, addU]
+  pexact ⟨before, strict⟩
 
 fol_theorem mem_or_eq_trans_of_ordinal : ZF ⊢ ∀ a b c, ordinal c →
     a ∈ b ∨ a = b → b ∈ c ∨ b = c → a ∈ c ∨ a = c := by
   pintro a b c ord ab bc
   pcases bc with bMem | eqBC
-  · pleft
-    pcases ab with aMem | eqAB
-    · papply mem_of_mem_of_ordinal[c, b, a]
-      · pexact ord
-      · pexact bMem
-      · pexact aMem
+  · pcases ab with aMem | eqAB
+    · pexact or_left[mem_of_mem_of_ordinal(c, b, a)[ord, bMem, aMem]]
     · prw [eqAB]
-      pexact bMem
+      pexact or_left[bMem]
   · prw [eqBC] at ab
     pexact ab
 
 fol_theorem successor_mem_or_eq_of_mem : ZF ⊢ ∀ a b c, ordinal b →
     successor a c → a ∈ b → c ∈ b ∨ c = b := by
   pintro a b c ob next member
-  phave oc : ordinal c
-  · papply ordinal_successor[a, c]
-    · papply ordinal_of_mem[b, a]
-      · pexact ob
-      · pexact member
-    · pexact next
-  phave options : c = b ∨ c ∈ b
-  · papply ordinal_eq_or_mem_of_subset[c, b]
-    · pexact oc
-    · pexact ob
-    · pintro y hy
-      phave cases : y ∈ a ∨ y = a
-      · papply next[y]
-        pexact hy
-      pcases cases with old | same
-      · papply mem_of_mem_of_ordinal[b, a, y]
-        · pexact ob
-        · pexact member
-        · pexact old
-      · psubst same
-        pexact member
-  pcases options with same | mem
-  · pright
-    pexact same
-  · pleft
-    pexact mem
+  phave oc : ordinal c := ordinal_successor(a, c)[ordinal_of_mem(b, a)[ob, member], next]
+  phave sub : subset c b
+  · pintro y hy
+    pcases and_left[next(y), hy] with old | same
+    · pexact mem_of_mem_of_ordinal(b, a, y)[ob, member, old]
+    · psubst same
+      pexact member
+  pcases ordinal_eq_or_mem_of_subset(c, b)[oc, ob, sub] with same | mem
+  · pexact or_right[same]
+  · pexact or_left[mem]
 
 fol_theorem successor_mem_or_eq_of_mem_or_eq : ZF ⊢ ∀ a b c d, ordinal b →
     successor a c → successor b d → a ∈ b ∨ a = b → c ∈ d ∨ c = d := by
-  pintro a b c d ob nextC nextD before
-  pcases before with member | same
-  · phave earlier : c ∈ b ∨ c = b
-    · papply successor_mem_or_eq_of_mem[a, b, c]
-      · pexact ob
-      · pexact nextC
-      · pexact member
-    pleft
-    papply nextD[c]
-    pexact earlier
-  · pright
-    papply successor_unique[b, c, d]
-    · phave reverse : b = a
-      · psymm
-        pexact same
-      psubst reverse
-      pexact nextC
-    · pexact nextD
+  pintro a b c d ob nextC nextD (member | same)
+  · phave earlier : c ∈ b ∨ c = b := successor_mem_or_eq_of_mem(a, b, c)[ob, nextC, member]
+    pexact or_left[and_right[nextD(c), earlier]]
+  · prw [same] at nextC
+    pexact or_right[successor_unique(b, c, d)[nextC, nextD]]
 
 fol_theorem natAdd_right_mem_or_eq : ZF ⊢ ∀ a b r, natAdd a b r →
     b ∈ r ∨ b = r := by
   pintro a b r add
-  phave fa : finiteOrdinal a
-  · papply finiteOrdinal_of_natAdd_left[a, b, r]
-    pexact add
-  phave oa : ordinal a
-  · pcases fa with ⟨ord, _⟩
-    pexact ord
-  phave fb : finiteOrdinal b
-  · pcases add with ⟨fb, _⟩
-    pexact fb
+  phave fa : finiteOrdinal a := finiteOrdinal_of_natAdd_left(a, b, r)[add]
   phave bounds : ∀ j, finiteOrdinal j → ∃ u, finiteOrdinal u ∧ natAdd a j u ∧
       (j ∈ u ∨ j = u)
   · pintro j fj
     pinduction j using finiteOrdinal_induction
     · pintro j empty
-      pexists a
-      pconstructor
-      · pexact fa
-      pconstructor
-      · papply (finiteRecursion_zero (fun i u v => (successor u v)))[j, a]
-        · pexact empty
-        · pexact fa
-      · phave options : j = a ∨ j ∈ a
-        · papply ordinal_eq_or_mem_of_subset[j, a]
-          · papply ordinal_empty[j]
-            pexact empty
-          · pexact oa
-          · pintro y hy
-            pexfalso
-            papply empty[y]
-            pexact hy
-        pcases options with same | member
-        · pright
-          pexact same
-        · pleft
-          pexact member
-    · pintro i j fi next previous
-      pcases previous with ⟨u, fu, addU, before⟩
-      phave existsV : ∃ v, finiteOrdinal v ∧ successor u v
-      · papply exists_finiteOrdinal_successor[u]
-        pexact fu
-      pcases existsV with ⟨v, fv, step⟩
-      pexists v
-      pconstructor
-      · pexact fv
-      pconstructor
-      · papply (finiteRecursion_successor (fun i u v => (successor u v)))[a, i, j, u, v]
-        · pexact fi
-        · pexact next
-        · pexact fv
-        · pexact addU
-        · pexact step
-      · papply successor_mem_or_eq_of_mem_or_eq[i, u, j, v]
-        · pcases fu with ⟨ord, _⟩
-          pexact ord
-        · pexact next
-        · pexact step
-        · pexact before
+      phave sub : subset j a
+      · pintro y hy
+        pexact false_elim[empty(y)[hy]]
+      phave zeroAdd := (finiteRecursion_zero (fun i u v => (successor u v)))(j, a)[empty, fa]
+      pcases ordinal_eq_or_mem_of_subset(j, a)[ordinal_empty(j)[empty], and_left[fa], sub] with
+          same | member
+      · pexact ⟨a, fa, zeroAdd, or_right[same]⟩
+      · pexact ⟨a, fa, zeroAdd, or_left[member]⟩
+    · pintro i j fi next ⟨u, fu, addU, before⟩
+      pcases exists_finiteOrdinal_successor(u)[fu] with ⟨v, fv, step⟩
+      pexact ⟨v, fv,
+          (finiteRecursion_successor (fun i u v => (successor u v)))(..)[fi, next, fv, addU, step],
+          successor_mem_or_eq_of_mem_or_eq(i, u, j, v)[and_left[fu], next, step, before]⟩
     · pexact fj
-  phave existsU : ∃ u, finiteOrdinal u ∧ natAdd a b u ∧ (b ∈ u ∨ b = u)
-  · papply bounds[b]
-    pexact fb
-  pcases existsU with ⟨u, _, addU, before⟩
-  phave same : r = u
-  · papply natAdd_unique[a, b, r, u]
-    · pexact add
-    · pexact addU
-  psubst same
+  pcases bounds(b)[and_left[add]] with ⟨u, _, addU, before⟩
+  psubst natAdd_unique(a, b, r, u)[add, addU]
   pexact before
 
 /-- Multiplication by a nonzero finite ordinal is at least its right argument. -/
 fol_theorem natMul_right_mem_or_eq : ZF ⊢ ∀ a b r l, natMul a b r → l ∈ a →
     b ∈ r ∨ b = r := by
   pintro a b r l mul positive
-  pcases mul with ⟨fa, z, zero, fb, e, d, h, trace, rule⟩
-  phave fz : finiteOrdinal z
-  · papply finiteOrdinal_empty[z]
-    pexact zero
+  pcases and_right[mul] with ⟨z, zero, recursion⟩
+  phave fz : finiteOrdinal z := finiteOrdinal_empty(z)[zero]
   phave bounds : ∀ j, finiteOrdinal j → ∃ u, finiteOrdinal u ∧
       finiteRecursion (fun i u v => (natAdd u a v)) z j u ∧ (j ∈ u ∨ j = u)
   · pintro j fj
     pinduction j using finiteOrdinal_induction
     · pintro j empty
-      pexists z
-      pconstructor
-      · pexact fz
-      pconstructor
-      · papply (finiteRecursion_zero (fun i u v => (natAdd u a v)))[j, z]
-        · pexact empty
-        · pexact fz
-      · pright
-        papply natZero_unique[j, z]
-        · pexact empty
-        · pexact zero
-    · pintro i j fi next previous
-      pcases previous with ⟨u, fu, history, before⟩
-      phave existsV : ∃ v, finiteOrdinal v ∧ natAdd u a v
-      · papply exists_natAdd[u, a]
-        · pexact fu
-        · pexact fa
-      pcases existsV with ⟨v, fv, add⟩
-      phave uv : u ∈ v
-      · phave step : (u ∈ v ∨ u = v) ∧ ∀ k, k ∈ a → u ∈ v
-        · papply natAdd_left_mem_or_eq[u, a, v]
-          pexact add
-        pcases step with ⟨_, strict⟩
-        papply strict[l]
-        pexact positive
-      phave ov : ordinal v
-      · pcases fv with ⟨ord, _⟩
-        pexact ord
+      pexact ⟨z, fz, (finiteRecursion_zero (fun i u v => (natAdd u a v)))(j, z)[empty, fz],
+          or_right[natZero_unique(j, z)[empty, zero]]⟩
+    · pintro i j fi next ⟨u, fu, history, before⟩
+      pcases exists_natAdd(u, a)[fu, and_left[mul]] with ⟨v, fv, add⟩
+      phave uv : u ∈ v := and_right[natAdd_left_mem_or_eq(u, a, v)[add]](l)[positive]
       phave iv : i ∈ v
       · pcases before with member | same
-        · papply mem_of_mem_of_ordinal[v, u, i]
-          · pexact ov
-          · pexact uv
-          · pexact member
+        · pexact mem_of_mem_of_ordinal(v, u, i)[and_left[fv], uv, member]
         · psubst same
           pexact uv
-      pexists v
-      pconstructor
-      · pexact fv
-      pconstructor
-      · papply (finiteRecursion_successor (fun i u v => (natAdd u a v)))[z, i, j, u, v]
-        · pexact fi
-        · pexact next
-        · pexact fv
-        · pexact history
-        · pexact add
-      · papply successor_mem_or_eq_of_mem[i, v, j]
-        · pexact ov
-        · pexact next
-        · pexact iv
+      pexact ⟨v, fv, (finiteRecursion_successor (fun i u v => (natAdd u a v)))(..)[fi, next, fv,
+          history, add], successor_mem_or_eq_of_mem(i, v, j)[and_left[fv], next, iv]⟩
     · pexact fj
-  phave existsU : ∃ u, finiteOrdinal u ∧
-      finiteRecursion (fun i u v => (natAdd u a v)) z b u ∧ (b ∈ u ∨ b = u)
-  · papply bounds[b]
-    pexact fb
-  pcases existsU with ⟨u, _, history, before⟩
-  phave mulU : natMul a b u
-  · pconstructor
-    · pexact fa
-    · pexists z
-      pconstructor
-      · pexact zero
-      · pexact history
-  phave mulR : natMul a b r
-  · pconstructor
-    · pexact fa
-    · pexists z
-      pconstructor
-      · pexact zero
-      pconstructor
-      · pexact fb
-      pexists e
-      pexists d
-      pexists h
-      pconstructor
-      · pexact trace
-      · pexact rule
-  phave same : r = u
-  · papply natMul_unique[a, b, r, u]
-    · pexact mulR
-    · pexact mulU
-  psubst same
+  pcases bounds(b)[and_left[recursion]] with ⟨u, _, history, before⟩
+  psubst natMul_unique(a, b, r, u)[mul, ⟨and_left[mul], z, zero, history⟩]
   pexact before
 
 fol_theorem natTriangular_mem_or_eq : ZF ⊢
@@ -927,97 +394,32 @@ fol_theorem natTriangular_mem_or_eq : ZF ⊢
   · pintro j fj
     pinduction j using finiteOrdinal_induction
     · pintro j empty
-      phave finite : finiteOrdinal j
-      · papply finiteOrdinal_empty[j]
-        pexact empty
-      pexists j
-      pconstructor
-      · pexact finite
-      pconstructor
-      · pexists j
-        pconstructor
-        · pexact empty
-        papply (finiteRecursion_zero
-          (fun i u v => ∃ k, (successor i k) ∧ (natAdd u k v)))[j, j]
-        · pexact empty
-        · pexact finite
-      · pright
-        prefl
-    · pintro i j fi next previous
-      pcases previous with ⟨u, fu, triangularU, _⟩
-      phave fj : finiteOrdinal j
-      · papply finiteOrdinal_successor[i, j]
-        · pexact fi
-        · pexact next
-      phave existsV : ∃ v, finiteOrdinal v ∧ natAdd u j v
-      · papply exists_natAdd[u, j]
-        · pexact fu
-        · pexact fj
-      pcases existsV with ⟨v, fv, add⟩
-      pexists v
-      pconstructor
-      · pexact fv
-      pconstructor
-      · pcases triangularU with ⟨z, empty, history⟩
-        pexists z
-        pconstructor
-        · pexact empty
-        papply (finiteRecursion_successor
-          (fun i u v => ∃ k, (successor i k) ∧ (natAdd u k v)))[z, i, j, u, v]
-        · pexact fi
-        · pexact next
-        · pexact fv
-        · pexact history
-        · pexists j
-          pconstructor
-          · pexact next
-          · pexact add
-      · papply natAdd_right_mem_or_eq[u, j, v]
-        pexact add
+      phave finite : finiteOrdinal j := finiteOrdinal_empty(j)[empty]
+      phave zeroHistory := (finiteRecursion_zero
+          (fun i u v => ∃ k, (successor i k) ∧ (natAdd u k v)))(j, j)[empty, finite]
+      pexact ⟨j, finite, ⟨j, empty, zeroHistory⟩, or_right[rfl]⟩
+    · pintro i j fi next ⟨u, fu, ⟨z, empty, history⟩, _⟩
+      phave fj : finiteOrdinal j := finiteOrdinal_successor(i, j)[fi, next]
+      pcases exists_natAdd(u, j)[fu, fj] with ⟨v, fv, add⟩
+      phave historyV := (finiteRecursion_successor
+          (fun i u v => ∃ k, (successor i k) ∧ (natAdd u k v)))(z, i, j, u, v)[fi, next, fv,
+          history, ⟨j, next, add⟩]
+      pexact ⟨v, fv, ⟨z, empty, historyV⟩, natAdd_right_mem_or_eq(u, j, v)[add]⟩
     · pexact fj
-  phave existsU : ∃ u, finiteOrdinal u ∧ natTriangular n u ∧ (n ∈ u ∨ n = u)
-  · papply bounds[n]
-    pexact fn
-  pcases existsU with ⟨u, _, triangularU, before⟩
-  phave same : t = u
-  · papply natTriangular_unique[n, t, u]
-    · pexact triangular
-    · pexact triangularU
-  psubst same
+  pcases bounds(n)[fn] with ⟨u, _, triangularU, before⟩
+  psubst natTriangular_unique(n, t, u)[triangular, triangularU]
   pexact before
 
 fol_theorem natPair_arguments_mem_or_eq : ZF ⊢ ∀ i j p, natPair i j p →
     (i ∈ p ∨ i = p) ∧ (j ∈ p ∨ j = p) := by
-  pintro i j p pair
-  pcases pair with ⟨n, t, addN, triangle, addP⟩
-  phave first : i ∈ p ∨ i = p
-  · papply natAdd_right_mem_or_eq[t, i, p]
-    pexact addP
-  phave jp : j ∈ p ∨ j = p
-  · phave fp : finiteOrdinal p
-    · papply finiteOrdinal_of_natAdd_result[t, i, p]
-      pexact addP
-    pcases fp with ⟨op, _⟩
-    papply mem_or_eq_trans_of_ordinal[j, t, p]
-    · pexact op
-    · phave ft : finiteOrdinal t
-      · papply finiteOrdinal_of_natAdd_left[t, i, p]
-        pexact addP
-      pcases ft with ⟨ot, _⟩
-      papply mem_or_eq_trans_of_ordinal[j, n, t]
-      · pexact ot
-      · papply natAdd_right_mem_or_eq[i, j, n]
-        pexact addN
-      · papply natTriangular_mem_or_eq[n, t]
-        pexact triangle
-    · phave bounded : (t ∈ p ∨ t = p) ∧ ∀ k, k ∈ i → t ∈ p
-      · papply natAdd_left_mem_or_eq[t, i, p]
-        pexact addP
-      pcases bounded with ⟨tp, _⟩
-      pexact tp
-  pconstructor
-  · pexact first
-  · pexact jp
+  pintro i j p ⟨n, t, addN, triangle, addP⟩
+  phave first : i ∈ p ∨ i = p := natAdd_right_mem_or_eq(t, i, p)[addP]
+  phave ft : finiteOrdinal t := finiteOrdinal_of_natAdd_left(t, i, p)[addP]
+  phave fp : finiteOrdinal p := finiteOrdinal_of_natAdd_result(t, i, p)[addP]
+  phave jt : j ∈ t ∨ j = t := mem_or_eq_trans_of_ordinal(j, n, t)[and_left[ft],
+      natAdd_right_mem_or_eq(i, j, n)[addN], natTriangular_mem_or_eq(n, t)[triangle]]
+  phave tp : t ∈ p ∨ t = p := and_left[natAdd_left_mem_or_eq(t, i, p)[addP]]
+  pexact ⟨first, mem_or_eq_trans_of_ordinal(j, t, p)[and_left[fp], jt, tp]⟩
 
 end ZF
 

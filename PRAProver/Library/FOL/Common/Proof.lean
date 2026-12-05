@@ -188,16 +188,16 @@ theorem rec_axiom (onAxiom hypothesis : Nat → Nat) (mp : Nat → Nat → Nat �
     (gen : Nat → Nat → Nat → Nat) :
     ∀ A, rec onAxiom hypothesis mp gen (Proof.axiom A) = onAxiom A := by
   intro A
-  rw [rec, covrec, rule_axiom, conclusion_axiom, premises_axiom]
-  rw [ite_of_ne_zero _ _ _ (succ_ne_zero (pred (Proof.axiom A)))]
+  rw [rec, covrec, rule_axiom, conclusion_axiom, premises_axiom,
+    ite_of_ne_zero _ _ _ (succ_ne_zero (pred (Proof.axiom A)))]
   rfl
 
 theorem rec_hypothesis (onAxiom hypothesis : Nat → Nat) (mp : Nat → Nat → Nat → Nat → Nat → Nat)
     (gen : Nat → Nat → Nat → Nat) :
     ∀ A, rec onAxiom hypothesis mp gen (Proof.hypothesis A) = hypothesis A := by
   intro A
-  rw [rec, covrec, rule_hypothesis, conclusion_hypothesis, premises_hypothesis]
-  rw [ite_of_ne_zero _ _ _ (succ_ne_zero (pred (Proof.hypothesis A)))]
+  rw [rec, covrec, rule_hypothesis, conclusion_hypothesis, premises_hypothesis,
+    ite_of_ne_zero _ _ _ (succ_ne_zero (pred (Proof.hypothesis A)))]
   rfl
 
 theorem rec_mp (onAxiom hypothesis : Nat → Nat) (mp : Nat → Nat → Nat → Nat → Nat → Nat)
@@ -205,9 +205,9 @@ theorem rec_mp (onAxiom hypothesis : Nat → Nat) (mp : Nat → Nat → Nat → 
     ∀ A p q, rec onAxiom hypothesis mp gen (Proof.mp A p q) =
       mp A p q (rec onAxiom hypothesis mp gen p) (rec onAxiom hypothesis mp gen q) := by
   intro A p q
-  rw [rec, covrec, rule_mp, conclusion_mp, premises_mp]
-  rw [ite_of_ne_zero _ _ _ (succ_ne_zero (pred (Proof.mp A p q)))]
-  rw [unpairLeft_pair, unpairRight_pair]
+  rw [rec, covrec, rule_mp, conclusion_mp, premises_mp,
+    ite_of_ne_zero _ _ _ (succ_ne_zero (pred (Proof.mp A p q))),
+    unpairLeft_pair, unpairRight_pair]
   change mp A p q _ _ = _
   rw [Sequence.rget_generate _ p (Proof.mp A p q) (left_lt_mp A p q),
     Sequence.rget_generate _ q (Proof.mp A p q) (right_lt_mp A p q)]
@@ -218,8 +218,8 @@ theorem rec_gen (onAxiom hypothesis : Nat → Nat) (mp : Nat → Nat → Nat →
     ∀ A p, rec onAxiom hypothesis mp gen (Proof.gen A p) =
       gen (Formula.all A) p (rec onAxiom hypothesis mp gen p) := by
   intro A p
-  rw [rec, covrec, rule_gen, conclusion_gen, premises_gen]
-  rw [ite_of_ne_zero _ _ _ (succ_ne_zero (pred (Proof.gen A p)))]
+  rw [rec, covrec, rule_gen, conclusion_gen, premises_gen,
+    ite_of_ne_zero _ _ _ (succ_ne_zero (pred (Proof.gen A p)))]
   change gen (Formula.all A) p _ = _
   rw [Sequence.rget_generate _ p (Proof.gen A p) (premise_lt_gen A p)]
   rfl
@@ -294,8 +294,7 @@ theorem isProof_node_eq (L : Nat) (T : Nat → Nat) : ∀ k A children,
   have hr := lt_of_le_of_lt _ _ _ (unpairRight_le children) hc
   rw [isProof, Proof.rec, covrec, Proof.rule, Proof.conclusion, Proof.premises,
     pred_succ, unpairLeft_pair, unpairRight_pair, unpairLeft_pair, unpairRight_pair,
-    ite_succ]
-  rw [Sequence.rget_generate _ _ _ hl, Sequence.rget_generate _ _ _ hr,
+    ite_succ, Sequence.rget_generate _ _ _ hl, Sequence.rget_generate _ _ _ hr,
     Sequence.rget_generate _ _ _ hc]
   rfl
 
@@ -358,10 +357,8 @@ theorem IsProofOf.mp (L : Nat) (T : Nat → Nat) : ∀ A B p q,
     IsProofOf L T (Formula.imp A B) p → IsProofOf L T A q →
       IsProofOf L T B (Proof.mp B p q) := by
   intro A B p q hp hq
-  constructor
-  · apply isProof_mp L T B p q (and_left hp) (and_left hq)
-    rw [and_right hp, and_right hq]
-  · exact Proof.conclusion_mp B p q
+  refine ⟨isProof_mp L T B p q (and_left hp) (and_left hq) ?_, Proof.conclusion_mp B p q⟩
+  rw [and_right hp, and_right hq]
 
 theorem IsProofOf.gen (L : Nat) (T : Nat → Nat) : ∀ A p,
     IsProofOf L T A p → IsProofOf L T (Formula.all A) (Proof.gen A p) := by
@@ -500,11 +497,9 @@ theorem instantiateAt_dichotomy : ∀ L t d s,
       subst_app (instantiateAt L 0 0 d) L j args hj]
     rcases Tuple.map_dichotomy (subst (instantiateAt L 0 t d) L)
         (subst (instantiateAt L 0 0 d) L) t (Language.functionSymbolArity L j) args
-        (fun i hi => ih i hi) with hm | hm
+        ih with hm | hm
     · left
-      have h := args_lt_app L j
-        (Tuple.map (subst (instantiateAt L 0 t d) L) (Language.functionSymbolArity L j) args)
-      exact le_trans t _ _ hm (le_of_lt _ _ h)
+      exact le_trans t _ _ hm (le_of_lt _ _ (args_lt_app L j _))
     · right
       rw [hm]
 

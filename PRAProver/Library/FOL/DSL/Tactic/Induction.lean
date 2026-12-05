@@ -5,11 +5,11 @@ public meta import PRAProver.Library.FOL.DSL.Tactic.Context
 /-!
 # Induction in declared FOL theories
 
-`pinduction x₁ … xₖ using thm[t₁, …]` applies an induction theorem `thm` to the goal:
+`pinduction x₁ … xₖ using thm(t₁, …)` applies an induction theorem `thm` to the goal:
 
 - The goal, read as a formula in the introduced variables `x₁, …, xₖ`, fills the formula
   parameter of `thm`.
-- The terms in brackets fill the universal quantifiers of `thm` that stand before the induction
+- The terms in parentheses fill the universal quantifiers of `thm` that stand before the induction
   variables.
 - Every first-order premise of `thm` becomes a goal, in the order of the statement.
 
@@ -140,31 +140,47 @@ private def inductionGoals (g : ProofGoal) (targets : Array Ident) (selected : O
       antecedents"
   let shape := outline code
   let quantifiers := (shape.filter id).length
-  let premiseCount := shape.length - quantifiers
   unless targets.size ≤ quantifiers do
     throwErrorAt ref "the statement of `{name}`, as it is written, has {quantifiers} universal \
       quantifiers in front of its conclusion, fewer than the induction variables"
   unless extras.size + targets.size == quantifiers do
     throwErrorAt ref "`{name}` has {quantifiers - targets.size} universal quantifiers before \
-      the induction variables, but {extras.size} terms are given in brackets after its name"
+      the induction variables, but {extras.size} terms are given in parentheses after its name"
   let terms := (← extras.toList.mapM (termArgument g)) ++ variables.map TermView.var
   let (proof, type) ← normalizeProvable proof type
   let initial ← proofRule g proof type
   refineDerivation g do
-    let mut p ← initial
-    for t in terms do p ← instantiate p t
+    let p ← initial
+    -- Follow the outline on the statement: a quantifier takes the next term, and a premise
+    -- becomes a goal.
     let mut statement ← conclusion p
     let mut premises : List FormulaView := []
-    for _ in [:premiseCount] do
-      let .imp a b := statement | throwError "unexpected shape of the induction theorem"
-      premises := premises ++ [a]
-      statement := b
+    let mut rest := terms
+    for quantifier in shape do
+      if quantifier then
+        let .all x a := statement | throwError "unexpected shape of the induction theorem"
+        let t :: later := rest | throwError "unexpected shape of the induction theorem"
+        statement := a.replace x t
+        rest := later
+      else
+        let .imp a b := statement | throwError "unexpected shape of the induction theorem"
+        premises := premises ++ [a]
+        statement := b
     -- What remains is the goal, as the calculation states it. `refineDerivation` checks
     -- that it is the goal's formula.
-    let step := p
     return (premises, fun inputs => do
-      let mut q := step
-      for r in inputs do q ← mp q r
+      let mut q := p
+      let mut proofs := inputs
+      let mut rest := terms
+      for quantifier in shape do
+        if quantifier then
+          let t :: later := rest | throwError "unexpected shape of the induction theorem"
+          q ← instantiate q t
+          rest := later
+        else
+          let r :: later := proofs | throwError "missing goal of the induction"
+          q ← mp q r
+          proofs := later
       return q)
 
 /-- Apply induction by a theorem or an axiom schema. Its premises become the goals. -/
@@ -172,7 +188,7 @@ private def inductionGoals (g : ProofGoal) (targets : Array Ident) (selected : O
 def evalInductionTactic : Tactic := fun stx => do
   match stx with
   | `(praTactic| pinduction $targets:ident*
-      $[using $selected:ident $[[$extras:folTerm,*]]?]?) =>
+      $[using $selected:ident $[($extras:folTerm,*)]?]?) =>
     inductionGoals (← currentGoal) targets selected
       (((extras.bind id).map (·.getElems)).getD #[])
   | _ => throwUnsupportedSyntax

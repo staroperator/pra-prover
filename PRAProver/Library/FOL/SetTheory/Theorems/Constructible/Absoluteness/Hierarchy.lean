@@ -119,21 +119,10 @@ fol_theorem level_witness_of_agreement (P : formula of 2) :
       (∀ i a, L(i) → L(a) → constructibleLevel i a → P(i, a)) →
       ∀ x, L(x) → ¬ ∀ i, L(i) → ¬ ¬ ∀ a, L(a) → ¬ (P(i, a) ∧ x ∈ a) := by
   pintro locate agree x hx none
-  phave located : ∃ i a, L(i) ∧ L(a) ∧ constructibleLevel i a ∧ x ∈ a
-  · papply locate[x]
-    pexact hx
-  pcases located with ⟨i, a, hi, ha, level, member⟩
-  papply none[i]
-  · pexact hi
-  · pintro denied
-    papply denied[a]
-    · pexact ha
-    · pconstructor
-      · papply agree[i, a]
-        · pexact hi
-        · pexact ha
-        · pexact level
-      · pexact member
+  pcases locate(x)[hx] with ⟨i, a, hi, ha, level, member⟩
+  papply none(i)[hi]
+  pintro denied
+  pexact denied(a)[ha, ⟨agree(i, a)[hi, ha, level], member⟩]
 
 /-- A checked ZF derivation of downward agreement for constructible levels gives a ZF derivation
 of V = L with every quantifier restricted to L. -/
@@ -225,36 +214,16 @@ level computes the ambient hierarchy correctly. -/
 fol_theorem levelAgreement_of_internal_levels (P : formula of 2) : ZF ⊢
     internalLevelExistence P → internalLevelCorrect P → levelAgreement P := by
   pintro existsLevel correct i a hi ha ambient
-  phave oi : ordinal i
-  · pcases ambient with ⟨oi, _⟩
-    pexact oi
-  phave oiL : ordinalInL i
-  · papply ordinal_iff_in_L_forall[i]
-    · pexact hi
-    · pexact oi
+  phave oiL : ordinalInL i := and_left[ordinal_iff_in_L_forall(i)[hi], and_left[ambient]]
   phave found : ∃ b, L(b) ∧ P(i, b)
   · pcontradiction
     pintro none
-    papply existsLevel[i]
-    · pexact hi
-    · pexact oiL
-    · pintro b hb internal
-      papply none
-      pexists b
-      pconstructor
-      · pexact hb
-      · pexact internal
+    papply existsLevel(i)[hi, oiL]
+    pintro b hb internal
+    pexact none[⟨b, hb, internal⟩]
   pcases found with ⟨b, hb, internal⟩
-  phave alsoAmbient : constructibleLevel i b
-  · papply correct[i, b]
-    · pexact hi
-    · pexact hb
-    · pexact internal
-  phave same : b = a
-  · papply constructibleLevel_unique[i, b, a]
-    · pexact alsoAmbient
-    · pexact ambient
-  prw [same] at internal
+  phave alsoAmbient := correct(i, b)[hi, hb, internal]
+  prw [constructibleLevel_unique(i, b, a)[alsoAmbient, ambient]] at internal
   pexact internal
 
 end FOL.ZF
@@ -309,146 +278,40 @@ open SetTheory
 equations of the hierarchy on its whole domain. -/
 fol_theorem levelSequence_of_in_L : ZF ⊢ definablePowersetCorrectInL → ∀ h d,
     L(h) → L(d) → levelSequenceInL h d → levelSequence h d := by
-  pintro powers h d lh ld sequence
-  pcases sequence with ⟨graph, stages⟩
+  pintro powers h d lh ld ⟨graph, stages⟩
   pconstructor
-  · phave comparison : functionOn h d ↔ functionOnInL h d
-    · papply functionOn_iff_in_L_forall[h, d]
-      · pexact lh
-      · pexact ld
-    pcases comparison with ⟨_, fromL⟩
-    papply fromL
-    pexact graph
+  · pexact and_right[functionOn_iff_in_L_forall(h, d)[lh, ld], graph]
   pintro i b index lookup
-  phave coords : L(i) ∧ L(b)
-  · papply valueAt_coordinates_in_L[h, i, b]
-    · pexact lh
-    · pexact lookup
-  pcases coords with ⟨li, lb⟩
-  phave atI : ∀ b, L(b) → i ∈ d → valueAtInL h i b →
-      (emptyInL i → emptyInL b) ∧
-        (∀ j, L(j) → ∀ a, L(a) → successorInL j i → valueAtInL h j a →
-          definablePowersetInL a b) ∧
-        (limitOrdinalInL i → iUnionInL h i b)
-  · papply stages[i]
-    pexact li
-  phave rules : (emptyInL i → emptyInL b) ∧
-      (∀ j, L(j) → ∀ a, L(a) → successorInL j i → valueAtInL h j a →
-        definablePowersetInL a b) ∧
-      (limitOrdinalInL i → iUnionInL h i b)
-  · papply atI[b]
-    · pexact lb
-    · pexact index
-    · phave comparison : valueAt h i b ↔ valueAtInL h i b
-      · papply valueAt_iff_in_L_forall[h, i, b]
-        · pexact lh
-        · pexact li
-        · pexact lb
-      pcases comparison with ⟨toL, _⟩
-      papply toL
-      pexact lookup
-  pcases rules with ⟨zero, step, limit⟩
+  pcases valueAt_coordinates_in_L(h, i, b)[lh, lookup] with ⟨li, lb⟩
+  phave lookupL := and_left[valueAt_iff_in_L_forall(h, i, b)[lh, li, lb], lookup]
+  pcases stages(i)[li](b)[lb, index, lookupL] with ⟨zero, step, limit⟩
   pconstructor
   · pintro empty
-    phave output : empty b ↔ emptyInL b
-    · papply empty_iff_in_L[b]
-      pexact lb
-    phave input : empty i ↔ emptyInL i
-    · papply empty_iff_in_L[i]
-      pexact li
-    pcases output with ⟨_, fromL⟩
-    pcases input with ⟨toL, _⟩
-    papply fromL
-    papply zero
-    papply toL
-    pexact empty
+    pexact and_right[empty_iff_in_L(b)[lb], zero[and_left[empty_iff_in_L(i)[li], empty]]]
   pconstructor
   · pintro j a succ previous
-    phave coordinates : L(j) ∧ L(a)
-    · papply valueAt_coordinates_in_L[h, j, a]
-      · pexact lh
-      · pexact previous
-    pcases coordinates with ⟨lj, la⟩
-    papply powers[a, b]
-    · pexact la
-    · pexact lb
-    · phave atJ : ∀ a, L(a) → successorInL j i → valueAtInL h j a →
-          definablePowersetInL a b
-      · papply step[j]
-        pexact lj
-      papply atJ[a]
-      · pexact la
-      · phave comparison : successor j i ↔ successorInL j i
-        · papply successor_iff_in_L[j, i]
-          · pexact lj
-          · pexact li
-        pcases comparison with ⟨toL, _⟩
-        papply toL
-        pexact succ
-      · phave comparison : valueAt h j a ↔ valueAtInL h j a
-        · papply valueAt_iff_in_L_forall[h, j, a]
-          · pexact lh
-          · pexact lj
-          · pexact la
-        pcases comparison with ⟨toL, _⟩
-        papply toL
-        pexact previous
+    pcases valueAt_coordinates_in_L(h, j, a)[lh, previous] with ⟨lj, la⟩
+    phave succL := and_left[successor_iff_in_L(j, i)[lj, li], succ]
+    phave previousL := and_left[valueAt_iff_in_L_forall(h, j, a)[lh, lj, la], previous]
+    pexact powers(a, b)[la, lb, step(j)[lj](a)[la, succL, previousL]]
   · pintro lim
-    papply iUnion_of_in_L[h, i, b]
-    · pexact lh
-    · pexact li
-    · pexact lb
-    · papply limit
-      papply limitOrdinal_in_L[i]
-      · pexact li
-      · pexact lim
+    pexact iUnion_of_in_L(h, i, b)[lh, li, lb, limit[limitOrdinal_in_L(i)[li, lim]]]
 
 /-- A sequence in L that witnesses a level gives an ambient witness for the same level. -/
 fol_theorem hierarchyLevelCorrect_of_definablePowersetCorrect : ZF ⊢
     definablePowersetCorrectInL → hierarchyLevelCorrectInL := by
-  pintro powers i a li la level
-  pcases level with ⟨oi, sequence⟩
+  pintro powers i a li la ⟨oi, sequence⟩
   pconstructor
-  · phave comparison : ordinal i ↔ ordinalInL i
-    · papply ordinal_iff_in_L_forall[i]
-      pexact li
-    pcases comparison with ⟨_, fromL⟩
-    papply fromL
-    pexact oi
+  · pexact and_right[ordinal_iff_in_L_forall(i)[li], oi]
   · pcontradiction
     pintro missing
     papply sequence
     pintro d ld graph
     papply graph
-    pintro h lh data
-    pcases data with ⟨step, stages, lookup⟩
-    papply missing
-    pexists d
-    pexists h
-    pconstructor
-    · phave comparison : successor i d ↔ successorInL i d
-      · papply successor_iff_in_L[i, d]
-        · pexact li
-        · pexact ld
-      pcases comparison with ⟨_, fromL⟩
-      papply fromL
-      pexact step
-    pconstructor
-    · phave sound : ∀ h d, L(h) → L(d) → levelSequenceInL h d → levelSequence h d
-      · papply levelSequence_of_in_L
-        pexact powers
-      papply sound[h, d]
-      · pexact lh
-      · pexact ld
-      · pexact stages
-    · phave comparison : valueAt h i a ↔ valueAtInL h i a
-      · papply valueAt_iff_in_L_forall[h, i, a]
-        · pexact lh
-        · pexact li
-        · pexact la
-      pcases comparison with ⟨_, fromL⟩
-      papply fromL
-      pexact lookup
+    pintro h lh ⟨step, stages, lookup⟩
+    phave ambientSequence := levelSequence_of_in_L[powers](h, d)[lh, ld, stages]
+    pexact missing[⟨d, h, and_right[successor_iff_in_L(i, d)[li, ld], step], ambientSequence,
+        and_right[valueAt_iff_in_L_forall(h, i, a)[lh, li, la], lookup]⟩]
 
 end FOL.ZF
 

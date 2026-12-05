@@ -1,7 +1,6 @@
 module
 
-public meta import PRAProver.Library.FOL.DSL.Tactic.Context
-public meta import PRAProver.Library.FOL.DSL.Proof.Logic
+public meta import PRAProver.Library.FOL.DSL.Tactic.ProofTerm
 
 /-!
 # Equality tactics for FOL proofs
@@ -27,28 +26,6 @@ open Lean Elab Command PRAProver.Core
 open PRAProver.Surface PRAProver.Surface.Tactic
 open PRAProver.Library.Tactic.Construction
 open TacticSupport
-
-private partial def matchTerm (binders : List Name) (pattern target : TermView)
-    (env : List (Name × TermView)) : Option (List (Name × TermView)) := do
-  match pattern, target with
-  | .var x, t =>
-    if binders.contains x then
-      match env.lookup x with
-      | some s => if s == t then some env else none
-      | none => some ((x, t) :: env)
-    else if pattern == target then some env else none
-  | .constant i, .constant j => if i == j then some env else none
-  | .indexedConst i k, .indexedConst j l => if i == j && k == l then some env else none
-  | .app i xs, .app j ys =>
-    if i != j || xs.length != ys.length then none else
-      (xs.zip ys).foldlM (fun e (a, b) => matchTerm binders a b e) env
-  | .indexedApp i k xs, .indexedApp j l ys =>
-    if i != j || k != l || xs.length != ys.length then none else
-      (xs.zip ys).foldlM (fun e (a, b) => matchTerm binders a b e) env
-  | .code L a xs, .code M b ys =>
-    if L != M || a != b || xs.length != ys.length then none else
-      (xs.zip ys).foldlM (fun e (a, b) => matchTerm binders a b e) env
-  | _, _ => none
 
 private def unbind : FormulaView → List Name × FormulaView
   | .all x a => let (xs, b) := unbind a; (x :: xs, b)
@@ -163,24 +140,6 @@ where
         if let some found ← findInTerm arg then return some found
       return none
     | _ => return none
-
-private partial def matchFormula (binders : List Name) (pattern target : FormulaView)
-    (env : List (Name × TermView)) : Option (List (Name × TermView)) :=
-  match pattern, target with
-  | .falsum, .falsum => some env
-  | .equal a b, .equal c d => do matchTerm binders b d (← matchTerm binders a c env)
-  | .relation i xs, .relation j ys =>
-    if i != j || xs.length != ys.length then none else
-      (xs.zip ys).foldlM (fun e (a, b) => matchTerm binders a b e) env
-  | .indexedRelation i k xs, .indexedRelation j l ys =>
-    if i != j || k != l || xs.length != ys.length then none else
-      (xs.zip ys).foldlM (fun e (a, b) => matchTerm binders a b e) env
-  | .code L a xs, .code M b ys =>
-    if L != M || a != b || xs.length != ys.length then none else
-      (xs.zip ys).foldlM (fun e (a, b) => matchTerm binders a b e) env
-  | .imp a b, .imp c d => do matchFormula binders b d (← matchFormula binders a c env)
-  | .all x a, .all y b => matchFormula binders a (b.replace y (.var x)) env
-  | _, _ => none
 
 /-- An equivalence rule instantiated so that its left side is `a`. -/
 private def equivalenceAt (rules : List Nat) (a : FormulaView) : DeriveM (Option Nat) := do
@@ -332,7 +291,7 @@ private partial def reversed (p : Nat) : DeriveM Nat := do
 /-- Resolve a rewrite rule, reversing it after `←`. -/
 private def rewriteRule (g : ProofGoal) (r : TSyntax ``folRewriteRule) :
     TacticM (DeriveM Nat) := do
-  let step ← rule g ⟨r.raw[1]⟩
+  let step ← proofTerm g ⟨r.raw[1]⟩
   if r.raw[0].getNumArgs == 0 then return step
   return do reversed (← step)
 

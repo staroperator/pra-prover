@@ -13,7 +13,8 @@ the name marker around its formula code. Object variables are local PRA names fo
 
 - `ProofGoal` records the current theory and decoded formula.
 - `closedFirst` runs a tactic with definitions closed and, when that fails, keeps a run with
-  every definition opened only if it closes the goal.
+  every definition opened only if it closes the goal. `throwFinal` reports an error that
+  opening definitions cannot repair.
 - `currentGoalAs` and `exposeStep` open the definition at the head of a formula for a tactic
   that needs its connective; `convertStep` restates a step whose formula agrees with another
   once definitions are opened; `openNamed` opens definitions by name.
@@ -66,10 +67,22 @@ private partial def foldedRetryInfo (folded : Array InfoTree) (initial : TacticI
         goalsAfter := prior.goalsAfter, mctxAfter := prior.mctxAfter }) children
     return .node (.ofTacticInfo step) children
 
+private def finalTag : Name := `PRAProver.Library.FOL.DSL.final
+
+/-- Report an error that opening definitions cannot repair, such as a proof supplied where the
+statement has no premise. `closedFirst` reports it without a second run. -/
+def throwFinal {α : Type} (message : MessageData) : TacticM α :=
+  throwError (MessageData.tagged finalTag message)
+
+/-- Report an error that opening definitions cannot repair, at the syntax `ref`. -/
+def throwFinalAt {α : Type} (ref : Syntax) (message : MessageData) : TacticM α :=
+  withRef ref (throwFinal message)
+
 /-- Run a tactic with definitions closed; a definition is opened only where the tactic needs its
 body, or where the proof opens it by name with `prw`. When the tactic fails, it runs again with
 every definition opened, and that run is kept only when it closes the goal without leaving new
-goals, so an opened formula is never shown. Otherwise the error of the first run is reported. -/
+goals, so an opened formula is never shown. Otherwise the error of the first run is reported.
+An error raised with `throwFinal` is reported at once. -/
 def closedFirst (tactic : Tactic) : Tactic := fun stx => do
   if ← opensDefinitions then return ← tactic stx
   let restore ← saveState
@@ -79,6 +92,8 @@ def closedFirst (tactic : Tactic) : Tactic := fun stx => do
   catch error =>
     if error.isInterrupt then throw error
     if let .internal _ _ := error then throw error
+    if let .error _ message := error then
+      if message.hasTag (· == finalTag) then throw error
     let editor ← editorInfoEnabled
     let attempt := (← getInfoState).trees
     let folded := if editor then attempt.toArray.extract priorTrees.size else #[]
@@ -381,7 +396,7 @@ def expressionRule (g : ProofGoal) (ref : Syntax) (shown : MessageData)
   proofRule g proof type
 
 /-- The proof of a theorem or local proof applied to arguments, with or without parentheses. -/
-private def appliedRule (g : ProofGoal) (ref : TSyntax `folRef) (head : Ident)
+private def appliedRule (g : ProofGoal) (ref : TSyntax `folProof) (head : Ident)
     (args : Array (TSyntax `folArg)) : TacticM (DeriveM Nat) := do
   let origin := activeSyntaxContext.getState (← getEnv)
   let (expr, antecedents) ← applicationHead g.theory.language [] head args #[]
@@ -389,16 +404,26 @@ private def appliedRule (g : ProofGoal) (ref : TSyntax `folRef) (head : Ident)
   expressionRule g ref m!"{head.getId.eraseMacroScopes}" expr antecedents
     (unify := args.any isHoleArgument)
 
-/-- Resolve an object assumption or a PRA proof into a derivation step. An application form
-`h a₁ … aₘ`, with or without parentheses, applies a theorem, including the theorem that stands
-for an axiom, or a local proof to its arguments. Names resolve as PRA names do, through the
-current namespace and the open scopes. -/
-def rule (g : ProofGoal) (ref : TSyntax `folRef) : TacticM (DeriveM Nat) := withRef ref do
+/-- Report a name that is neither a local PRA proof nor a declaration. Opening definitions
+cannot repair an unknown name, so the error is final and the tactic is not run again. -/
+private def checkProofName (name : Ident) : TacticM Unit := do
+  let goal ← getGoal
+  let n := name.getId.eraseMacroScopes
+  unless goal.names.proofs.contains n do
+    if (← resolveDeclaration? goal.environment n).isNone then
+      throwFinalAt name m!"unknown PRA name `{n}`"
+
+/-- Resolve the atom of a proof term into a derivation step: an object assumption, a PRA
+proof, or a splice. An application form `h a₁ … aₘ` applies a theorem, including the theorem
+that stands for an axiom, or a local proof to its arguments. Names resolve as PRA names do,
+through the current namespace and the open scopes. -/
+def rule (g : ProofGoal) (ref : TSyntax `folProof) : TacticM (DeriveM Nat) := withRef ref do
   match ref with
-  | `(folRef| ${$proof:praExpr}) => expressionRule g ref m!"{proof}" proof
-  | `(folRef| ($head:ident $args:folArg*)) => appliedRule g ref head args
-  | `(folRef| $head:ident $args:folArg*) => appliedRule g ref head args
-  | `(folRef| $id:ident) =>
+  | `(folProof| ${$proof:praExpr}) => expressionRule g ref m!"{proof}" proof
+  | `(folProof| $head:ident $args:folArg*) =>
+    checkProofName head
+    appliedRule g ref head args
+  | `(folProof| $id:ident) =>
     let stx ← `(praExpr| $id:ident)
     let name := id.getId.eraseMacroScopes
     if let some index := g.context.entries.findIdx? (fun (n, _) => n == name) then
@@ -416,6 +441,7 @@ def rule (g : ProofGoal) (ref : TSyntax `folRef) : TacticM (DeriveM Nat) := with
         let code ← coreTerm stx
         if let some i := g.theory.addedAxioms.findFinIdx? (· == code) then
           return ← addedAxiomRule g i
+    checkProofName id
     expressionRule g ref m!"{name}" stx
   | _ => throwUnsupportedSyntax
 

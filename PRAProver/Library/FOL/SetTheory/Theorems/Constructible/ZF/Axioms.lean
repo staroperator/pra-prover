@@ -164,8 +164,7 @@ open SetTheory Formula
 
 fol_theorem ZF.extensionality_in_L : ZF ⊢
     ∀ x, L(x) → ∀ y, L(y) → (∀ z, L(z) → (z ∈ x ↔ z ∈ y)) → x = y := by
-  papply (ZF.guarded_extensionality (fun t => L(t)))
-  pexact ZF.transitive_L
+  pexact (ZF.guarded_extensionality (fun t => L(t)))[ZF.transitive_L]
 
 /-- The translation of the extensionality axiom is provable in ZF for the class L. -/
 theorem ZF.relativize_extensionality :
@@ -196,38 +195,20 @@ fol_theorem ZF.foundation_in_class (C : formula of 1) : ZF ⊢
     ∀ a, C(a) → ¬ (∀ u, C(u) → u ∉ a) →
       ¬ ∀ x, C(x) → ¬ (x ∈ a ∧ ∀ y, C(y) → y ∈ x → y ∉ a) := by
   pintro a ha nonempty
-  phave separated : ∃ s, ∀ u, u ∈ s ↔ u ∈ a ∧ C(u)
-  · papply (ZF.separate (fun d u => C(u)))[a]
-  · pcases separated with ⟨s, hs⟩
-    phave inhabited : ∃ u, u ∈ s
-    · pintro empty
-      papply nonempty
-      pintro u huC hua
-      papply empty[u]
-      papply hs[u]
-      pconstructor
-      · pexact hua
-      · pexact huC
-    · phave minimal : ∃ x, x ∈ s ∧ ∀ y, y ∈ x → y ∉ s
-      · papply ZF.foundation[s]
-        pexact inhabited
-      · pcases minimal with ⟨x, hxs, hx⟩
-        phave hxa : x ∈ a ∧ C(x)
-        · papply hs[x]
-          pexact hxs
-        · pcases hxa with ⟨hxA, hxC⟩
-          pintro denied
-          papply denied[x]
-          · pexact hxC
-          · pconstructor
-            · pexact hxA
-            · pintro y hyC hyx hya
-              papply hx[y]
-              · pexact hyx
-              · papply hs[y]
-                pconstructor
-                · pexact hya
-                · pexact hyC
+  pcases (ZF.separate (fun d u => C(u)))(a) with ⟨s, hs⟩
+  phave inhabited : ∃ u, u ∈ s
+  · pintro empty
+    papply nonempty
+    pintro u huC hua
+    pexact empty(u)[and_right[hs(u), ⟨hua, huC⟩]]
+  pcases ZF.foundation(s)[inhabited] with ⟨x, hxs, hx⟩
+  pcases and_left[hs(x), hxs] with ⟨hxA, hxC⟩
+  pintro denied
+  papply denied(x)[hxC]
+  pconstructor
+  · pexact hxA
+  · pintro y hyC hyx hya
+    pexact hx(y)[hyx, and_right[hs(y), ⟨hya, hyC⟩]]
 
 fol_theorem ZF.foundation_in_L : ZF ⊢
     ∀ a, L(a) → ¬ (∀ u, L(u) → u ∉ a) →
@@ -262,10 +243,9 @@ fol_theorem ZF.emptySet_in_L : ZF ⊢
     ¬ ∀ e, L(e) → ¬ ∀ z, L(z) → z ∉ e := by
   pintro denied
   pcases ZF.exists_constructible_empty with ⟨e, empty, he⟩
-  papply denied[e]
-  · pexact he
-  · pintro z hz
-    pexact empty[z]
+  papply denied(e)[he]
+  pintro z hz
+  pexact empty(z)
 
 theorem ZF.relativize_emptySet :
     Provable language ZF.isAxiom (relativize L
@@ -307,14 +287,10 @@ fol_theorem ZF.pairing_in_L_of_closed : ZF ⊢ pairingClosedInL →
     ∀ x, L(x) → ∀ y, L(y) →
       ¬ ∀ p, L(p) → ¬ ∀ z, L(z) → (z ∈ p ↔ z = x ∨ z = y) := by
   pintro closed x hx y hy denied
-  pcases ZF.pairing[x, y] with ⟨p, pair⟩
-  papply denied[p]
-  · papply closed[x, y, p]
-    · pexact hx
-    · pexact hy
-    · pexact pair
-  · pintro z hz
-    pexact pair[z]
+  pcases ZF.pairing(x, y) with ⟨p, pair⟩
+  papply denied(p)[closed(x, y, p)[hx, hy, pair]]
+  pintro z hz
+  pexact pair(z)
 
 /-- A ZF proof of closure under unordered pairing yields a ZF proof of pairing inside L. -/
 theorem ZF.relativize_pairing_of_closed :
@@ -351,17 +327,9 @@ theorem ZF.relativize_pairing_of_closed :
 
 fol_theorem ZF.pairingClosedInL : ZF ⊢ SetTheory.pairingClosedInL := by
   pintro x y p hx hy pair
-  phave common : ∃ i a, constructibleLevel i a ∧ x ∈ a ∧ y ∈ a
-  · papply ZF.common_constructible_level[x, y]
-    · pexact hx
-    · pexact hy
-  pcases common with ⟨i, a, level, hxa, hya⟩
-  papply ZF.constructible_of_definableSubset[i, a, p]
-  · pexact level
-  · papply ZF.definableSubset_pair[a, x, y, p]
-    · pexact hxa
-    · pexact hya
-    · pexact pair
+  pcases ZF.common_constructible_level(x, y)[hx, hy] with ⟨i, a, level, hxa, hya⟩
+  pexact ZF.constructible_of_definableSubset(i, a, p)[level,
+      ZF.definableSubset_pair(a, x, y, p)[hxa, hya, pair]]
 
 theorem ZF.relativize_pairing : Provable language ZF.isAxiom
     (relativize L ZF.pairing.formula) :=
@@ -387,33 +355,20 @@ fol_theorem ZF.unionSet_in_L_of_closed : ZF ⊢ unionClosedInL →
     ∀ a, L(a) → ¬ ∀ b, L(b) →
       ¬ ∀ z, L(z) → (z ∈ b ↔ ¬ ∀ x, L(x) → ¬ (x ∈ a ∧ z ∈ x)) := by
   pintro closed a ha denied
-  pcases ZF.unionSet[a] with ⟨b, hb⟩
-  papply denied[b]
-  · papply closed[a, b]
-    · pexact ha
-    · pexact hb
-  · pintro z hz
-    pcases hb[z] with ⟨read, write⟩
-    pconstructor
-    · pintro hzb noWitness
-      phave witness : ∃ x, x ∈ a ∧ z ∈ x
-      · papply read
-        pexact hzb
-      pcases witness with ⟨x, hxa, hzx⟩
-      papply noWitness[x]
-      · papply ZF.transitive_L[a, x]
-        · pexact ha
-        · pexact hxa
-      · pconstructor
-        · pexact hxa
-        · pexact hzx
-    · pintro guardedWitness
-      papply write
-      pintro noWitness
-      papply guardedWitness
-      pintro x hx hxz
-      papply noWitness[x]
-      pexact hxz
+  pcases ZF.unionSet(a) with ⟨b, hb⟩
+  papply denied(b)[closed(a, b)[ha, hb]]
+  pintro z hz
+  pcases hb(z) with ⟨read, write⟩
+  pconstructor
+  · pintro hzb noWitness
+    pcases read[hzb] with ⟨x, hxa, hzx⟩
+    pexact noWitness(x)[ZF.transitive_L(a, x)[ha, hxa], ⟨hxa, hzx⟩]
+  · pintro guardedWitness
+    papply write
+    pintro noWitness
+    papply guardedWitness
+    pintro x hx hxz
+    pexact noWitness(x)[hxz]
 
 /-- A ZF proof of closure under union gives a ZF proof of the union axiom interpreted in L. -/
 theorem ZF.relativize_unionSet_of_closed : Provable language ZF.isAxiom unionClosedInL →
@@ -450,15 +405,10 @@ theorem ZF.relativize_unionSet_of_closed : Provable language ZF.isAxiom unionClo
   exact Provable.mp language ZF.isAxiom unionClosedInL target step closed
 
 fol_theorem ZF.unionClosedInL : ZF ⊢ SetTheory.unionClosedInL := by
-  pintro x u hx union
-  pcases hx with ⟨i, a, level, hxa⟩
-  papply ZF.constructible_of_definableSubset[i, a, u]
-  · pexact level
-  · papply ZF.definableSubset_sUnion[a, x, u]
-    · papply ZF.level_transitive_and_contains_earlier[i, a]
-      pexact level
-    · pexact hxa
-    · pexact union
+  pintro x u ⟨i, a, level, hxa⟩ union
+  phave trans := and_left[ZF.level_transitive_and_contains_earlier(i, a)[level]]
+  pexact ZF.constructible_of_definableSubset(i, a, u)[level,
+      ZF.definableSubset_sUnion(a, x, u)[trans, hxa, union]]
 
 theorem ZF.relativize_unionSet : Provable language ZF.isAxiom
     (relativize L ZF.unionSet.formula) :=
@@ -478,35 +428,23 @@ fol_theorem ZF.infinity_in_L_of_inductiveSet : ZF ⊢
       ¬ (∀ e, L(e) → ¬ (e ∈ a ∧ ∀ z, L(z) → z ∉ e)) ∧
       ∀ x, L(x) → x ∈ a → ¬ ∀ y, L(y) →
         ¬ (y ∈ a ∧ ∀ z, L(z) → (z ∈ y ↔ z ∈ x ∨ z = x))) := by
-  pintro witness denied
-  pcases witness with ⟨a, ha, hInductive⟩
-  pcases hInductive with ⟨empty, successors⟩
-  papply denied[a]
-  · pexact ha
-  · pconstructor
-    · pintro noEmpty
-      pcases empty with ⟨e, hea, he⟩
-      papply noEmpty[e]
-      · papply ZF.transitive_L[a, e]
-        · pexact ha
-        · pexact hea
-      · pconstructor
-        · pexact hea
-        · pintro z hz
-          papply he[z]
-    · pintro x hx hxa noSuccessor
-      phave witness : ∃ y, y ∈ a ∧ successor x y
-      · papply successors[x]
-        pexact hxa
-      pcases witness with ⟨y, hya, hy⟩
-      papply noSuccessor[y]
-      · papply ZF.transitive_L[a, y]
-        · pexact ha
-        · pexact hya
-      · pconstructor
-        · pexact hya
-        · pintro z hz
-          pexact hy[z]
+  pintro ⟨a, ha, empty, successors⟩ denied
+  papply denied(a)[ha]
+  pconstructor
+  · pintro noEmpty
+    pcases empty with ⟨e, hea, he⟩
+    papply noEmpty(e)[ZF.transitive_L(a, e)[ha, hea]]
+    pconstructor
+    · pexact hea
+    · pintro z hz
+      pexact he(z)
+  · pintro x hx hxa noSuccessor
+    pcases successors(x)[hxa] with ⟨y, hya, hy⟩
+    papply noSuccessor(y)[ZF.transitive_L(a, y)[ha, hya]]
+    pconstructor
+    · pexact hya
+    · pintro z hz
+      pexact hy(z)
 
 /-- A constructible inductive set witnesses infinity with its quantifiers restricted to L. -/
 theorem ZF.relativize_infinity_of_inductiveSet :
@@ -572,78 +510,36 @@ open SetTheory
 /-- Every ordinal belongs to the constructible universe. -/
 fol_theorem ordinal_constructible : ZF ⊢ ∀ w, ordinal w → L(w) := by
   pintro w ow
-  pcases successor_exists[w] with ⟨s, successorW⟩
-  phave os : ordinal s
-  · papply ordinal_successor[w, s]
-    · pexact ow
-    · pexact successorW
+  pcases successor_exists(w) with ⟨s, successorW⟩
+  phave os := ordinal_successor(w, s)[ow, successorW]
   phave induction : ∀ i, i ∈ s → L(i)
   · pintro i hi
-    pinduction i using ordinal_induction[s]
+    pinduction i using ordinal_induction(s)
     · pexact os
     · pintro i hi earlier
-      phave oi : ordinal i
-      · papply ordinal_of_mem[s, i]
-        · pexact os
-        · pexact hi
-      phave cover : ∃ j a, constructibleLevel j a ∧ ∀ x, x ∈ i → x ∈ a
-      · papply exists_level_covering[i]
-        pexact earlier
-      pcases cover with ⟨j, a, level, contains⟩
-      phave trans : transitive a
-      · papply level_transitive_and_contains_earlier[j, a]
-        pexact level
-      pcases (ZF.separate (fun a x => (ordinal x)))[a] with ⟨d, ordinals⟩
-      phave constructible : L(d)
-      · papply constructible_of_definableSubset[j, a, d]
-        · pexact level
-        · papply definableSubset_ordinals[a, d]
-          · pexact trans
-          · pexact ordinals
+      phave oi := ordinal_of_mem(s, i)[os, hi]
+      pcases exists_level_covering(i)[earlier] with ⟨j, a, level, contains⟩
+      phave trans := and_left[level_transitive_and_contains_earlier(j, a)[level]]
+      pcases (ZF.separate (fun a x => (ordinal x)))(a) with ⟨d, ordinals⟩
+      phave constructible : L(d) := constructible_of_definableSubset(j, a, d)[level,
+          definableSubset_ordinals(a, d)[trans, ordinals]]
       phave od : ordinal d
       · pconstructor
         · pintro x y hx hy
-          phave both : x ∈ a ∧ ordinal x
-          · papply ordinals[x]
-            pexact hx
-          pcases both with ⟨xa, ox⟩
-          papply ordinals[y]
-          pconstructor
-          · papply trans[x, y]
-            · pexact xa
-            · pexact hy
-          · papply ordinal_of_mem[x, y]
-            · pexact ox
-            · pexact hy
+          pcases and_left[ordinals(x), hx] with ⟨xa, ox⟩
+          pexact and_right[ordinals(y), ⟨trans(x, y)[xa, hy], ordinal_of_mem(x, y)[ox, hy]⟩]
         · pintro x hx
-          phave both : x ∈ a ∧ ordinal x
-          · papply ordinals[x]
-            pexact hx
-          pcases both with ⟨_, ox⟩
-          pcases ox with ⟨tx, _⟩
-          pexact tx
+          pexact and_left[and_right[and_left[ordinals(x), hx]]]
       phave below : i = d ∨ i ∈ d
-      · papply ordinal_eq_or_mem_of_subset[i, d]
-        · pexact oi
-        · pexact od
-        · pintro x hx
-          papply ordinals[x]
-          pconstructor
-          · papply contains[x]
-            pexact hx
-          · papply ordinal_of_mem[i, x]
-            · pexact oi
-            · pexact hx
+      · papply ordinal_eq_or_mem_of_subset(i, d)[oi, od]
+        pintro x hx
+        pexact and_right[ordinals(x), ⟨contains(x)[hx], ordinal_of_mem(i, x)[oi, hx]⟩]
       pcases below with eq | member
       · psubst eq
         pexact constructible
-      · papply transitive_L[d, i]
-        · pexact constructible
-        · pexact member
+      · pexact transitive_L(d, i)[constructible, member]
     · pexact hi
-  papply induction[w]
-  papply successor_mem_self[w, s]
-  pexact successorW
+  pexact induction(w)[successor_mem_self(w, s)[successorW]]
 
 /--
 Every constructible set lies in an ambient level whose index and value are constructible.
@@ -652,20 +548,9 @@ requires a separate proof.
 -/
 fol_theorem exists_constructible_level_of_L : ZF ⊢ ∀ x, L(x) →
     ∃ i a, L(i) ∧ L(a) ∧ constructibleLevel i a ∧ x ∈ a := by
-  pintro x hx
-  pcases hx with ⟨i, a, level, member⟩
-  pexists i
-  pexists a
-  pconstructor
-  · papply ordinal_constructible[i]
-    pcases level with ⟨oi, _⟩
-    pexact oi
-  · pconstructor
-    · papply constructibleLevel_constructible[i, a]
-      pexact level
-    · pconstructor
-      · pexact level
-      · pexact member
+  pintro x ⟨i, a, level, member⟩
+  pexact ⟨i, a, ordinal_constructible(i)[and_left[level]],
+      constructibleLevel_constructible(i, a)[level], level, member⟩
 
 end FOL.ZF
 
@@ -683,14 +568,7 @@ open SetTheory
 fol_theorem exists_constructible_omega : ZF ⊢
     ∃ w, L(w) ∧ limitOrdinal w ∧ ∀ n, n ∈ w ↔ finiteOrdinal n := by
   pcases exists_omega_limit with ⟨w, limit, finite⟩
-  pexists w
-  pconstructor
-  · papply ordinal_constructible[w]
-    pcases limit with ⟨ord, _⟩
-    pexact ord
-  · pconstructor
-    · pexact limit
-    · pexact finite
+  pexact ⟨w, ordinal_constructible(w)[and_left[limit]], limit, finite⟩
 
 end FOL.ZF
 
@@ -704,87 +582,48 @@ open SetTheory Formula
 fol_theorem ZF.exists_constructible_powerSet : ZF ⊢ ∀ a, L(a) →
     ∃ d, L(d) ∧ ∀ x, x ∈ d ↔ L(x) ∧ subset x a := by
   pintro a ha
-  pcases ZF.powerSet[a] with ⟨p, powers⟩
+  pcases ZF.powerSet(a) with ⟨p, powers⟩
   phave family : ∃ d, ∀ x, x ∈ d ↔ L(x) ∧ subset x a
-  · papply (ZF.separate_bounded_predicate (fun x => L(x) ∧ (subset x a)))[p]
-    pintro x hx
-    pcases hx with ⟨_, sub⟩
-    papply powers[x]
-    pexact sub
+  · papply (ZF.separate_bounded_predicate (fun x => L(x) ∧ (subset x a)))(p)
+    pintro x ⟨_, sub⟩
+    pexact and_right[powers(x), sub]
   pcases family with ⟨d, members⟩
   phave bound : ∃ i b, constructibleLevel i b ∧ ∀ x, x ∈ d → x ∈ b
-  · papply ZF.exists_level_covering[d]
+  · papply ZF.exists_level_covering(d)
     pintro x hx
-    phave both : L(x) ∧ subset x a
-    · papply members[x]
-      pexact hx
-    pcases both with ⟨lx, _⟩
-    pexact lx
+    pexact and_left[and_left[members(x), hx]]
   pcases bound with ⟨i, b, level, cover⟩
+  phave trans := and_left[ZF.level_transitive_and_contains_earlier(i, b)[level]]
+  phave self : subset a a
+  · pintro z hz
+    pexact hz
   pexists d
   pconstructor
-  · papply ZF.constructible_of_definableSubset[i, b, d]
-    · pexact level
-    · papply ZF.definableSubset_subsets[b, a, d]
-      · papply ZF.level_transitive_and_contains_earlier[i, b]
-        pexact level
-      · papply cover[a]
-        papply members[a]
-        pconstructor
-        · pexact ha
-        · pintro z hz
-          pexact hz
-      · pintro x
-        pconstructor
-        · pintro hx
-          pconstructor
-          · papply cover[x]
-            pexact hx
-          · phave both : L(x) ∧ subset x a
-            · papply members[x]
-              pexact hx
-            pcases both with ⟨_, sub⟩
-            pexact sub
-        · pintro hx
-          pcases hx with ⟨xb, sub⟩
-          papply members[x]
-          pconstructor
-          · pexists i
-            pexists b
-            pconstructor
-            · pexact level
-            · pexact xb
-          · pexact sub
+  · papply ZF.constructible_of_definableSubset(i, b, d)[level]
+    papply ZF.definableSubset_subsets(b, a, d)[trans, cover(a)[and_right[members(a), ⟨ha, self⟩]]]
+    pintro x
+    pconstructor
+    · pintro hx
+      pexact ⟨cover(x)[hx], and_right[and_left[members(x), hx]]⟩
+    · pintro ⟨xb, sub⟩
+      pexact and_right[members(x), ⟨⟨i, b, level, xb⟩, sub⟩]
   · pexact members
 
 fol_theorem ZF.powerSet_in_L : ZF ⊢ ∀ a, L(a) → ¬ ∀ d, L(d) →
     ¬ ∀ x, L(x) → (x ∈ d ↔ ∀ z, L(z) → z ∈ x → z ∈ a) := by
   pintro a ha denied
-  phave family : ∃ d, L(d) ∧ ∀ x, x ∈ d ↔ L(x) ∧ subset x a
-  · papply ZF.exists_constructible_powerSet[a]
-    pexact ha
-  pcases family with ⟨d, hd, members⟩
-  papply denied[d]
-  · pexact hd
-  · pintro x hx
+  pcases ZF.exists_constructible_powerSet(a)[ha] with ⟨d, hd, members⟩
+  papply denied(d)[hd]
+  pintro x hx
+  pconstructor
+  · pintro mem z hz hzx
+    pexact and_right[and_left[members(x), mem]](z)[hzx]
+  · pintro sub
+    papply and_right[members(x)]
     pconstructor
-    · pintro mem z hz hzx
-      phave both : L(x) ∧ subset x a
-      · papply members[x]
-        pexact mem
-      pcases both with ⟨_, sub⟩
-      papply sub[z]
-      pexact hzx
-    · pintro sub
-      papply members[x]
-      pconstructor
-      · pexact hx
-      · pintro z hzx
-        papply sub[z]
-        · papply ZF.transitive_L[x, z]
-          · pexact hx
-          · pexact hzx
-        · pexact hzx
+    · pexact hx
+    · pintro z hzx
+      pexact sub(z)[ZF.transitive_L(x, z)[hx, hzx], hzx]
 
 /-- ZF proves the Power Set axiom with every quantifier restricted to L. -/
 theorem ZF.relativize_powerSet : Provable language ZF.isAxiom
@@ -831,210 +670,89 @@ open SetTheory
 
 fol_theorem orderedPair_constructible : ZF ⊢ ∀ x y p, L(x) → L(y) →
     orderedPair x y p → L(p) := by
-  pintro x y p hx hy pair
-  pcases pair with ⟨s, t, left, right, outer⟩
-  phave hs : L(s)
-  · papply pairingClosedInL[x, x, s]
-    · pexact hx
-    · pexact hx
-    · pexact left
-  phave ht : L(t)
-  · papply pairingClosedInL[x, y, t]
-    · pexact hx
-    · pexact hy
-    · pexact right
-  papply pairingClosedInL[s, t, p]
-  · pexact hs
-  · pexact ht
-  · pexact outer
+  pintro x y p hx hy ⟨s, t, left, right, outer⟩
+  phave hs := pairingClosedInL(x, x, s)[hx, hx, left]
+  phave ht := pairingClosedInL(x, y, t)[hx, hy, right]
+  pexact pairingClosedInL(s, t, p)[hs, ht, outer]
 
 fol_theorem adjoin_constructible : ZF ⊢ ∀ h p g, L(h) → L(p) →
     (∀ z, z ∈ g ↔ z ∈ h ∨ z = p) → L(g) := by
   pintro h p g hh hp members
-  pcases ZF.pairing[p, p] with ⟨s, singleton⟩
-  phave hs : L(s)
-  · papply pairingClosedInL[p, p, s]
-    · pexact hp
-    · pexact hp
-    · pexact singleton
-  pcases ZF.pairing[h, s] with ⟨u, pair⟩
-  phave hu : L(u)
-  · papply pairingClosedInL[h, s, u]
-    · pexact hh
-    · pexact hs
-    · pexact pair
-  papply unionClosedInL[u, g]
-  · pexact hu
-  · pintro z
-    pconstructor
-    · pintro hz
-      phave cases : z ∈ h ∨ z = p
-      · papply members[z]
-        pexact hz
-      pcases cases with old | new
-      · pexists h
-        pconstructor
-        · papply pair[h]
-          pleft
-          prefl
-        · pexact old
-      · pexists s
-        pconstructor
-        · papply pair[s]
-          pright
-          prefl
-        · papply singleton[z]
-          pleft
-          pexact new
-    · pintro witness
-      pcases witness with ⟨t, ht, hz⟩
-      phave cases : t = h ∨ t = s
-      · papply pair[t]
-        pexact ht
-      papply members[z]
-      pcases cases with old | new
-      · pleft
-        prw [old] at hz
-        pexact hz
-      · pright
-        prw [new] at hz
-        papply unorderedPair_self_mem[p, s, z]
-        · pexact singleton
-        · pexact hz
+  pcases ZF.pairing(p, p) with ⟨s, singleton⟩
+  phave hs := pairingClosedInL(p, p, s)[hp, hp, singleton]
+  pcases ZF.pairing(h, s) with ⟨u, pair⟩
+  phave hu := pairingClosedInL(h, s, u)[hh, hs, pair]
+  papply unionClosedInL(u, g)[hu]
+  pintro z
+  pconstructor
+  · pintro hz
+    pcases and_left[members(z), hz] with old | new
+    · pexact ⟨h, and_right[pair(h), or_left[rfl]], old⟩
+    · pexact ⟨s, and_right[pair(s), or_right[rfl]], and_right[singleton(z), or_left[new]]⟩
+  · pintro ⟨t, ht, hz⟩
+    pcases and_left[pair(t), ht] with old | new
+    · prw [old] at hz
+      pexact and_right[members(z), or_left[hz]]
+    · prw [new] at hz
+      pexact and_right[members(z), or_right[unorderedPair_self_mem(p, s, z)[singleton, hz]]]
 
 /-- A function graph on a finite ordinal belongs to L when all its values belong to L. -/
 fol_theorem functionOn_constructible_of_finiteOrdinal : ZF ⊢ ∀ n, finiteOrdinal n →
     ∀ g, functionOn g n → (∀ i y, valueAt g i y → L(y)) → L(g) := by
   pintro n fn
   pinduction n using finiteOrdinal_induction
-  · pintro n empty g graph range
-    pcases graph with ⟨edges, _⟩
-    papply empty_constructible[g]
+  · pintro n empty g ⟨edges, _⟩ range
+    papply empty_constructible(g)
     pintro p hp
-    phave edge : ∃ x y, x ∈ n ∧ orderedPair x y p
-    · papply edges[p]
-      pexact hp
-    pcases edge with ⟨x, y, hx, _⟩
-    papply empty[x]
-    pexact hx
+    pcases edges(p)[hp] with ⟨x, y, hx, _⟩
+    pexact empty(x)[hx]
   · pintro n d finite next induction g graph range
-    phave restricted : ∃ h, functionOn h n ∧
-        ∀ i y, valueAt h i y ↔ i ∈ n ∧ valueAt g i y
-    · papply functionOn_restrict[g, d, n]
-      · pexact graph
-      · pintro i hi
-        papply next[i]
-        pleft
-        pexact hi
-    pcases restricted with ⟨h, oldGraph, values⟩
+    phave sub : subset n d
+    · pintro i hi
+      pexact and_right[next(i), or_left[hi]]
+    pcases functionOn_restrict(g, d, n)[graph, sub] with ⟨h, oldGraph, values⟩
     phave lh : L(h)
-    · papply induction[h]
-      · pexact oldGraph
-      · pintro i y lookup
-        phave old : i ∈ n ∧ valueAt g i y
-        · papply values[i, y]
-          pexact lookup
-        pcases old with ⟨_, found⟩
-        papply range[i, y]
-        pexact found
+    · papply induction(h)[oldGraph]
+      pintro i y lookup
+      pexact range(i, y)[and_right[and_left[values(i, y), lookup]]]
     pcases graph with ⟨edges, total⟩
-    phave last : ∃ y, valueAt g n y ∧ ∀ z, valueAt g n z → z = y
-    · papply total[n]
-      papply successor_mem_self[n, d]
-      pexact next
-    pcases last with ⟨y, atN, unique⟩
-    phave ly : L(y)
-    · papply range[n, y]
-      pexact atN
-    phave ln : L(n)
-    · papply ordinal_constructible[n]
-      pcases finite with ⟨ord, _⟩
-      pexact ord
+    pcases total(n)[successor_mem_self(n, d)[next]] with ⟨y, atN, unique⟩
+    phave ly := range(n, y)[atN]
+    phave ln := ordinal_constructible(n)[and_left[finite]]
     pcases atN with ⟨p, pg, pair⟩
-    phave lp : L(p)
-    · papply orderedPair_constructible[n, y, p]
-      · pexact ln
-      · pexact ly
-      · pexact pair
-    papply adjoin_constructible[h, p, g]
-    · pexact lh
-    · pexact lp
-    · pintro q
-      pconstructor
-      · pintro qg
-        phave edge : ∃ i z, i ∈ d ∧ orderedPair i z q
-        · papply edges[q]
-          pexact qg
-        pcases edge with ⟨i, z, hi, entry⟩
-        phave lookup : valueAt g i z
-        · papply valueAt_of_orderedPair[g, i, z, q]
-          · pexact qg
-          · pexact entry
-        phave cases : i ∈ n ∨ i = n
-        · papply next[i]
-          pexact hi
-        pcases cases with old | atEnd
-        · pleft
-          phave found : valueAt h i z
-          · papply values[i, z]
-            pconstructor
-            · pexact old
-            · pexact lookup
-          pcases found with ⟨w, wh, other⟩
-          phave same : q = w
-          · papply orderedPair_unique[i, z, q, w]
-            · pexact entry
-            · pexact other
-          psubst same
-          pexact wh
-        · pright
-          prw [atEnd] at lookup
-          phave same : z = y
-          · papply unique[z]
-            pexact lookup
-          prw [atEnd, same] at entry
-          papply orderedPair_unique[n, y, q, p]
-          · pexact entry
-          · pexact pair
-      · pintro cases
-        pcases cases with qh | same
-        · pcases oldGraph with ⟨oldEdges, _⟩
-          phave edge : ∃ i z, i ∈ n ∧ orderedPair i z q
-          · papply oldEdges[q]
-            pexact qh
-          pcases edge with ⟨i, z, _, entry⟩
-          phave found : i ∈ n ∧ valueAt g i z
-          · papply values[i, z]
-            papply valueAt_of_orderedPair[h, i, z, q]
-            · pexact qh
-            · pexact entry
-          pcases found with ⟨_, lookup⟩
-          pcases lookup with ⟨w, wg, other⟩
-          phave eqPair : q = w
-          · papply orderedPair_unique[i, z, q, w]
-            · pexact entry
-            · pexact other
-          psubst eqPair
-          pexact wg
-        · psubst same
-          pexact pg
+    phave lp := orderedPair_constructible(n, y, p)[ln, ly, pair]
+    papply adjoin_constructible(h, p, g)[lh, lp]
+    pintro q
+    pconstructor
+    · pintro qg
+      pcases edges(q)[qg] with ⟨i, z, hi, entry⟩
+      phave lookup := valueAt_of_orderedPair(g, i, z, q)[qg, entry]
+      pcases and_left[next(i), hi] with old | atEnd
+      · pleft
+        pcases and_right[values(i, z), ⟨old, lookup⟩] with ⟨w, wh, other⟩
+        psubst orderedPair_unique(i, z, q, w)[entry, other]
+        pexact wh
+      · pright
+        prw [atEnd] at lookup
+        prw [atEnd, unique(z)[lookup]] at entry
+        pexact orderedPair_unique(n, y, q, p)[entry, pair]
+    · pintro (qh | same)
+      · pcases and_left[oldGraph](q)[qh] with ⟨i, z, _, entry⟩
+        phave found := and_left[values(i, z), valueAt_of_orderedPair(h, i, z, q)[qh, entry]]
+        pcases found with ⟨_, w, wg, other⟩
+        psubst orderedPair_unique(i, z, q, w)[entry, other]
+        pexact wg
+      · psubst same
+        pexact pg
   · pexact fn
 
 /-- Every finite assignment into a constructible set belongs to L. -/
 fol_theorem assignment_constructible : ZF ⊢ ∀ a n s, L(a) → finiteOrdinal n →
     assignment a n s → L(s) := by
-  pintro a n s la finite assign
-  pcases assign with ⟨graph, range⟩
-  phave atN : ∀ g, functionOn g n → (∀ i y, valueAt g i y → L(y)) → L(g)
-  · papply functionOn_constructible_of_finiteOrdinal[n]
-    pexact finite
-  papply atN[s]
-  · pexact graph
-  · pintro i y lookup
-    papply transitive_L[a, y]
-    · pexact la
-    · papply range[i, y]
-      pexact lookup
+  pintro a n s la finite ⟨graph, range⟩
+  papply functionOn_constructible_of_finiteOrdinal(n)[finite](s)[graph]
+  pintro i y lookup
+  pexact transitive_L(a, y)[la, range(i, y)[lookup]]
 
 end FOL.ZF
 

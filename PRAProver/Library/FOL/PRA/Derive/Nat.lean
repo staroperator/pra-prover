@@ -41,33 +41,28 @@ fol_theorem eval_id : PRA ⊢ ∀ x, (eval Primrec.Code.id)(x) = x := by
   rw [code]
   pintro x
   ptrans pair((eval Primrec.Code.left)(x), (eval Primrec.Code.right)(x))
-  · pexact (PRA.eval_pair Primrec.Code.left Primrec.Code.right)[x]
-  · pexact PRA.pair_eval_left_right[x]
+  · pexact (PRA.eval_pair Primrec.Code.left Primrec.Code.right)(x)
+  · pexact PRA.pair_eval_left_right(x)
 
 /-- The arithmetic pairing program computes the primitive pair of its arguments. -/
 fol_theorem pair_value : PRA ⊢ ∀ x y, (eval pair.code)(pair(x, y)) = pair(x, y) := by
   have law : PRA ⊢ ∀ x y, (eval Primrec.Code.id)(pair(x, y)) = (eval pair.code)(pair(x, y)) := by
-    papply (FOL.PRA.eq_pair_of_equations Primrec.Code.id)[]
+    papply (FOL.PRA.eq_pair_of_equations Primrec.Code.id)()
     · prw [FOL.PRA.eval_id, PRA.pair_zero_zero]
     · pintro n
       prw [FOL.PRA.eval_id, PRA.pair_zero_succ]
     · pintro x y
       prw [FOL.PRA.eval_id, PRA.pair_succ]
   pintro x y
-  psymm
-  ptrans (eval Primrec.Code.id)(pair(x, y))
-  · psymm
-    pexact FOL.PRA.eval_id[pair(x, y)]
-  · pexact law[x, y]
+  prw [← law(x, y), FOL.PRA.eval_id]
 
 /-- Pairing the outputs of the two arithmetic projections recovers their input. -/
 fol_theorem pair_eval_unpair : PRA ⊢ ∀ x,
     pair((eval unpairLeft.code)(x), (eval unpairRight.code)(x)) = x := by
   pintro x
   ptrans (eval pair.code)(pair((eval unpairLeft.code)(x), (eval unpairRight.code)(x)))
-  · psymm
-    pexact FOL.PRA.pair_value[(eval unpairLeft.code)(x), (eval unpairRight.code)(x)]
-  · pexact FOL.PRA.eval_pair_unpair[x]
+  · pexact eq_symm[FOL.PRA.pair_value((eval unpairLeft.code)(x), (eval unpairRight.code)(x))]
+  · pexact FOL.PRA.eval_pair_unpair(x)
 
 /-- The arithmetic left projection agrees with the left instruction on every input. -/
 fol_theorem unpairLeft_value : PRA ⊢ ∀ x,
@@ -76,9 +71,8 @@ fol_theorem unpairLeft_value : PRA ⊢ ∀ x,
   psymm
   ptrans (eval Primrec.Code.left)(pair((eval unpairLeft.code)(x), (eval unpairRight.code)(x)))
   · pcongr
-    psymm
-    pexact FOL.PRA.pair_eval_unpair[x]
-  · pexact PRA.eval_left[(eval unpairLeft.code)(x), (eval unpairRight.code)(x)]
+    pexact eq_symm[FOL.PRA.pair_eval_unpair(x)]
+  · pexact PRA.eval_left((eval unpairLeft.code)(x), (eval unpairRight.code)(x))
 
 /-- The arithmetic right projection agrees with the right instruction on every input. -/
 fol_theorem unpairRight_value : PRA ⊢ ∀ x,
@@ -87,9 +81,8 @@ fol_theorem unpairRight_value : PRA ⊢ ∀ x,
   psymm
   ptrans (eval Primrec.Code.right)(pair((eval unpairLeft.code)(x), (eval unpairRight.code)(x)))
   · pcongr
-    psymm
-    pexact FOL.PRA.pair_eval_unpair[x]
-  · pexact PRA.eval_right[(eval unpairLeft.code)(x), (eval unpairRight.code)(x)]
+    pexact eq_symm[FOL.PRA.pair_eval_unpair(x)]
+  · pexact PRA.eval_right((eval unpairLeft.code)(x), (eval unpairRight.code)(x))
 
 namespace Sequence
 

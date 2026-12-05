@@ -119,7 +119,7 @@ fol_theorem add_one : Q ⊢ ∀ x, x + 1 = succ(x) := by
 fol_theorem succ_inj_iff : Q ⊢ ∀ x y, succ(x) = succ(y) ↔ x = y := by
   pintro x y
   pconstructor
-  · pexact Q.succ_inj[x, y]
+  · pexact Q.succ_inj(x, y)
   · pintro h
     prw [h]
 
@@ -127,83 +127,66 @@ fol_theorem add_eq_zero_iff : Q ⊢ ∀ x y, x + y = 0 ↔ x = 0 ∧ y = 0 := by
   pintro x y
   pconstructor
   · pintro hsum
-    pcases zero_or_succ[y] with hy | hex
-    · pconstructor
-      · prw [hy, add_zero, hsum]
-      · passumption
-    · pcases hex with ⟨z, hz⟩
-      pexfalso
-      papply succ_ne_zero[x + z]
+    pcases zero_or_succ(y) with hy | ⟨z, hz⟩
+    · prw [hy, add_zero] at hsum
+      pexact ⟨hsum, hy⟩
+    · pexfalso
+      papply succ_ne_zero(x + z)
       prw [hz, add_succ, hsum]
-  · pintro h
-    pcases h with ⟨hx, hy⟩
+  · pintro ⟨hx, hy⟩
     prw [hx, hy, add_zero]
 
 fol_theorem le_of_add_eq : Q ⊢ ∀ x y z, x + y = z → y ≤ z := by
   pintro x y z h
-  pexists x
-  passumption
+  pexact ⟨x, h⟩
 
 fol_theorem zero_le : Q ⊢ ∀ x, 0 ≤ x := by
   pintro x
-  pexists x
-  prw [add_zero]
+  pexact ⟨x, add_zero(x)⟩
 
 fol_theorem succ_not_le_zero : Q ⊢ ∀ x, ¬ succ(x) ≤ 0 := by
-  pintro x h
-  pcases h with ⟨z, hz⟩
-  papply succ_ne_zero[z + x]
+  pintro x ⟨z, hz⟩
+  papply succ_ne_zero(z + x)
   prw [hz, add_succ]
 
 fol_theorem le_zero_iff_eq_zero : Q ⊢ ∀ x, x ≤ 0 ↔ x = 0 := by
   pintro x
   pconstructor
-  · pintro h
-    pcases h with ⟨z, hz⟩
-    phave hb : z = 0 ∧ x = 0
-    · pcases add_eq_zero_iff[z, x] with ⟨forward, backward⟩
-      papply forward
-      passumption
-    · pcases hb with ⟨hz0, hx0⟩
-      passumption
+  · pintro ⟨z, hz⟩
+    pexact and_right[and_left[add_eq_zero_iff(z, x), hz]]
   · pintro h
     pexists 0
     prw [h, add_zero]
 
 fol_theorem succ_le_iff_lt : Q ⊢ ∀ x y, succ(x) ≤ y ↔ x < y := by
   pintro x y
-  pconstructor
-  · passumption
-  · passumption
+  pconstructor <;> passumption
 
 fol_theorem one_le_iff_zero_lt : Q ⊢ ∀ x, 1 ≤ x ↔ 0 < x := by
   pintro x
-  pexact succ_le_iff_lt[0, x]
+  pexact succ_le_iff_lt(0, x)
 
 fol_theorem succ_le_succ_iff : Q ⊢ ∀ x y, succ(x) ≤ succ(y) ↔ x ≤ y := by
   pintro x y
   pconstructor
-  · pintro h
-    pcases h with ⟨z, hz⟩
-    pexists z
-    papply Q.succ_inj[z + x, y]
-    prw [hz, add_succ]
-  · pintro h
-    pcases h with ⟨z, hz⟩
+  · pintro ⟨z, hz⟩
+    prw [add_succ] at hz
+    pexact ⟨z, Q.succ_inj(z + x, y)[hz]⟩
+  · pintro ⟨z, hz⟩
     pexists z
     prw [add_succ, hz]
 
 fol_theorem not_lt_zero : Q ⊢ ∀ x, ¬ x < 0 := by
   pintro x
-  pexact succ_not_le_zero[x]
+  pexact succ_not_le_zero(x)
 
 fol_theorem lt_succ_iff_le : Q ⊢ ∀ x y, x < succ(y) ↔ x ≤ y := by
   pintro x y
-  pexact succ_le_succ_iff[x, y]
+  pexact succ_le_succ_iff(x, y)
 
 fol_theorem succ_lt_succ_iff : Q ⊢ ∀ x y, succ(x) < succ(y) ↔ x < y := by
   pintro x y
-  pexact succ_le_succ_iff[succ(x), y]
+  pexact succ_le_succ_iff(succ(x), y)
 
 fol_theorem zero_lt_succ : Q ⊢ ∀ x, 0 < succ(x) := by
   pintro x
@@ -239,7 +222,7 @@ fol_theorem add_num (a b : Nat) : Q ⊢ ${num a} + ${num b} = ${num (a + b)} := 
   sigma_induction b with
   | zero =>
     rw [num_zero, _root_.add_zero]
-    pexact Q.add_zero[${num a}]
+    pexact Q.add_zero(${num a})
   | succ k ih =>
     rw [num_succ, _root_.add_succ, num_succ]
     prw [Q.add_succ, ih]
@@ -249,12 +232,10 @@ fol_theorem mul_num (a b : Nat) : Q ⊢ ${num a} * ${num b} = ${num (a * b)} := 
   sigma_induction b with
   | zero =>
     rw [num_zero, _root_.mul_zero, num_zero]
-    pexact Q.mul_zero[${num a}]
+    pexact Q.mul_zero(${num a})
   | succ k ih =>
     rw [num_succ, _root_.mul_succ]
-    ptrans ${num (a * k)} + ${num a}
-    · prw [Q.mul_succ, ih]
-    · pexact Q.add_num (a * k) a
+    prw [Q.mul_succ, ih, (Q.add_num (a * k) a)]
 
 fol_theorem add_assoc_num (n : Nat) : Q ⊢ ∀ x y, x + y + ${num n} = x + (y + num n) := by
   sigma_induction n with
@@ -276,9 +257,8 @@ fol_theorem add_num_cancel (n : Nat) : Q ⊢ ∀ x y, x + ${num n} = y + ${num n
   | succ k ih =>
     rw [num_succ]
     pintro x y h
-    papply ih[x, y]
-    papply Q.succ_inj[x + ${num k}, y + ${num k}]
-    prw [Q.add_succ, h]
+    prw [Q.add_succ, Q.add_succ] at h
+    pexact ih(x, y)[Q.succ_inj(..)[h]]
 
 fol_theorem succ_add_num (n : Nat) : Q ⊢ ∀ x, succ(x) + ${num n} = succ(x + num n) := by
   sigma_induction n with
@@ -298,71 +278,47 @@ fol_theorem zero_add_num (n : Nat) : Q ⊢ 0 + ${num n} = ${num n} := by
 
 fol_theorem num_succ_ne_zero (n : Nat) : Q ⊢ ${num (S n)} ≠ 0 := by
   rw [num_succ]
-  pexact Q.succ_ne_zero[${num n}]
+  pexact Q.succ_ne_zero(${num n})
 
 fol_theorem add_le_add_num_iff (n : Nat) : Q ⊢ ∀ x y, x + ${num n} ≤ y + ${num n} ↔ x ≤ y := by
   pintro x y
   pconstructor
-  · pintro h
-    pcases h with ⟨a, ha⟩
+  · pintro ⟨a, ha⟩
+    prw [← (Q.add_assoc_num n)(a, x)] at ha
+    pexact ⟨a, (Q.add_num_cancel n)(a + x, y)[ha]⟩
+  · pintro ⟨a, ha⟩
     pexists a
-    papply (Q.add_num_cancel n)[a + x, y]
-    prw [Q.add_assoc_num n, ha]
-  · pintro h
-    pcases h with ⟨a, ha⟩
-    pexists a
-    ptrans a + x + ${num n}
-    · psymm
-      pexact (Q.add_assoc_num n)[a, x]
-    · prw [ha]
+    prw [← (Q.add_assoc_num n)(a, x), ha]
 
 fol_theorem add_lt_add_num_iff (n : Nat) : Q ⊢ ∀ x y, x + ${num n} < y + ${num n} ↔ x < y := by
   pintro x y
   pconstructor
-  · pintro h
-    pcases h with ⟨a, ha⟩
+  · pintro ⟨a, ha⟩
     pexists a
-    papply (Q.add_num_cancel n)[a + succ(x), y]
+    papply (Q.add_num_cancel n)(a + succ(x), y)
     prw [Q.add_assoc_num n, Q.succ_add_num n, ha]
-  · pintro h
-    pcases h with ⟨a, ha⟩
+  · pintro ⟨a, ha⟩
     pexists a
-    ptrans a + (succ(x) + num n)
-    · prw [Q.succ_add_num n]
-    · ptrans a + succ(x) + ${num n}
-      · psymm
-        pexact (Q.add_assoc_num n)[a, succ(x)]
-      · prw [ha]
+    prw [← (Q.succ_add_num n)(x), ← (Q.add_assoc_num n)(a, succ(x)), ha]
 
 fol_theorem not_le_num_succ_add (b d : Nat) : Q ⊢ ¬ ${num (S d + b)} ≤ ${num b} := by
   have hsum := Q.add_num (S d) b
-  pintro h
-  pcases h with ⟨a, ha⟩
+  pintro ⟨a, ha⟩
   phave hz : a + ${num (S d)} = 0
-  · papply (Q.add_num_cancel b)[a + ${num (S d)}, 0]
-    ptrans a + (${num (S d)} + ${num b})
-    · pexact (Q.add_assoc_num b)[a, ${num (S d)}]
-    · prw [hsum, Q.zero_add_num b, ha]
-  · phave hp : a = 0 ∧ ${num (S d)} = 0
-    · papply Q.add_eq_zero_iff[a, ${num (S d)}]
-      passumption
-    · pcases hp with ⟨ha0, hn0⟩
-      papply Q.num_succ_ne_zero d
-      passumption
+  · papply (Q.add_num_cancel b)(a + ${num (S d)}, 0)
+    prw [Q.add_assoc_num b, hsum, Q.zero_add_num b, ha]
+  pcases and_left[Q.add_eq_zero_iff(a, ${num (S d)}), hz] with ⟨ha0, hn0⟩
+  pexact (Q.num_succ_ne_zero d)[hn0]
 
 /-- A numerical inequality `a ≤ b` yields a `Q` proof of `num a ≤ num b`. -/
 theorem le_num (a b : Nat) : a ≤ b → (Q ⊢ ${num a} ≤ ${num b}) := by
   intro h
   have hsum := Q.add_num (b - a) a
   rw [_root_.sub_add_cancel_of_le b a h] at hsum
-  pexists ${num (b - a)}
-  pexact hsum
+  pexact ⟨${num (b - a)}, hsum⟩
 
 theorem lt_num (a b : Nat) : a < b → (Q ⊢ ${num a} < ${num b}) := by
-  intro h
-  have hp := Q.le_num (S a) b h
-  rw [num_succ] at hp
-  pexact hp
+  exact Q.le_num (S a) b
 
 theorem not_le_num (a b : Nat) : b < a → (Q ⊢ ¬ ${num a} ≤ ${num b}) := by
   intro h
@@ -374,30 +330,21 @@ theorem not_le_num (a b : Nat) : b < a → (Q ⊢ ¬ ${num a} ≤ ${num b}) := b
 
 theorem not_lt_num (a b : Nat) : b ≤ a → (Q ⊢ ¬ ${num a} < ${num b}) := by
   intro h
-  have hp := Q.not_le_num (S a) b (and_right (_root_.lt_succ b a) h)
-  rw [num_succ] at hp
-  pexact hp
+  exact Q.not_le_num (S a) b (and_right (_root_.lt_succ b a) h)
 
 theorem num_ne_of_lt (a b : Nat) : a < b → (Q ⊢ ${num a} ≠ ${num b}) := by
   intro hab
-  have hn := not_le_num b a hab
   pintro he
-  papply hn
+  papply (not_le_num b a hab)
   pexists 0
-  ptrans ${num b}
-  · pexact zero_add_num b
-  · psymm
-    passumption
+  prw [zero_add_num b, he]
 
 theorem num_ne_of_gt (a b : Nat) : b < a → (Q ⊢ ${num a} ≠ ${num b}) := by
   intro hab
-  have hn := not_le_num a b hab
   pintro he
-  papply hn
+  papply (not_le_num a b hab)
   pexists 0
-  ptrans ${num a}
-  · pexact zero_add_num a
-  · passumption
+  prw [zero_add_num a, he]
 
 extract_witness num_ne_of_lt num_ne_of_gt
 
@@ -426,11 +373,9 @@ theorem num_ne (a b : Nat) : ¬ a = b → (Q ⊢ ${num a} ≠ ${num b}) :=
 fol_theorem eqNumDisj_succ_zero (n : Nat) : Q ⊢ eqNumDisj (S n) (num 0) := by
   sigma_induction n with
   | zero =>
-    pright
-    prefl
+    pexact or_right[rfl]
   | succ k ih =>
-    pleft
-    pexact ih
+    pexact or_left[ih]
 
 fol_theorem eqNumDisj_congr (n : Nat) : Q ⊢ free y x |
     x = y → eqNumDisj n x → eqNumDisj n y := by
@@ -439,12 +384,8 @@ fol_theorem eqNumDisj_congr (n : Nat) : Q ⊢ free y x |
     pintro he h
     passumption
   | succ k ih =>
-    pintro he h
-    pcases h with hx | hx
-    · pleft
-      papply ih
-      · passumption
-      · passumption
+    pintro he (hx | hx)
+    · pexact or_left[ih[he, hx]]
     · pright
       prw [he, hx]
 
@@ -454,29 +395,18 @@ fol_theorem eqNumDisj_succ_iff (n : Nat) : Q ⊢ free x |
   sigma_induction n with
   | zero =>
     pconstructor
-    · pintro h
-      pcases h with hf | he
+    · pintro (hf | he)
       · passumption
-      · papply Q.succ_ne_zero[x]
-        passumption
+      · pexact Q.succ_ne_zero(x)[he]
     · pintro hf
-      pexfalso
-      passumption
+      pexact false_elim[hf]
   | succ k ih =>
     pconstructor
-    · pintro h
-      pcases h with hx | he
-      · pleft
-        papply ih
-        passumption
-      · pright
-        papply Q.succ_inj[x, ${num k}]
-        passumption
-    · pintro h
-      pcases h with hx | he
-      · pleft
-        papply ih
-        passumption
+    · pintro (hx | he)
+      · pexact or_left[and_left[ih, hx]]
+      · pexact or_right[Q.succ_inj(x, ${num k})[he]]
+    · pintro (hx | he)
+      · pexact or_left[and_right[ih, hx]]
       · pright
         prw [he]
 
@@ -486,10 +416,9 @@ fol_theorem lt_num_iff (n : Nat) : Q ⊢ free x | x < ${num n} ↔ eqNumDisj n x
   sigma_induction n with
   | zero =>
     pconstructor
-    · pexact Q.not_lt_zero[x]
+    · pexact Q.not_lt_zero(x)
     · pintro h
-      pexfalso
-      passumption
+      pexact false_elim[h]
   | succ k ih =>
     have previous := FOL.Provable.gen language Q.isAxiom _ ih
     have congruence := FOL.Provable.gen language Q.isAxiom _
@@ -497,198 +426,112 @@ fol_theorem lt_num_iff (n : Nat) : Q ⊢ free x | x < ${num n} ↔ eqNumDisj n x
     have successors := FOL.Provable.gen language Q.isAxiom _
       (Q.eqNumDisj_succ_iff k)
     pconstructor
+    · pintro ⟨a, ha⟩
+      pcases Q.zero_or_succ(x) with hx | ⟨y, hy⟩
+      · pexact congruence(0, x)[eq_symm[hx], (Q.eqNumDisj_succ_zero k)]
+      · papply congruence(succ(y), x)[eq_symm[hy]]
+        papply successors(y)
+        papply previous(y)
+        pexists a
+        papply Q.succ_inj(a + succ(y), ${num k})
+        prw [hy, Q.add_succ, ha]
     · pintro h
-      pcases Q.zero_or_succ[x] with hx | hex
-      · papply congruence[0, x]
-        · psymm
-          passumption
-        · pexact Q.eqNumDisj_succ_zero k
-      · pcases hex with ⟨y, hy⟩
-        papply congruence[succ(y), x]
-        · psymm
-          passumption
-        · papply successors[y]
-          papply previous[y]
-          pcases h with ⟨a, ha⟩
-          pexists a
-          papply Q.succ_inj[a + succ(y), ${num k}]
-          prw [hy, Q.add_succ, ha]
-    · pintro h
-      pcases Q.zero_or_succ[x] with hx | hex
+      pcases Q.zero_or_succ(x) with hx | ⟨y, hy⟩
       · pexists ${num k}
         prw [hx, Q.add_succ, Q.add_zero]
-      · pcases hex with ⟨y, hy⟩
-        phave hc : eqNumDisj k y
-        · papply successors[y]
-          papply congruence[x, succ(y)]
-          · passumption
-          · passumption
-        · phave hl : y < ${num k}
-          · papply previous[y]
-            passumption
-          · pcases hl with ⟨a, ha⟩
-            pexists a
-            prw [hy, Q.add_succ, ha]
+      · phave hc : eqNumDisj k y := and_left[successors(y), congruence(x, succ(y))[hy, h]]
+        pcases and_right[previous(y), hc] with ⟨a, ha⟩
+        pexists a
+        prw [hy, Q.add_succ, ha]
 
 fol_theorem le_num_iff (n : Nat) : Q ⊢ free x | x ≤ ${num n} ↔ eqNumDisj (S n) x := by
-  have strict := FOL.Provable.gen language Q.isAxiom _ (Q.lt_num_iff (S n))
   pconstructor
   · pintro h
-    papply strict[x]
-    papply Q.lt_succ_iff_le[x, ${num n}]
-    passumption
+    pexact and_left[(Q.lt_num_iff (S n)), and_right[Q.lt_succ_iff_le(x, ${num n}), h]]
   · pintro h
-    papply Q.lt_succ_iff_le[x, ${num n}]
-    papply strict[x]
-    passumption
+    pexact and_left[Q.lt_succ_iff_le(x, ${num n}), and_right[(Q.lt_num_iff (S n)), h]]
 
 fol_theorem eq_or_ge_num (n : Nat) : Q ⊢ free x | eqNumDisj n x ∨ ${num n} ≤ x := by
   sigma_induction n with
   | zero =>
-    rw [eqNumDisj_zero]
-    rw [num_zero]
-    pright
-    pexact Q.zero_le[x]
+    rw [eqNumDisj_zero, num_zero]
+    pexact or_right[Q.zero_le(x)]
   | succ k ih =>
     rw [eqNumDisj_succ, num_succ]
-    pcases ih with h | h
-    · pleft
-      pleft
-      passumption
-    · pcases h with ⟨a, ha⟩
-      pcases Q.zero_or_succ[a] with hz | hex
+    pcases ih with h | ⟨a, ha⟩
+    · pexact or_left[or_left[h]]
+    · pcases Q.zero_or_succ(a) with hz | ⟨b, hb⟩
       · pleft
         pright
-        have z := Q.add_num 0 k
-        rw [num_zero, _root_.zero_add] at z
-        prw [hz, z, ha]
-      · pcases hex with ⟨b, hb⟩
-        pright
+        prw [hz, Q.zero_add_num k, ha]
+      · pright
         pexists b
         prw [hb, Q.add_succ, Q.succ_add_num k, ha]
 
 fol_theorem not_lt_num_of_ge (n : Nat) : Q ⊢ free x | ${num n} ≤ x → ¬ x < ${num n} := by
-  pintro hge hlt
-  pcases hge with ⟨b, hb⟩
-  pcases hlt with ⟨a, ha⟩
+  pintro ⟨b, hb⟩ ⟨a, ha⟩
   phave hz : a + succ(b) = 0
-  · papply (Q.add_num_cancel n)[a + succ(b), 0]
+  · papply (Q.add_num_cancel n)(a + succ(b), 0)
     prw [Q.add_assoc_num n, Q.succ_add_num n, hb, ha, Q.zero_add_num n]
-  · phave he : a = 0 ∧ succ(b) = 0
-    · papply Q.add_eq_zero_iff[a, succ(b)]
-      passumption
-    · pcases he with ⟨ha0, hb0⟩
-      papply Q.succ_ne_zero[b]
-      passumption
+  pcases and_left[Q.add_eq_zero_iff(a, succ(b)), hz] with ⟨ha0, hb0⟩
+  pexact Q.succ_ne_zero(b)[hb0]
 
 fol_theorem lt_or_ge_num (n : Nat) : Q ⊢ free x | x < ${num n} ∨ ${num n} ≤ x := by
-  have cases := FOL.Provable.gen language Q.isAxiom _ (Q.eq_or_ge_num n)
-  have strict := FOL.Provable.gen language Q.isAxiom _ (Q.lt_num_iff n)
-  pcases cases[x] with h | h
-  · pleft
-    papply strict[x]
-    passumption
-  · pright
-    passumption
+  pcases (Q.eq_or_ge_num n) with h | h
+  · pexact or_left[and_right[(Q.lt_num_iff n), h]]
+  · pexact or_right[h]
 
 fol_theorem le_or_gt_num (n : Nat) : Q ⊢ free x | x ≤ ${num n} ∨ ${num n} < x := by
-  have alternatives := FOL.Provable.gen language Q.isAxiom _
-    (Q.lt_or_ge_num (S n))
-  pcases alternatives[x] with h | h
-  · pleft
-    papply Q.lt_succ_iff_le[x, ${num n}]
-    passumption
-  · pright
-    passumption
+  pcases (Q.lt_or_ge_num (S n)) with h | h
+  · pexact or_left[and_left[Q.lt_succ_iff_le(x, ${num n}), h]]
+  · pexact or_right[h]
 
 fol_theorem not_lt_num_iff (n : Nat) : Q ⊢ free x | ¬ x < ${num n} ↔ ${num n} ≤ x := by
-  have alternatives := FOL.Provable.gen language Q.isAxiom _ (Q.lt_or_ge_num n)
-  have disjoint := FOL.Provable.gen language Q.isAxiom _
-    (Q.not_lt_num_of_ge n)
   pconstructor
   · pintro hn
-    pcases alternatives[x] with h | h
-    · pexfalso
-      papply hn
-      passumption
+    pcases (Q.lt_or_ge_num n) with h | h
+    · pexact false_elim[hn[h]]
     · passumption
-  · pexact disjoint[x]
+  · pexact (Q.not_lt_num_of_ge n)
 
 fol_theorem not_le_num_iff (n : Nat) : Q ⊢ free x | ¬ x ≤ ${num n} ↔ ${num n} < x := by
-  have complement := FOL.Provable.gen language Q.isAxiom _
-    (Q.not_lt_num_iff (S n))
   pconstructor
   · pintro hn
-    papply complement[x]
+    papply (Q.not_lt_num_iff (S n))
     pintro hlt
-    papply hn
-    papply Q.lt_succ_iff_le[x, ${num n}]
-    passumption
+    pexact hn[and_left[Q.lt_succ_iff_le(x, ${num n}), hlt]]
   · pintro hlt hle
-    phave hn : ¬ x < succ(${num n})
-    · papply complement[x]
-      passumption
-    · papply hn
-      papply Q.lt_succ_iff_le[x, ${num n}]
-      passumption
+    phave hn : ¬ x < succ(${num n}) := and_right[(Q.not_lt_num_iff (S n)), hlt]
+    pexact hn[and_right[Q.lt_succ_iff_le(x, ${num n}), hle]]
 
 fol_theorem not_ge_num_iff (n : Nat) : Q ⊢ free x | ¬ ${num n} ≤ x ↔ x < ${num n} := by
-  have alternatives := FOL.Provable.gen language Q.isAxiom _ (Q.lt_or_ge_num n)
-  have disjoint := FOL.Provable.gen language Q.isAxiom _
-    (Q.not_lt_num_of_ge n)
   pconstructor
   · pintro hn
-    pcases alternatives[x] with h | h
+    pcases (Q.lt_or_ge_num n) with h | h
     · passumption
-    · pexfalso
-      papply hn
-      passumption
+    · pexact false_elim[hn[h]]
   · pintro hlt hge
-    papply disjoint[x]
-    · passumption
-    · passumption
+    pexact (Q.not_lt_num_of_ge n)[hge, hlt]
 
 fol_theorem not_gt_num_iff (n : Nat) : Q ⊢ free x | ¬ ${num n} < x ↔ x ≤ ${num n} := by
-  have complement := FOL.Provable.gen language Q.isAxiom _
-    (Q.not_ge_num_iff (S n))
   pconstructor
   · pintro hn
-    papply Q.lt_succ_iff_le[x, ${num n}]
-    papply complement[x]
-    passumption
+    pexact and_left[Q.lt_succ_iff_le(x, ${num n}), and_left[(Q.not_ge_num_iff (S n)), hn]]
   · pintro hle
-    papply complement[x]
-    papply Q.lt_succ_iff_le[x, ${num n}]
-    passumption
+    pexact and_right[(Q.not_ge_num_iff (S n)), and_right[Q.lt_succ_iff_le(x, ${num n}), hle]]
 
 fol_theorem ne_num_iff (n : Nat) : Q ⊢ free x | x ≠ ${num n} ↔ x < ${num n} ∨ ${num n} < x := by
-  have alternatives := FOL.Provable.gen language Q.isAxiom _ (Q.le_or_gt_num n)
-  have bounded := FOL.Provable.gen language Q.isAxiom _ (Q.le_num_iff n)
-  have strict := FOL.Provable.gen language Q.isAxiom _ (Q.lt_num_iff n)
   have irreflexive := Q.not_lt_num n n (_root_.le_refl n)
   pconstructor
   · pintro hn
-    pcases alternatives[x] with hle | hgt
-    · phave hc : eqNumDisj (S n) x
-      · papply bounded[x]
-        passumption
-      · pcases hc with hl | he
-        · pleft
-          papply strict[x]
-          passumption
-        · pexfalso
-          papply hn
-          passumption
-    · pright
-      passumption
-  · pintro h he
-    pcases h with hlt | hgt
-    · papply irreflexive
-      pcases hlt with ⟨a, ha⟩
-      pexists a
-      prw [he, ha]
-    · papply irreflexive
-      pcases hgt with ⟨a, ha⟩
+    pcases (Q.le_or_gt_num n) with hle | hgt
+    · pcases and_left[(Q.le_num_iff n), hle] with hl | he
+      · pexact or_left[and_right[(Q.lt_num_iff n), hl]]
+      · pexact false_elim[hn[he]]
+    · pexact or_right[hgt]
+  · pintro (⟨a, ha⟩ | ⟨a, ha⟩) he
+    all_goals
+      papply irreflexive
       pexists a
       prw [he, ha]
 
@@ -700,8 +543,7 @@ fol_theorem allEqNumDisj_iff (n p : Nat) : Q ⊢
     · pintro h hf
       passumption
     · pintro h x hf
-      pexfalso
-      passumption
+      pexact false_elim[hf]
   | succ k ih =>
     pcases ih with ⟨forward, backward⟩
     pconstructor
@@ -709,69 +551,31 @@ fol_theorem allEqNumDisj_iff (n p : Nat) : Q ⊢
       pconstructor
       · papply forward
         pintro x hx
-        papply h[x]
-        pleft
-        passumption
-      · papply h[${num k}]
-        pright
-        prefl
-    · pintro h
-      pcases h with ⟨previous, last⟩
-      pintro x hx
-      pcases hx with old | he
-      · papply backward[x]
-        · passumption
-        · passumption
-      · papply Equality.replace language Q.isAxiom x (num k) p
-        · passumption
-        · passumption
+        pexact h(x)[or_left[hx]]
+      · pexact h(${num k})[or_right[rfl]]
+    · pintro ⟨previous, last⟩ x (old | he)
+      · pexact backward[previous](x)[old]
+      · pexact and_right[(Equality.replace language Q.isAxiom x (num k) p)[he], last]
 
 fol_theorem anyEqNumDisj_iff (n p : Nat) : Q ⊢
     anyEqNumDisj n p ↔ finiteDisj n ${p} := by
   sigma_induction n with
   | zero =>
     pconstructor
-    · pintro h
-      pcases h with ⟨x, hx⟩
-      pcases hx with ⟨hf, hp⟩
+    · pintro ⟨x, hf, hp⟩
       passumption
     · pintro hf
-      pexfalso
-      passumption
+      pexact false_elim[hf]
   | succ k ih =>
     pcases ih with ⟨forward, backward⟩
     pconstructor
-    · pintro h
-      pcases h with ⟨x, hx⟩
-      pcases hx with ⟨hc, hp⟩
-      pcases hc with old | he
-      · pleft
-        papply forward
-        pexists x
-        pconstructor
-        · passumption
-        · passumption
-      · pright
-        papply Equality.replace language Q.isAxiom x (num k) p
-        · passumption
-        · passumption
-    · pintro h
-      pcases h with previous | last
-      · phave hex : anyEqNumDisj k p
-        · papply backward
-          passumption
-        · pcases hex with ⟨x, hx⟩
-          pcases hx with ⟨hc, hp⟩
-          pexists x
-          pconstructor
-          · pleft
-            passumption
-          · passumption
-      · pexists ${num k}
-        pconstructor
-        · pright
-          prefl
-        · passumption
+    · pintro ⟨x, (old | he), hp⟩
+      · pexact or_left[forward[⟨x, old, hp⟩]]
+      · pexact or_right[and_left[(Equality.replace language Q.isAxiom x (num k) p)[he], hp]]
+    · pintro (previous | last)
+      · pcases backward[previous] with ⟨x, hc, hp⟩
+        pexact ⟨x, or_left[hc], hp⟩
+      · pexact ⟨${num k}, or_right[rfl], last⟩
 
 /-- A numeral-bounded universal quantifier is equivalent in `Q` to its finite conjunction. -/
 fol_theorem boundedAll_iff_finiteConj (n p : Nat) : Q ⊢
@@ -782,14 +586,9 @@ fol_theorem boundedAll_iff_finiteConj (n p : Nat) : Q ⊢
   · pintro h
     papply forward
     pintro x hx
-    papply h[x]
-    papply cases[x]
-    passumption
+    pexact h(x)[and_right[cases(x), hx]]
   · pintro h x hx
-    papply backward[x]
-    · passumption
-    · papply cases[x]
-      passumption
+    pexact backward[h](x)[and_left[cases(x), hx]]
 
 /-- A numeral-bounded existential quantifier is equivalent in `Q` to its finite disjunction. -/
 fol_theorem boundedAny_iff_finiteDisj (n p : Nat) : Q ⊢
@@ -797,26 +596,11 @@ fol_theorem boundedAny_iff_finiteDisj (n p : Nat) : Q ⊢
   have cases := FOL.Provable.gen language Q.isAxiom _ (Q.lt_num_iff n)
   pcases anyEqNumDisj_iff n p with ⟨forward, backward⟩
   pconstructor
+  · pintro ⟨x, hl, hp⟩
+    pexact forward[⟨x, and_left[cases(x), hl], hp⟩]
   · pintro h
-    papply forward
-    pcases h with ⟨x, hx⟩
-    pcases hx with ⟨hl, hp⟩
-    pexists x
-    pconstructor
-    · papply cases[x]
-      passumption
-    · passumption
-  · pintro h
-    phave hex : anyEqNumDisj n p
-    · papply backward
-      passumption
-    · pcases hex with ⟨x, hx⟩
-      pcases hx with ⟨hc, hp⟩
-      pexists x
-      pconstructor
-      · papply cases[x]
-        passumption
-      · passumption
+    pcases backward[h] with ⟨x, hc, hp⟩
+    pexact ⟨x, and_right[cases(x), hc], hp⟩
 
 end Q
 

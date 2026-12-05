@@ -79,23 +79,12 @@ fol_theorem hullWitnessClosed_of_combined (P : formula of 2) (Q : formula of 2) 
     (hullWitnessClosed P)(h) ∧ (hullWitnessClosed Q)(h) := by
   pintro h pairs finite closed
   pcases ZF.emptySet with ⟨z, empty⟩
-  pcases successor_exists[z] with ⟨o, one⟩
-  phave fz : finiteOrdinal z
-  · papply finiteOrdinal_empty[z]
-    pexact empty
-  papply (witnessClosed_of_combineWitnessQueries P Q)[h, z, o]
-  · pexact pairs
-  · papply finite[z]
-    pexact fz
-  · papply finite[o]
-    papply finiteOrdinal_successor[z, o]
-    · pexact fz
-    · pexact one
-  · pexact empty
+  pcases successor_exists(z) with ⟨o, one⟩
+  phave fz := finiteOrdinal_empty(z)[empty]
+  phave oh := finite(o)[finiteOrdinal_successor(z, o)[fz, one]]
+  papply (witnessClosed_of_combineWitnessQueries P Q)(h, z, o)[pairs, finite(z)[fz], oh, empty]
   · pintro no
-    papply no[z]
-    papply successor_mem_self[z, o]
-    pexact one
+    pexact no(z)[successor_mem_self(z, o)[one]]
   · pexact closed
 
 /-- A hull answering the tagged query has witnesses for each of the five operations. -/
@@ -113,70 +102,37 @@ fol_theorem definition_witnesses_of_query : ZF ⊢ ∀ h,
     ∀ a e p, a ∈ h → e ∈ h → p ∈ h → (∃ x, skolemCounterexample(a, e, p, x)) →
       ∃ x, x ∈ h ∧ skolemCounterexample(a, e, p, x) := by
   pintro h pairs finite closed
-  phave parts :
-      (hullWitnessClosed (fun q z => definitionParameterQuery(q, z)))(h) ∧
-      (hullWitnessClosed (fun q z => definitionEvaluationQuery(q, z)))(h)
-  · papply (hullWitnessClosed_of_combined
-      (fun q z => definitionParameterQuery(q, z))
-      (fun q z => definitionEvaluationQuery(q, z)))[h]
-    · pexact pairs
-    · pexact finite
-    · pexact closed
-  pcases parts with ⟨params, evals⟩
-  phave ps :
-      (hullWitnessClosed (fun q z => (packWitnessQuery (fun p i v => (valueAt p i v)))(q, z)))(h) ∧
-      (hullWitnessClosed (fun q z => (packWitnessQuery (fun a y p =>
-          subsetParameter(a, y, p)))(q, z)))(h)
-  · papply (hullWitnessClosed_of_combined
+  pcases (hullWitnessClosed_of_combined (fun q z => definitionParameterQuery(q, z))
+      (fun q z => definitionEvaluationQuery(q, z)))(h)[pairs, finite, closed]
+      with ⟨params, evals⟩
+  pcases (hullWitnessClosed_of_combined
       (fun q z => (packWitnessQuery (fun p i v => (valueAt p i v)))(q, z))
-      (fun q z => (packWitnessQuery (fun a y p => subsetParameter(a, y, p)))(q, z)))[h]
-    · pexact pairs
-    · pexact finite
-    · pexact params
-  pcases ps with ⟨readClosed, paramsClosed⟩
-  phave es :
-      (hullWitnessClosed (fun q z => definitionTruthQuery(q, z)))(h) ∧
-      (hullWitnessClosed (fun q z => (tripleWitnessQuery (fun a e p x =>
-          skolemCounterexample(a, e, p, x)))(q, z)))(h)
-  · papply (hullWitnessClosed_of_combined
-      (fun q z => definitionTruthQuery(q, z))
-      (fun q z => (tripleWitnessQuery (fun a e p x => skolemCounterexample(a, e, p, x)))(q, z)))[h]
-    · pexact pairs
-    · pexact finite
-    · pexact evals
-  pcases es with ⟨truths, counterClosed⟩
-  phave ts :
-      (hullWitnessClosed (fun q z => (tripleWitnessQuery (fun a n e r =>
-          (formulaExtension a n e r)))(q, z)))(h) ∧
-      (hullWitnessClosed (fun q z => (tripleWitnessQuery (fun a p r y =>
-          truthSetSection(a, p, r, y)))(q, z)))(h)
-  · papply (hullWitnessClosed_of_combined
+      (fun q z => (packWitnessQuery (fun a y p =>
+        subsetParameter(a, y, p)))(q, z)))(h)[pairs, finite, params]
+      with ⟨readClosed, paramsClosed⟩
+  pcases (hullWitnessClosed_of_combined (fun q z => definitionTruthQuery(q, z))
+      (fun q z => (tripleWitnessQuery (fun a e p x =>
+        skolemCounterexample(a, e, p, x)))(q, z)))(h)[pairs, finite, evals]
+      with ⟨truths, counterClosed⟩
+  pcases (hullWitnessClosed_of_combined
       (fun q z => (tripleWitnessQuery (fun a n e r => (formulaExtension a n e r)))(q, z))
-      (fun q z => (tripleWitnessQuery (fun a p r y => truthSetSection(a, p, r, y)))(q, z)))[h]
-    · pexact pairs
-    · pexact finite
-    · pexact truths
-  pcases ts with ⟨truthClosed, sectionClosed⟩
+      (fun q z => (tripleWitnessQuery (fun a p r y =>
+        truthSetSection(a, p, r, y)))(q, z)))(h)[pairs, finite, truths]
+      with ⟨truthClosed, sectionClosed⟩
   pconstructor
-  · papply (witnessClosed_of_packWitnessQuery (fun p i v => (valueAt p i v)))[h]
-    · pexact pairs
-    · pexact readClosed
-  · pconstructor
-    · papply (witnessClosed_of_packWitnessQuery (fun a y p => subsetParameter(a, y, p)))[h]
-      · pexact pairs
-      · pexact paramsClosed
-    · pconstructor
-      · papply (witnessClosed_of_triple_query (fun a n e r => (formulaExtension a n e r)))[h]
-        · pexact pairs
-        · pexact truthClosed
-      · pconstructor
-        · papply (witnessClosed_of_triple_query (fun a p r y => truthSetSection(a, p, r, y)))[h]
-          · pexact pairs
-          · pexact sectionClosed
-        · papply (witnessClosed_of_triple_query (fun a e p x =>
-            skolemCounterexample(a, e, p, x)))[h]
-          · pexact pairs
-          · pexact counterClosed
+  · pexact (witnessClosed_of_packWitnessQuery
+        (fun p i v => (valueAt p i v)))(h)[pairs, readClosed]
+  pconstructor
+  · pexact (witnessClosed_of_packWitnessQuery
+        (fun a y p => subsetParameter(a, y, p)))(h)[pairs, paramsClosed]
+  pconstructor
+  · pexact (witnessClosed_of_triple_query
+        (fun a n e r => (formulaExtension a n e r)))(h)[pairs, truthClosed]
+  pconstructor
+  · pexact (witnessClosed_of_triple_query
+        (fun a p r y => truthSetSection(a, p, r, y)))(h)[pairs, sectionClosed]
+  · pexact (witnessClosed_of_triple_query
+        (fun a e p x => skolemCounterexample(a, e, p, x)))(h)[pairs, counterClosed]
 
 /-- Witness closure for the component queries supplies the definable-powerset hypotheses. -/
 fol_theorem condensationSuccessorClosed_of_definition_witnesses : ZF ⊢ ∀ h,
@@ -198,170 +154,44 @@ fol_theorem condensationSuccessorClosed_of_definition_witnesses : ZF ⊢ ∀ h,
   pintro h finiteIn rowsIn lookup describe evaluate chooseSection pick
   pconstructor
   · pintro a b ah bmem n m p e r pb next truth counter
-    phave assignmentTrace : assignment b n p ↔ assignment a n p ∧ assignment h n p
-    · papply assignment_on_trace_iff[h, a, b, n, p]
-      pexact bmem
-    phave pRows : assignment a n p ∧ assignment h n p
-    · papply assignmentTrace
-      pexact pb
-    pcases pRows with ⟨pa, ph⟩
-    phave finiteN : finiteOrdinal n
-    · papply finiteOrdinal_of_mem[m, n]
-      · phave info : finiteOrdinal m ∧ ∃ g, extensionRule a g m e r ∧
-            ∀ l k v, extensionEntry g l k v → formulaExtension a l k v
-        · papply formulaExtension_cases[a, m, e, r]
-          pexact truth
-        pcases info with ⟨fm, _⟩
-        pexact fm
-      · papply successor_mem_self[n, m]
-        pexact next
-    phave eh : e ∈ h
-    · papply finiteIn[e]
-      papply finiteOrdinal_of_formulaExtension_code[a, m, e, r]
-      pexact truth
-    phave phull : p ∈ h
-    · papply rowsIn[n, p]
-      · pexact finiteN
-      · pexact ph
+    pcases and_left[assignment_on_trace_iff(h, a, b, n, p)[bmem], pb] with ⟨pa, ph⟩
+    phave fm := and_left[formulaExtension_cases(a, m, e, r)[truth]]
+    phave finiteN := finiteOrdinal_of_mem(m, n)[fm, successor_mem_self(n, m)[next]]
+    phave eh := finiteIn(e)[finiteOrdinal_of_formulaExtension_code(a, m, e, r)[truth]]
+    phave phull := rowsIn(n, p)[finiteN, ph]
     phave chosen : ∃ x, x ∈ h ∧ skolemCounterexample(a, e, p, x)
-    · papply pick[a, e, p]
-      · pexact ah
-      · pexact eh
-      · pexact phull
-      · pcases counter with ⟨x, t, xa, cons, ta, outside⟩
-        pexists x
-        pconstructor
-        · pexact xa
-        · pexists n
-          pexists m
-          pexists r
-          pexists t
-          pconstructor
-          · pexact pa
-          · pconstructor
-            · pexact next
-            · pconstructor
-              · pexact truth
-              · pconstructor
-                · pexact cons
-                · pconstructor
-                  · pexact ta
-                  · pexact outside
-    pcases chosen with ⟨x, xh, fail⟩
-    pcases fail with ⟨xa, i, j, u, t, row, istep, itruth, cons, ta, outside⟩
-    phave eqN : i = n
-    · papply assignment_length_unique[a, p, i, n]
-      · pexact row
-      · pexact pa
+    · papply pick(a, e, p)[ah, eh, phull]
+      pcases counter with ⟨x, t, xa, cons, ta, outside⟩
+      pexact ⟨x, xa, n, m, r, t, pa, next, truth, cons, ta, outside⟩
+    pcases chosen with ⟨x, xh, xa, i, j, u, t, row, istep, itruth, cons, ta, outside⟩
+    phave eqN : i = n := assignment_length_unique(a, p, i, n)[row, pa]
     prw [eqN] at istep
-    phave eqM : j = m
-    · papply successor_unique[n, j, m]
-      · pexact istep
-      · pexact next
+    phave eqM : j = m := successor_unique(n, j, m)[istep, next]
     prw [eqM] at itruth
     prw [eqM] at ta
-    phave eqR : u = r
-    · papply formulaExtension_unique[a, m, e, u, r]
-      · pexact itruth
-      · pexact truth
+    phave eqR : u = r := formulaExtension_unique(a, m, e, u, r)[itruth, truth]
     prw [eqR] at outside
-    pexists x
-    pexists t
-    pconstructor
-    · papply bmem[x]
+    pexact ⟨x, t, and_right[bmem(x), ⟨xh, xa⟩], cons, ta, outside⟩
+  pconstructor
+  · pintro a y ah yh definable
+    pcases describe(a, y)[ah, yh, definable]
+        with ⟨p, ph, m, n, e, r, fm, pa, next, fe, hr, ymem⟩
+    phave rows : assignment h m p
+    · pcases pa with ⟨graph, _⟩
       pconstructor
-      · pexact xh
-      · pexact xa
-    · pconstructor
-      · pexact cons
-      · pconstructor
-        · pexact ta
-        · pexact outside
-  · pconstructor
-    · pintro a y ah yh definable
-      phave chosen : ∃ p, p ∈ h ∧ ∃ m n e r, finiteOrdinal m ∧ assignment a m p ∧
-          successor m n ∧ finiteOrdinal e ∧ formulaExtension a n e r ∧
-          ∀ x, x ∈ y ↔ x ∈ a ∧ ∃ s, prependAssignment p x s ∧ s ∈ r
-      · papply describe[a, y]
-        · pexact ah
-        · pexact yh
-        · pexact definable
-      pcases chosen with ⟨p, ph, m, n, e, r, fm, pa, next, fe, hr, ymem⟩
-      pexists m
-      pexists p
-      pexists n
-      pexists e
-      pexists r
-      pconstructor
-      · pexact fm
-      · pconstructor
-        · pexact pa
-        · pconstructor
-          · pcases pa with ⟨graph, _⟩
-            pconstructor
-            · pexact graph
-            · pintro i x pix
-              phave im : i ∈ m
-              · papply mem_of_valueAt[p, m, i, x]
-                · pexact graph
-                · pexact pix
-              phave ih : i ∈ h
-              · papply finiteIn[i]
-                papply finiteOrdinal_of_mem[m, i]
-                · pexact fm
-                · pexact im
-              phave value : ∃ z, z ∈ h ∧ valueAt p i z
-              · papply lookup[p, i]
-                · pexact ph
-                · pexact ih
-                · pexists x
-                  pexact pix
-              pcases value with ⟨z, zh, piz⟩
-              phave eq : x = z
-              · papply valueAt_unique[p, m, i, x, z]
-                · pexact graph
-                · pexact im
-                · pexact pix
-                · pexact piz
-              psubst eq
-              pexact zh
-          · pconstructor
-            · pexact next
-            · pconstructor
-              · pexact fe
-              · pconstructor
-                · pexact hr
-                · pexact ymem
-    · pintro a m p n e r ah fm pa ph next fe hr
-      phave phull : p ∈ h
-      · papply rowsIn[m, p]
-        · pexact fm
-        · pexact ph
-      phave nh : n ∈ h
-      · papply finiteIn[n]
-        papply finiteOrdinal_successor[m, n]
-        · pexact fm
-        · pexact next
-      phave eh : e ∈ h
-      · papply finiteIn[e]
-        pexact fe
-      phave result : ∃ u, u ∈ h ∧ formulaExtension a n e u
-      · papply evaluate[a, n, e]
-        · pexact ah
-        · pexact nh
-        · pexact eh
-        · pexists r
-          pexact hr
-      pcases result with ⟨u, uh, hu⟩
-      phave eq : r = u
-      · papply formulaExtension_unique[a, n, e, r, u]
-        · pexact hr
-        · pexact hu
-      psubst eq
-      papply chooseSection[a, p, u]
-      · pexact ah
-      · pexact phull
-      · pexact uh
+      · pexact graph
+      · pintro i x pix
+        phave im := mem_of_valueAt(p, m, i, x)[graph, pix]
+        phave ih := finiteIn(i)[finiteOrdinal_of_mem(m, i)[fm, im]]
+        pcases lookup(p, i)[ph, ih, ⟨x, pix⟩] with ⟨z, zh, piz⟩
+        psubst valueAt_unique(p, m, i, x, z)[graph, im, pix, piz]
+        pexact zh
+    pexact ⟨m, p, n, e, r, fm, pa, rows, next, fe, hr, ymem⟩
+  · pintro a m p n e r ah fm pa ph next fe hr
+    phave nh := finiteIn(n)[finiteOrdinal_successor(m, n)[fm, next]]
+    pcases evaluate(a, n, e)[ah, nh, finiteIn(e)[fe], ⟨r, hr⟩] with ⟨u, uh, hu⟩
+    psubst formulaExtension_unique(a, n, e, r, u)[hr, hu]
+    pexact chooseSection(a, p, u)[ah, rowsIn(m, p)[fm, ph], uh]
 
 /-- Closure under the bundled definition query provides the witnesses for the successor case. -/
 fol_theorem condensationSuccessorClosed_of_query : ZF ⊢ ∀ h,
@@ -369,54 +199,14 @@ fol_theorem condensationSuccessorClosed_of_query : ZF ⊢ ∀ h,
     (hullWitnessClosed (fun q y => condensationDefinitionQuery(q, y)))(h) →
     condensationSuccessorClosed(h) := by
   pintro h pairHull finiteIn rowsIn closed
-  phave witnesses :
-      (∀ p i, p ∈ h → i ∈ h → (∃ v, valueAt p i v) →
-        ∃ v, v ∈ h ∧ valueAt p i v) ∧
-      (∀ a y, a ∈ h → y ∈ h → (∃ p, subsetParameter(a, y, p)) →
-        ∃ p, p ∈ h ∧ subsetParameter(a, y, p)) ∧
-      (∀ a n e, a ∈ h → n ∈ h → e ∈ h → (∃ r, formulaExtension a n e r) →
-        ∃ r, r ∈ h ∧ formulaExtension a n e r) ∧
-      (∀ a p r, a ∈ h → p ∈ h → r ∈ h → (∃ y, truthSetSection(a, p, r, y)) →
-        ∃ y, y ∈ h ∧ truthSetSection(a, p, r, y)) ∧
-      ∀ a e p, a ∈ h → e ∈ h → p ∈ h → (∃ x, skolemCounterexample(a, e, p, x)) →
-        ∃ x, x ∈ h ∧ skolemCounterexample(a, e, p, x)
-  · papply definition_witnesses_of_query[h]
-    · pexact pairHull
-    · pexact finiteIn
-    · pexact closed
-  pcases witnesses with ⟨lookup, describe, evaluate, chooseSection, pick⟩
-  papply condensationSuccessorClosed_of_definition_witnesses[h]
-  · pexact finiteIn
-  · pexact rowsIn
-  · pexact lookup
-  · pintro a y ah yh definable
-    papply describe[a, y]
-    · pexact ah
-    · pexact yh
-    · pcases definable with ⟨m, p, n, e, r, fm, pa, next, fe, hr, ymem⟩
-      pexists p
-      pexists m
-      pexists n
-      pexists e
-      pexists r
-      pconstructor
-      · pexact fm
-      · pconstructor
-        · pexact pa
-        · pconstructor
-          · pexact next
-          · pconstructor
-            · pexact fe
-            · pconstructor
-              · pexact hr
-              · pexact ymem
+  pcases definition_witnesses_of_query(h)[pairHull, finiteIn, closed]
+      with ⟨lookup, describe, evaluate, chooseSection, pick⟩
+  papply condensationSuccessorClosed_of_definition_witnesses(h)[finiteIn, rowsIn, lookup]
+  · pintro a y ah yh ⟨m, p, n, e, r, fm, pa, next, fe, hr, ymem⟩
+    pexact describe(a, y)[ah, yh, ⟨p, m, n, e, r, fm, pa, next, fe, hr, ymem⟩]
   · pexact evaluate
   · pintro a p r ah ph rh
-    papply chooseSection[a, p, r]
-    · pexact ah
-    · pexact ph
-    · pexact rh
-    · papply sectionExistence_provable[a, p, r]
+    pexact chooseSection(a, p, r)[ah, ph, rh, sectionExistence_provable(a, p, r)]
   · pexact pick
 
 end ZF
@@ -431,86 +221,31 @@ fol_theorem exists_condensation_hull : ZFL ⊢ ∀ k x, cardinal(k) → infinite
     ∃ h, x ∈ h ∧ subset k h ∧ injectsInto(h, k) ∧
       condensationStageClosed(h) ∧ condensationSuccessorClosed(h) := by
   pintro k x ck inf
-  phave ambient : ∃ i a, constructibleLevel i a ∧ k ∈ a ∧ x ∈ a
-  · papply ZF.common_constructible_level[k, x]
-    · pexact all_constructible[k]
-    · pexact all_constructible[x]
-  pcases ambient with ⟨i, a, level, ka, xa⟩
-  phave facts : transitive a ∧ ∀ j b, j ∈ i → constructibleLevel j b → subset b a
-  · papply ZF.level_transitive_and_contains_earlier[i, a]
-    pexact level
-  pcases facts with ⟨trans, _⟩
-  phave initial : ∃ s, subset k s ∧ k ∈ s ∧ x ∈ s ∧ subset s a ∧ injectsInto(s, k)
-  · papply ZFC.exists_small_hull_seed[a, k, x]
-    · pexact trans
-    · pexact ka
-    · pexact xa
-    · pexact ck
-    · pexact inf
-  pcases initial with ⟨s, ks, _, xs, _, size⟩
-  phave hull : ∃ h, subset s h ∧ injectsInto(h, k) ∧ pairClosed(h) ∧
-      (hullWitnessClosed (fun q y => condensationQuery(q, y)))(h) ∧ finiteAssignmentClosed(h)
-  · papply (exists_small_packed_hull (fun q y => condensationQuery(q, y)))[s, k]
-    · pexact ck
-    · pexact inf
-    · pexact size
-  pcases hull with ⟨h, contains, small, pairs, answers, rows⟩
+  pcases ZF.common_constructible_level(k, x)[all_constructible(k), all_constructible(x)]
+      with ⟨i, a, level, ka, xa⟩
+  pcases ZF.level_transitive_and_contains_earlier(i, a)[level] with ⟨trans, _⟩
+  pcases ZFC.exists_small_hull_seed(a, k, x)[trans, ka, xa, ck, inf]
+      with ⟨s, ks, _, xs, _, size⟩
+  pcases (exists_small_packed_hull (fun q y => condensationQuery(q, y)))(s, k)[ck, inf, size]
+      with ⟨h, contains, small, pairs, answers, rows⟩
   phave kh : subset k h
   · pintro j hj
-    papply contains[j]
-    papply ks[j]
-    pexact hj
+    pexact contains(j)[ks(j)[hj]]
   pcases ZF.exists_omega with ⟨w, omegaW⟩
-  phave wk : subset w k
-  · papply ZF.omega_subset_of_infinite_ordinal[w, k]
-    · pexact omegaW
-    · pcases ck with ⟨ok, _⟩
-      pexact ok
-    · pexact inf
+  phave wk := ZF.omega_subset_of_infinite_ordinal(w, k)[omegaW, and_left[ck], inf]
   phave finite : ∀ n, finiteOrdinal n → n ∈ h
   · pintro n fn
-    papply kh[n]
-    papply wk[n]
-    papply omegaW[n]
-    pexact fn
-  phave both : (hullWitnessClosed (fun q y => condensationStageQuery(q, y)))(h) ∧
-      (hullWitnessClosed (fun q y => condensationDefinitionQuery(q, y)))(h)
-  · papply (ZF.hullWitnessClosed_of_combined (fun q y => condensationStageQuery(q, y))
-      (fun q y => condensationDefinitionQuery(q, y)))[h]
-    · pexact pairs
-    · pexact finite
-    · pexact answers
-  pcases both with ⟨stages, definitions⟩
-  pexists h
-  pconstructor
-  · papply contains[x]
-    pexact xs
-  · pconstructor
-    · pexact kh
-    · pconstructor
-      · pexact small
-      · pconstructor
-        · pcases ZF.emptySet with ⟨z, empty⟩
-          pcases ZF.successor_exists[z] with ⟨o, succ⟩
-          phave fz : finiteOrdinal z
-          · papply ZF.finiteOrdinal_empty[z]
-            pexact empty
-          papply stage_closure_of_query[h, z, o]
-          · pexact pairs
-          · papply finite[z]
-            pexact fz
-          · papply finite[o]
-            papply ZF.finiteOrdinal_successor[z, o]
-            · pexact fz
-            · pexact succ
-          · pexact empty
-          · pexact succ
-          · pexact stages
-        · papply ZF.condensationSuccessorClosed_of_query[h]
-          · pexact pairs
-          · pexact finite
-          · pexact rows
-          · pexact definitions
+    pexact kh(n)[wk(n)[and_right[omegaW(n), fn]]]
+  pcases (ZF.hullWitnessClosed_of_combined (fun q y => condensationStageQuery(q, y))
+      (fun q y => condensationDefinitionQuery(q, y)))(h)[pairs, finite, answers]
+      with ⟨stages, definitions⟩
+  pcases ZF.emptySet with ⟨z, empty⟩
+  pcases ZF.successor_exists(z) with ⟨o, succ⟩
+  phave fz := ZF.finiteOrdinal_empty(z)[empty]
+  phave oh := finite(o)[ZF.finiteOrdinal_successor(z, o)[fz, succ]]
+  pexact ⟨h, contains(x)[xs], kh, small,
+      stage_closure_of_query(h, z, o)[pairs, finite(z)[fz], oh, empty, succ, stages],
+      ZF.condensationSuccessorClosed_of_query(h)[pairs, finite, rows, definitions]⟩
 
 end ZFL
 
@@ -534,60 +269,21 @@ fol_theorem exists_constructibleLevel_of_collapse : ZF ⊢ ∀ h f m,
     collapseRecursion(h, h, f) →
     (∀ y, y ∈ m ↔ ∃ x, x ∈ h ∧ valueAt f x y) →
     ∃ d, constructibleLevel d m ∧ subset d m := by
-  pintro h f m stage succ hf range
-  pcases stage with ⟨seed, next, previous, levels, ranks, ext⟩
-  papply exists_level_of_condensation_hull[h, f, m]
-  · pexact hf
-  · pexact ext
-  · pexact range
-  · pexact seed
-  · pexact next
+  pintro h f m ⟨seed, next, previous, levels, ranks, ext⟩ succ hf range
+  papply exists_level_of_condensation_hull(h, f, m)[hf, ext, range, seed, next]
   · pintro i j hi oi step
-    papply previous[j, i]
-    · pexact hi
-    · pexact step
+    pexact previous(j, i)[hi, step]
   · pexact levels
   · pintro x hx
-    phave ranked : ∃ i, i ∈ h ∧ constructibleRank(x, i)
-    · papply ranks[x]
-      pexact hx
-    pcases ranked with ⟨i, hi, rank⟩
-    phave occurs : ∃ b, constructibleLevel i b ∧ x ∈ b
-    · pcases rank with ⟨occurs, _⟩
-      pexact occurs
-    pcases occurs with ⟨b, levelB, xb⟩
-    phave level : ∃ a, a ∈ h ∧ constructibleLevel i a
-    · papply levels[i]
-      · pexact hi
-      · pcases levelB with ⟨oi, _⟩
-        pexact oi
-    pcases level with ⟨a, ha, levelA⟩
-    phave eq : b = a
-    · papply constructibleLevel_unique[i, b, a]
-      · pexact levelB
-      · pexact levelA
-    pexists i
-    pexists a
-    pconstructor
-    · pexact hi
-    · pconstructor
-      · pexact ha
-      · pconstructor
-        · pexact rank
-        · pconstructor
-          · pexact levelA
-          · prw [← eq]
-            pexact xb
+    pcases ranks(x)[hx] with ⟨i, hi, rank⟩
+    pcases and_left[rank] with ⟨b, levelB, xb⟩
+    pcases levels(i)[hi, and_left[levelB]] with ⟨a, ha, levelA⟩
+    phave eq : b = a := constructibleLevel_unique(i, b, a)[levelB, levelA]
+    prw [eq] at xb
+    pexact ⟨i, a, hi, ha, rank, levelA, xb⟩
   · pintro a b u v ha hb power au bv
-    papply collapseRecursion_definablePowerset[h, f, a, b, u, v]
-    · pexact hf
-    · pexact ext
-    · pexact succ
-    · pexact ha
-    · pexact hb
-    · pexact power
-    · pexact au
-    · pexact bv
+    pexact collapseRecursion_definablePowerset(h, f, a, b, u, v)[hf, ext, succ, ha, hb,
+        power, au, bv]
 
 /-- Suppose a hull h embeds into κ and its injective collapse is the constructible level at
 the ordinal height of the collapse. Each subset of κ in h is in the level at κ's successor
@@ -600,74 +296,20 @@ fol_theorem subset_mem_successor_level_of_small_collapse : ZF ⊢ ∀ k s a x h 
     (∀ y, y ∈ h → ∀ z b, z ∈ h → valueAt f y b → valueAt f z b → y = z) →
     constructibleLevel i m → subset i m → x ∈ a := by
   pintro k s a x h f m i next levelS hx xk kh hk collapse range injective levelI im
-  phave hm : equinumerous(h, m)
-  · papply equinumerous_of_collapse[h, f, m]
-    · pexact collapse
-    · pexact range
-    · pexact injective
-  phave mk : injectsInto(m, k)
-  · papply injectsInto_trans[m, h, k]
-    · papply injectsInto_of_equinumerous[m, h]
-      papply equinumerous_symm[h, m]
-      pexact hm
-    · pexact hk
-  phave oi : ordinal i
-  · pcases levelI with ⟨ord, _⟩
-    pexact ord
+  phave hm := equinumerous_of_collapse(h, f, m)[collapse, range, injective]
+  phave mh := injectsInto_of_equinumerous(m, h)[equinumerous_symm(h, m)[hm]]
+  phave mk := injectsInto_trans(m, h, k)[mh, hk]
   pcases next with ⟨ck, cs, ks, _⟩
-  phave is : i ∈ s
-  · papply ordinal_mem_of_injectsInto_cardinal[i, k, s]
-    · pexact oi
-    · pexact ck
-    · pexact cs
-    · pexact ks
-    · papply injectsInto_trans[i, m, k]
-      · papply injectsInto_of_subset[i, m]
-        pexact im
-      · pexact mk
-  phave tk : transitive k
-  · pcases ck with ⟨ok, _⟩
-    pcases ok with ⟨transitive, _⟩
-    pexact transitive
-  phave atX : ∃ y, valueAt f x y ∧ ∀ z, valueAt f x z → z = y
-  · pcases collapse with ⟨_, graph, _, _⟩
-    pcases graph with ⟨_, total⟩
-    papply total[x]
-    pexact hx
-  pcases atX with ⟨y, hxy, _⟩
-  phave eq : y = x
-  · papply collapseRecursion_fixes_subset[h, f, k, x, y]
-    · pexact collapse
-    · pexact tk
-    · pexact kh
-    · pexact hx
-    · pexact xk
-    · pexact hxy
-  phave xm : x ∈ m
-  · papply range[x]
-    pexists x
-    pconstructor
-    · pexact hx
-    · prw [eq] at hxy
-      pexact hxy
-  phave os : ordinal s
-  · pcases cs with ⟨ord, _⟩
-    pexact ord
-  phave levelBounds : transitive a ∧
-      ∀ j b, j ∈ s → constructibleLevel j b → ∀ y, y ∈ b → y ∈ a
-  · phave atS : ∀ b, constructibleLevel s b → transitive b ∧
-        ∀ j c, j ∈ s → constructibleLevel j c → ∀ y, y ∈ c → y ∈ b
-    · papply constructibleLevel_transitive_mono[s]
-      pexact os
-    · papply atS[a]
-      pexact levelS
-  pcases levelBounds with ⟨_, mono⟩
-  phave inclusion : ∀ y, y ∈ m → y ∈ a
-  · papply mono[i, m]
-    · pexact is
-    · pexact levelI
-  papply inclusion[x]
-  pexact xm
+  phave is : i ∈ s := ordinal_mem_of_injectsInto_cardinal(i, k, s)[and_left[levelI], ck, cs, ks,
+      injectsInto_trans(i, m, k)[injectsInto_of_subset(i, m)[im], mk]]
+  phave tk : transitive k := and_left[and_left[ck]]
+  phave graph : functionOn f h := and_left[and_right[collapse]]
+  pcases and_right[graph](x)[hx] with ⟨y, hxy, _⟩
+  phave eq := collapseRecursion_fixes_subset(h, f, k, x, y)[collapse, tk, kh, hx, xk, hxy]
+  prw [eq] at hxy
+  phave xm : x ∈ m := and_right[range(x), ⟨x, hx, hxy⟩]
+  pcases constructibleLevel_transitive_mono(s)[and_left[cs]](a)[levelS] with ⟨_, mono⟩
+  pexact mono(i, m)[is, levelI](x)[xm]
 
 end ZF
 

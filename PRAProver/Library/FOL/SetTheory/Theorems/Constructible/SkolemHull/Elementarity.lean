@@ -56,54 +56,30 @@ fol_theorem witnessClosedSubset_of_counterexampleClosedSubset : ZF ⊢ ∀ b a,
   pintro b a closed n m p e r params next truth allRows x t xa cons row
   pcontradiction
   pintro missing
-  phave small : hasUniversalCounterexample(b, a, m, p, r)
-  · papply closed[n, m, p, e, r]
-    · pexact params
-    · pexact next
-    · pexact truth
-    · pexists x
-      pexists t
-      pconstructor
-      · pexact xa
-      · pconstructor
-        · pexact cons
-        · pconstructor
-          · pexact row
-          · pexact missing
+  phave small : hasUniversalCounterexample(b, a, m, p, r) :=
+      closed(n, m, p, e, r)[params, next, truth, ⟨x, t, xa, cons, row, missing⟩]
   pcases small with ⟨y, u, yb, ycons, yrow, fail⟩
-  papply fail
-  papply allRows[y, u]
-  · pexact yb
-  · pexact ycons
-  · pexact yrow
+  pexact fail[allRows(y, u)[yb, ycons, yrow]]
 
 fol_theorem assignment_of_subset : ZF ⊢ ∀ b a n s, subset b a →
     assignment b n s → assignment a n s := by
-  pintro b a n s ba assign
-  pcases assign with ⟨graph, range⟩
+  pintro b a n s ba ⟨graph, range⟩
   pconstructor
   · pexact graph
   · pintro i x value
-    papply ba[x]
-    papply range[i, x]
-    pexact value
+    pexact ba(x)[range(i, x)[value]]
 
 fol_theorem assignment_of_prependAssignment : ZF ⊢ ∀ b n m p x s,
     assignment b n p → x ∈ b → functionOn s m → prependAssignment p x s →
     assignment b m s := by
-  pintro b n m p x s assign xb graph cons
-  pcases assign with ⟨_, range⟩
+  pintro b n m p x s ⟨_, range⟩ xb graph cons
   pconstructor
   · pexact graph
   · pintro i y value
-    phave entry : prependedValue p x i y
-    · papply cons[i, y]
-      pexact value
-    pcases entry with ⟨_, eq⟩ | ⟨j, _, old⟩
+    pcases and_left[cons(i, y), value] with ⟨_, eq⟩ | ⟨j, _, old⟩
     · psubst eq
       pexact xb
-    · papply range[j, y]
-      pexact old
+    · pexact range(j, y)[old]
 
 /-- Induction on a coded formula can use the justified truth sets of its children. -/
 fol_theorem formulaExtension_induction_with_children (P : formula of 4) : ZF ⊢
@@ -113,45 +89,21 @@ fol_theorem formulaExtension_induction_with_children (P : formula of 4) : ZF ⊢
       P(a, n, e, r)) →
     ∀ a n e r, formulaExtension a n e r → P(a, n, e, r) := by
   pintro step a n e r evaluation
-  phave finite : finiteOrdinal e
-  · papply finiteOrdinal_of_formulaExtension_code[a, n, e, r]
-    pexact evaluation
-  pcases finite with ⟨ord, _⟩
-  pcases successor_exists[e] with ⟨d, next⟩
-  phave od : ordinal d
-  · papply ordinal_successor[e, d]
-    · pexact ord
-    · pexact next
-  phave member : e ∈ d
-  · papply successor_mem_self[e, d]
-    pexact next
+  pcases finiteOrdinal_of_formulaExtension_code(a, n, e, r)[evaluation] with ⟨ord, _⟩
+  pcases successor_exists(e) with ⟨d, next⟩
+  phave od : ordinal d := ordinal_successor(e, d)[ord, next]
+  phave member : e ∈ d := successor_mem_self(e, d)[next]
   phave conclusion : ∀ q, q ∈ d → ∀ m u, formulaExtension a m q u → P(a, m, q, u)
   · pintro q hq
-    pinduction q using ordinal_induction[d]
+    pinduction q using ordinal_induction(d)
     · pexact od
     · pintro q hq earlier m u extension
-      phave case : finiteOrdinal m ∧ ∃ h, extensionRule a h m q u ∧
-          ∀ j p v, extensionEntry h j p v → formulaExtension a j p v
-      · papply formulaExtension_cases[a, m, q, u]
-        pexact extension
-      pcases case with ⟨fm, h, rule, childExtension⟩
-      papply step[a, m, q, u, h]
-      · pexact fm
-      · pexact rule
-      · pexact childExtension
-      · pintro j p v child small
-        phave atP : ∀ j v, formulaExtension a j p v → P(a, j, p, v)
-        · papply earlier[p]
-          pexact small
-        papply atP[j, v]
-        papply childExtension[j, p, v]
-        pexact child
+      pcases formulaExtension_cases(a, m, q, u)[extension] with ⟨fm, h, rule, childExtension⟩
+      papply step(a, m, q, u, h)[fm, rule, childExtension]
+      pintro j p v child small
+      pexact earlier(p)[small](j, v)[childExtension(j, p, v)[child]]
     · pexact hq
-  phave atE : ∀ m u, formulaExtension a m e u → P(a, m, e, u)
-  · papply conclusion[e]
-    pexact member
-  papply atE[n, r]
-  pexact evaluation
+  pexact conclusion(e)[member](n, r)[evaluation]
 
 /-- Any formula code with a justified truth set at length n has a truth set at length n over
 every domain. -/
@@ -160,118 +112,38 @@ fol_theorem formulaExtension_exists_of_formulaExtension : ZF ⊢ ∀ a n e r,
   pintro a n e r evaluation
   pinduction a n e r using formulaExtension_induction
   · pintro a n e r h finite rule ih b
-    phave ops : emptyEvaluation b n e ∧ equalEvaluation b n e ∧
-        memberEvaluation b n e ∧ impEvaluation b n e ∧ allEvaluation b n e
-    · papply evaluationOperations_provable[b, n, e]
-      pexact finite
-    pcases ops with ⟨emptyOp, equalOp, memOp, impOp, allOp⟩
+    pcases evaluationOperations_provable(b, n, e)[finite]
+        with ⟨emptyOp, equalOp, memOp, impOp, allOp⟩
     pcases rule with bot | equal | member | impl | all
     · pcases bot with ⟨zero, _⟩
-      pexists e
-      papply emptyOp
-      pexact zero
+      pexact ⟨e, emptyOp[zero]⟩
     · pcases equal with ⟨i, j, code, hi, hj, _⟩
-      phave rows : ∃ v, formulaExtension b n e v ∧
-          ∀ s, s ∈ v ↔ assignment b n s ∧ equalEntries s i j
-      · papply equalOp[i, j]
-        · pexact code
-        · pexact hi
-        · pexact hj
-      pcases rows with ⟨v, hv, _⟩
-      pexists v
-      pexact hv
+      pcases equalOp(i, j)[code, hi, hj] with ⟨v, hv, _⟩
+      pexact ⟨v, hv⟩
     · pcases member with ⟨i, j, code, hi, hj, _⟩
-      phave rows : ∃ v, formulaExtension b n e v ∧
-          ∀ s, s ∈ v ↔ assignment b n s ∧ memberEntries s i j
-      · papply memOp[i, j]
-        · pexact code
-        · pexact hi
-        · pexact hj
-      pcases rows with ⟨v, hv, _⟩
-      pexists v
-      pexact hv
+      pcases memOp(i, j)[code, hi, hj] with ⟨v, hv, _⟩
+      pexact ⟨v, hv⟩
     · pcases impl with ⟨p, q, u, v, code, left, right, _⟩
-      phave smaller : p ∈ e ∧ q ∈ e
-      · papply impCode_children_mem[p, q, e]
-        pexact code
-      pcases smaller with ⟨pe, qe⟩
-      phave previousLeft : ∀ c, ∃ j, formulaExtension c n p j
-      · papply ih[n, p, u]
-        · pexact left
-        · pexact pe
-      pcases previousLeft[b] with ⟨j, hj⟩
-      phave previousRight : ∀ c, ∃ k, formulaExtension c n q k
-      · papply ih[n, q, v]
-        · pexact right
-        · pexact qe
-      pcases previousRight[b] with ⟨k, hk⟩
-      phave rows : ∃ z, formulaExtension b n e z ∧
-          ∀ s, s ∈ z ↔ assignment b n s ∧ (s ∈ j → s ∈ k)
-      · papply impOp[p, q, j, k]
-        · pexact code
-        · pexact hj
-        · pexact hk
-      pcases rows with ⟨z, hz, _⟩
-      pexists z
-      pexact hz
+      pcases impCode_children_mem(p, q, e)[code] with ⟨pe, qe⟩
+      pcases ih(n, p, u)[left, pe](b) with ⟨j, hj⟩
+      pcases ih(n, q, v)[right, qe](b) with ⟨k, hk⟩
+      pcases impOp(p, q, j, k)[code, hj, hk] with ⟨z, hz, _⟩
+      pexact ⟨z, hz⟩
     · pcases all with ⟨p, m, u, code, next, child, _⟩
-      phave previous : ∀ c, ∃ v, formulaExtension c m p v
-      · papply ih[m, p, u]
-        · pexact child
-        · papply allCode_child_mem[p, e]
-          pexact code
-      pcases previous[b] with ⟨v, hv⟩
-      phave rows : ∃ z, formulaExtension b n e z ∧ ∀ s, s ∈ z ↔
-          assignment b n s ∧ ∀ x t, x ∈ b → prependAssignment s x t →
-            assignment b m t → t ∈ v
-      · papply allOp[p, m, v]
-        · pexact code
-        · pexact next
-        · pexact hv
-      pcases rows with ⟨z, hz, _⟩
-      pexists z
-      pexact hz
+      pcases ih(m, p, u)[child, allCode_child_mem(p, e)[code]](b) with ⟨v, hv⟩
+      pcases allOp(p, m, v)[code, next, hv] with ⟨z, hz, _⟩
+      pexact ⟨z, hz⟩
   · pexact evaluation
 
 /-- Every row of a formula extension is an assignment in its domain. -/
 fol_theorem assignment_of_mem_formulaExtension : ZF ⊢ ∀ a n e r,
     formulaExtension a n e r → ∀ s, s ∈ r → assignment a n s := by
   pintro a n e r ext s sr
-  phave found : finiteOrdinal n ∧ ∃ h, extensionRule a h n e r ∧
-      ∀ m p u, extensionEntry h m p u → formulaExtension a m p u
-  · papply formulaExtension_cases[a, n, e, r]
-    pexact ext
-  pcases found with ⟨_, h, rules, _⟩
-  pcases rules with bot | equal | member | impl | all
-  · pcases bot with ⟨_, empty⟩
-    pexfalso
-    papply empty[s]
-    pexact sr
-  · pcases equal with ⟨i, j, _, _, _, truth⟩
-    phave row : assignment a n s ∧ equalEntries s i j
-    · papply truth[s]
-      pexact sr
-    pcases row with ⟨assign, _⟩
-    pexact assign
-  · pcases member with ⟨i, j, _, _, _, truth⟩
-    phave row : assignment a n s ∧ memberEntries s i j
-    · papply truth[s]
-      pexact sr
-    pcases row with ⟨assign, _⟩
-    pexact assign
-  · pcases impl with ⟨p, q, u, v, _, _, _, truth⟩
-    phave row : assignment a n s ∧ (s ∈ u → s ∈ v)
-    · papply truth[s]
-      pexact sr
-    pcases row with ⟨assign, _⟩
-    pexact assign
-  · pcases all with ⟨p, m, u, _, _, _, truth⟩
-    phave row : assignment a n s ∧ ∀ x t, x ∈ a → prependAssignment s x t →
-        assignment a m t → t ∈ u
-    · papply truth[s]
-      pexact sr
-    pcases row with ⟨assign, _⟩
-    pexact assign
+  pcases formulaExtension_cases(a, n, e, r)[ext] with ⟨_, h, rules, _⟩
+  pcases rules with ⟨_, empty⟩ | ⟨i, j, _, _, _, truth⟩ | ⟨i, j, _, _, _, truth⟩ |
+    ⟨p, q, u, v, _, _, _, truth⟩ | ⟨p, m, u, _, _, _, truth⟩
+  · pexact false_elim[empty(s)[sr]]
+  all_goals pexact and_left[and_left[truth(s), sr]]
 
 /-!
 ## Coded elementarity and traces of definable subsets
@@ -291,243 +163,93 @@ fol_theorem elementary_of_witnessClosedSubset : ZF ⊢ ∀ a n e r,
   · pintro a n e r h finite rule childExtension ih b ba closed
     phave assignmentSubset : ∀ m s, assignment b m s → assignment a m s
     · pintro m s sb
-      papply assignment_of_subset[b, a, m, s]
-      · pexact ba
-      · pexact sb
+      pexact assignment_of_subset(b, a, m, s)[ba, sb]
     pcases rule with ⟨zero, empty⟩ | ⟨i, j, code, hi, hj, truth⟩ |
       ⟨i, j, code, hi, hj, truth⟩ | ⟨p, q, u, v, code, left, right, truth⟩ |
       ⟨p, m, u, code, next, child, truth⟩
     · pexists r
       pconstructor
-      · papply formulaExtension_falsum[b, n, e, r]
-        · pexact finite
-        · pexact zero
-        · pexact empty
+      · pexact formulaExtension_falsum(b, n, e, r)[finite, zero, empty]
       · pintro s sb
         pconstructor
-        · pintro same
+        all_goals
+          pintro same
           pexact same
-        · pintro same
-          pexact same
-    · phave existsTruth : ∃ v, ∀ s, s ∈ v ↔ assignment b n s ∧ equalEntries s i j
-      · papply (assignment_separation (fun s => (equalEntries s i j)))[b, n]
-      pcases existsTruth with ⟨v, other⟩
+    · pcases (assignment_separation (fun s => (equalEntries s i j)))(b, n) with ⟨v, other⟩
       pexists v
       pconstructor
-      · papply formulaExtension_equal[b, n, e, v, i, j]
-        · pexact finite
-        · pexact code
-        · pexact hi
-        · pexact hj
-        · pexact other
+      · pexact formulaExtension_equal(b, n, e, v, i, j)[finite, code, hi, hj, other]
       · pintro s sb
         pconstructor
         · pintro sr
-          phave facts : assignment a n s ∧ equalEntries s i j
-          · papply truth[s]
-            pexact sr
-          pcases facts with ⟨_, test⟩
-          papply other[s]
-          pconstructor
-          · pexact sb
-          · pexact test
+          pexact and_right[other(s), ⟨sb, and_right[and_left[truth(s), sr]]⟩]
         · pintro sv
-          phave facts : assignment b n s ∧ equalEntries s i j
-          · papply other[s]
-            pexact sv
-          pcases facts with ⟨_, test⟩
-          papply truth[s]
-          pconstructor
-          · papply assignmentSubset[n, s]
-            pexact sb
-          · pexact test
-    · phave existsTruth : ∃ v, ∀ s, s ∈ v ↔ assignment b n s ∧ memberEntries s i j
-      · papply (assignment_separation (fun s => (memberEntries s i j)))[b, n]
-      pcases existsTruth with ⟨v, other⟩
+          pexact and_right[truth(s), ⟨assignmentSubset(n, s)[sb], and_right[and_left[other(s),
+              sv]]⟩]
+    · pcases (assignment_separation (fun s => (memberEntries s i j)))(b, n) with ⟨v, other⟩
       pexists v
       pconstructor
-      · papply formulaExtension_mem[b, n, e, v, i, j]
-        · pexact finite
-        · pexact code
-        · pexact hi
-        · pexact hj
-        · pexact other
+      · pexact formulaExtension_mem(b, n, e, v, i, j)[finite, code, hi, hj, other]
       · pintro s sb
         pconstructor
         · pintro sr
-          phave facts : assignment a n s ∧ memberEntries s i j
-          · papply truth[s]
-            pexact sr
-          pcases facts with ⟨_, test⟩
-          papply other[s]
-          pconstructor
-          · pexact sb
-          · pexact test
+          pexact and_right[other(s), ⟨sb, and_right[and_left[truth(s), sr]]⟩]
         · pintro sv
-          phave facts : assignment b n s ∧ memberEntries s i j
-          · papply other[s]
-            pexact sv
-          pcases facts with ⟨_, test⟩
-          papply truth[s]
-          pconstructor
-          · papply assignmentSubset[n, s]
-            pexact sb
-          · pexact test
-    · phave children : p ∈ e ∧ q ∈ e
-      · papply impCode_children_mem[p, q, e]
-        pexact code
-      pcases children with ⟨pe, qe⟩
-      phave smallLeft : ∃ j, formulaExtension b n p j ∧
-          ∀ s, assignment b n s → (s ∈ u ↔ s ∈ j)
-      · phave previous : ∀ c, subset c a → witnessClosedSubset(c, a) →
-            ∃ j, formulaExtension c n p j ∧
-              ∀ s, assignment c n s → (s ∈ u ↔ s ∈ j)
-        · papply ih[n, p, u]
-          · pexact left
-          · pexact pe
-        papply previous[b]
-        · pexact ba
-        · pexact closed
-      phave smallRight : ∃ k, formulaExtension b n q k ∧
-          ∀ s, assignment b n s → (s ∈ v ↔ s ∈ k)
-      · phave previous : ∀ c, subset c a → witnessClosedSubset(c, a) →
-            ∃ k, formulaExtension c n q k ∧
-              ∀ s, assignment c n s → (s ∈ v ↔ s ∈ k)
-        · papply ih[n, q, v]
-          · pexact right
-          · pexact qe
-        papply previous[b]
-        · pexact ba
-        · pexact closed
-      pcases smallLeft with ⟨j, hj, ju⟩
-      pcases smallRight with ⟨k, hk, kv⟩
-      phave existsTruth : ∃ z, ∀ s, s ∈ z ↔ assignment b n s ∧ (s ∈ j → s ∈ k)
-      · papply (assignment_separation (fun s => s ∈ j → s ∈ k))[b, n]
-      pcases existsTruth with ⟨z, hz⟩
+          pexact and_right[truth(s), ⟨assignmentSubset(n, s)[sb], and_right[and_left[other(s),
+              sv]]⟩]
+    · pcases impCode_children_mem(p, q, e)[code] with ⟨pe, qe⟩
+      pcases ih(n, p, u)[left, pe](b)[ba, closed] with ⟨j, hj, ju⟩
+      pcases ih(n, q, v)[right, qe](b)[ba, closed] with ⟨k, hk, kv⟩
+      pcases (assignment_separation (fun s => s ∈ j → s ∈ k))(b, n) with ⟨z, hz⟩
       pexists z
       pconstructor
-      · papply formulaExtension_imp[b, n, e, z, p, q, j, k]
-        · pexact finite
-        · pexact code
-        · pexact hj
-        · pexact hk
-        · pexact hz
+      · pexact formulaExtension_imp(b, n, e, z, p, q, j, k)[finite, code, hj, hk, hz]
       · pintro s sb
-        phave lj : s ∈ u ↔ s ∈ j
-        · papply ju[s]
-          pexact sb
-        phave rk : s ∈ v ↔ s ∈ k
-        · papply kv[s]
-          pexact sb
+        phave lj : s ∈ u ↔ s ∈ j := ju(s)[sb]
+        phave rk : s ∈ v ↔ s ∈ k := kv(s)[sb]
         pconstructor
         · pintro sr
-          phave facts : assignment a n s ∧ (s ∈ u → s ∈ v)
-          · papply truth[s]
-            pexact sr
-          pcases facts with ⟨_, implies⟩
-          papply hz[s]
+          phave implies := and_right[and_left[truth(s), sr]]
+          papply and_right[hz(s)]
           pconstructor
           · pexact sb
           · pintro sj
-            papply rk
-            papply implies
-            papply lj
-            pexact sj
+            pexact and_left[rk, implies[and_right[lj, sj]]]
         · pintro sz
-          phave facts : assignment b n s ∧ (s ∈ j → s ∈ k)
-          · papply hz[s]
-            pexact sz
-          pcases facts with ⟨_, implies⟩
-          papply truth[s]
+          phave implies := and_right[and_left[hz(s), sz]]
+          papply and_right[truth(s)]
           pconstructor
-          · papply assignmentSubset[n, s]
-            pexact sb
+          · pexact assignmentSubset(n, s)[sb]
           · pintro su
-            papply rk
-            papply implies
-            papply lj
-            pexact su
-    · phave pe : p ∈ e
-      · papply allCode_child_mem[p, e]
-        pexact code
-      phave previous : ∀ c, subset c a → witnessClosedSubset(c, a) →
-          ∃ v, formulaExtension c m p v ∧
-            ∀ t, assignment c m t → (t ∈ u ↔ t ∈ v)
-      · papply ih[m, p, u]
-        · pexact child
-        · pexact pe
-      phave small : ∃ v, formulaExtension b m p v ∧
-          ∀ t, assignment b m t → (t ∈ u ↔ t ∈ v)
-      · papply previous[b]
-        · pexact ba
-        · pexact closed
-      pcases small with ⟨v, hv, compare⟩
-      phave existsTruth : ∃ z, ∀ s, s ∈ z ↔ assignment b n s ∧
-          ∀ x t, x ∈ b → prependAssignment s x t → assignment b m t → t ∈ v
-      · papply (assignment_separation (fun s =>
-          ∀ x t, x ∈ b → prependAssignment s x t → assignment b m t → t ∈ v))[b, n]
-      pcases existsTruth with ⟨z, hz⟩
+            pexact and_right[rk, implies[and_left[lj, su]]]
+    · phave pe : p ∈ e := allCode_child_mem(p, e)[code]
+      pcases ih(m, p, u)[child, pe](b)[ba, closed] with ⟨v, hv, compare⟩
+      pcases (assignment_separation (fun s =>
+          ∀ x t, x ∈ b → prependAssignment s x t → assignment b m t → t ∈ v))(b, n)
+          with ⟨z, hz⟩
       pexists z
       pconstructor
-      · papply formulaExtension_all[b, n, e, z, p, m, v]
-        · pexact finite
-        · pexact code
-        · pexact next
-        · pexact hv
-        · pexact hz
+      · pexact formulaExtension_all(b, n, e, z, p, m, v)[finite, code, next, hv, hz]
       · pintro s sb
         pconstructor
         · pintro sr
-          phave facts : assignment a n s ∧
-              ∀ x t, x ∈ a → prependAssignment s x t → assignment a m t → t ∈ u
-          · papply truth[s]
-            pexact sr
-          pcases facts with ⟨_, allRows⟩
-          papply hz[s]
+          phave allRows := and_right[and_left[truth(s), sr]]
+          papply and_right[hz(s)]
           pconstructor
           · pexact sb
           · pintro x t xb cons tb
-            phave equiv : t ∈ u ↔ t ∈ v
-            · papply compare[t]
-              pexact tb
-            papply equiv
-            papply allRows[x, t]
-            · papply ba[x]
-              pexact xb
-            · pexact cons
-            · papply assignmentSubset[m, t]
-              pexact tb
+            pexact and_left[compare(t)[tb], allRows(x, t)[ba(x)[xb], cons, assignmentSubset(m,
+                t)[tb]]]
         · pintro sz
-          phave facts : assignment b n s ∧
-              ∀ x t, x ∈ b → prependAssignment s x t → assignment b m t → t ∈ v
-          · papply hz[s]
-            pexact sz
-          pcases facts with ⟨_, allRows⟩
-          papply truth[s]
+          phave allRows := and_right[and_left[hz(s), sz]]
+          papply and_right[truth(s)]
           pconstructor
-          · papply assignmentSubset[n, s]
-            pexact sb
-          · papply closed[n, m, s, p, u]
-            · pexact sb
-            · pexact next
-            · papply childExtension[m, p, u]
-              · pexact child
-            · pintro x t xb cons ta
-              phave tb : assignment b m t
-              · papply assignment_of_prependAssignment[b, n, m, s, x, t]
-                · pexact sb
-                · pexact xb
-                · pcases ta with ⟨graph, _⟩
-                  pexact graph
-                · pexact cons
-              phave equiv : t ∈ u ↔ t ∈ v
-              · papply compare[t]
-                pexact tb
-              papply equiv
-              papply allRows[x, t]
-              · pexact xb
-              · pexact cons
-              · pexact tb
+          · pexact assignmentSubset(n, s)[sb]
+          · papply closed(n, m, s, p, u)[sb, next, childExtension(m, p, u)[child]]
+            pintro x t xb cons ta
+            phave tb : assignment b m t :=
+                assignment_of_prependAssignment(b, n, m, s, x, t)[sb, xb, and_left[ta], cons]
+            pexact and_right[compare(t)[tb], allRows(x, t)[xb, cons, tb]]
   · pexact evaluation
 
 /-- Matching sections with parameters in b differ only by restriction to b. -/
@@ -538,79 +260,22 @@ fol_theorem section_trace_of_witnessClosedSubset : ZF ⊢ ∀ a b m n p e u v d 
     (∀ x, x ∈ c ↔ x ∈ b ∧ ∃ s, prependAssignment p x s ∧ s ∈ v) →
     ∀ x, x ∈ c ↔ x ∈ b ∧ x ∈ d := by
   pintro a b m n p e u v d c ba closed params hu hv dmem cmem
-  phave agrees : ∃ w, formulaExtension b n e w ∧
-      ∀ s, assignment b n s → (s ∈ u ↔ s ∈ w)
-  · phave atB : ∀ z, subset z a → witnessClosedSubset(z, a) →
-        ∃ w, formulaExtension z n e w ∧
-          ∀ s, assignment z n s → (s ∈ u ↔ s ∈ w)
-    · papply elementary_of_witnessClosedSubset[a, n, e, u]
-      pexact hu
-    papply atB[b]
-    · pexact ba
-    · pexact closed
-  pcases agrees with ⟨w, hw, compare⟩
-  phave eq : w = v
-  · papply formulaExtension_unique[b, n, e, w, v]
-    · pexact hw
-    · pexact hv
+  pcases elementary_of_witnessClosedSubset(a, n, e, u)[hu](b)[ba, closed]
+      with ⟨w, hw, compare⟩
+  phave eq : w = v := formulaExtension_unique(b, n, e, w, v)[hw, hv]
   prw [eq] at compare
   pintro x
   pconstructor
   · pintro xc
-    phave facts : x ∈ b ∧ ∃ s, prependAssignment p x s ∧ s ∈ v
-    · papply cmem[x]
-      pexact xc
-    pcases facts with ⟨xb, s, cons, sv⟩
-    phave sb : assignment b n s
-    · phave every : ∀ t, t ∈ v → assignment b n t
-      · papply assignment_of_mem_formulaExtension[b, n, e, v]
-        pexact hv
-      papply every[s]
-      pexact sv
-    phave equiv : s ∈ u ↔ s ∈ v
-    · papply compare[s]
-      pexact sb
-    pconstructor
-    · pexact xb
-    · papply dmem[x]
-      pconstructor
-      · papply ba[x]
-        pexact xb
-      · pexists s
-        pconstructor
-        · pexact cons
-        · papply equiv
-          pexact sv
-  · pintro facts
-    pcases facts with ⟨xb, xd⟩
-    phave orig : x ∈ a ∧ ∃ s, prependAssignment p x s ∧ s ∈ u
-    · papply dmem[x]
-      pexact xd
-    pcases orig with ⟨_, s, cons, su⟩
-    phave sa : assignment a n s
-    · phave every : ∀ t, t ∈ u → assignment a n t
-      · papply assignment_of_mem_formulaExtension[a, n, e, u]
-        pexact hu
-      papply every[s]
-      pexact su
-    phave sb : assignment b n s
-    · papply assignment_of_prependAssignment[b, m, n, p, x, s]
-      · pexact params
-      · pexact xb
-      · pcases sa with ⟨graph, _⟩
-        pexact graph
-      · pexact cons
-    phave equiv : s ∈ u ↔ s ∈ v
-    · papply compare[s]
-      pexact sb
-    papply cmem[x]
-    pconstructor
-    · pexact xb
-    · pexists s
-      pconstructor
-      · pexact cons
-      · papply equiv
-        pexact su
+    pcases and_left[cmem(x), xc] with ⟨xb, s, cons, sv⟩
+    phave sb : assignment b n s := assignment_of_mem_formulaExtension(b, n, e, v)[hv](s)[sv]
+    pexact ⟨xb, and_right[dmem(x), ⟨ba(x)[xb], s, cons, and_right[compare(s)[sb], sv]⟩]⟩
+  · pintro ⟨xb, xd⟩
+    pcases and_left[dmem(x), xd] with ⟨_, s, cons, su⟩
+    phave sa : assignment a n s := assignment_of_mem_formulaExtension(a, n, e, u)[hu](s)[su]
+    phave sb : assignment b n s :=
+        assignment_of_prependAssignment(b, m, n, p, x, s)[params, xb, and_left[sa], cons]
+    pexact and_right[cmem(x), ⟨xb, s, cons, and_left[compare(s)[sb], su]⟩]
 
 /-- The definable subsets of a witness-closed domain are exactly traces of subsets of the
 larger domain definable by formulas with parameters from the smaller domain. -/
@@ -623,84 +288,26 @@ fol_theorem definableSubset_iff_trace : ZF ⊢ ∀ a b c,
       ∀ x, x ∈ c ↔ x ∈ b ∧ x ∈ d) := by
   pintro a b c ba closed
   pconstructor
-  · pintro definable
-    pcases definable with ⟨m, p, n, e, v, fm, params, next, fe, hv, cmem⟩
-    phave every : ∀ z, ∃ u, formulaExtension z n e u
-    · papply formulaExtension_exists_of_formulaExtension[b, n, e, v]
-      pexact hv
-    pcases every[a] with ⟨u, hu⟩
-    pcases sectionExistence_provable[a, p, u] with ⟨d, dmem⟩
-    pexists m
-    pexists p
-    pexists n
-    pexists e
-    pexists u
-    pexists d
-    pconstructor
-    · pexact fm
-    · pconstructor
-      · pexact params
-      · pconstructor
-        · pexact next
-        · pconstructor
-          · pexact fe
-          · pconstructor
-            · pexact hu
-            · pconstructor
-              · pexact dmem
-              · papply section_trace_of_witnessClosedSubset[a, b, m, n, p, e, u, v, d, c]
-                · pexact ba
-                · pexact closed
-                · pexact params
-                · pexact hu
-                · pexact hv
-                · pexact dmem
-                · pexact cmem
-  · pintro trace
-    pcases trace with ⟨m, p, n, e, u, d, fm, params, next, fe, hu, dmem, cmem⟩
-    phave every : ∀ z, ∃ v, formulaExtension z n e v
-    · papply formulaExtension_exists_of_formulaExtension[a, n, e, u]
-      pexact hu
-    pcases every[b] with ⟨v, hv⟩
-    pcases sectionExistence_provable[b, p, v] with ⟨c', other⟩
-    phave equally : ∀ x, x ∈ c' ↔ x ∈ b ∧ x ∈ d
-    · papply section_trace_of_witnessClosedSubset[a, b, m, n, p, e, u, v, d, c']
-      · pexact ba
-      · pexact closed
-      · pexact params
-      · pexact hu
-      · pexact hv
-      · pexact dmem
-      · pexact other
+  · pintro ⟨m, p, n, e, v, fm, params, next, fe, hv, cmem⟩
+    pcases formulaExtension_exists_of_formulaExtension(b, n, e, v)[hv](a) with ⟨u, hu⟩
+    pcases sectionExistence_provable(a, p, u) with ⟨d, dmem⟩
+    pexact ⟨m, p, n, e, u, d, fm, params, next, fe, hu, dmem,
+        section_trace_of_witnessClosedSubset(..)[ba, closed, params, hu, hv, dmem, cmem]⟩
+  · pintro ⟨m, p, n, e, u, d, fm, params, next, fe, hu, dmem, cmem⟩
+    pcases formulaExtension_exists_of_formulaExtension(a, n, e, u)[hu](b) with ⟨v, hv⟩
+    pcases sectionExistence_provable(b, p, v) with ⟨c', other⟩
+    phave equally : ∀ x, x ∈ c' ↔ x ∈ b ∧ x ∈ d :=
+        section_trace_of_witnessClosedSubset(..)[ba, closed, params, hu, hv, dmem, other]
     phave eq : c = c'
-    · papply extensionality[c, c']
+    · papply extensionality(c, c')
       pintro x
       pconstructor
       · pintro xc
-        papply equally[x]
-        papply cmem[x]
-        pexact xc
+        pexact and_right[equally(x), and_left[cmem(x), xc]]
       · pintro xc
-        papply cmem[x]
-        papply equally[x]
-        pexact xc
+        pexact and_right[cmem(x), and_left[equally(x), xc]]
     psubst eq
-    pexists m
-    pexists p
-    pexists n
-    pexists e
-    pexists v
-    pconstructor
-    · pexact fm
-    · pconstructor
-      · pexact params
-      · pconstructor
-        · pexact next
-        · pconstructor
-          · pexact fe
-          · pconstructor
-            · pexact hv
-            · pexact other
+    pexact ⟨m, p, n, e, v, fm, params, next, fe, hv, other⟩
 
 end ZF
 

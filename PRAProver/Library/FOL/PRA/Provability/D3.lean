@@ -20,17 +20,9 @@ derive_fol_pra (public := true) FOL.IsProofOf.mp as proofOf_mp
 theorem pr_mp (L T : Nat) : PRA ⊢ ∀ a b,
     pr L T ((eval Formula.imp.code)(pair(a, b))) →
     pr L T a → pr L T b := by
-  pintro a b hab ha
-  pcases hab with ⟨p, hp, ep⟩
-  pcases ha with ⟨q, hq, eq⟩
-  papply (pr_of_proofOf L T)[b, (eval Proof.mp.code)(pair(b, pair(p, q)))]
-  papply (proofOf_mp L T)[a, b, p, q]
-  · pconstructor
-    · pexact hp
-    · pexact ep
-  · pconstructor
-    · pexact hq
-    · pexact eq
+  pintro a b ⟨p, hp, ep⟩ ⟨q, hq, eq⟩
+  papply (pr_of_proofOf L T)(b, (eval Proof.mp.code)(pair(b, pair(p, q))))
+  pexact (proofOf_mp L T)(a, b, p, q)[⟨hp, ep⟩, ⟨hq, eq⟩]
 
 /-- **The third Hilbert–Bernays–Löb provability condition:** given a first-order theory `T` and
 formulas `A, B` of language `L`, `PRA ⊢ pr_T(⌜A → B⌝) → pr_T(⌜A⌝) → pr_T(⌜B⌝)`. Here `T` is
@@ -46,14 +38,9 @@ theorem pr_mp_num (L T : Nat) : ∀ a b,
   have computes : (PRA ⊢ (eval Formula.imp.code)(pair(${num a}, ${num b})) =
       ${num (Formula.imp a b)}) :=
     Evaluation.trans _ _ _ (Evaluation.congr_eval _ _ _ (pair_num a b)) result
-  pintro hab ha
-  papply (pr_mp L T)[${num a}, ${num b}]
-  · pcases hab with ⟨p, verified, conclusion⟩
-    pexists p
-    pconstructor
-    · pexact verified
-    · prw [conclusion, computes]
-  · pexact ha
+  pintro ⟨p, verified, conclusion⟩ ha
+  prw [← computes] at conclusion
+  pexact (pr_mp L T)(${num a}, ${num b})[⟨p, verified, conclusion⟩, ha]
 
 end FOL.PRA
 

@@ -57,88 +57,50 @@ open SetTheory
 fol_theorem enumerationRemainder_unique : ZF ⊢ ∀ a i h r s,
     enumerationRemainder(a, i, h, r) → enumerationRemainder(a, i, h, s) → r = s := by
   pintro a i h r s hr hs
-  papply ZF.extensionality[r, s]
+  papply ZF.extensionality(r, s)
   pintro x
   pconstructor
   · pintro hx
-    papply hs[x]
-    papply hr[x]
-    pexact hx
+    pexact and_right[hs(x), and_left[hr(x), hx]]
   · pintro hx
-    papply hr[x]
-    papply hs[x]
-    pexact hx
+    pexact and_right[hr(x), and_left[hs(x), hx]]
 
 fol_theorem enumerationStep_exists_unique : ZF ⊢ ∀ a f i h, subsetChoiceFunction(a, f) →
     ∃ x, enumerationStep(a, f, i, h, x) ∧
       ∀ z, enumerationStep(a, f, i, h, z) → z = x := by
   pintro a f i h select
-  pcases (separate (fun d x => ∀ j, j ∈ i → ¬ valueAt h j x))[a] with ⟨r, hr⟩
+  pcases (separate (fun d x => ∀ j, j ∈ i → ¬ valueAt h j x))(a) with ⟨r, hr⟩
   phave cases : empty r ∨ ∃ t, t ∈ r
   · pcontradiction
     pintro denied
     papply denied
     pleft
     pintro t ht
-    papply denied
-    pright
-    pexists t
-    pexact ht
+    pexact and_right[denied](t)[ht]
   pcases cases with empty | inhabited
   · pexists a
     pconstructor
-    · pexists r
-      pconstructor
-      · pexact hr
-      · pright
-        pconstructor
-        · pexact empty
-        · prefl
-    · pintro z hz
-      pcases hz with ⟨s, hs, cases⟩
-      phave same : s = r
-      · papply enumerationRemainder_unique[a, i, h, s, r]
-        · pexact hs
-        · pexact hr
-      prw [same] at cases
+    · pexact ⟨r, hr, or_right[⟨empty, rfl⟩]⟩
+    · pintro z ⟨s, hs, cases⟩
+      prw [enumerationRemainder_unique(a, i, h, s, r)[hs, hr]] at cases
       pcases cases with ⟨hz, _⟩ | ⟨_, eq⟩
-      · pexfalso
-        papply empty[z]
-        pexact hz
+      · pexact false_elim[empty(z)[hz]]
       · pexact eq
   · phave selected : ∃ x, valueAt f r x ∧ x ∈ r ∧ ∀ z, valueAt f r z → z = x
-    · papply select[r]
+    · papply select(r)
       pconstructor
       · pexact inhabited
       · pintro z hz
-        phave parts : z ∈ a ∧ ∀ j, j ∈ i → ¬ valueAt h j z
-        · papply hr[z]
-          pexact hz
-        pcases parts with ⟨ha, _⟩
-        pexact ha
+        pexact and_left[and_left[hr(z), hz]]
     pcases selected with ⟨x, value, hx, unique⟩
     pexists x
     pconstructor
-    · pexists r
-      pconstructor
-      · pexact hr
-      · pleft
-        pconstructor
-        · pexact hx
-        · pexact value
-    · pintro z hz
-      pcases hz with ⟨s, hs, cases⟩
-      phave same : s = r
-      · papply enumerationRemainder_unique[a, i, h, s, r]
-        · pexact hs
-        · pexact hr
-      prw [same] at cases
+    · pexact ⟨r, hr, or_left[⟨hx, value⟩]⟩
+    · pintro z ⟨s, hs, cases⟩
+      prw [enumerationRemainder_unique(a, i, h, s, r)[hs, hr]] at cases
       pcases cases with ⟨_, hv⟩ | ⟨empty, _⟩
-      · papply unique[z]
-        pexact hv
-      · pexfalso
-        papply empty[x]
-        pexact hx
+      · pexact unique(z)[hv]
+      · pexact false_elim[empty(x)[hx]]
 
 fol_theorem enumerationHistory_exists_unique : ZF ⊢ ∀ a f, subsetChoiceFunction(a, f) →
     ∀ d, ordinal d → ∃ h, enumerationHistory(a, f, d, h) ∧
@@ -146,41 +108,20 @@ fol_theorem enumerationHistory_exists_unique : ZF ⊢ ∀ a f, subsetChoiceFunct
   pintro a f select
   papply (recursive_history_exists_unique (fun i h x => enumerationStep(a, f, i, h, x)))
   pintro i h oi history
-  papply enumerationStep_exists_unique[a, f, i, h]
-  pexact select
+  pexact enumerationStep_exists_unique(a, f, i, h)[select]
 
 fol_theorem enumerationValue_exists_unique : ZF ⊢ ∀ a f i, subsetChoiceFunction(a, f) → (ordinal
     i) →
     ∃ x, enumerationValue(a, f, i, x) ∧ ∀ y, enumerationValue(a, f, i, y) → y = x := by
   pintro a f i select oi
-  phave histories : ∀ d, ordinal d → ∃ h, enumerationHistory(a, f, d, h) ∧
-      ∀ k, enumerationHistory(a, f, d, k) → k = h
-  · papply enumerationHistory_exists_unique[a, f]
-    pexact select
-  phave history : ∃ h, enumerationHistory(a, f, i, h) ∧
-      ∀ k, enumerationHistory(a, f, i, k) → k = h
-  · papply histories[i]
-    pexact oi
-  pcases history with ⟨h, hh, uniqueHistory⟩
-  phave step : ∃ x, enumerationStep(a, f, i, h, x) ∧
-      ∀ z, enumerationStep(a, f, i, h, z) → z = x
-  · papply enumerationStep_exists_unique[a, f, i, h]
-    pexact select
-  pcases step with ⟨x, hx, unique⟩
+  pcases enumerationHistory_exists_unique(a, f)[select](i)[oi] with ⟨h, hh, uniqueHistory⟩
+  pcases enumerationStep_exists_unique(a, f, i, h)[select] with ⟨x, hx, unique⟩
   pexists x
   pconstructor
-  · pexists h
-    pconstructor
-    · pexact hh
-    · pexact hx
-  · pintro y hy
-    pcases hy with ⟨k, hk, step⟩
-    phave same : k = h
-    · papply uniqueHistory[k]
-      pexact hk
-    prw [same] at step
-    papply unique[y]
-    pexact step
+  · pexact ⟨h, hh, hx⟩
+  · pintro y ⟨k, hk, step⟩
+    prw [uniqueHistory(k)[hk]] at step
+    pexact unique(y)[step]
 
 /-- A history agrees with the class enumeration at every index in its domain. -/
 fol_theorem enumerationHistory_value_iff : ZF ⊢ ∀ a f d h, subsetChoiceFunction(a, f) →
@@ -189,78 +130,43 @@ fol_theorem enumerationHistory_value_iff : ZF ⊢ ∀ a f d h, subsetChoiceFunct
   pintro a f d h select od history i x hi
   phave forward : ∀ y, valueAt h i y → enumerationValue(a, f, i, y)
   · pintro y hv
-    papply (recursive_value_of_history (fun j k z => enumerationStep(a, f, j, k, z)))[d, h, i, y]
-    · pexact od
-    · pexact history
-    · pexact hi
-    · pexact hv
+    pexact (recursive_value_of_history (fun j k z =>
+        enumerationStep(a, f, j, k, z)))(d, h, i, y)[od, history, hi, hv]
   pconstructor
-  · pexact forward[x]
+  · pexact forward(x)
   · pintro hx
-    phave unique : ∃ z, enumerationValue(a, f, i, z) ∧ ∀ y, enumerationValue(a, f, i, y) → y = z
-    · papply enumerationValue_exists_unique[a, f, i]
-      · pexact select
-      · papply ordinal_of_mem[d, i]
-        · pexact od
-        · pexact hi
-    pcases unique with ⟨z, _, only⟩
+    pcases enumerationValue_exists_unique(a, f, i)[select, ordinal_of_mem(d, i)[od, hi]]
+      with ⟨z, _, only⟩
     pcases history with ⟨⟨_, total⟩, _⟩
-    phave entry : ∃ y, valueAt h i y ∧ ∀ v, valueAt h i v → v = y
-    · papply total[i]
-      pexact hi
-    pcases entry with ⟨y, hy, _⟩
-    phave eqx : x = z
-    · papply only[x]
-      pexact hx
-    phave eqy : y = z
-    · papply only[y]
-      papply forward[y]
-      pexact hy
-    prw [eqy] at hy
-    prw [eqx]
+    pcases total(i)[hi] with ⟨y, hy, _⟩
+    prw [only(y)[forward(y)[hy]]] at hy
+    prw [only(x)[hx]]
     pexact hy
 
 /-- Before the enumeration covers a, its next value belongs to a and has never appeared. -/
 fol_theorem enumerationValue_of_not_covered : ZF ⊢ ∀ a f i x,
     subsetChoiceFunction(a, f) → ordinal i → enumerationValue(a, f, i, x) →
     ¬ enumerationCovers(a, f, i) → x ∈ a ∧ ∀ j, j ∈ i → ¬ enumerationValue(a, f, j, x) := by
-  pintro a f i x select oi hx missing
-  pcases hx with ⟨h, history, r, remainder, cases⟩
-  phave agree : ∀ j z, j ∈ i → (valueAt h j z ↔ enumerationValue(a, f, j, z))
-  · papply enumerationHistory_value_iff[a, f, i, h]
-    · pexact select
-    · pexact oi
-    · pexact history
+  pintro a f i x select oi ⟨h, history, r, remainder, cases⟩ missing
+  phave agree : ∀ j z, j ∈ i → (valueAt h j z ↔ enumerationValue(a, f, j, z)) :=
+    enumerationHistory_value_iff(a, f, i, h)[select, oi, history]
   pcases cases with ⟨member, _⟩ | ⟨empty, _⟩
-  · phave parts : x ∈ a ∧ ∀ j, j ∈ i → ¬ valueAt h j x
-    · papply remainder[x]
-      pexact member
-    pcases parts with ⟨ha, fresh⟩
+  · pcases and_left[remainder(x), member] with ⟨ha, fresh⟩
     pconstructor
     · pexact ha
     · pintro j hj earlier
-      papply fresh[j]
-      · pexact hj
-      · papply agree[j, x]
-        · pexact hj
-        · pexact earlier
+      pexact fresh(j)[hj, and_right[agree(j, x)[hj], earlier]]
   · pexfalso
     papply missing
     pintro z hz
     pcontradiction
     pintro omitted
-    papply empty[z]
-    papply remainder[z]
+    papply empty(z)
+    papply remainder(z)
     pconstructor
     · pexact hz
     · pintro j hj atJ
-      papply omitted
-      pexists j
-      pconstructor
-      · pexact hj
-      · papply agree[j, z]
-        · pexact hj
-        · pexact atJ
+      pexact omitted[⟨j, hj, and_left[agree(j, z)[hj], atJ]⟩]
 
 /-!
 ## Covering stage, ordinal bijection, and earliest-stage selection
@@ -276,37 +182,17 @@ fol_theorem enumerationValue_of_not_covered : ZF ⊢ ∀ a f i x,
 fol_theorem exists_enumerationCovers : ZF ⊢ ∀ a f, subsetChoiceFunction(a, f) →
     ∃ d, ordinal d ∧ enumerationCovers(a, f, d) := by
   pintro a f select
-  pcases (exists_ordinal_bounding_witnesses (fun x i => enumerationValue(a, f, i, x)))[a]
+  pcases (exists_ordinal_bounding_witnesses (fun x i => enumerationValue(a, f, i, x)))(a)
     with ⟨d, od, bounded⟩
   pexists d
   pconstructor
   · pexact od
   · pcontradiction
     pintro missing
-    phave existsValue : ∃ x, enumerationValue(a, f, d, x) ∧
-        ∀ y, enumerationValue(a, f, d, y) → y = x
-    · papply enumerationValue_exists_unique[a, f, d]
-      · pexact select
-      · pexact od
-    pcases existsValue with ⟨x, hx, _⟩
-    phave parts : x ∈ a ∧ ∀ j, j ∈ d → ¬ enumerationValue(a, f, j, x)
-    · papply enumerationValue_of_not_covered[a, f, d, x]
-      · pexact select
-      · pexact od
-      · pexact hx
-      · pexact missing
-    pcases parts with ⟨ha, fresh⟩
-    phave earlier : ∃ j, j ∈ d ∧ enumerationValue(a, f, j, x)
-    · papply bounded[x]
-      · pexact ha
-      · pexists d
-        pconstructor
-        · pexact od
-        · pexact hx
-    pcases earlier with ⟨j, hj, earlier⟩
-    papply fresh[j]
-    · pexact hj
-    · pexact earlier
+    pcases enumerationValue_exists_unique(a, f, d)[select, od] with ⟨x, hx, _⟩
+    pcases enumerationValue_of_not_covered(a, f, d, x)[select, od, hx, missing] with ⟨ha, fresh⟩
+    pcases bounded(x)[ha, ⟨d, od, hx⟩] with ⟨j, hj, earlier⟩
+    pexact fresh(j)[hj, earlier]
 
 /-- Choosing unused elements gives a bijection from the first covering ordinal onto a. -/
 fol_theorem exists_ordinal_equinumerous_of_subsetChoiceFunction : ZF ⊢ ∀ a f,
@@ -315,145 +201,61 @@ fol_theorem exists_ordinal_equinumerous_of_subsetChoiceFunction : ZF ⊢ ∀ a f
   phave minimal : ∃ d, ordinal d ∧ enumerationCovers(a, f, d) ∧
       ∀ i, i ∈ d → ¬ enumerationCovers(a, f, i)
   · papply (exists_least_ordinal (fun i => enumerationCovers(a, f, i)))
-    papply exists_enumerationCovers[a, f]
-    pexact select
+    pexact exists_enumerationCovers(a, f)[select]
   pcases minimal with ⟨d, od, cover, before⟩
-  phave histories : ∀ i, ordinal i → ∃ h, enumerationHistory(a, f, i, h) ∧
-      ∀ k, enumerationHistory(a, f, i, k) → k = h
-  · papply enumerationHistory_exists_unique[a, f]
-    pexact select
-  phave history : ∃ h, enumerationHistory(a, f, d, h) ∧
-      ∀ k, enumerationHistory(a, f, d, k) → k = h
-  · papply histories[d]
-    pexact od
-  pcases history with ⟨h, hh, _⟩
-  phave agree : ∀ i x, i ∈ d → (valueAt h i x ↔ enumerationValue(a, f, i, x))
-  · papply enumerationHistory_value_iff[a, f, d, h]
-    · pexact select
-    · pexact od
-    · pexact hh
+  pcases enumerationHistory_exists_unique(a, f)[select](d)[od] with ⟨h, hh, _⟩
+  phave agree : ∀ i x, i ∈ d → (valueAt h i x ↔ enumerationValue(a, f, i, x)) :=
+    enumerationHistory_value_iff(a, f, d, h)[select, od, hh]
   phave fresh : ∀ i x, i ∈ d → valueAt h i x →
       x ∈ a ∧ ∀ j, j ∈ i → ¬ enumerationValue(a, f, j, x)
   · pintro i x hi value
-    papply enumerationValue_of_not_covered[a, f, i, x]
-    · pexact select
-    · papply ordinal_of_mem[d, i]
-      · pexact od
-      · pexact hi
-    · papply agree[i, x]
-      · pexact hi
-      · pexact value
-    · papply before[i]
-      pexact hi
+    pexact enumerationValue_of_not_covered(a, f, i, x)[select, ordinal_of_mem(d, i)[od, hi],
+        and_left[agree(i, x)[hi], value], before(i)[hi]]
   pexists d
   pconstructor
   · pexact od
   · pexists h
     pconstructor
-    · pcases hh with ⟨graph, _⟩
-      pexact graph
+    · pexact and_left[hh]
     · pconstructor
       · pintro i x hi value
-        papply fresh[i, x]
-        · pexact hi
-        · pexact value
+        pexact and_left[fresh(i, x)[hi, value]]
       · pintro x hx
-        phave occurs : ∃ i, i ∈ d ∧ enumerationValue(a, f, i, x)
-        · papply cover[x]
-          pexact hx
-        pcases occurs with ⟨i, hi, atI⟩
-        phave value : valueAt h i x
-        · papply agree[i, x]
-          · pexact hi
-          · pexact atI
+        pcases cover(x)[hx] with ⟨i, hi, atI⟩
+        phave value : valueAt h i x := and_right[agree(i, x)[hi], atI]
         pexists i
         pconstructor
         · pexact hi
         pconstructor
         · pexact value
         · pintro j hj atJ
-          phave cmp : j ∈ i ∨ j = i ∨ i ∈ j
-          · papply ordinal_trichotomy[j, i]
-            · papply ordinal_of_mem[d, j]
-              · pexact od
-              · pexact hj
-            · papply ordinal_of_mem[d, i]
-              · pexact od
-              · pexact hi
-          pcases cmp with lt | eq | gt
-          · pexfalso
-            phave first : x ∈ a ∧ ∀ k, k ∈ i → ¬ enumerationValue(a, f, k, x)
-            · papply fresh[i, x]
-              · pexact hi
-              · pexact value
-            pcases first with ⟨_, earlier⟩
-            papply earlier[j]
-            · pexact lt
-            · papply agree[j, x]
-              · pexact hj
-              · pexact atJ
+          pcases ordinal_trichotomy(j, i)[ordinal_of_mem(d, j)[od, hj],
+              ordinal_of_mem(d, i)[od, hi]] with lt | eq | gt
+          · pexact false_elim[and_right[fresh(i, x)[hi, value]](j)[lt, and_left[agree(j, x)[hj],
+                atJ]]]
           · pexact eq
-          · pexfalso
-            phave first : x ∈ a ∧ ∀ k, k ∈ j → ¬ enumerationValue(a, f, k, x)
-            · papply fresh[j, x]
-              · pexact hj
-              · pexact atJ
-            pcases first with ⟨_, earlier⟩
-            papply earlier[i]
-            · pexact gt
-            · pexact atI
+          · pexact false_elim[and_right[fresh(j, x)[hj, atJ]](i)[gt, atI]]
 
 fol_theorem exists_firstStageChoice (B : formula of 2) : ZF ⊢ ∀ k r, ordinal k →
     (∀ i j x, i ∈ j → j ∈ k → B(i, x) → B(j, x)) →
     (∀ z, z ∈ r → ∃ i, i ∈ k ∧ B(i, z)) → (∃ z, z ∈ r) →
     ∃ y, (firstStageChoice B)(k, r, y) := by
-  pintro k r ok increasing covered inhabited
-  pcases inhabited with ⟨z, hz⟩
-  phave witness : ∃ i, i ∈ k ∧ B(i, z)
-  · papply covered[z]
-    pexact hz
-  pcases witness with ⟨i, hi, iz⟩
+  pintro k r ok increasing covered ⟨z, hz⟩
+  pcases covered(z)[hz] with ⟨i, hi, iz⟩
   phave first : ∃ m, ordinal m ∧ (m ∈ k ∧ ∃ y, y ∈ r ∧ B(m, y)) ∧
       ∀ t, t ∈ m → ¬ (t ∈ k ∧ ∃ u, u ∈ r ∧ B(t, u))
   · papply (exists_least_ordinal (fun t => t ∈ k ∧ ∃ u, u ∈ r ∧ B(t, u)))
-    pexists i
-    pconstructor
-    · papply ordinal_of_mem[k, i]
-      · pexact ok
-      · pexact hi
-    pconstructor
-    · pexact hi
-    · pexists z
-      pconstructor
-      · pexact hz
-      · pexact iz
+    pexact ⟨i, ordinal_of_mem(k, i)[ok, hi], hi, z, hz, iz⟩
   pcases first with ⟨m, om, ⟨hm, y, hy, my⟩, earlier⟩
   pexists y
   pconstructor
   · pexact hy
   · pintro t u ht hu tu
-    phave cmp : t ∈ m ∨ t = m ∨ m ∈ t
-    · papply ordinal_trichotomy[t, m]
-      · papply ordinal_of_mem[k, t]
-        · pexact ok
-        · pexact ht
-      · pexact om
-    pcases cmp with lt | eq | gt
-    · pexfalso
-      papply earlier[t]
-      · pexact lt
-      · pconstructor
-        · pexact ht
-        · pexists u
-          pconstructor
-          · pexact hu
-          · pexact tu
+    pcases ordinal_trichotomy(t, m)[ordinal_of_mem(k, t)[ok, ht], om] with lt | eq | gt
+    · pexact false_elim[earlier(t)[lt, ⟨ht, u, hu, tu⟩]]
     · prw [eq]
       pexact my
-    · papply increasing[m, t, y]
-      · pexact gt
-      · pexact ht
-      · pexact my
+    · pexact increasing(m, t, y)[gt, ht, my]
 
 /-- While z is still available, each value y selected by f belongs to every stage containing z. -/
 fol_theorem enumerationValue_stage_of_available (B : formula of 2) : ZF ⊢ ∀ k a f i z t y,
@@ -461,41 +263,25 @@ fol_theorem enumerationValue_stage_of_available (B : formula of 2) : ZF ⊢ ∀ 
     (∀ r u, nonempty(r) ∧ subset r a → valueAt f r u → (firstStageChoice B)(k, r, u)) →
     i ∈ k → B(i, z) → z ∈ a → ordinal t → (∀ j, j ∈ t → ¬ enumerationValue(a, f, j, z)) →
     enumerationValue(a, f, t, y) → B(i, y) := by
-  pintro k a f i z t y select earliest hi stage hz ot available vy
-  pcases vy with ⟨h, history, r, remainder, cases⟩
+  pintro k a f i z t y select earliest hi stage hz ot available ⟨h, history, r, remainder, cases⟩
+  phave agree : ∀ l u, l ∈ t → (valueAt h l u ↔ enumerationValue(a, f, l, u)) :=
+    ZF.enumerationHistory_value_iff(a, f, t, h)[select, ot, history]
   phave zr : z ∈ r
-  · papply remainder[z]
+  · papply remainder(z)
     pconstructor
     · pexact hz
     · pintro j hj value
-      papply available[j]
-      · pexact hj
-      · phave agree : ∀ l u, l ∈ t → (valueAt h l u ↔ enumerationValue(a, f, l, u))
-        · papply ZF.enumerationHistory_value_iff[a, f, t, h]
-          · pexact select
-          · pexact ot
-          · pexact history
-        papply agree[j, z]
-        · pexact hj
-        · pexact value
+      pexact available(j)[hj, and_left[agree(j, z)[hj], value]]
   pcases cases with ⟨_, value⟩ | ⟨empty, _⟩
   · phave chosen : (firstStageChoice B)(k, r, y)
-    · papply earliest[r, y]
+    · papply earliest(r, y)
       · pconstructor
-        · pexists z
-          pexact zr
+        · pexact ⟨z, zr⟩
         · pintro u hu
-          papply remainder[u]
-          pexact hu
+          pexact and_left[and_left[remainder(u), hu]]
       · pexact value
-    pcases chosen with ⟨_, minimal⟩
-    papply minimal[i, z]
-    · pexact hi
-    · pexact zr
-    · pexact stage
-  · pexfalso
-    papply empty[z]
-    pexact zr
+    pexact and_right[chosen](i, z)[hi, zr, stage]
+  · pexact false_elim[empty(z)[zr]]
 
 end ZF
 

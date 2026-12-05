@@ -34,8 +34,7 @@ theorem max_le_of_get_le : ∀ n xs m, 0 < n → (∀ i, i < n → get n xs i �
       primrec (get n xs 0) (fun i r => _root_.max r (get n xs (S i))) k ≤ m := by
     intro k
     induction k with k ih
-    · intro hk
-      exact h 0 hk
+    · exact h 0
     · intro hk
       change _root_.max (primrec (get n xs 0) (fun i r => _root_.max r (get n xs (S i))) k)
         (get n xs (S k)) ≤ m
@@ -45,10 +44,8 @@ theorem max_le_of_get_le : ∀ n xs m, 0 < n → (∀ i, i < n → get n xs i �
     intro h0
     rw [h0] at hn
     exact not_lt_self 0 hn
-  have hp : pred n < n := by
-    have h1 := lt_succ_self (pred n)
-    rw [succ_pred n hz] at h1
-    exact h1
+  have hp := lt_succ_self (pred n)
+  rw [succ_pred n hz] at hp
   exact prefixes (pred n) hp
 
 end Tuple
@@ -77,8 +74,7 @@ theorem bound_subst_le (f : Nat → Nat) : ∀ L n, (∀ i, bound L (f i) ≤ n)
     exact hf i
   · intro j args hj ih
     rw [subst_app f L j args hj, bound_app L j _ hj]
-    have hpos := Language.functionSymbolArity_pos L j
-    apply Tuple.max_le_of_get_le _ _ n hpos
+    apply Tuple.max_le_of_get_le _ _ n (Language.functionSymbolArity_pos L j)
     intro i hi
     rw [Tuple.get_map (bound L) _ _ i hi, Tuple.get_map (subst f L) _ _ i hi]
     exact ih i hi
@@ -110,8 +106,7 @@ theorem bound_substWithDepth_le (f : Nat → Nat → Nat) : ∀ L n,
       (Term.bound_subst_le (f d) L (n + d) (hf d) u)
   · intro j xs d hj
     rw [substWithDepth_rel f L j xs d hj, bound_rel L j _ hj]
-    have hpos := Language.relationSymbolArity_pos L j
-    apply Tuple.max_le_of_get_le _ _ (n + d) hpos
+    apply Tuple.max_le_of_get_le _ _ (n + d) (Language.relationSymbolArity_pos L j)
     intro i hi
     rw [Tuple.get_map (Term.bound L) _ _ i hi, Tuple.get_map (Term.subst (f d) L) _ _ i hi]
     exact Term.bound_subst_le (f d) L (n + d) (hf d) _
@@ -131,10 +126,7 @@ theorem bound_substWithDepth_le (f : Nat → Nat → Nat) : ∀ L n,
 theorem bound_subst_le (f : Nat → Nat) : ∀ L n,
     (∀ d i, Term.bound L (FOL.liftSubst f L d i) ≤ n + d) → ∀ A, bound L (subst f L A) ≤ n := by
   intro L n hf A
-  have h := bound_substWithDepth_le (FOL.liftSubst f L) L n hf A 0
-  rw [add_zero] at h
-  rw [subst]
-  exact h
+  exact bound_substWithDepth_le (FOL.liftSubst f L) L n hf A 0
 
 end Formula
 
@@ -162,10 +154,8 @@ theorem bound_liftSubst_closeAbove : ∀ L k, 0 < Language.constants L →
     rw [liftSubst_of_le (closeAbove L k) L d i hd]
     by_cases hk : i - d < k
     · rw [closeAbove_of_lt L k (i - d) hk, Term.shift_var L d (i - d),
-        sub_add_cancel_of_le i d hd, Term.bound_var L i]
-      have h := and_left (sub_lt_iff i d k hd) hk
-      rw [add_comm d k] at h
-      exact h
+        sub_add_cancel_of_le i d hd, Term.bound_var L i, add_comm k d]
+      exact and_left (sub_lt_iff i d k hd) hk
     · rw [closeAbove_of_ge L k (i - d) (le_of_not_lt k (i - d) hk), Term.shift,
         Term.subst_const (fun n => Term.var L (n + d)) L 0 (Language.isConstant_of_lt L 0 hc),
         Term.bound_const L 0 (Language.isConstant_of_lt L 0 hc)]

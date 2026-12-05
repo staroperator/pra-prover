@@ -289,7 +289,7 @@ fol_theorem assignment_iff_in_L_forall : ZF ⊢ ∀ a n s, L(a) → L(n) → L(s
   · pintro s n a
     pexact assignment_iff_in_L
   pintro a n s
-  pexact reversed[s, n, a]
+  pexact reversed(s, n, a)
 
 /-- A truth-set equation agrees in L when its row test agrees on constructible rows. -/
 fol_theorem truthSet_iff_in_L (P Q : formula of 1) : ZF ⊢ ∀ a n r,
@@ -297,184 +297,70 @@ fol_theorem truthSet_iff_in_L (P Q : formula of 1) : ZF ⊢ ∀ a n r,
     (∀ s, s ∈ r ↔ assignment a n s ∧ P(s) ↔
       ∀ᴸ s, s ∈ r ↔ assignmentInL a n s ∧ Q(s)) := by
   pintro a n r la finite lr agree
-  phave ln : L(n)
-  · papply ordinal_constructible[n]
-    pcases finite with ⟨ord, _⟩
-    pexact ord
+  phave ln : L(n) := ordinal_constructible(n)[and_left[finite]]
   phave rows : ∀ s, L(s) → (assignment a n s ∧ P(s) ↔ assignmentInL a n s ∧ Q(s))
   · pintro s ls
-    phave assignIff : assignment a n s ↔ assignmentInL a n s
-    · papply assignment_iff_in_L_forall[a, n, s]
-      · pexact la
-      · pexact ln
-      · pexact ls
-    phave tests : P(s) ↔ Q(s)
-    · papply agree[s]
-      pexact ls
-    pcases assignIff with ⟨assignToL, assignFromL⟩
-    pcases tests with ⟨testToL, testFromL⟩
+    phave assignIff := assignment_iff_in_L_forall(a, n, s)[la, ln, ls]
+    phave tests := agree(s)[ls]
     pconstructor
-    · pintro both
-      pcases both with ⟨row, test⟩
-      pconstructor
-      · papply assignToL
-        pexact row
-      · papply testToL
-        pexact test
-    · pintro both
-      pcases both with ⟨row, test⟩
-      pconstructor
-      · papply assignFromL
-        pexact row
-      · papply testFromL
-        pexact test
+    · pintro ⟨row, test⟩
+      pexact ⟨and_left[assignIff, row], and_left[tests, test]⟩
+    · pintro ⟨row, test⟩
+      pexact ⟨and_right[assignIff, row], and_right[tests, test]⟩
   pconstructor
   · pintro external s ls
-    phave rowIff : assignment a n s ∧ P(s) ↔ assignmentInL a n s ∧ Q(s)
-    · papply rows[s]
-      pexact ls
-    pcases rowIff with ⟨toL, fromL⟩
     pconstructor
     · pintro member
-      papply toL
-      papply external[s]
-      pexact member
+      pexact and_left[rows(s)[ls], and_left[external(s), member]]
     · pintro data
-      papply external[s]
-      papply fromL
-      pexact data
+      pexact and_right[external(s), and_right[rows(s)[ls], data]]
   · pintro internal s
     pconstructor
     · pintro member
-      phave ls : L(s)
-      · papply transitive_L[r, s]
-        · pexact lr
-        · pexact member
-      phave rowIff : assignment a n s ∧ P(s) ↔ assignmentInL a n s ∧ Q(s)
-      · papply rows[s]
-        pexact ls
-      pcases rowIff with ⟨_, fromL⟩
-      phave truth : s ∈ r ↔ assignmentInL a n s ∧ Q(s)
-      · papply internal[s]
-        pexact ls
-      papply fromL
-      papply truth
-      pexact member
+      phave ls := transitive_L(r, s)[lr, member]
+      pexact and_right[rows(s)[ls], and_left[internal(s)[ls], member]]
     · pintro both
-      pcases both with ⟨row, test⟩
-      phave ls : L(s)
-      · papply assignment_constructible[a, n, s]
-        · pexact la
-        · pexact finite
-        · pexact row
-      phave rowIff : assignment a n s ∧ P(s) ↔ assignmentInL a n s ∧ Q(s)
-      · papply rows[s]
-        pexact ls
-      pcases rowIff with ⟨toL, _⟩
-      phave truth : s ∈ r ↔ assignmentInL a n s ∧ Q(s)
-      · papply internal[s]
-        pexact ls
-      papply truth
-      papply toL
-      pconstructor
-      · pexact row
-      · pexact test
+      phave ls := assignment_constructible(a, n, s)[la, finite, and_left[both]]
+      pexact and_right[internal(s)[ls], and_left[rows(s)[ls], both]]
 
 /-- Equality of two entries of a constructible assignment agrees with its guarded lookup test. -/
 fol_theorem equalEntries_iff_in_L : ZF ⊢ ∀ s i j, L(s) → L(i) → L(j) →
     (equalEntries s i j ↔ equalEntriesInL s i j) := by
   pintro s i j ls li lj
   pconstructor
-  · pintro entries denied
-    pcases entries with ⟨x, first, second⟩
-    phave lx : L(x)
-    · papply valueAt_output_in_L[s, i, x]
-      · pexact ls
-      · pexact first
-    papply denied[x]
-    · pexact lx
-    · pconstructor
-      · papply valueAt_iff_in_L_forall[s, i, x]
-        · pexact ls
-        · pexact li
-        · pexact lx
-        · pexact first
-      · papply valueAt_iff_in_L_forall[s, j, x]
-        · pexact ls
-        · pexact lj
-        · pexact lx
-        · pexact second
+  · pintro ⟨x, first, second⟩ denied
+    phave lx := valueAt_output_in_L(s, i, x)[ls, first]
+    papply denied(x)[lx]
+    pexact ⟨and_left[valueAt_iff_in_L_forall(s, i, x)[ls, li, lx], first],
+        and_left[valueAt_iff_in_L_forall(s, j, x)[ls, lj, lx], second]⟩
   · pintro entries denied
     papply entries
-    pintro x lx values
-    pcases values with ⟨first, second⟩
-    papply denied[x]
-    pconstructor
-    · papply valueAt_iff_in_L_forall[s, i, x]
-      · pexact ls
-      · pexact li
-      · pexact lx
-      · pexact first
-    · papply valueAt_iff_in_L_forall[s, j, x]
-      · pexact ls
-      · pexact lj
-      · pexact lx
-      · pexact second
+    pintro x lx ⟨first, second⟩
+    papply denied(x)
+    pexact ⟨and_right[valueAt_iff_in_L_forall(s, i, x)[ls, li, lx], first],
+        and_right[valueAt_iff_in_L_forall(s, j, x)[ls, lj, lx], second]⟩
 
 /-- Membership of two entries of a constructible assignment agrees with its guarded lookup test. -/
 fol_theorem memberEntries_iff_in_L : ZF ⊢ ∀ s i j, L(s) → L(i) → L(j) →
     (memberEntries s i j ↔ memberEntriesInL s i j) := by
   pintro s i j ls li lj
   pconstructor
-  · pintro entries deniedX
-    pcases entries with ⟨x, y, first, second, member⟩
-    phave lx : L(x)
-    · papply valueAt_output_in_L[s, i, x]
-      · pexact ls
-      · pexact first
-    phave ly : L(y)
-    · papply valueAt_output_in_L[s, j, y]
-      · pexact ls
-      · pexact second
-    papply deniedX[x]
-    · pexact lx
-    · pintro deniedY
-      papply deniedY[y]
-      · pexact ly
-      · pconstructor
-        · papply valueAt_iff_in_L_forall[s, i, x]
-          · pexact ls
-          · pexact li
-          · pexact lx
-          · pexact first
-        pconstructor
-        · papply valueAt_iff_in_L_forall[s, j, y]
-          · pexact ls
-          · pexact lj
-          · pexact ly
-          · pexact second
-        · pexact member
+  · pintro ⟨x, y, first, second, member⟩ deniedX
+    phave lx := valueAt_output_in_L(s, i, x)[ls, first]
+    phave ly := valueAt_output_in_L(s, j, y)[ls, second]
+    papply deniedX(x)[lx]
+    pintro deniedY
+    papply deniedY(y)[ly]
+    pexact ⟨and_left[valueAt_iff_in_L_forall(s, i, x)[ls, li, lx], first],
+        and_left[valueAt_iff_in_L_forall(s, j, y)[ls, lj, ly], second], member⟩
   · pintro entries denied
     papply entries
     pintro x lx foundY
     papply foundY
-    pintro y ly values
-    pcases values with ⟨first, second, member⟩
-    papply denied[x]
-    pexists y
-    pconstructor
-    · papply valueAt_iff_in_L_forall[s, i, x]
-      · pexact ls
-      · pexact li
-      · pexact lx
-      · pexact first
-    pconstructor
-    · papply valueAt_iff_in_L_forall[s, j, y]
-      · pexact ls
-      · pexact lj
-      · pexact ly
-      · pexact second
-    · pexact member
+    pintro y ly ⟨first, second, member⟩
+    papply denied(x)
+    pexact ⟨y, and_right[valueAt_iff_in_L_forall(s, i, x)[ls, li, lx], first],
+        and_right[valueAt_iff_in_L_forall(s, j, y)[ls, lj, ly], second], member⟩
 
 fol_theorem prependAssignment_iff_in_L_forall : ZF ⊢
     ∀ s x t, L(s) → L(x) → L(t) →
@@ -484,7 +370,7 @@ fol_theorem prependAssignment_iff_in_L_forall : ZF ⊢
   · pintro t x s
     pexact prependAssignment_iff_in_L
   pintro s x t
-  pexact reversed[t, x, s]
+  pexact reversed(t, x, s)
 
 /-- The universal formula tests the same extended rows inside and outside L. -/
 fol_theorem allRowTest_iff_in_L : ZF ⊢ ∀ a m s u, L(a) → finiteOrdinal m → L(s) →
@@ -492,51 +378,19 @@ fol_theorem allRowTest_iff_in_L : ZF ⊢ ∀ a m s u, L(a) → finiteOrdinal m �
       ∀ᴸ x t, x ∈ a → prependAssignmentInL s x t →
         assignmentInL a m t → t ∈ u) := by
   pintro a m s u la finite ls
-  phave lm : L(m)
-  · papply ordinal_constructible[m]
-    pcases finite with ⟨ord, _⟩
-    pexact ord
+  phave lm : L(m) := ordinal_constructible(m)[and_left[finite]]
   pconstructor
   · pintro test x lx t lt hx prepend assign
-    papply test[x, t]
-    · pexact hx
-    · papply prependAssignment_iff_in_L_forall[s, x, t]
-      · pexact ls
-      · pexact lx
-      · pexact lt
-      · pexact prepend
-    · papply assignment_iff_in_L_forall[a, m, t]
-      · pexact la
-      · pexact lm
-      · pexact lt
-      · pexact assign
+    pexact test(x, t)[hx, and_right[prependAssignment_iff_in_L_forall(s, x, t)[ls, lx, lt],
+        prepend],
+        and_right[assignment_iff_in_L_forall(a, m, t)[la, lm, lt], assign]]
   · pintro test x t hx prepend assign
-    phave lx : L(x)
-    · papply transitive_L[a, x]
-      · pexact la
-      · pexact hx
-    phave lt : L(t)
-    · papply assignment_constructible[a, m, t]
-      · pexact la
-      · pexact finite
-      · pexact assign
-    phave atX : ∀ᴸ t, x ∈ a → prependAssignmentInL s x t →
-        assignmentInL a m t → t ∈ u
-    · papply test[x]
-      pexact lx
-    papply atX[t]
-    · pexact lt
-    · pexact hx
-    · papply prependAssignment_iff_in_L_forall[s, x, t]
-      · pexact ls
-      · pexact lx
-      · pexact lt
-      · pexact prepend
-    · papply assignment_iff_in_L_forall[a, m, t]
-      · pexact la
-      · pexact lm
-      · pexact lt
-      · pexact assign
+    phave lx := transitive_L(a, x)[la, hx]
+    phave lt := assignment_constructible(a, m, t)[la, finite, assign]
+    phave internalPrepend := and_left[prependAssignment_iff_in_L_forall(s, x, t)[ls, lx, lt],
+        prepend]
+    phave internalAssign := and_left[assignment_iff_in_L_forall(a, m, t)[la, lm, lt], assign]
+    pexact test(x)[lx](t)[lt][hx, internalPrepend, internalAssign]
 
 fol_theorem equalTruthSet_iff_in_L : ZF ⊢ ∀ a n r i j,
     L(a) → finiteOrdinal n → L(r) → L(i) → L(j) →
@@ -544,15 +398,9 @@ fol_theorem equalTruthSet_iff_in_L : ZF ⊢ ∀ a n r i j,
       ∀ᴸ s, s ∈ r ↔ assignmentInL a n s ∧ equalEntriesInL s i j) := by
   pintro a n r i j la finite lr li lj
   papply (truthSet_iff_in_L (fun s => (equalEntries s i j))
-    (fun s => (equalEntriesInL s i j)))[a, n, r]
-  · pexact la
-  · pexact finite
-  · pexact lr
-  · pintro s ls
-    papply equalEntries_iff_in_L[s, i, j]
-    · pexact ls
-    · pexact li
-    · pexact lj
+    (fun s => (equalEntriesInL s i j)))(a, n, r)[la, finite, lr]
+  pintro s ls
+  pexact equalEntries_iff_in_L(s, i, j)[ls, li, lj]
 
 fol_theorem memTruthSet_iff_in_L : ZF ⊢ ∀ a n r i j,
     L(a) → finiteOrdinal n → L(r) → L(i) → L(j) →
@@ -560,31 +408,21 @@ fol_theorem memTruthSet_iff_in_L : ZF ⊢ ∀ a n r i j,
       ∀ᴸ s, s ∈ r ↔ assignmentInL a n s ∧ memberEntriesInL s i j) := by
   pintro a n r i j la finite lr li lj
   papply (truthSet_iff_in_L (fun s => (memberEntries s i j))
-    (fun s => (memberEntriesInL s i j)))[a, n, r]
-  · pexact la
-  · pexact finite
-  · pexact lr
-  · pintro s ls
-    papply memberEntries_iff_in_L[s, i, j]
-    · pexact ls
-    · pexact li
-    · pexact lj
+    (fun s => (memberEntriesInL s i j)))(a, n, r)[la, finite, lr]
+  pintro s ls
+  pexact memberEntries_iff_in_L(s, i, j)[ls, li, lj]
 
 fol_theorem impTruthSet_iff_in_L : ZF ⊢ ∀ a n r u v, L(a) → finiteOrdinal n → L(r) →
     (∀ s, s ∈ r ↔ assignment a n s ∧ (s ∈ u → s ∈ v) ↔
       ∀ᴸ s, s ∈ r ↔ assignmentInL a n s ∧ (s ∈ u → s ∈ v)) := by
   pintro a n r u v la finite lr
   papply (truthSet_iff_in_L (fun s => s ∈ u → s ∈ v)
-    (fun s => s ∈ u → s ∈ v))[a, n, r]
-  · pexact la
-  · pexact finite
-  · pexact lr
-  · pintro s ls
-    pconstructor
-    · pintro implication
-      pexact implication
-    · pintro implication
-      pexact implication
+    (fun s => s ∈ u → s ∈ v))(a, n, r)[la, finite, lr]
+  pintro s ls
+  pconstructor
+  all_goals
+    pintro implication
+    pexact implication
 
 fol_theorem allTruthSet_iff_in_L : ZF ⊢ ∀ a n r m u,
     L(a) → finiteOrdinal n → L(r) → finiteOrdinal m →
@@ -597,15 +435,9 @@ fol_theorem allTruthSet_iff_in_L : ZF ⊢ ∀ a n r m u,
   papply (truthSet_iff_in_L
     (fun s => ∀ x t, x ∈ a → prependAssignment s x t → assignment a m t → t ∈ u)
     (fun s => ∀ᴸ x t, x ∈ a → prependAssignmentInL s x t →
-      assignmentInL a m t → t ∈ u))[a, n, r]
-  · pexact la
-  · pexact finite
-  · pexact lr
-  · pintro s ls
-    papply allRowTest_iff_in_L[a, m, s, u]
-    · pexact la
-    · pexact nextFinite
-    · pexact ls
+      assignmentInL a m t → t ∈ u))(a, n, r)[la, finite, lr]
+  pintro s ls
+  pexact allRowTest_iff_in_L(a, m, s, u)[la, nextFinite, ls]
 
 end FOL.ZF
 
@@ -618,43 +450,19 @@ open SetTheory
 fol_theorem natMul_arguments_constructible : ZF ⊢ ∀ a b c, natMul a b c →
     L(a) ∧ L(b) ∧ L(c) := by
   pintro a b c product
-  phave finiteC : finiteOrdinal c
-  · papply finiteOrdinal_of_natMul_result[a, b, c]
-    pexact product
+  phave finiteC := finiteOrdinal_of_natMul_result(a, b, c)[product]
   pcases product with ⟨finiteA, z, _, finiteB, _⟩
-  pconstructor
-  · papply ordinal_constructible[a]
-    pcases finiteA with ⟨ord, _⟩
-    pexact ord
-  pconstructor
-  · papply ordinal_constructible[b]
-    pcases finiteB with ⟨ord, _⟩
-    pexact ord
-  · papply ordinal_constructible[c]
-    pcases finiteC with ⟨ord, _⟩
-    pexact ord
+  pexact ⟨ordinal_constructible(a)[and_left[finiteA]], ordinal_constructible(b)[and_left[finiteB]],
+      ordinal_constructible(c)[and_left[finiteC]]⟩
 
 fol_theorem natAdd_arguments_constructible : ZF ⊢ ∀ a b c, natAdd a b c →
     L(a) ∧ L(b) ∧ L(c) := by
   pintro a b c sum
-  phave finiteA : finiteOrdinal a
-  · papply finiteOrdinal_of_natAdd_left[a, b, c]
-    pexact sum
-  phave finiteC : finiteOrdinal c
-  · papply finiteOrdinal_of_natAdd_result[a, b, c]
-    pexact sum
+  phave finiteA := finiteOrdinal_of_natAdd_left(a, b, c)[sum]
+  phave finiteC := finiteOrdinal_of_natAdd_result(a, b, c)[sum]
   pcases sum with ⟨finiteB, _⟩
-  pconstructor
-  · papply ordinal_constructible[a]
-    pcases finiteA with ⟨ord, _⟩
-    pexact ord
-  pconstructor
-  · papply ordinal_constructible[b]
-    pcases finiteB with ⟨ord, _⟩
-    pexact ord
-  · papply ordinal_constructible[c]
-    pcases finiteC with ⟨ord, _⟩
-    pexact ord
+  pexact ⟨ordinal_constructible(a)[and_left[finiteA]], ordinal_constructible(b)[and_left[finiteB]],
+      ordinal_constructible(c)[and_left[finiteC]]⟩
 
 /-- The numerical equal constructor agrees on constructible arguments. -/
 fol_theorem equalCode_iff_in_L : ZF ⊢ ∀ i j e, L(i) → L(j) → L(e) →
@@ -665,85 +473,28 @@ fol_theorem equalCode_iff_in_L : ZF ⊢ ∀ i j e, L(i) → L(j) → L(e) →
       (natPair i j p ∧ natNum 6 six ∧ natMul six p n ∧ successor n e ↔
         natPairInL i j p ∧ natNumInL 6 six ∧ natMulInL six p n ∧ successorInL n e)
   · pintro p six n lp lsix ln
-    phave pairIff : natPair i j p ↔ natPairInL i j p
-    · papply natPair_iff_in_L[i, j, p]
-      · pexact li
-      · pexact lj
-      · pexact lp
-    pcases pairIff with ⟨pairToL, pairFromL⟩
-    phave numberCodeIff : natNum 6 six ↔ natNumInL 6 six
-    · papply natNum_six_iff_in_L[six]
-      pexact lsix
-    pcases numberCodeIff with ⟨numberCodeToL, numberCodeFromL⟩
-    phave productIff : natMul six p n ↔ natMulInL six p n
-    · papply natMul_iff_in_L[six, p, n]
-      · pexact lsix
-      · pexact lp
-      · pexact ln
-    pcases productIff with ⟨productToL, productFromL⟩
-    phave nextIff : successor n e ↔ successorInL n e
-    · papply successor_iff_in_L[n, e]
-      · pexact ln
-      · pexact le
-    pcases nextIff with ⟨nextToL, nextFromL⟩
+    phave pairIff := natPair_iff_in_L(i, j, p)[li, lj, lp]
+    phave numberCodeIff := natNum_six_iff_in_L(six)[lsix]
+    phave productIff := natMul_iff_in_L(six, p, n)[lsix, lp, ln]
+    phave nextIff := successor_iff_in_L(n, e)[ln, le]
     pconstructor
-    · pintro data
-      pcases data with ⟨pair, numberCode, product, next⟩
-      pconstructor
-      · papply pairToL
-        pexact pair
-      pconstructor
-      · papply numberCodeToL
-        pexact numberCode
-      pconstructor
-      · papply productToL
-        pexact product
-      · papply nextToL
-        pexact next
-    · pintro data
-      pcases data with ⟨pair, numberCode, product, next⟩
-      pconstructor
-      · papply pairFromL
-        pexact pair
-      pconstructor
-      · papply numberCodeFromL
-        pexact numberCode
-      pconstructor
-      · papply productFromL
-        pexact product
-      · papply nextFromL
-        pexact next
+    · pintro ⟨pair, numberCode, product, next⟩
+      pexact ⟨and_left[pairIff, pair], and_left[numberCodeIff, numberCode], and_left[productIff,
+          product],
+          and_left[nextIff, next]⟩
+    · pintro ⟨pair, numberCode, product, next⟩
+      pexact ⟨and_right[pairIff, pair], and_right[numberCodeIff, numberCode], and_right[productIff,
+          product],
+          and_right[nextIff, next]⟩
   pconstructor
-  · pintro code deniedP
-    pcases code with ⟨p, six, n, pair, numberCode, product, next⟩
-    phave loc : L(six) ∧ L(p) ∧ L(n)
-    · papply natMul_arguments_constructible[six, p, n]
-      pexact product
-    pcases loc with ⟨lsix, lp, ln⟩
-    phave comparison :
-        natPair i j p ∧ natNum 6 six ∧ natMul six p n ∧ successor n e ↔
-        natPairInL i j p ∧ natNumInL 6 six ∧ natMulInL six p n ∧ successorInL n e
-    · papply witnesses[p, six, n]
-      · pexact lp
-      · pexact lsix
-      · pexact ln
-    pcases comparison with ⟨toL, _⟩
-    papply deniedP[p]
-    · pexact lp
-    · pintro deniedSix
-      papply deniedSix[six]
-      · pexact lsix
-      · pintro deniedN
-        papply deniedN[n]
-        · pexact ln
-        · papply toL
-          pconstructor
-          · pexact pair
-          pconstructor
-          · pexact numberCode
-          pconstructor
-          · pexact product
-          · pexact next
+  · pintro ⟨p, six, n, pair, numberCode, product, next⟩ deniedP
+    pcases natMul_arguments_constructible(six, p, n)[product] with ⟨lsix, lp, ln⟩
+    papply deniedP(p)[lp]
+    pintro deniedSix
+    papply deniedSix(six)[lsix]
+    pintro deniedN
+    papply deniedN(n)[ln]
+    pexact and_left[witnesses(p, six, n)[lp, lsix, ln], ⟨pair, numberCode, product, next⟩]
   · pintro code denied
     papply code
     pintro p lp foundSix
@@ -751,19 +502,8 @@ fol_theorem equalCode_iff_in_L : ZF ⊢ ∀ i j e, L(i) → L(j) → L(e) →
     pintro six lsix foundN
     papply foundN
     pintro n ln data
-    phave comparison :
-        natPair i j p ∧ natNum 6 six ∧ natMul six p n ∧ successor n e ↔
-        natPairInL i j p ∧ natNumInL 6 six ∧ natMulInL six p n ∧ successorInL n e
-    · papply witnesses[p, six, n]
-      · pexact lp
-      · pexact lsix
-      · pexact ln
-    pcases comparison with ⟨_, fromL⟩
-    papply denied[p]
-    pexists six
-    pexists n
-    papply fromL
-    pexact data
+    papply denied(p)
+    pexact ⟨six, n, and_right[witnesses(p, six, n)[lp, lsix, ln], data]⟩
 
 /-- The numerical mem constructor agrees on constructible arguments. -/
 fol_theorem memCode_iff_in_L : ZF ⊢ ∀ i j e, L(i) → L(j) → L(e) →
@@ -776,125 +516,36 @@ fol_theorem memCode_iff_in_L : ZF ⊢ ∀ i j e, L(i) → L(j) → L(e) →
         natPairInL i j p ∧ natNumInL 6 six ∧ natMulInL six p n ∧ natNumInL 3 three ∧
         natAddInL n three k ∧ successorInL k e)
   · pintro p six n three k lp lsix ln lthree lk
-    phave pairIff : natPair i j p ↔ natPairInL i j p
-    · papply natPair_iff_in_L[i, j, p]
-      · pexact li
-      · pexact lj
-      · pexact lp
-    pcases pairIff with ⟨pairToL, pairFromL⟩
-    phave sixCodeIff : natNum 6 six ↔ natNumInL 6 six
-    · papply natNum_six_iff_in_L[six]
-      pexact lsix
-    pcases sixCodeIff with ⟨sixCodeToL, sixCodeFromL⟩
-    phave productIff : natMul six p n ↔ natMulInL six p n
-    · papply natMul_iff_in_L[six, p, n]
-      · pexact lsix
-      · pexact lp
-      · pexact ln
-    pcases productIff with ⟨productToL, productFromL⟩
-    phave threeCodeIff : natNum 3 three ↔ natNumInL 3 three
-    · papply natNum_three_iff_in_L[three]
-      pexact lthree
-    pcases threeCodeIff with ⟨threeCodeToL, threeCodeFromL⟩
-    phave sumIff : natAdd n three k ↔ natAddInL n three k
-    · papply natAdd_iff_in_L[n, three, k]
-      · pexact ln
-      · pexact lthree
-      · pexact lk
-    pcases sumIff with ⟨sumToL, sumFromL⟩
-    phave nextIff : successor k e ↔ successorInL k e
-    · papply successor_iff_in_L[k, e]
-      · pexact lk
-      · pexact le
-    pcases nextIff with ⟨nextToL, nextFromL⟩
+    phave pairIff := natPair_iff_in_L(i, j, p)[li, lj, lp]
+    phave sixCodeIff := natNum_six_iff_in_L(six)[lsix]
+    phave productIff := natMul_iff_in_L(six, p, n)[lsix, lp, ln]
+    phave threeCodeIff := natNum_three_iff_in_L(three)[lthree]
+    phave sumIff := natAdd_iff_in_L(n, three, k)[ln, lthree, lk]
+    phave nextIff := successor_iff_in_L(k, e)[lk, le]
     pconstructor
-    · pintro data
-      pcases data with ⟨pair, sixCode, product, threeCode, sum, next⟩
-      pconstructor
-      · papply pairToL
-        pexact pair
-      pconstructor
-      · papply sixCodeToL
-        pexact sixCode
-      pconstructor
-      · papply productToL
-        pexact product
-      pconstructor
-      · papply threeCodeToL
-        pexact threeCode
-      pconstructor
-      · papply sumToL
-        pexact sum
-      · papply nextToL
-        pexact next
-    · pintro data
-      pcases data with ⟨pair, sixCode, product, threeCode, sum, next⟩
-      pconstructor
-      · papply pairFromL
-        pexact pair
-      pconstructor
-      · papply sixCodeFromL
-        pexact sixCode
-      pconstructor
-      · papply productFromL
-        pexact product
-      pconstructor
-      · papply threeCodeFromL
-        pexact threeCode
-      pconstructor
-      · papply sumFromL
-        pexact sum
-      · papply nextFromL
-        pexact next
+    · pintro ⟨pair, sixCode, product, threeCode, sum, next⟩
+      pexact ⟨and_left[pairIff, pair], and_left[sixCodeIff, sixCode], and_left[productIff, product],
+          and_left[threeCodeIff, threeCode], and_left[sumIff, sum], and_left[nextIff, next]⟩
+    · pintro ⟨pair, sixCode, product, threeCode, sum, next⟩
+      pexact ⟨and_right[pairIff, pair], and_right[sixCodeIff, sixCode], and_right[productIff,
+          product],
+          and_right[threeCodeIff, threeCode], and_right[sumIff, sum], and_right[nextIff, next]⟩
   pconstructor
-  · pintro code deniedP
-    pcases code with ⟨p, six, n, three, k, pair, sixCode, product, threeCode, sum, next⟩
-    phave productLoc : L(six) ∧ L(p) ∧ L(n)
-    · papply natMul_arguments_constructible[six, p, n]
-      pexact product
-    phave sumLoc : L(n) ∧ L(three) ∧ L(k)
-    · papply natAdd_arguments_constructible[n, three, k]
-      pexact sum
-    pcases productLoc with ⟨lsix, lp, ln⟩
-    pcases sumLoc with ⟨_, lthree, lk⟩
-    phave comparison :
-        natPair i j p ∧ natNum 6 six ∧ natMul six p n ∧ natNum 3 three ∧ (natAdd n three
-            k) ∧ successor k e ↔
-        natPairInL i j p ∧ natNumInL 6 six ∧ natMulInL six p n ∧ natNumInL 3 three ∧
-        natAddInL n three k ∧ successorInL k e
-    · papply witnesses[p, six, n, three, k]
-      · pexact lp
-      · pexact lsix
-      · pexact ln
-      · pexact lthree
-      · pexact lk
-    pcases comparison with ⟨toL, _⟩
-    papply deniedP[p]
-    · pexact lp
-    · pintro deniedSix
-      papply deniedSix[six]
-      · pexact lsix
-      · pintro deniedN
-        papply deniedN[n]
-        · pexact ln
-        · pintro deniedThree
-          papply deniedThree[three]
-          · pexact lthree
-          · pintro deniedK
-            papply deniedK[k]
-            · pexact lk
-            · papply toL
-              pconstructor
-              · pexact pair
-              pconstructor
-              · pexact sixCode
-              pconstructor
-              · pexact product
-              pconstructor
-              · pexact threeCode
-              pconstructor
-              · pexact sum
-              · pexact next
+  · pintro ⟨p, six, n, three, k, pair, sixCode, product, threeCode, sum, next⟩ deniedP
+    pcases natMul_arguments_constructible(six, p, n)[product] with ⟨lsix, lp, ln⟩
+    pcases natAdd_arguments_constructible(n, three, k)[sum] with ⟨_, lthree, lk⟩
+    papply deniedP(p)[lp]
+    pintro deniedSix
+    papply deniedSix(six)[lsix]
+    pintro deniedN
+    papply deniedN(n)[ln]
+    pintro deniedThree
+    papply deniedThree(three)[lthree]
+    pintro deniedK
+    papply deniedK(k)[lk]
+    pexact and_left[witnesses(p, six, n, three, k)[lp, lsix, ln, lthree, lk], ⟨pair, sixCode,
+        product,
+        threeCode, sum, next⟩]
   · pintro code denied
     papply code
     pintro p lp foundSix
@@ -906,25 +557,9 @@ fol_theorem memCode_iff_in_L : ZF ⊢ ∀ i j e, L(i) → L(j) → L(e) →
     pintro three lthree foundK
     papply foundK
     pintro k lk data
-    phave comparison :
-        natPair i j p ∧ natNum 6 six ∧ natMul six p n ∧ natNum 3 three ∧ (natAdd n three
-            k) ∧ successor k e ↔
-        natPairInL i j p ∧ natNumInL 6 six ∧ natMulInL six p n ∧ natNumInL 3 three ∧
-        natAddInL n three k ∧ successorInL k e
-    · papply witnesses[p, six, n, three, k]
-      · pexact lp
-      · pexact lsix
-      · pexact ln
-      · pexact lthree
-      · pexact lk
-    pcases comparison with ⟨_, fromL⟩
-    papply denied[p]
-    pexists six
-    pexists n
-    pexists three
-    pexists k
-    papply fromL
-    pexact data
+    papply denied(p)
+    pexact ⟨six, n, three, k, and_right[witnesses(p, six, n, three, k)[lp, lsix, ln, lthree, lk],
+        data]⟩
 
 /-- The numerical imp constructor agrees on constructible arguments. -/
 fol_theorem impCode_iff_in_L : ZF ⊢ ∀ p q e, L(p) → L(q) → L(e) →
@@ -937,108 +572,34 @@ fol_theorem impCode_iff_in_L : ZF ⊢ ∀ p q e, L(p) → L(q) → L(e) →
         natPairInL p q r ∧ natNumInL 3 three ∧ natMulInL three r n ∧ (successorInL n
             k) ∧ successorInL k e)
   · pintro r three n k lr lthree ln lk
-    phave pairIff : natPair p q r ↔ natPairInL p q r
-    · papply natPair_iff_in_L[p, q, r]
-      · pexact lp
-      · pexact lq
-      · pexact lr
-    pcases pairIff with ⟨pairToL, pairFromL⟩
-    phave numberCodeIff : natNum 3 three ↔ natNumInL 3 three
-    · papply natNum_three_iff_in_L[three]
-      pexact lthree
-    pcases numberCodeIff with ⟨numberCodeToL, numberCodeFromL⟩
-    phave productIff : natMul three r n ↔ natMulInL three r n
-    · papply natMul_iff_in_L[three, r, n]
-      · pexact lthree
-      · pexact lr
-      · pexact ln
-    pcases productIff with ⟨productToL, productFromL⟩
-    phave firstIff : successor n k ↔ successorInL n k
-    · papply successor_iff_in_L[n, k]
-      · pexact ln
-      · pexact lk
-    pcases firstIff with ⟨firstToL, firstFromL⟩
-    phave secondIff : successor k e ↔ successorInL k e
-    · papply successor_iff_in_L[k, e]
-      · pexact lk
-      · pexact le
-    pcases secondIff with ⟨secondToL, secondFromL⟩
+    phave pairIff := natPair_iff_in_L(p, q, r)[lp, lq, lr]
+    phave numberCodeIff := natNum_three_iff_in_L(three)[lthree]
+    phave productIff := natMul_iff_in_L(three, r, n)[lthree, lr, ln]
+    phave firstIff := successor_iff_in_L(n, k)[ln, lk]
+    phave secondIff := successor_iff_in_L(k, e)[lk, le]
     pconstructor
-    · pintro data
-      pcases data with ⟨pair, numberCode, product, first, second⟩
-      pconstructor
-      · papply pairToL
-        pexact pair
-      pconstructor
-      · papply numberCodeToL
-        pexact numberCode
-      pconstructor
-      · papply productToL
-        pexact product
-      pconstructor
-      · papply firstToL
-        pexact first
-      · papply secondToL
-        pexact second
-    · pintro data
-      pcases data with ⟨pair, numberCode, product, first, second⟩
-      pconstructor
-      · papply pairFromL
-        pexact pair
-      pconstructor
-      · papply numberCodeFromL
-        pexact numberCode
-      pconstructor
-      · papply productFromL
-        pexact product
-      pconstructor
-      · papply firstFromL
-        pexact first
-      · papply secondFromL
-        pexact second
+    · pintro ⟨pair, numberCode, product, first, second⟩
+      pexact ⟨and_left[pairIff, pair], and_left[numberCodeIff, numberCode], and_left[productIff,
+          product],
+          and_left[firstIff, first], and_left[secondIff, second]⟩
+    · pintro ⟨pair, numberCode, product, first, second⟩
+      pexact ⟨and_right[pairIff, pair], and_right[numberCodeIff, numberCode], and_right[productIff,
+          product],
+          and_right[firstIff, first], and_right[secondIff, second]⟩
   pconstructor
-  · pintro code deniedR
-    pcases code with ⟨r, three, n, k, pair, numberCode, product, first, second⟩
-    phave loc : L(three) ∧ L(r) ∧ L(n)
-    · papply natMul_arguments_constructible[three, r, n]
-      pexact product
-    pcases loc with ⟨lthree, lr, ln⟩
-    phave lk : L(k)
-    · papply successor_constructible[n, k]
-      · pexact ln
-      · pexact first
-    phave comparison :
-        natPair p q r ∧ natNum 3 three ∧ natMul three r n ∧ successor n k ∧
-        successor k e ↔
-        natPairInL p q r ∧ natNumInL 3 three ∧ natMulInL three r n ∧ (successorInL n
-            k) ∧ successorInL k e
-    · papply witnesses[r, three, n, k]
-      · pexact lr
-      · pexact lthree
-      · pexact ln
-      · pexact lk
-    pcases comparison with ⟨toL, _⟩
-    papply deniedR[r]
-    · pexact lr
-    · pintro deniedThree
-      papply deniedThree[three]
-      · pexact lthree
-      · pintro deniedN
-        papply deniedN[n]
-        · pexact ln
-        · pintro deniedK
-          papply deniedK[k]
-          · pexact lk
-          · papply toL
-            pconstructor
-            · pexact pair
-            pconstructor
-            · pexact numberCode
-            pconstructor
-            · pexact product
-            pconstructor
-            · pexact first
-            · pexact second
+  · pintro ⟨r, three, n, k, pair, numberCode, product, first, second⟩ deniedR
+    pcases natMul_arguments_constructible(three, r, n)[product] with ⟨lthree, lr, ln⟩
+    phave lk := successor_constructible(n, k)[ln, first]
+    papply deniedR(r)[lr]
+    pintro deniedThree
+    papply deniedThree(three)[lthree]
+    pintro deniedN
+    papply deniedN(n)[ln]
+    pintro deniedK
+    papply deniedK(k)[lk]
+    pexact and_left[witnesses(r, three, n, k)[lr, lthree, ln, lk], ⟨pair, numberCode, product,
+        first,
+        second⟩]
   · pintro code denied
     papply code
     pintro r lr foundThree
@@ -1048,23 +609,8 @@ fol_theorem impCode_iff_in_L : ZF ⊢ ∀ p q e, L(p) → L(q) → L(e) →
     pintro n ln foundK
     papply foundK
     pintro k lk data
-    phave comparison :
-        natPair p q r ∧ natNum 3 three ∧ natMul three r n ∧ successor n k ∧
-        successor k e ↔
-        natPairInL p q r ∧ natNumInL 3 three ∧ natMulInL three r n ∧ (successorInL n
-            k) ∧ successorInL k e
-    · papply witnesses[r, three, n, k]
-      · pexact lr
-      · pexact lthree
-      · pexact ln
-      · pexact lk
-    pcases comparison with ⟨_, fromL⟩
-    papply denied[r]
-    pexists three
-    pexists n
-    pexists k
-    papply fromL
-    pexact data
+    papply denied(r)
+    pexact ⟨three, n, k, and_right[witnesses(r, three, n, k)[lr, lthree, ln, lk], data]⟩
 
 /-- The numerical all constructor agrees on constructible arguments. -/
 fol_theorem allCode_iff_in_L : ZF ⊢ ∀ p e, L(p) → L(e) →
@@ -1075,147 +621,55 @@ fol_theorem allCode_iff_in_L : ZF ⊢ ∀ p e, L(p) → L(e) →
       (natNum 3 three ∧ natMul three p n ∧ natAdd n three e ↔
         natNumInL 3 three ∧ natMulInL three p n ∧ natAddInL n three e)
   · pintro three n lthree ln
-    phave numberCodeIff : natNum 3 three ↔ natNumInL 3 three
-    · papply natNum_three_iff_in_L[three]
-      pexact lthree
-    pcases numberCodeIff with ⟨numberCodeToL, numberCodeFromL⟩
-    phave productIff : natMul three p n ↔ natMulInL three p n
-    · papply natMul_iff_in_L[three, p, n]
-      · pexact lthree
-      · pexact lp
-      · pexact ln
-    pcases productIff with ⟨productToL, productFromL⟩
-    phave sumIff : natAdd n three e ↔ natAddInL n three e
-    · papply natAdd_iff_in_L[n, three, e]
-      · pexact ln
-      · pexact lthree
-      · pexact le
-    pcases sumIff with ⟨sumToL, sumFromL⟩
+    phave numberCodeIff := natNum_three_iff_in_L(three)[lthree]
+    phave productIff := natMul_iff_in_L(three, p, n)[lthree, lp, ln]
+    phave sumIff := natAdd_iff_in_L(n, three, e)[ln, lthree, le]
     pconstructor
-    · pintro data
-      pcases data with ⟨numberCode, product, sum⟩
-      pconstructor
-      · papply numberCodeToL
-        pexact numberCode
-      pconstructor
-      · papply productToL
-        pexact product
-      · papply sumToL
-        pexact sum
-    · pintro data
-      pcases data with ⟨numberCode, product, sum⟩
-      pconstructor
-      · papply numberCodeFromL
-        pexact numberCode
-      pconstructor
-      · papply productFromL
-        pexact product
-      · papply sumFromL
-        pexact sum
+    · pintro ⟨numberCode, product, sum⟩
+      pexact ⟨and_left[numberCodeIff, numberCode], and_left[productIff, product], and_left[sumIff,
+          sum]⟩
+    · pintro ⟨numberCode, product, sum⟩
+      pexact ⟨and_right[numberCodeIff, numberCode], and_right[productIff, product],
+          and_right[sumIff, sum]⟩
   pconstructor
-  · pintro code deniedThree
-    pcases code with ⟨three, n, numberCode, product, sum⟩
-    phave loc : L(three) ∧ L(p) ∧ L(n)
-    · papply natMul_arguments_constructible[three, p, n]
-      pexact product
-    pcases loc with ⟨lthree, _, ln⟩
-    phave comparison :
-        natNum 3 three ∧ natMul three p n ∧ natAdd n three e ↔
-        natNumInL 3 three ∧ natMulInL three p n ∧ natAddInL n three e
-    · papply witnesses[three, n]
-      · pexact lthree
-      · pexact ln
-    pcases comparison with ⟨toL, _⟩
-    papply deniedThree[three]
-    · pexact lthree
-    · pintro deniedN
-      papply deniedN[n]
-      · pexact ln
-      · papply toL
-        pconstructor
-        · pexact numberCode
-        pconstructor
-        · pexact product
-        · pexact sum
+  · pintro ⟨three, n, numberCode, product, sum⟩ deniedThree
+    pcases natMul_arguments_constructible(three, p, n)[product] with ⟨lthree, _, ln⟩
+    papply deniedThree(three)[lthree]
+    pintro deniedN
+    papply deniedN(n)[ln]
+    pexact and_left[witnesses(three, n)[lthree, ln], ⟨numberCode, product, sum⟩]
   · pintro code denied
     papply code
     pintro three lthree foundN
     papply foundN
     pintro n ln data
-    phave comparison :
-        natNum 3 three ∧ natMul three p n ∧ natAdd n three e ↔
-        natNumInL 3 three ∧ natMulInL three p n ∧ natAddInL n three e
-    · papply witnesses[three, n]
-      · pexact lthree
-      · pexact ln
-    pcases comparison with ⟨_, fromL⟩
-    papply denied[three]
-    pexists n
-    papply fromL
-    pexact data
+    papply denied(three)
+    pexact ⟨n, and_right[witnesses(three, n)[lthree, ln], data]⟩
 
 /-- A constructible history has constructible indices, codes, and truth sets. -/
 fol_theorem extensionEntry_coordinates_in_L : ZF ⊢ ∀ h n e r,
     L(h) → extensionEntry h n e r → L(n) ∧ L(e) ∧ L(r) := by
-  pintro h n e r lh found
-  pcases found with ⟨p, pair, lookup⟩
-  phave coordinates : L(p) ∧ L(r)
-  · papply valueAt_coordinates_in_L[h, p, r]
-    · pexact lh
-    · pexact lookup
-  pcases coordinates with ⟨lp, lr⟩
-  phave index : L(n) ∧ L(e)
-  · papply orderedPair_coordinates_in_L[n, e, p]
-    · pexact lp
-    · pexact pair
-  pcases index with ⟨ln, le⟩
-  pconstructor
-  · pexact ln
-  pconstructor
-  · pexact le
-  · pexact lr
+  pintro h n e r lh ⟨p, pair, lookup⟩
+  pcases valueAt_coordinates_in_L(h, p, r)[lh, lookup] with ⟨lp, lr⟩
+  pcases orderedPair_coordinates_in_L(n, e, p)[lp, pair] with ⟨ln, le⟩
+  pexact ⟨ln, le, lr⟩
 
 /-- The entries of a constructible history are the same inside and outside L. -/
 fol_theorem extensionEntry_iff_in_L : ZF ⊢ ∀ h n e r, L(h) → L(n) → L(e) → L(r) →
     (extensionEntry h n e r ↔ extensionEntryInL h n e r) := by
   pintro h n e r lh ln le lr
   pconstructor
-  · pintro found denied
-    pcases found with ⟨p, pair, lookup⟩
-    phave coordinates : L(p) ∧ L(r)
-    · papply valueAt_coordinates_in_L[h, p, r]
-      · pexact lh
-      · pexact lookup
-    pcases coordinates with ⟨lp, _⟩
-    papply denied[p]
-    · pexact lp
-    · pconstructor
-      · papply orderedPair_iff_in_L[n, e, p]
-        · pexact ln
-        · pexact le
-        · pexact lp
-        · pexact pair
-      · papply valueAt_iff_in_L_forall[h, p, r]
-        · pexact lh
-        · pexact lp
-        · pexact lr
-        · pexact lookup
+  · pintro ⟨p, pair, lookup⟩ denied
+    phave lp := and_left[valueAt_coordinates_in_L(h, p, r)[lh, lookup]]
+    papply denied(p)[lp]
+    pexact ⟨and_left[orderedPair_iff_in_L(n, e, p)[ln, le, lp], pair],
+        and_left[valueAt_iff_in_L_forall(h, p, r)[lh, lp, lr], lookup]⟩
   · pintro found denied
     papply found
-    pintro p lp data
-    pcases data with ⟨pair, lookup⟩
-    papply denied[p]
-    pconstructor
-    · papply orderedPair_iff_in_L[n, e, p]
-      · pexact ln
-      · pexact le
-      · pexact lp
-      · pexact pair
-    · papply valueAt_iff_in_L_forall[h, p, r]
-      · pexact lh
-      · pexact lp
-      · pexact lr
-      · pexact lookup
+    pintro p lp ⟨pair, lookup⟩
+    papply denied(p)
+    pexact ⟨and_right[orderedPair_iff_in_L(n, e, p)[ln, le, lp], pair],
+        and_right[valueAt_iff_in_L_forall(h, p, r)[lh, lp, lr], lookup]⟩
 
 end FOL.ZF
 

@@ -51,7 +51,7 @@ private def spliceNode (kind : Name) (value : Syntax) (arguments : Option (Array
   match arguments with
   | none => .node .none kind base
   | some args => .node .none kind
-    (base ++ #[mkAtom "[", Syntax.mkSep args (mkAtom ","), mkAtom "]"])
+    (base ++ #[mkAtom "(", Syntax.mkSep args (mkAtom ","), mkAtom ")"])
 
 private def parenthesizedTerm (level wanted : Nat) (t : TSyntax `folTerm) :
     CommandElabM (TSyntax `folTerm) :=
@@ -394,6 +394,17 @@ partial def formulaSyntax (L : LanguageInfo) (names : Names) (rename : Name → 
 
 end
 
+/-- The object variables that have a local name, as pairs of a variable position and the local
+name whose value is the code of that variable. -/
+def objectVariables (names : Names) : List (Nat × Name) :=
+  names.termAliases.filterMap fun (name, value) =>
+    match value with
+    | .letE `_folBoundVariable value (.bvar 0) =>
+      match getAppFnArgs value with
+      | (.definition `FOL.Term.var [], [_, index]) => (numeralValue? index).map (·, name)
+      | _ => none
+    | _ => none
+
 /-- Format a provability statement of a declared theory as a sequent in FOL notation. The
 statement is read exactly as the tactics read it, so the display shows the code a tactic holds. -/
 @[pra_display FOL.Provable, pra_display FOL.Sequent]
@@ -406,14 +417,7 @@ def displayProvable : PredicateDisplay := fun names predicate => do
   let context := context.getD emptyList
   let (entries, tail) := listEntries context
   unless tail == emptyList do return none
-  -- An object variable is shown by the local name whose value is its code.
-  let variables : List (Nat × Name) := names.termAliases.filterMap fun (name, value) =>
-    match value with
-    | .letE `_folBoundVariable value (.bvar 0) =>
-      match getAppFnArgs value with
-      | (.definition `FOL.Term.var [], [_, index]) => (numeralValue? index).map (·, name)
-      | _ => none
-    | _ => none
+  let variables := objectVariables names
   let codes := conclusion :: entries.map unmarked
   let codes ← codes.mapM (reduceDisplayCode L)
   let closed ← closedDefinitions

@@ -52,126 +52,60 @@ open SetTheory
 fol_theorem selectorGraph_unique (P : formula of 2) : ZF ⊢ ∀ a f g,
     (selectorGraph P)(a, f) → (selectorGraph P)(a, g) → f = g := by
   pintro a f g first second
-  papply ZF.extensionality[f, g]
+  papply ZF.extensionality(f, g)
   pintro t
-  pcases first[t] with ⟨readF, writeF⟩
-  pcases second[t] with ⟨readG, writeG⟩
   pconstructor
   · pintro h
-    papply writeG
-    papply readF
-    pexact h
+    pexact and_right[second(t), and_left[first(t), h]]
   · pintro h
-    papply writeF
-    papply readG
-    pexact h
+    pexact and_right[first(t), and_left[second(t), h]]
 
 fol_theorem selectorGraph_exists_unique (P : formula of 2) : ZF ⊢ ∀ a,
     (∀ b, nonempty(b) ∧ subset b a → ∃ x, P(b, x) ∧ x ∈ b ∧ ∀ y, P(b, y) → y = x) →
     ∃ f, (selectorGraph P)(a, f) ∧ subsetChoiceFunction(a, f) ∧
       ∀ g, (selectorGraph P)(a, g) → g = f := by
   pintro a choose
-  pcases ZF.powerSet[a] with ⟨power, subsets⟩
-  phave domainSet : ∃ d, ∀ b, b ∈ d ↔ b ∈ power ∧ ∃ x, x ∈ b
-  · papply (ZF.separate (fun u b => ∃ x, x ∈ b))[power]
-  pcases domainSet with ⟨d, domain⟩
+  pcases ZF.powerSet(a) with ⟨power, subsets⟩
+  pcases (ZF.separate (fun u b => ∃ x, x ∈ b))(power) with ⟨d, domain⟩
   phave mem : ∀ b, b ∈ d ↔ nonempty(b) ∧ subset b a
   · pintro b
-    pcases domain[b] with ⟨read, write⟩
-    pcases subsets[b] with ⟨subset, member⟩
     pconstructor
     · pintro hb
-      phave both : b ∈ power ∧ ∃ x, x ∈ b
-      · papply read
-        pexact hb
-      pcases both with ⟨inc, nonempty⟩
-      pconstructor
-      · pexact nonempty
-      · papply subset
-        pexact inc
-    · pintro hb
-      pcases hb with ⟨nonempty, inc⟩
-      papply write
-      pconstructor
-      · papply member
-        pexact inc
-      · pexact nonempty
+      pcases and_left[domain(b), hb] with ⟨inc, nonempty⟩
+      pexact ⟨nonempty, and_left[subsets(b), inc]⟩
+    · pintro ⟨nonempty, inc⟩
+      pexact and_right[domain(b), ⟨and_right[subsets(b), inc], nonempty⟩]
   phave collected : ∃ f, functionOn f d ∧
       ∀ b x, valueAt f b x ↔ P(b, x) ∧ b ∈ d
-  · papply (functionGraph_exists (fun b x => P(b, x)))[d]
+  · papply (functionGraph_exists (fun b x => P(b, x)))(d)
     pintro b hb
-    phave chosen : ∃ x, P(b, x) ∧ x ∈ b ∧ ∀ y, P(b, y) → y = x
-    · papply choose[b]
-      papply mem[b]
-      pexact hb
-    pcases chosen with ⟨x, hx, _, unique⟩
-    pexists x
-    pconstructor
-    · pexact hx
-    · pexact unique
+    pcases choose(b)[and_left[mem(b), hb]] with ⟨x, hx, _, unique⟩
+    pexact ⟨x, hx, unique⟩
   pcases collected with ⟨f, graph, values⟩
   phave specified : (selectorGraph P)(a, f)
   · pintro t
     pconstructor
     · pintro ht
-      pcases graph with ⟨pairs, _⟩
-      phave coords : ∃ b x, b ∈ d ∧ orderedPair b x t
-      · papply pairs[t]
-        pexact ht
-      pcases coords with ⟨b, x, hb, pair⟩
-      pexists b
-      pexists x
-      pconstructor
-      · papply mem[b]
-        pexact hb
-      pconstructor
-      · phave both : P(b, x) ∧ b ∈ d
-        · papply values[b, x]
-          pexists t
-          pconstructor
-          · pexact ht
-          · pexact pair
-        pcases both with ⟨hx, _⟩
-        pexact hx
-      · pexact pair
-    · pintro coords
-      pcases coords with ⟨b, x, hb, hx, pair⟩
-      papply mem_graph_of_valueAt[f, b, x, t]
-      · papply values[b, x]
-        pconstructor
-        · pexact hx
-        · papply mem[b]
-          pexact hb
-      · pexact pair
+      pcases and_left[graph](t)[ht] with ⟨b, x, hb, pair⟩
+      pexact ⟨b, x, and_left[mem(b), hb], and_left[and_left[values(b, x), ⟨t, ht, pair⟩]], pair⟩
+    · pintro ⟨b, x, hb, hx, pair⟩
+      pexact mem_graph_of_valueAt(f, b, x, t)[and_right[values(b, x), ⟨hx, and_right[mem(b), hb]⟩],
+          pair]
   pexists f
   pconstructor
   · pexact specified
   pconstructor
   · pintro b hb
-    phave chosen : ∃ x, P(b, x) ∧ x ∈ b ∧ ∀ y, P(b, y) → y = x
-    · papply choose[b]
-      pexact hb
-    pcases chosen with ⟨x, hx, member, unique⟩
+    pcases choose(b)[hb] with ⟨x, hx, member, unique⟩
     pexists x
     pconstructor
-    · papply values[b, x]
-      pconstructor
-      · pexact hx
-      · papply mem[b]
-        pexact hb
+    · pexact and_right[values(b, x), ⟨hx, and_right[mem(b), hb]⟩]
     pconstructor
     · pexact member
     · pintro y hy
-      phave both : P(b, y) ∧ b ∈ d
-      · papply values[b, y]
-        pexact hy
-      pcases both with ⟨py, _⟩
-      papply unique[y]
-      pexact py
+      pexact unique(y)[and_left[and_left[values(b, y), hy]]]
   · pintro g hg
-    papply (selectorGraph_unique (fun b x => P(b, x)))[a, g, f]
-    · pexact hg
-    · pexact specified
+    pexact (selectorGraph_unique (fun b x => P(b, x)))(a, g, f)[hg, specified]
 
 end ZF
 
@@ -201,189 +135,87 @@ open SetTheory
 fol_theorem tupleAgreeBelow_refl : ZF ⊢ ∀ p n, tupleAgreeBelow(p, p, n) := by
   pintro p n j x hj
   pconstructor
-  · pintro h
-    pexact h
-  · pintro h
-    pexact h
+  all_goals pintro h
+  all_goals pexact h
 
 fol_theorem tupleAgreeBelow_symm_trans : ZF ⊢ ∀ p q t n,
     tupleAgreeBelow(p, q, n) → tupleAgreeBelow(p, t, n) → tupleAgreeBelow(q, t, n) := by
   pintro p q t n pq pt j x hj
-  phave hq : valueAt p j x ↔ valueAt q j x
-  · papply pq[j, x]
-    pexact hj
-  pcases hq with ⟨pqf, pqb⟩
-  phave ht : valueAt p j x ↔ valueAt t j x
-  · papply pt[j, x]
-    pexact hj
-  pcases ht with ⟨ptf, ptb⟩
   pconstructor
   · pintro h
-    papply ptf
-    papply pqb
-    pexact h
+    pexact and_left[pt(j, x)[hj], and_right[pq(j, x)[hj], h]]
   · pintro h
-    papply pqf
-    papply ptb
-    pexact h
+    pexact and_left[pq(j, x)[hj], and_right[pt(j, x)[hj], h]]
 
 fol_theorem tupleCoordinates_congr : ZF ⊢ ∀ a s p q i b,
     tupleAgreeBelow(p, q, i) → tupleCoordinates(a, s, p, i, b) → tupleCoordinates(a, s, q, i, b)
     := by
   pintro a s p q i b agree coords x
-  pcases coords[x] with ⟨read, write⟩
+  pcases coords(x) with ⟨read, write⟩
   phave convert : ∀ t, tupleAgreeBelow(t, p, i) ↔ tupleAgreeBelow(t, q, i)
   · pintro t
     phave eq : ∀ u v, tupleAgreeBelow(u, v, i) → tupleAgreeBelow(v, u, i)
     · pintro u v uv
-      papply tupleAgreeBelow_symm_trans[u, v, u, i]
-      · pexact uv
-      · pexact tupleAgreeBelow_refl[u, i]
+      pexact tupleAgreeBelow_symm_trans(u, v, u, i)[uv, tupleAgreeBelow_refl(u, i)]
     pconstructor
     · pintro tp
-      papply tupleAgreeBelow_symm_trans[p, t, q, i]
-      · papply eq[t, p]
-        pexact tp
-      · pexact agree
+      pexact tupleAgreeBelow_symm_trans(p, t, q, i)[eq(t, p)[tp], agree]
     · pintro tq
-      papply tupleAgreeBelow_symm_trans[q, t, p, i]
-      · papply eq[t, q]
-        pexact tq
-      · papply eq[p, q]
-        pexact agree
+      pexact tupleAgreeBelow_symm_trans(q, t, p, i)[eq(t, q)[tq], eq(p, q)[agree]]
   pconstructor
   · pintro hx
-    phave old : x ∈ a ∧ ∃ t, t ∈ s ∧ tupleAgreeBelow(t, p, i) ∧ valueAt t i x
-    · papply read
-      pexact hx
-    pcases old with ⟨ha, t, ht, same, val⟩
-    pconstructor
-    · pexact ha
-    pexists t
-    pconstructor
-    · pexact ht
-    pconstructor
-    · papply convert[t]
-      pexact same
-    · pexact val
-  · pintro newRow
-    pcases newRow with ⟨ha, t, ht, same, val⟩
-    papply write
-    pconstructor
-    · pexact ha
-    pexists t
-    pconstructor
-    · pexact ht
-    pconstructor
-    · papply convert[t]
-      pexact same
-    · pexact val
+    pcases read[hx] with ⟨ha, t, ht, same, val⟩
+    pexact ⟨ha, t, ht, and_left[convert(t), same], val⟩
+  · pintro ⟨ha, t, ht, same, val⟩
+    pexact write[⟨ha, t, ht, and_right[convert(t), same], val⟩]
 
 fol_theorem tupleCoordinates_exists : ZF ⊢ ∀ a s p i, ∃ b, tupleCoordinates(a, s, p, i, b) := by
   pintro a s p i
   papply (ZF.separate (fun d x =>
-    ∃ q, q ∈ s ∧ tupleAgreeBelow(q, p, i) ∧ valueAt q i x))[a]
+    ∃ q, q ∈ s ∧ tupleAgreeBelow(q, p, i) ∧ valueAt q i x))(a)
 
 fol_theorem tupleCoordinates_nonempty_and_subset : ZF ⊢ ∀ a s p d i b,
     tupleCoordinates(a, s, p, i, b) → p ∈ s → assignment a d p → i ∈ d →
     nonempty(b) ∧ subset b a := by
   pintro a s p d i b coords hp row hi
   pcases row with ⟨⟨_, total⟩, range⟩
-  phave entry : ∃ x, valueAt p i x ∧ ∀ y, valueAt p i y → y = x
-  · papply total[i]
-    pexact hi
-  pcases entry with ⟨x, hx, _⟩
+  pcases total(i)[hi] with ⟨x, hx, _⟩
   pconstructor
   · pexists x
-    papply coords[x]
-    pconstructor
-    · papply range[i, x]
-      pexact hx
-    pexists p
-    pconstructor
-    · pexact hp
-    pconstructor
-    · pexact tupleAgreeBelow_refl[p, i]
-    · pexact hx
+    pexact and_right[coords(x), ⟨range(i, x)[hx], p, hp, tupleAgreeBelow_refl(p, i), hx⟩]
   · pintro y hy
-    phave both : y ∈ a ∧ ∃ q, q ∈ s ∧ tupleAgreeBelow(q, p, i) ∧ valueAt q i y
-    · papply coords[y]
-      pexact hy
-    pcases both with ⟨ha, _⟩
-    pexact ha
+    pexact and_left[and_left[coords(y), hy]]
 
 fol_theorem exists_chosen_prefix_successor : ZF ⊢ ∀ a f s d n k p,
     subsetChoiceFunction(a, f) → transitive n → successor n k → n ∈ d →
     (∀ t, t ∈ s → assignment a d t) → p ∈ s → chosenPrefix(a, f, s, p, n) →
     ∃ q, q ∈ s ∧ chosenPrefix(a, f, s, q, k) := by
   pintro a f s d n k p choose trans succ index rows hp earlier
-  pcases tupleCoordinates_exists[a, s, p, n] with ⟨b, coords⟩
-  phave selected : ∃ x, valueAt f b x ∧ x ∈ b ∧ ∀ y, valueAt f b y → y = x
-  · papply choose[b]
-    papply tupleCoordinates_nonempty_and_subset[a, s, p, d, n, b]
-    · pexact coords
-    · pexact hp
-    · papply rows[p]
-      pexact hp
-    · pexact index
-  pcases selected with ⟨x, selectedX, hx, _⟩
-  phave witness : x ∈ a ∧ ∃ q, q ∈ s ∧ tupleAgreeBelow(q, p, n) ∧ valueAt q n x
-  · papply coords[x]
-    pexact hx
-  pcases witness with ⟨_, q, hq, same, val⟩
+  pcases tupleCoordinates_exists(a, s, p, n) with ⟨b, coords⟩
+  phave nonemptyB := tupleCoordinates_nonempty_and_subset(..)[coords, hp, rows(p)[hp], index]
+  pcases choose(b)[nonemptyB] with ⟨x, selectedX, hx, _⟩
+  pcases and_left[coords(x), hx] with ⟨_, q, hq, same, val⟩
   pexists q
   pconstructor
   · pexact hq
   pintro i c y hi hc hy
-  phave cases : i ∈ n ∨ i = n
-  · papply succ[i]
-    pexact hi
-  pcases cases with lt | eq
-  · papply earlier[i, c, y]
-    · pexact lt
-    · papply tupleCoordinates_congr[a, s, q, p, i, c]
-      · pintro j u hj
-        papply same[j, u]
-        papply trans[i, j]
-        · pexact lt
-        · pexact hj
-      · pexact hc
-    · papply same[i, y]
-      · pexact lt
-      · pexact hy
-  · phave reverse : n = i
-    · psymm
-      pexact eq
-    phave atN : tupleCoordinates(a, s, p, n, c)
-    · papply tupleCoordinates_congr[a, s, q, p, n, c]
-      · pexact same
-      · psubst reverse
-        pexact hc
+  pcases and_left[succ(i), hi] with lt | eq
+  · phave agree : tupleAgreeBelow(q, p, i)
+    · pintro j u hj
+      pexact same(j, u)[trans(i, j)[lt, hj]]
+    pexact earlier(i, c, y)[lt, tupleCoordinates_congr(..)[agree, hc], and_left[same(i, y)[lt], hy]]
+  · prw [eq] at hc
+    prw [eq] at hy
+    phave atN := tupleCoordinates_congr(a, s, q, p, n, c)[same, hc]
     phave sets : c = b
-    · papply ZF.extensionality[c, b]
+    · papply ZF.extensionality(c, b)
       pintro z
-      pcases atN[z] with ⟨readC, writeC⟩
-      pcases coords[z] with ⟨readB, writeB⟩
       pconstructor
       · pintro h
-        papply writeB
-        papply readC
-        pexact h
+        pexact and_right[coords(z), and_left[atN(z), h]]
       · pintro h
-        papply writeC
-        papply readB
-        pexact h
-    phave row : assignment a d q
-    · papply rows[q]
-      pexact hq
-    pcases row with ⟨graph, _⟩
-    phave sameY : y = x
-    · papply valueAt_unique[q, d, n, y, x]
-      · pexact graph
-      · pexact index
-      · psubst reverse
-        pexact hy
-      · pexact val
+        pexact and_right[atN(z), and_left[coords(z), h]]
+    phave sameY : y = x := valueAt_unique(q, d, n, y, x)[and_left[rows(q)[hq]], index, hy, val]
     psubst sets
     psubst sameY
     pexact selectedX
@@ -402,34 +234,21 @@ fol_theorem exists_chosen_tuple : ZF ⊢ ∀ n, finiteOrdinal n → ∀ a f s,
       pconstructor
       · pexact hp
       pintro i c y hi
-      pexfalso
-      papply empty[i]
-      pexact hi
+      pexact false_elim[empty(i)[hi]]
     · pintro n k fn succ previous subset
       phave witness : ∃ p, p ∈ s ∧ chosenPrefix(a, f, s, p, n)
       · papply previous
         pintro j hj
-        papply subset[j]
-        papply succ[j]
-        pleft
-        pexact hj
+        pexact subset(j)[and_right[succ(j), or_left[hj]]]
       pcases witness with ⟨p, hp, least⟩
-      papply exists_chosen_prefix_successor[a, f, s, d, n, k, p]
-      · pexact choose
-      · pcases fn with ⟨⟨trans, _⟩, _⟩
-        pexact trans
-      · pexact succ
-      · papply subset[n]
-        papply successor_mem_self[n, k]
-        pexact succ
-      · pexact rows
-      · pexact hp
-      · pexact least
+      phave indexN := subset(n)[successor_mem_self(n, k)[succ]]
+      pexact exists_chosen_prefix_successor(a, f, s, d, n, k, p)[choose, and_left[and_left[fn]],
+          succ, indexN,
+          rows, hp, least]
     · pexact fn
-  papply prefixes[d]
-  · pexact finite
-  · pintro j hj
-    pexact hj
+  papply prefixes(d)[finite]
+  pintro j hj
+  pexact hj
 
 /-- Rows that follow the same selector agree at each successive coordinate. -/
 fol_theorem chosen_tuple_unique : ZF ⊢ ∀ a f s d p q,
@@ -438,84 +257,40 @@ fol_theorem chosen_tuple_unique : ZF ⊢ ∀ a f s d p q,
   pintro a f s d p q ord choose hp rowP rowQ first second
   phave allCoords : ∀ i, i ∈ d → ∀ v, valueAt p i v ↔ valueAt q i v
   · pintro i hi
-    pinduction i using ordinal_induction[d]
+    pinduction i using ordinal_induction(d)
     · pexact ord
     · pintro i hi prev
-      pcases tupleCoordinates_exists[a, s, p, i] with ⟨b, coords⟩
-      phave atQ : tupleCoordinates(a, s, q, i, b)
-      · papply tupleCoordinates_congr[a, s, p, q, i, b]
-        · pintro j u hj
-          phave vals : ∀ v, valueAt p j v ↔ valueAt q j v
-          · papply prev[j]
-            pexact hj
-          pexact vals[u]
-        · pexact coords
-      phave selected : ∃ x, valueAt f b x ∧ x ∈ b ∧ ∀ y, valueAt f b y → y = x
-      · papply choose[b]
-        papply tupleCoordinates_nonempty_and_subset[a, s, p, d, i, b]
-        · pexact coords
-        · pexact hp
-        · pexact rowP
-        · pexact hi
-      pcases selected with ⟨x, _, _, unique⟩
+      pcases tupleCoordinates_exists(a, s, p, i) with ⟨b, coords⟩
+      phave agree : tupleAgreeBelow(p, q, i)
+      · pintro j u hj
+        pexact prev(j)[hj](u)
+      phave atQ := tupleCoordinates_congr(a, s, p, q, i, b)[agree, coords]
+      phave nonemptyB := tupleCoordinates_nonempty_and_subset(..)[coords, hp, rowP, hi]
+      pcases choose(b)[nonemptyB] with ⟨x, _, _, unique⟩
       phave sameP : ∀ y, valueAt p i y → y = x
       · pintro y hy
-        papply unique[y]
-        papply first[i, b, y]
-        · pexact hi
-        · pexact coords
-        · pexact hy
+        pexact unique(y)[first(i, b, y)[hi, coords, hy]]
       phave sameQ : ∀ y, valueAt q i y → y = x
       · pintro y hy
-        papply unique[y]
-        papply second[i, b, y]
-        · pexact hi
-        · pexact atQ
-        · pexact hy
+        pexact unique(y)[second(i, b, y)[hi, atQ, hy]]
       phave getX : ∀ h, functionOn h d → (∀ y, valueAt h i y → y = x) → valueAt h i x
       · pintro h graph single
-        pcases graph with ⟨_, total⟩
-        phave entry : ∃ y, valueAt h i y ∧ ∀ z, valueAt h i z → z = y
-        · papply total[i]
-          pexact hi
-        pcases entry with ⟨y, hy, _⟩
-        phave eq : x = y
-        · psymm
-          papply single[y]
-          pexact hy
+        pcases and_right[graph](i)[hi] with ⟨y, hy, _⟩
+        phave eq : x = y := eq_symm[single(y)[hy]]
         psubst eq
         pexact hy
       pintro v
       pconstructor
       · pintro hv
-        phave eq : v = x
-        · papply sameP[v]
-          pexact hv
-        psubst eq
-        papply getX[q]
-        · pcases rowQ with ⟨graph, _⟩
-          pexact graph
-        · pexact sameQ
+        psubst sameP(v)[hv]
+        pexact getX(q)[and_left[rowQ], sameQ]
       · pintro hv
-        phave eq : v = x
-        · papply sameQ[v]
-          pexact hv
-        psubst eq
-        papply getX[p]
-        · pcases rowP with ⟨graph, _⟩
-          pexact graph
-        · pexact sameP
+        psubst sameQ(v)[hv]
+        pexact getX(p)[and_left[rowP], sameP]
     · pexact hi
-  papply graph_eq_of_agree[p, q, d]
-  · pcases rowP with ⟨graph, _⟩
-    pexact graph
-  · pcases rowQ with ⟨graph, _⟩
-    pexact graph
-  · pintro i v hi
-    phave vals : ∀ w, valueAt p i w ↔ valueAt q i w
-    · papply allCoords[i]
-      pexact hi
-    pexact vals[v]
+  papply graph_eq_of_agree(p, q, d)[and_left[rowP], and_left[rowQ]]
+  pintro i v hi
+  pexact allCoords(i)[hi](v)
 
 end ZF
 
@@ -566,120 +341,52 @@ open SetTheory
 
 fol_theorem definingTuples_exists : ZF ⊢ ∀ a b m e, ∃ s, definingTuples(a, b, m, e, s) := by
   pintro a b m e
-  pcases assignmentSet_exists[a, m] with ⟨rows, allRows⟩
-  phave separated : ∃ s, ∀ p, p ∈ s ↔
-      p ∈ rows ∧ ∃ x, x ∈ b ∧ definedSection(a, m, p, e, x)
-  · papply (ZF.separate (fun d p => ∃ x, x ∈ b ∧ definedSection(a, m, p, e, x)))[rows]
-  pcases separated with ⟨s, hs⟩
+  pcases assignmentSet_exists(a, m) with ⟨rows, allRows⟩
+  pcases (ZF.separate (fun d p => ∃ x, x ∈ b ∧ definedSection(a, m, p, e, x)))(rows)
+      with ⟨s, hs⟩
   pexists s
   pintro p
-  pcases hs[p] with ⟨read, write⟩
-  pcases allRows[p] with ⟨row, member⟩
   pconstructor
   · pintro hp
-    phave both : p ∈ rows ∧ ∃ x, x ∈ b ∧ definedSection(a, m, p, e, x)
-    · papply read
-      pexact hp
-    pcases both with ⟨hr, defines⟩
-    pconstructor
-    · papply row
-      pexact hr
-    · pexact defines
-  · pintro both
-    pcases both with ⟨hr, defines⟩
-    papply write
-    pconstructor
-    · papply member
-      pexact hr
-    · pexact defines
+    pcases and_left[hs(p), hp] with ⟨hr, defines⟩
+    pexact ⟨and_left[allRows(p), hr], defines⟩
+  · pintro ⟨hr, defines⟩
+    pexact and_right[hs(p), ⟨and_right[allRows(p), hr], defines⟩]
 
 fol_theorem definingTuples_unique : ZF ⊢ ∀ a b m e s t,
     definingTuples(a, b, m, e, s) → definingTuples(a, b, m, e, t) → s = t := by
   pintro a b m e s t first second
-  papply ZF.extensionality[s, t]
+  papply ZF.extensionality(s, t)
   pintro p
-  pcases first[p] with ⟨readS, writeS⟩
-  pcases second[p] with ⟨readT, writeT⟩
   pconstructor
   · pintro h
-    papply writeT
-    papply readS
-    pexact h
+    pexact and_right[second(p), and_left[first(p), h]]
   · pintro h
-    papply writeS
-    papply readT
-    pexact h
+    pexact and_right[first(p), and_left[second(p), h]]
 
 fol_theorem least_definition_length_exists : ZF ⊢ ∀ a d b,
     definablePowerset a d → nonempty(b) ∧ subset b d →
     ∃ m, (leastOrdinal (fun k => definitionLength(a, b, k)))(m) := by
-  pintro a d b powers inhabited
-  pcases inhabited with ⟨⟨first, member⟩, subset⟩
-  phave defined : definableSubset a first
-  · papply powers[first]
-    papply subset[first]
-    pexact member
+  pintro a d b powers ⟨⟨first, member⟩, subset⟩
+  phave defined : definableSubset a first := and_left[powers(first), subset(first)[member]]
   papply (exists_least_ordinal (fun k => definitionLength(a, b, k)))
   pcases defined with ⟨m, p, n, e, r, fm, row, succ, fe, truth, equation⟩
-  pexists m
-  pconstructor
-  · pcases fm with ⟨ord, _⟩
-    pexact ord
-  pconstructor
-  · pexact fm
-  pexists e
-  pconstructor
-  · pexact fe
-  pexists p
-  pconstructor
-  · pexact row
-  pexists first
-  pconstructor
-  · pexact member
-  pexists n
-  pexists r
-  pconstructor
-  · pexact succ
-  pconstructor
-  · pexact truth
-  · pexact equation
+  pexact ⟨m, and_left[fm], fm, e, fe, p, row, first, member, n, r, succ, truth, equation⟩
 
 fol_theorem least_definition_code_exists : ZF ⊢ ∀ a b m, definitionLength(a, b, m) →
     ∃ e, (leastOrdinal (fun k => definitionCode(a, b, m, k)))(e) := by
-  pintro a b m length
-  pcases length with ⟨_, someCode⟩
+  pintro a b m ⟨_, e, he⟩
   papply (exists_least_ordinal (fun k => definitionCode(a, b, m, k)))
-  pcases someCode with ⟨e, he⟩
-  pexists e
-  pconstructor
-  · pcases he with ⟨⟨ord, _⟩, _⟩
-    pexact ord
-  · pexact he
+  pexact ⟨e, and_left[and_left[he]], he⟩
 
 fol_theorem chosen_defining_tuple_exists : ZF ⊢ ∀ a f b m e s, finiteOrdinal m →
     subsetChoiceFunction(a, f) → definitionCode(a, b, m, e) → definingTuples(a, b, m, e, s) →
     ∃ p, p ∈ s ∧ chosenPrefix(a, f, s, p, m) := by
-  pintro a f b m e s fm choose code hs
-  pcases code with ⟨_, someRow⟩
-  phave selectRows : ∀ u g t, subsetChoiceFunction(u, g) →
-      (∀ p, p ∈ t → assignment u m p) →
-      (∃ p, p ∈ t) → ∃ p, p ∈ t ∧ chosenPrefix(u, g, t, p, m)
-  · papply exists_chosen_tuple[m]
-    pexact fm
-  papply selectRows[a, f, s]
-  · pexact choose
-  · pintro p hp
-    pcases hs[p] with ⟨read, _⟩
-    phave entry : definesMember(a, b, m, e, p)
-    · papply read
-      pexact hp
-    pcases entry with ⟨row, _⟩
-    pexact row
-  · pcases someRow with ⟨p, hp⟩
-    pexists p
-    pcases hs[p] with ⟨_, write⟩
-    papply write
-    pexact hp
+  pintro a f b m e s fm choose ⟨_, p, hp⟩ hs
+  papply exists_chosen_tuple(m)[fm](a, f, s)[choose]
+  · pintro q hq
+    pexact and_left[and_left[hs(q), hq]]
+  · pexact ⟨p, and_right[hs(p), hp]⟩
 
 fol_theorem successorChoice_intro : ZF ⊢ ∀ a f b m e s p x,
     (leastOrdinal (fun k => definitionLength(a, b, k)))(m) →
@@ -687,23 +394,7 @@ fol_theorem successorChoice_intro : ZF ⊢ ∀ a f b m e s p x,
     definingTuples(a, b, m, e, s) → p ∈ s → chosenPrefix(a, f, s, p, m) →
     x ∈ b → definedSection(a, m, p, e, x) → successorChoice(a, f, b, x) := by
   pintro a f b m e s p x leastM leastE hs hp chosen hx equation
-  pexists m
-  pexists e
-  pexists s
-  pexists p
-  pconstructor
-  · pexact leastM
-  pconstructor
-  · pexact leastE
-  pconstructor
-  · pexact hs
-  pconstructor
-  · pexact hp
-  pconstructor
-  · pexact chosen
-  pconstructor
-  · pexact hx
-  · pexact equation
+  pexact ⟨m, e, s, p, leastM, leastE, hs, hp, chosen, hx, equation⟩
 
 fol_theorem successorChoice_of_chosen_tuple : ZF ⊢ ∀ a f b m e s p,
     (leastOrdinal (fun k => definitionLength(a, b, k)))(m) →
@@ -711,63 +402,27 @@ fol_theorem successorChoice_of_chosen_tuple : ZF ⊢ ∀ a f b m e s p,
     definingTuples(a, b, m, e, s) → p ∈ s → chosenPrefix(a, f, s, p, m) →
     ∃ x, successorChoice(a, f, b, x) ∧ x ∈ b := by
   pintro a f b m e s p leastM leastE hs hp chosen
-  phave entry : definesMember(a, b, m, e, p)
-  · pcases hs[p] with ⟨read, _⟩
-    papply read
-    pexact hp
-  pcases entry with ⟨_, x, hx, equation⟩
-  pexists x
-  pconstructor
-  · papply successorChoice_intro[a, f, b, m, e, s, p, x]
-    · pexact leastM
-    · pexact leastE
-    · pexact hs
-    · pexact hp
-    · pexact chosen
-    · pexact hx
-    · pexact equation
-  · pexact hx
+  pcases and_left[hs(p), hp] with ⟨_, x, hx, equation⟩
+  pexact ⟨x, successorChoice_intro(..)[leastM, leastE, hs, hp, chosen, hx, equation], hx⟩
 
 fol_theorem successorChoice_of_least_code : ZF ⊢ ∀ a f b m e,
     subsetChoiceFunction(a, f) → (leastOrdinal (fun k => definitionLength(a, b, k)))(m) →
     (leastOrdinal (fun k => definitionCode(a, b, m, k)))(e) →
     ∃ x, successorChoice(a, f, b, x) ∧ x ∈ b := by
   pintro a f b m e choose leastM leastE
-  pcases definingTuples_exists[a, b, m, e] with ⟨s, hs⟩
-  phave selected : ∃ p, p ∈ s ∧ chosenPrefix(a, f, s, p, m)
-  · papply chosen_defining_tuple_exists[a, f, b, m, e, s]
-    · pcases leastM with ⟨_, ⟨fm, _⟩, _⟩
-      pexact fm
-    · pexact choose
-    · pcases leastE with ⟨_, code, _⟩
-      pexact code
-    · pexact hs
-  pcases selected with ⟨p, hp, chosen⟩
-  papply successorChoice_of_chosen_tuple[a, f, b, m, e, s, p]
-  · pexact leastM
-  · pexact leastE
-  · pexact hs
-  · pexact hp
-  · pexact chosen
+  pcases definingTuples_exists(a, b, m, e) with ⟨s, hs⟩
+  pcases chosen_defining_tuple_exists(a, f, b, m, e, s)[and_left[and_left[and_right[leastM]]],
+      choose, and_left[and_right[leastE]], hs]
+      with ⟨p, hp, chosen⟩
+  pexact successorChoice_of_chosen_tuple(a, f, b, m, e, s, p)[leastM, leastE, hs, hp, chosen]
 
 fol_theorem successorChoice_exists : ZF ⊢ ∀ a f d b,
     subsetChoiceFunction(a, f) → definablePowerset a d → nonempty(b) ∧ subset b d →
     ∃ x, successorChoice(a, f, b, x) ∧ x ∈ b := by
   pintro a f d b choose powers inhabited
-  phave length : ∃ m, (leastOrdinal (fun k => definitionLength(a, b, k)))(m)
-  · papply least_definition_length_exists[a, d, b]
-    · pexact powers
-    · pexact inhabited
-  pcases length with ⟨m, leastM⟩
-  phave code : ∃ e, (leastOrdinal (fun k => definitionCode(a, b, m, k)))(e)
-  · papply least_definition_code_exists[a, b, m]
-    pcases leastM with ⟨_, lengthM, _⟩
-    pexact lengthM
-  pcases code with ⟨e, leastE⟩
-  papply successorChoice_of_least_code[a, f, b, m, e]
-  · pexact choose
-  · pexact leastM
-  · pexact leastE
+  pcases least_definition_length_exists(a, d, b)[powers, inhabited] with ⟨m, leastM⟩
+  pcases least_definition_code_exists(a, b, m)[and_left[and_right[leastM]]] with ⟨e, leastE⟩
+  pexact successorChoice_of_least_code(a, f, b, m, e)[choose, leastM, leastE]
 
 end ZF
 
@@ -791,53 +446,31 @@ fol_theorem successorChoice_unique : ZF ⊢ ∀ a f b x y,
   pcases first with ⟨m, e, s, p, leastM, leastE, tuplesS, hp, chosenP, _, definedX⟩
   pcases second with ⟨k, j, t, q, leastK, leastJ, tuplesT, hq, chosenQ, _, definedY⟩
   phave lengths : m = k
-  · papply (leastOrdinal_unique (fun n => definitionLength(a, b, n)))[m, k]
-    · pexact leastM
-    · pexact leastK
+  · pexact (leastOrdinal_unique (fun n => definitionLength(a, b, n)))(m, k)[leastM, leastK]
   phave codes : e = j
-  · papply (leastOrdinal_unique (fun n => definitionCode(a, b, m, n)))[e, j]
-    · pexact leastE
-    · psubst lengths
-      pexact leastJ
+  · papply (leastOrdinal_unique (fun n => definitionCode(a, b, m, n)))(e, j)[leastE]
+    psubst lengths
+    pexact leastJ
   phave sets : s = t
-  · papply definingTuples_unique[a, b, m, e, s, t]
-    · pexact tuplesS
-    · psubst lengths
-      psubst codes
-      pexact tuplesT
-  phave rowP : assignment a m p
-  · phave entry : definesMember(a, b, m, e, p)
-    · pcases tuplesS[p] with ⟨read, _⟩
-      papply read
-      pexact hp
-    pcases entry with ⟨row, _⟩
-    pexact row
-  phave rowQ : assignment a k q
-  · phave entry : definesMember(a, b, k, j, q)
-    · pcases tuplesT[q] with ⟨read, _⟩
-      papply read
-      pexact hq
-    pcases entry with ⟨row, _⟩
-    pexact row
+  · papply definingTuples_unique(a, b, m, e, s, t)[tuplesS]
+    psubst lengths
+    psubst codes
+    pexact tuplesT
+  phave rowP : assignment a m p := and_left[and_left[tuplesS(p), hp]]
+  phave rowQ : assignment a k q := and_left[and_left[tuplesT(q), hq]]
   phave rows : p = q
-  · papply chosen_tuple_unique[a, f, s, m, p, q]
-    · pcases leastM with ⟨ord, _⟩
-      pexact ord
-    · pexact choose
-    · pexact hp
-    · pexact rowP
+  · papply chosen_tuple_unique(a, f, s, m, p, q)[and_left[leastM], choose, hp, rowP]
     · psubst lengths
       pexact rowQ
     · pexact chosenP
     · psubst lengths
       psubst sets
       pexact chosenQ
-  papply definableSection_unique[a, m, p, e, x, y]
-  · pexact definedX
-  · psubst lengths
-    psubst codes
-    psubst rows
-    pexact definedY
+  papply definableSection_unique(a, m, p, e, x, y)[definedX]
+  psubst lengths
+  psubst codes
+  psubst rows
+  pexact definedY
 
 fol_theorem exists_unique_successor_selector : ZF ⊢ ∀ a f d,
     subsetChoiceFunction(a, f) → definablePowerset a d →
@@ -845,24 +478,13 @@ fol_theorem exists_unique_successor_selector : ZF ⊢ ∀ a f d,
       subsetChoiceFunction(d, g) ∧
       ∀ k, (selectorGraph (fun b x => successorChoice(a, f, b, x)))(d, k) → k = g := by
   pintro a f d choose powers
-  papply (selectorGraph_exists_unique (fun b x => successorChoice(a, f, b, x)))[d]
+  papply (selectorGraph_exists_unique (fun b x => successorChoice(a, f, b, x)))(d)
   pintro b inhabited
-  phave existsX : ∃ x, successorChoice(a, f, b, x) ∧ x ∈ b
-  · papply successorChoice_exists[a, f, d, b]
-    · pexact choose
-    · pexact powers
-    · pexact inhabited
-  pcases existsX with ⟨x, chosen, member⟩
-  pexists x
-  pconstructor
-  · pexact chosen
-  pconstructor
-  · pexact member
+  pcases successorChoice_exists(a, f, d, b)[choose, powers, inhabited] with ⟨x, chosen, member⟩
+  phave unique : ∀ y, successorChoice(a, f, b, y) → y = x
   · pintro y hy
-    papply successorChoice_unique[a, f, b, y, x]
-    · pexact choose
-    · pexact hy
-    · pexact chosen
+    pexact successorChoice_unique(a, f, b, y, x)[choose, hy, chosen]
+  pexact ⟨x, chosen, member, unique⟩
 
 end FOL.ZF
 
@@ -891,91 +513,38 @@ open SetTheory
 
 fol_theorem first_level_meeting_exists : ZF ⊢ ∀ i a b, limitOrdinal i →
     constructibleLevel i a → nonempty(b) ∧ subset b a → ∃ j, firstLevelMeeting(i, b, j) := by
-  pintro i a b lim ha hb
-  phave oi : ordinal i
-  · pcases lim with ⟨oi, _⟩
-    pexact oi
-  pcases hb with ⟨⟨x, hx⟩, subset⟩
-  phave earlier : ∃ j c, j ∈ i ∧ constructibleLevel j c ∧ x ∈ c
-  · phave levels : ∀ x, x ∈ a ↔ ∃ j c, j ∈ i ∧ constructibleLevel j c ∧ x ∈ c
-    · papply mem_limit_level_iff[i, a]
-      · pexact lim
-      · pexact ha
-    papply levels[x]
-    papply subset[x]
-    pexact hx
-  pcases earlier with ⟨j, c, hj, hc, hxc⟩
+  pintro i a b lim ha ⟨⟨x, hx⟩, subset⟩
+  phave oi : ordinal i := and_left[lim]
+  pcases and_left[mem_limit_level_iff(i, a)[lim, ha](x), subset(x)[hx]] with ⟨j, c, hj, hc, hxc⟩
   phave least : ∃ k, ordinal k ∧ (k ∈ i ∧ levelMeets(b, k)) ∧
       ∀ l, l ∈ k → ¬ (l ∈ i ∧ levelMeets(b, l))
   · papply (exists_least_ordinal (fun k => k ∈ i ∧ levelMeets(b, k)))
-    pexists j
-    pconstructor
-    · papply ordinal_of_mem[i, j]
-      · pexact oi
-      · pexact hj
-    · pconstructor
-      · pexact hj
-      · pexists c
-        pexists x
-        pconstructor
-        · pexact hc
-        · pconstructor
-          · pexact hx
-          · pexact hxc
+    pexact ⟨j, ordinal_of_mem(i, j)[oi, hj], hj, c, x, hc, hx, hxc⟩
   pcases least with ⟨k, _, ⟨hk, meets⟩, before⟩
-  pexists k
-  pconstructor
-  · pexact hk
-  · pconstructor
-    · pexact meets
-    · pintro l hl hm
-      papply before[l]
-      · pexact hl
-      · pconstructor
-        · papply mem_of_mem_of_ordinal[i, k, l]
-          · pexact oi
-          · pexact hk
-          · pexact hl
-        · pexact hm
+  phave noEarlier : ∀ l, l ∈ k → ¬ levelMeets(b, l)
+  · pintro l hl hm
+    pexact before(l)[hl, ⟨mem_of_mem_of_ordinal(i, k, l)[oi, hk, hl], hm⟩]
+  pexact ⟨k, hk, meets, noEarlier⟩
 
 fol_theorem first_level_meeting_unique : ZF ⊢ ∀ i b j k, ordinal i →
     firstLevelMeeting(i, b, j) → firstLevelMeeting(i, b, k) → j = k := by
-  pintro i b j k oi firstJ firstK
-  pcases firstJ with ⟨hj, jMeets, beforeJ⟩
-  pcases firstK with ⟨hk, kMeets, beforeK⟩
-  phave compare : j ∈ k ∨ j = k ∨ k ∈ j
-  · papply ordinal_trichotomy[j, k]
-    · papply ordinal_of_mem[i, j]
-      · pexact oi
-      · pexact hj
-    · papply ordinal_of_mem[i, k]
-      · pexact oi
-      · pexact hk
-  pcases compare with before | equal | after
-  · pexfalso
-    papply beforeK[j]
-    · pexact before
-    · pexact jMeets
+  pintro i b j k oi ⟨hj, jMeets, beforeJ⟩ ⟨hk, kMeets, beforeK⟩
+  pcases ordinal_trichotomy(j, k)[ordinal_of_mem(i, j)[oi, hj], ordinal_of_mem(i, k)[oi, hk]]
+      with before | equal | after
+  · pexact false_elim[beforeK(j)[before, jMeets]]
   · pexact equal
-  · pexfalso
-    papply beforeJ[k]
-    · pexact after
-    · pexact kMeets
+  · pexact false_elim[beforeJ(k)[after, kMeets]]
 
 fol_theorem inter_unique : ZF ⊢ ∀ b c s t, inter(b, c, s) →
     inter(b, c, t) → s = t := by
   pintro b c s t hs ht
-  papply ZF.extensionality[s, t]
+  papply ZF.extensionality(s, t)
   pintro x
   pconstructor
   · pintro hx
-    papply ht[x]
-    papply hs[x]
-    pexact hx
+    pexact and_right[ht(x), and_left[hs(x), hx]]
   · pintro hx
-    papply hs[x]
-    papply ht[x]
-    pexact hx
+    pexact and_right[hs(x), and_left[ht(x), hx]]
 
 fol_theorem exists_unique_limit_choice : ZF ⊢ ∀ i a h b,
     limitOrdinal i → constructibleLevel i a → functionOn h i →
@@ -985,94 +554,34 @@ fol_theorem exists_unique_limit_choice : ZF ⊢ ∀ i a h b,
     ∃ x, limitChoice(i, h, b, x) ∧ x ∈ b ∧
       ∀ y, limitChoice(i, h, b, y) → y = x := by
   pintro i a h b lim ha graph selectors hb
-  phave first : ∃ j, firstLevelMeeting(i, b, j)
-  · papply first_level_meeting_exists[i, a, b]
-    · pexact lim
-    · pexact ha
-    · pexact hb
-  pcases first with ⟨j, first⟩
-  phave meeting : j ∈ i ∧ levelMeets(b, j)
-  · pcases first with ⟨hj, meets, _⟩
-    pconstructor
-    · pexact hj
-    · pexact meets
-  pcases meeting with ⟨hj, c, z, hc, hzb, hzc⟩
-  phave cut : ∃ s, inter(b, c, s)
-  · pexact (separate (fun d x => x ∈ c))[b]
+  pcases first_level_meeting_exists(i, a, b)[lim, ha, hb] with ⟨j, first⟩
+  phave hj : j ∈ i := and_left[first]
+  pcases and_left[and_right[first]] with ⟨c, z, hc, hzb, hzc⟩
+  phave cut : ∃ s, inter(b, c, s) := (separate (fun d x => x ∈ c))(b)
   pcases cut with ⟨s, hs⟩
   phave inhabited : nonempty(s) ∧ subset s c
   · pconstructor
-    · pexists z
-      papply hs[z]
-      pconstructor
-      · pexact hzb
-      · pexact hzc
+    · pexact ⟨z, and_right[hs(z), ⟨hzb, hzc⟩]⟩
     · pintro x hx
-      phave member : x ∈ b ∧ x ∈ c
-      · papply hs[x]
-        pexact hx
-      pcases member with ⟨_, inLevel⟩
-      pexact inLevel
-  phave earlier : ∃ f, valueAt h j f ∧ ∀ g, valueAt h j g → g = f
-  · pcases graph with ⟨_, total⟩
-    papply total[j]
-    pexact hj
-  pcases earlier with ⟨f, hf, sameSelector⟩
-  phave selected : ∃ x, valueAt f s x ∧ x ∈ s ∧ ∀ y, valueAt f s y → y = x
-  · phave selector : subsetChoiceFunction(c, f)
-    · papply selectors[j, c, f]
-      · pexact hj
-      · pexact hc
-      · pexact hf
-    papply selector[s]
-    pexact inhabited
-  pcases selected with ⟨x, hx, hxs, sameChoice⟩
+      pexact and_right[and_left[hs(x), hx]]
+  pcases and_right[graph](j)[hj] with ⟨f, hf, sameSelector⟩
+  pcases selectors(j, c, f)[hj, hc, hf](s)[inhabited] with ⟨x, hx, hxs, sameChoice⟩
   pexists x
   pconstructor
-  · pexists j
-    pexists c
-    pexists s
-    pexists f
-    pconstructor
-    · pexact first
-    · pconstructor
-      · pexact hc
-      · pconstructor
-        · pexact hs
-        · pconstructor
-          · pexact hf
-          · pexact hx
-  · pconstructor
-    · phave member : x ∈ b ∧ x ∈ c
-      · papply hs[x]
-        pexact hxs
-      pcases member with ⟨hxb, _⟩
-      pexact hxb
-    · pintro y hy
-      pcases hy with ⟨k, d, t, g, otherFirst, hd, ht, hg, hy⟩
-      phave sameIndex : k = j
-      · papply first_level_meeting_unique[i, b, k, j]
-        · pcases lim with ⟨oi, _⟩
-          pexact oi
-        · pexact otherFirst
-        · pexact first
-      prw [sameIndex] at hd
-      prw [sameIndex] at hg
-      phave sameLevel : d = c
-      · papply constructibleLevel_unique[j, d, c]
-        · pexact hd
-        · pexact hc
-      prw [sameLevel] at ht
-      phave sameCut : t = s
-      · papply inter_unique[b, c, t, s]
-        · pexact ht
-        · pexact hs
-      phave sameGraph : g = f
-      · papply sameSelector[g]
-        pexact hg
-      prw [sameGraph, sameCut] at hy
-      papply sameChoice[y]
-      pexact hy
+  · pexact ⟨j, c, s, f, first, hc, hs, hf, hx⟩
+  pconstructor
+  · pexact and_left[and_left[hs(x), hxs]]
+  · pintro y ⟨k, d, t, g, otherFirst, hd, ht, hg, hy⟩
+    phave sameIndex : k = j := first_level_meeting_unique(i, b, k, j)[and_left[lim], otherFirst,
+        first]
+    prw [sameIndex] at hd
+    prw [sameIndex] at hg
+    phave sameLevel : d = c := constructibleLevel_unique(j, d, c)[hd, hc]
+    prw [sameLevel] at ht
+    phave sameCut : t = s := inter_unique(b, c, t, s)[ht, hs]
+    phave sameGraph : g = f := sameSelector(g)[hg]
+    prw [sameGraph, sameCut] at hy
+    pexact sameChoice(y)[hy]
 
 /-- The selectors at the earlier levels determine the selector at their limit. -/
 fol_theorem exists_unique_limit_selector : ZF ⊢ ∀ i a h,
@@ -1083,31 +592,19 @@ fol_theorem exists_unique_limit_selector : ZF ⊢ ∀ i a h,
       subsetChoiceFunction(a, f) ∧
       ∀ g, (selectorGraph (fun b x => limitChoice(i, h, b, x)))(a, g) → g = f := by
   pintro i a h lim ha graph selectors
-  papply (selectorGraph_exists_unique (fun b x => limitChoice(i, h, b, x)))[a]
+  papply (selectorGraph_exists_unique (fun b x => limitChoice(i, h, b, x)))(a)
   pintro b hb
-  papply exists_unique_limit_choice[i, a, h, b]
-  · pexact lim
-  · pexact ha
-  · pexact graph
-  · pexact selectors
-  · pexact hb
+  pexact exists_unique_limit_choice(i, a, h, b)[lim, ha, graph, selectors, hb]
 
 /-- The empty set has no inhabited subsets, so the empty graph suffices. -/
 fol_theorem exists_unique_empty_selector : ZF ⊢ ∀ a, empty a →
     ∃ f, empty f ∧ subsetChoiceFunction(a, f) ∧ ∀ g, empty g → g = f := by
   pintro a ha
   pcases exists_unique_empty with ⟨f, hf, unique⟩
-  pexists f
-  pconstructor
-  · pexact hf
-  · pconstructor
-    · pintro b hb
-      pcases hb with ⟨⟨x, hx⟩, subset⟩
-      pexfalso
-      papply ha[x]
-      papply subset[x]
-      pexact hx
-    · pexact unique
+  phave select : subsetChoiceFunction(a, f)
+  · pintro b ⟨⟨x, hx⟩, subset⟩
+    pexact false_elim[ha(x)[subset(x)[hx]]]
+  pexact ⟨f, hf, select, unique⟩
 
 end ZF
 
@@ -1148,207 +645,101 @@ fol_theorem subsetChoiceFunction_of_selector_history : ZF ⊢ ∀ d h i a f,
       constructibleLevel i a → valueAt h i f → subsetChoiceFunction(a, f) := by
   pintro d h i a f od history hi level hf
   phave earlier : ∃ k, selectorHistory(i, k) ∧ selectorStep(i, k, f)
-  · papply (recursive_value_of_history (fun i k f => selectorStep(i, k, f)))[d, h, i, f]
-    · pexact od
-    · pexact history
-    · pexact hi
-    · pexact hf
-  pcases earlier with ⟨k, _, step⟩
-  pcases step with ⟨b, other, select, _, _, _⟩
-  phave same : a = b
-  · papply constructibleLevel_unique[i, a, b]
-    · pexact level
-    · pexact other
-  psubst same
+  · pexact (recursive_value_of_history (fun i k f => selectorStep(i, k, f)))(d, h, i, f)[od,
+        history, hi, hf]
+  pcases earlier with ⟨k, _, b, other, select, _, _, _⟩
+  psubst constructibleLevel_unique(i, a, b)[level, other]
   pexact select
 
 fol_theorem selector_step_empty : ZF ⊢ ∀ i h, empty i →
     ∃ f, selectorStep(i, h, f) ∧ ∀ g, selectorStep(i, h, g) → g = f := by
   pintro i h empty
-  phave level : constructibleLevel i i
-  · papply constructibleLevel_empty[i]
-    pexact empty
-  phave existsGraph :
-      ∃ f, empty f ∧ subsetChoiceFunction(i, f) ∧ ∀ g, empty g → g = f
-  · papply exists_unique_empty_selector[i]
-    pexact empty
-  pcases existsGraph with ⟨f, hf, select, unique⟩
+  pcases exists_unique_empty_selector(i)[empty] with ⟨f, hf, select, unique⟩
   pexists f
   pconstructor
   · pexists i
     pconstructor
-    · pexact level
-    · pconstructor
-      · pexact select
-      · pconstructor
-        · pintro unused
-          pexact hf
-        · pconstructor
-          · pintro j c g predecessor level value
-            pexfalso
-            papply empty_not_successor[i, j]
-            · pexact empty
-            · pexact predecessor
-          · pintro limit
-            pexfalso
-            papply empty_not_limitOrdinal[i]
-            · pexact empty
-            · pexact limit
-  · pintro g hg
-    pcases hg with ⟨a, _, _, emptyGraph, _, _⟩
-    papply unique[g]
-    papply emptyGraph
-    pexact empty
+    · pexact constructibleLevel_empty(i)[empty]
+    pconstructor
+    · pexact select
+    pconstructor
+    · pintro unused
+      pexact hf
+    pconstructor
+    · pintro j c g predecessor level value
+      pexact false_elim[empty_not_successor(i, j)[empty, predecessor]]
+    · pintro limit
+      pexact false_elim[empty_not_limitOrdinal(i)[empty, limit]]
+  · pintro g ⟨a, _, _, emptyGraph, _, _⟩
+    pexact unique(g)[emptyGraph[empty]]
 
 fol_theorem selector_step_limit : ZF ⊢ ∀ i h, limitOrdinal i → selectorHistory(i, h) →
     ∃ f, selectorStep(i, h, f) ∧ ∀ g, selectorStep(i, h, g) → g = f := by
   pintro i h limit history
-  phave oi : ordinal i
-  · pcases limit with ⟨oi, _⟩
-    pexact oi
-  phave graph : functionOn h i
-  · pcases history with ⟨graph, _⟩
-    pexact graph
-  phave level : ∃ a, constructibleLevel i a
-  · papply exists_level[i]
-    pexact oi
-  pcases level with ⟨a, ha⟩
-  phave existsGraph :
-      ∃ f, (selectorGraph (fun b x => limitChoice(i, h, b, x)))(a, f) ∧ subsetChoiceFunction(a, f) ∧
-        ∀ g, (selectorGraph (fun b x => limitChoice(i, h, b, x)))(a, g) → g = f
-  · papply exists_unique_limit_selector[i, a, h]
-    · pexact limit
-    · pexact ha
-    · pexact graph
-    · pintro j c g hj hc hg
-      papply subsetChoiceFunction_of_selector_history[i, h, j, c, g]
-      · pexact oi
-      · pexact history
-      · pexact hj
-      · pexact hc
-      · pexact hg
-  pcases existsGraph with ⟨f, hf, select, unique⟩
+  phave oi : ordinal i := and_left[limit]
+  pcases exists_level(i)[oi] with ⟨a, ha⟩
+  phave earlier : ∀ j c g, j ∈ i → constructibleLevel j c → valueAt h j g →
+      subsetChoiceFunction(c, g)
+  · pintro j c g hj hc hg
+    pexact subsetChoiceFunction_of_selector_history(i, h, j, c, g)[oi, history, hj, hc, hg]
+  pcases exists_unique_limit_selector(i, a, h)[limit, ha, and_left[history], earlier]
+      with ⟨f, hf, select, unique⟩
   pexists f
   pconstructor
   · pexists a
     pconstructor
     · pexact ha
-    · pconstructor
-      · pexact select
-      · pconstructor
-        · pintro empty
-          pexfalso
-          papply empty_not_limitOrdinal[i]
-          · pexact empty
-          · pexact limit
-        · pconstructor
-          · pintro j c g successor level value
-            pexfalso
-            papply successor_not_limitOrdinal[j, i]
-            · pexact successor
-            · pexact limit
-          · pintro unused
-            pexact hf
-  · pintro g hg
-    pcases hg with ⟨b, hb, _, _, _, limitGraph⟩
-    phave same : a = b
-    · papply constructibleLevel_unique[i, a, b]
-      · pexact ha
-      · pexact hb
-    papply unique[g]
-    psubst same
-    papply limitGraph
-    pexact limit
+    pconstructor
+    · pexact select
+    pconstructor
+    · pintro empty
+      pexact false_elim[empty_not_limitOrdinal(i)[empty, limit]]
+    pconstructor
+    · pintro j c g successor level value
+      pexact false_elim[successor_not_limitOrdinal(j, i)[successor, limit]]
+    · pintro unused
+      pexact hf
+  · pintro g ⟨b, hb, _, _, _, limitGraph⟩
+    papply unique(g)
+    psubst constructibleLevel_unique(i, a, b)[ha, hb]
+    pexact limitGraph[limit]
 
 fol_theorem selector_step_successor : ZF ⊢ ∀ j i h, ordinal j → successor j i →
     selectorHistory(i, h) →
     ∃ f, selectorStep(i, h, f) ∧ ∀ g, selectorStep(i, h, g) → g = f := by
   pintro j i h oj successor history
-  phave oi : ordinal i
-  · papply ordinal_successor[j, i]
-    · pexact oj
-    · pexact successor
-  phave hj : j ∈ i
-  · papply successor_mem_self[j, i]
-    pexact successor
-  phave level : ∃ c, constructibleLevel j c
-  · papply exists_level[j]
-    pexact oj
-  pcases level with ⟨c, hc⟩
-  phave later : ∃ a, constructibleLevel i a ∧ definablePowerset c a
-  · papply exists_level_successor[j, i, c]
-    · pexact successor
-    · pexact hc
-  pcases later with ⟨a, ha, powerset⟩
-  phave earlierGraph :
-      ∃ g, valueAt h j g ∧ ∀ k, valueAt h j k → k = g
-  · pcases history with ⟨⟨_, total⟩, _⟩
-    papply total[j]
-    pexact hj
-  pcases earlierGraph with ⟨g, hg, uniqueEarlier⟩
-  phave earlierSelector : subsetChoiceFunction(c, g)
-  · papply subsetChoiceFunction_of_selector_history[i, h, j, c, g]
-    · pexact oi
-    · pexact history
-    · pexact hj
-    · pexact hc
-    · pexact hg
-  phave existsGraph :
-      ∃ f, (selectorGraph (fun b x => successorChoice(c, g, b, x)))(a, f) ∧
-        subsetChoiceFunction(a, f) ∧
-        ∀ k, (selectorGraph (fun b x => successorChoice(c, g, b, x)))(a, k) → k = f
-  · papply exists_unique_successor_selector[c, g, a]
-    · pexact earlierSelector
-    · pexact powerset
-  pcases existsGraph with ⟨f, hf, select, unique⟩
+  phave oi : ordinal i := ordinal_successor(j, i)[oj, successor]
+  phave hj : j ∈ i := successor_mem_self(j, i)[successor]
+  pcases exists_level(j)[oj] with ⟨c, hc⟩
+  pcases exists_level_successor(j, i, c)[successor, hc] with ⟨a, ha, powerset⟩
+  pcases and_right[and_left[history]](j)[hj] with ⟨g, hg, uniqueEarlier⟩
+  phave earlierSelector := subsetChoiceFunction_of_selector_history(..)[oi, history, hj, hc, hg]
+  pcases exists_unique_successor_selector(c, g, a)[earlierSelector, powerset]
+      with ⟨f, hf, select, unique⟩
   pexists f
   pconstructor
   · pexists a
     pconstructor
     · pexact ha
-    · pconstructor
-      · pexact select
-      · pconstructor
-        · pintro empty
-          pexfalso
-          papply empty_not_successor[i, j]
-          · pexact empty
-          · pexact successor
-        · pconstructor
-          · pintro k b v predecessor level value
-            phave sameIndex : k = j
-            · papply successor_inj[k, j, i]
-              · pexact predecessor
-              · pexact successor
-            prw [sameIndex] at level
-            prw [sameIndex] at value
-            phave sameLevel : b = c
-            · papply constructibleLevel_unique[j, b, c]
-              · pexact level
-              · pexact hc
-            phave sameGraph : v = g
-            · papply uniqueEarlier[v]
-              pexact value
-            psubst sameLevel
-            psubst sameGraph
-            pexact hf
-          · pintro limit
-            pexfalso
-            papply successor_not_limitOrdinal[j, i]
-            · pexact successor
-            · pexact limit
-  · pintro k hk
-    pcases hk with ⟨b, hb, _, _, successorGraph, _⟩
-    phave same : a = b
-    · papply constructibleLevel_unique[i, a, b]
-      · pexact ha
-      · pexact hb
-    papply unique[k]
-    psubst same
-    papply successorGraph[j, c, g]
-    · pexact successor
-    · pexact hc
-    · pexact hg
+    pconstructor
+    · pexact select
+    pconstructor
+    · pintro empty
+      pexact false_elim[empty_not_successor(i, j)[empty, successor]]
+    pconstructor
+    · pintro k b v predecessor level value
+      phave sameIndex : k = j := successor_inj(k, j, i)[predecessor, successor]
+      prw [sameIndex] at level
+      prw [sameIndex] at value
+      psubst constructibleLevel_unique(j, b, c)[level, hc]
+      psubst uniqueEarlier(v)[value]
+      pexact hf
+    · pintro limit
+      pexact false_elim[successor_not_limitOrdinal(j, i)[successor, limit]]
+  · pintro k ⟨b, hb, _, _, successorGraph, _⟩
+    papply unique(k)
+    psubst constructibleLevel_unique(i, a, b)[ha, hb]
+    pexact successorGraph(j, c, g)[successor, hc, hg]
 
 fol_theorem selector_step_exists_unique : ZF ⊢
     ∀ i, ordinal i → ∀ h, selectorHistory(i, h) →
@@ -1356,55 +747,27 @@ fol_theorem selector_step_exists_unique : ZF ⊢
   pintro i oi
   pinduction i using ordinal_induction_cases
   · pintro i empty h unused
-    papply selector_step_empty[i, h]
-    pexact empty
+    pexact selector_step_empty(i, h)[empty]
   · pintro j i oj successor previous h history
-    papply selector_step_successor[j, i, h]
-    · pexact oj
-    · pexact successor
-    · pexact history
+    pexact selector_step_successor(j, i, h)[oj, successor, history]
   · pintro i limit previous h history
-    papply selector_step_limit[i, h]
-    · pexact limit
-    · pexact history
+    pexact selector_step_limit(i, h)[limit, history]
   · pexact oi
 
 /-- Every constructible level has a graph choosing from each of its nonempty subsets. -/
 fol_theorem exists_constructible_level_selector : ZF ⊢ ∀ i a,
     constructibleLevel i a → ∃ f, subsetChoiceFunction(a, f) := by
   pintro i a level
-  phave oi : ordinal i
-  · pcases level with ⟨oi, _⟩
-    pexact oi
+  phave oi : ordinal i := and_left[level]
   phave stepTotal : ∀ j k, ordinal j → selectorHistory(j, k) →
       ∃ f, selectorStep(j, k, f) ∧ ∀ g, selectorStep(j, k, g) → g = f
   · pintro j k oj history
-    phave atIndex : ∀ h, selectorHistory(j, h) →
-        ∃ f, selectorStep(j, h, f) ∧ ∀ g, selectorStep(j, h, g) → g = f
-    · papply selector_step_exists_unique[j]
-      pexact oj
-    papply atIndex[k]
-    pexact history
-  phave existsHistory : ∃ h, selectorHistory(i, h) ∧ ∀ k, selectorHistory(i, k) → k = h
-  · phave recursion : ∀ d, ordinal d →
-        ∃ h, selectorHistory(d, h) ∧ ∀ k, selectorHistory(d, k) → k = h
-    · papply (recursive_history_exists_unique (fun i h f => selectorStep(i, h, f)))
-      pexact stepTotal
-    papply recursion[i]
-    pexact oi
-  pcases existsHistory with ⟨h, history, _⟩
-  phave existsStep : ∃ f, selectorStep(i, h, f) ∧ ∀ g, selectorStep(i, h, g) → g = f
-  · papply stepTotal[i, h]
-    · pexact oi
-    · pexact history
-  pcases existsStep with ⟨f, step, _⟩
-  pcases step with ⟨b, hb, select, _, _, _⟩
+    pexact selector_step_exists_unique(j)[oj](k)[history]
+  pcases (recursive_history_exists_unique (fun i h f => selectorStep(i, h, f)))[stepTotal](i)[oi]
+      with ⟨h, history, _⟩
+  pcases stepTotal(i, h)[oi, history] with ⟨f, ⟨b, hb, select, _, _, _⟩, _⟩
   pexists f
-  phave same : a = b
-  · papply constructibleLevel_unique[i, a, b]
-    · pexact level
-    · pexact hb
-  psubst same
+  psubst constructibleLevel_unique(i, a, b)[level, hb]
   pexact select
 
 end ZF
@@ -1425,37 +788,19 @@ open SetTheory
 a choice function on that family. -/
 fol_theorem ZF.AC_of_vEqualsL : ZF ⊢ vEqualsL → SetTheory.AC := by
   pintro allConstructible a nonempty
-  phave witness : L(a)
-  · pexact allConstructible[a]
-  pcases witness with ⟨i, d, level, had⟩
-  phave trans : transitive d
-  · phave properties : transitive d ∧
-        ∀ j c, j ∈ i → constructibleLevel j c → ∀ x, x ∈ c → x ∈ d
-    · papply ZF.level_transitive_and_contains_earlier[i, d]
-      pexact level
-    pcases properties with ⟨trans, _⟩
-    pexact trans
-  phave selector : ∃ s, subsetChoiceFunction(d, s)
-  · papply ZF.exists_constructible_level_selector[i, d]
-    pexact level
-  pcases selector with ⟨s, hs⟩
-  papply (ZF.choice_function_of_unique_selection (fun x y => (valueAt s x y)))[a]
+  pcases allConstructible(a) with ⟨i, d, level, had⟩
+  phave trans : transitive d := and_left[ZF.level_transitive_and_contains_earlier(i, d)[level]]
+  pcases ZF.exists_constructible_level_selector(i, d)[level] with ⟨s, hs⟩
+  papply (ZF.choice_function_of_unique_selection (fun x y => (valueAt s x y)))(a)
   pintro x hx
-  papply hs[x]
-  pconstructor
-  · papply nonempty[x]
-    pexact hx
+  phave inLevel : subset x d
   · pintro y hy
-    papply trans[x, y]
-    · papply trans[a, x]
-      · pexact had
-      · pexact hx
-    · pexact hy
+    pexact trans(x, y)[trans(a, x)[had, hx], hy]
+  pexact hs(x)[⟨nonempty(x)[hx], inLevel⟩]
 
 /-- ZF with the axiom of constructibility proves the choice-function sentence. -/
 fol_theorem ZFL.AC : ZFL ⊢ SetTheory.AC := by
-  papply ZF.AC_of_vEqualsL
-  pexact ZFL.all_constructible
+  pexact ZF.AC_of_vEqualsL[ZFL.all_constructible]
 
 namespace ZFC
 

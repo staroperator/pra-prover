@@ -25,102 +25,55 @@ open SetTheory
 
 fol_theorem union_exists : ZF ⊢ ∀ a b, ∃ c, union a b c := by
   pintro a b
-  pcases unorderedPair_exists[a, b] with ⟨p, hp⟩
-  pcases ZF.unionSet[p] with ⟨c, hc⟩
+  pcases unorderedPair_exists(a, b) with ⟨p, hp⟩
+  pcases ZF.unionSet(p) with ⟨c, hc⟩
   pexists c
   pintro x
   pconstructor
   · pintro hx
-    phave member : ∃ s, s ∈ p ∧ x ∈ s
-    · papply hc[x]
-      pexact hx
-    pcases member with ⟨s, sp, xs⟩
-    phave cases : s = a ∨ s = b
-    · papply hp[s]
-      pexact sp
-    pcases cases with eq | eq
-    · pleft
-      prw [← eq]
-      pexact xs
-    · pright
-      prw [← eq]
-      pexact xs
-  · pintro hx
-    papply hc[x]
-    pcases hx with ha | hb
-    · pexists a
-      pconstructor
-      · papply unorderedPair_mem_left[a, b, p]
-        pexact hp
-      · pexact ha
-    · pexists b
-      pconstructor
-      · papply unorderedPair_mem_right[a, b, p]
-        pexact hp
-      · pexact hb
+    pcases and_left[hc(x), hx] with ⟨s, sp, xs⟩
+    pcases and_left[hp(s), sp] with eq | eq
+    all_goals prw [eq] at xs
+    · pexact or_left[xs]
+    · pexact or_right[xs]
+  · pintro (ha | hb)
+    · pexact and_right[hc(x), ⟨a, unorderedPair_mem_left(a, b, p)[hp], ha⟩]
+    · pexact and_right[hc(x), ⟨b, unorderedPair_mem_right(a, b, p)[hp], hb⟩]
 
 fol_theorem insert_exists : ZF ⊢ ∀ a x, ∃ b, insert(a, x, b) := by
   pintro a x
-  pcases unorderedPair_exists[x, x] with ⟨s, singleton⟩
-  pcases union_exists[a, s] with ⟨b, un⟩
+  pcases unorderedPair_exists(x, x) with ⟨s, singleton⟩
+  pcases union_exists(a, s) with ⟨b, un⟩
   pexists b
   pintro t
   pconstructor
   · pintro ht
-    phave cases : t ∈ a ∨ t ∈ s
-    · papply un[t]
-      pexact ht
-    pcases cases with ha | hs
-    · pleft
-      pexact ha
-    · pright
-      papply unorderedPair_self_mem[x, s, t]
-      · pexact singleton
-      · pexact hs
-  · pintro cases
-    papply un[t]
-    pcases cases with ha | eq
-    · pleft
-      pexact ha
-    · pright
-      prw [eq]
-      papply unorderedPair_mem_left[x, x, s]
-      pexact singleton
+    pcases and_left[un(t), ht] with ha | hs
+    · pexact or_left[ha]
+    · pexact or_right[unorderedPair_self_mem(x, s, t)[singleton, hs]]
+  · pintro (ha | eq)
+    · pexact and_right[un(t), or_left[ha]]
+    · prw [eq]
+      pexact and_right[un(x), or_right[unorderedPair_mem_left(x, x, s)[singleton]]]
 
 fol_theorem insert_inj_of_not_mem : ZF ⊢ ∀ a b x t,
     x ∉ a → x ∉ b → insert(a, x, t) → insert(b, x, t) → a = b := by
   pintro a b x t na nb first second
-  papply ZF.extensionality[a, b]
+  papply ZF.extensionality(a, b)
   pintro s
   pconstructor
   · pintro hs
-    phave st : s ∈ t
-    · papply first[s]
-      pleft
-      pexact hs
-    phave cases : s ∈ b ∨ s = x
-    · papply second[s]
-      pexact st
-    pcases cases with inside | eq
+    phave st : s ∈ t := and_right[first(s), or_left[hs]]
+    pcases and_left[second(s), st] with inside | eq
     · pexact inside
-    · pexfalso
-      papply na
-      prw [← eq]
-      pexact hs
+    · prw [eq] at hs
+      pexact false_elim[na[hs]]
   · pintro hs
-    phave st : s ∈ t
-    · papply second[s]
-      pleft
-      pexact hs
-    phave cases : s ∈ a ∨ s = x
-    · papply first[s]
-      pexact st
-    pcases cases with inside | eq
+    phave st : s ∈ t := and_right[second(s), or_left[hs]]
+    pcases and_left[first(s), st] with inside | eq
     · pexact inside
-    · pexfalso
-      papply nb
-      prw [← eq]
-      pexact hs
+    · prw [eq] at hs
+      pexact false_elim[nb[hs]]
 
 end ZF
 

@@ -448,7 +448,7 @@ partial def formulaExpression (L : LanguageInfo) (bound : List Name) (s : Syntax
     else parameters
   if let some expanded ← Lean.Elab.liftMacroM (expandMacro? s) then
     return ← formulaExpression L bound expanded parameters ambient
-  if let `(folFormula| ${$p:praExpr}[$args:folTerm,*]) := s then
+  if let `(folFormula| ${$p:praExpr}($args:folTerm,*)) := s then
     let values ← args.getElems.toList.mapM
       (fun t => termExpression L bound t.raw parameters ambient)
     return ← applySyntax L true p values (bound.length + ambient)

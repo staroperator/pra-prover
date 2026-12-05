@@ -162,9 +162,7 @@ open SetTheory
 fol_theorem coordinateExists_rule (P : formula of 2) : ZF ⊢ free t x |
     (∀ y, P(t, y) ↔ y = x) → ∃ y, P(t, y) := by
   pintro lookup
-  pexists x
-  papply lookup[x]
-  prefl
+  pexact ⟨x, and_right[lookup(x), rfl]⟩
 
 end FOL.ZF
 
@@ -628,93 +626,32 @@ fol_theorem separationSection_of_reflecting_rows (H D : formula of 1) (Q P : for
     ZF ⊢ reflectingLevels H Q → sectionRowsTarget Q P D →
       sectionParameterWitness H D P → separationSection P := by
   pintro reflect rows parameters d ld
-  phave tuple : ∃ t, L(t) ∧ D(t) ∧
-      ∀ x f, orderedPair x t f → (H(f) ↔ x ∈ d ∧ P(d, x))
-  · papply parameters[d]
-    pexact ld
-  pcases tuple with ⟨t, lt, deep, test⟩
-  pcases ZF.pairing[d, t] with ⟨pair, members⟩
-  phave found : ∃ i a, limitOrdinal i ∧ constructibleLevel i a ∧
-      (∀ x, x ∈ pair → x ∈ a) ∧ ∀ f, f ∈ a → (H(f) ↔ Q(a, f))
-  · phave cover : ∀ s, (∀ x, x ∈ s → L(x)) →
-        ∃ i a, limitOrdinal i ∧ constructibleLevel i a ∧ (∀ x, x ∈ s → x ∈ a) ∧
-          ∀ f, f ∈ a → (H(f) ↔ Q(a, f))
-    · papply (exists_reflecting_level_covering H Q)
-      pexact reflect
-    papply cover[pair]
-    pintro x hx
-    phave choices : x = d ∨ x = t
-    · papply members[x]
-      pexact hx
-    pcases choices with first | second
+  pcases parameters(d)[ld] with ⟨t, lt, deep, test⟩
+  pcases ZF.pairing(d, t) with ⟨pair, members⟩
+  phave covered : ∀ x, x ∈ pair → L(x)
+  · pintro x hx
+    pcases and_left[members(x), hx] with first | second
     · prw [first]
       pexact ld
     · prw [second]
       pexact lt
-  pcases found with ⟨i, a, limit, level, includes, agreement⟩
-  phave hd : d ∈ a
-  · papply includes[d]
-    papply members[d]
-    pleft
-    prefl
-  phave ht : t ∈ a
-  · papply includes[t]
-    papply members[t]
-    pright
-    prefl
+  pcases (exists_reflecting_level_covering H Q)[reflect](pair)[covered]
+    with ⟨i, a, limit, level, includes, agreement⟩
+  phave hd : d ∈ a := includes(d)[and_right[members(d), or_left[rfl]]]
+  phave ht : t ∈ a := includes(t)[and_right[members(t), or_right[rfl]]]
   phave data : (codedSectionData P)(a, d)
-  · papply rows[i, a, d, t]
-    · pexact level
-    · pexact ht
-    · pexact deep
-    · pintro x f hx pairXF
-      phave hf : f ∈ a
-      · papply orderedPair_mem_limit_level[i, a, x, t, f]
-        · pexact limit
-        · pexact level
-        · pexact hx
-        · pexact ht
-        · pexact pairXF
-      phave reflects : H(f) ↔ Q(a, f)
-      · papply agreement[f]
-        pexact hf
-      phave reads : H(f) ↔ x ∈ d ∧ P(d, x)
-      · papply test[x, f]
-        pexact pairXF
-      pcases reflects with ⟨toLevel, fromLevel⟩
-      pcases reads with ⟨toTest, fromTest⟩
-      pconstructor
-      · pintro yes
-        papply toTest
-        papply fromLevel
-        pexact yes
-      · pintro yes
-        papply toLevel
-        papply fromTest
-        pexact yes
+  · papply rows(i, a, d, t)[level, ht, deep]
+    pintro x f hx pairXF
+    phave hf : f ∈ a := orderedPair_mem_limit_level(..)[limit, level, hx, ht, pairXF]
+    phave reflects : H(f) ↔ Q(a, f) := agreement(f)[hf]
+    phave reads : H(f) ↔ x ∈ d ∧ P(d, x) := test(x, f)[pairXF]
+    pconstructor
+    · pintro yes
+      pexact and_left[reads, and_right[reflects, yes]]
+    · pintro yes
+      pexact and_left[reflects, and_right[reads, yes]]
   pcases data with ⟨n, tail, m, e, r, finite, params, next, formula, history, values⟩
-  pexists i
-  pexists a
-  pexists n
-  pexists tail
-  pexists m
-  pexists e
-  pexists r
-  pconstructor
-  · pexact level
-  pconstructor
-  · pexact hd
-  pconstructor
-  · pexact finite
-  pconstructor
-  · pexact params
-  pconstructor
-  · pexact next
-  pconstructor
-  · pexact formula
-  pconstructor
-  · pexact history
-  · pexact values
+  pexact ⟨i, a, n, tail, m, e, r, level, hd, finite, params, next, formula, history, values⟩
 
 open Formula SetTheory.Reflection
 

@@ -63,7 +63,7 @@ fol_def natNumStep over SetTheory (P : formula of 1) : term → formula := fun n
 /-- The unary formula for the finite von Neumann ordinal at the given numerical index. -/
 fol_def natNum over SetTheory (k : Nat) : term → formula := fun n =>
   ${primrec (natZero (Term.var language 0))
-    (fun _ P => natNumStep P (Term.var language 0)) k}[n]
+    (fun _ P => natNumStep P (Term.var language 0)) k}(n)
 
 theorem bound_natNum_primrec : ∀ k,
     Formula.bound language (primrec (natZero (Term.var language 0))

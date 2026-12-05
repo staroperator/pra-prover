@@ -116,46 +116,46 @@ derive_primrec isAxiom
 
 fol_theorem pair_zero_succ' (y : Nat) : PRA ⊢
     pair(0, succ(${y})) = succ(pair(${y}, 0)) := by
-  pexact PRA.pair_zero_succ[${y}]
+  pexact PRA.pair_zero_succ(${y})
 
 fol_theorem pair_succ' (x y : Nat) : PRA ⊢
     pair(succ(${x}), ${y}) = succ(pair(${x}, succ(${y}))) := by
-  pexact PRA.pair_succ[${x}, ${y}]
+  pexact PRA.pair_succ(${x}, ${y})
 
 fol_theorem pair_eval_left_right' (t : Nat) : PRA ⊢
     pair((eval Primrec.Code.left)(${t}), (eval Primrec.Code.right)(${t})) = ${t} := by
-  pexact PRA.pair_eval_left_right[${t}]
+  pexact PRA.pair_eval_left_right(${t})
 
 fol_theorem eval_zero' (x : Nat) : PRA ⊢ (eval Primrec.Code.zero)(${x}) = 0 := by
-  pexact PRA.eval_zero[${x}]
+  pexact PRA.eval_zero(${x})
 
 fol_theorem eval_succ' (x : Nat) : PRA ⊢ (eval Primrec.Code.succ)(${x}) = succ(${x}) := by
-  pexact PRA.eval_succ[${x}]
+  pexact PRA.eval_succ(${x})
 
 fol_theorem eval_left' (x y : Nat) : PRA ⊢
     (eval Primrec.Code.left)(pair(${x}, ${y})) = ${x} := by
-  pexact PRA.eval_left[${x}, ${y}]
+  pexact PRA.eval_left(${x}, ${y})
 
 fol_theorem eval_right' (x y : Nat) : PRA ⊢
     (eval Primrec.Code.right)(pair(${x}, ${y})) = ${y} := by
-  pexact PRA.eval_right[${x}, ${y}]
+  pexact PRA.eval_right(${x}, ${y})
 
 fol_theorem eval_pair' (f g x : Nat) : PRA ⊢
     (eval (Primrec.Code.pair f g))(${x}) = pair((eval f)(${x}), (eval g)(${x})) := by
-  pexact (PRA.eval_pair f g)[${x}]
+  pexact (PRA.eval_pair f g)(${x})
 
 fol_theorem eval_comp' (f g x : Nat) : PRA ⊢
     (eval (Primrec.Code.comp f g))(${x}) = (eval f)((eval g)(${x})) := by
-  pexact (PRA.eval_comp f g)[${x}]
+  pexact (PRA.eval_comp f g)(${x})
 
 fol_theorem eval_rec_zero' (f g x : Nat) : PRA ⊢
     (eval (Primrec.Code.rec f g))(pair(${x}, 0)) = (eval f)(${x}) := by
-  pexact (PRA.eval_rec_zero f g)[${x}]
+  pexact (PRA.eval_rec_zero f g)(${x})
 
 fol_theorem eval_rec_succ' (f g x n : Nat) : PRA ⊢
     (eval (Primrec.Code.rec f g))(pair(${x}, succ(${n}))) =
       (eval g)(pair(${x}, pair(${n}, (eval (Primrec.Code.rec f g))(pair(${x}, ${n}))))) := by
-  pexact (PRA.eval_rec_succ f g)[${x}, ${n}]
+  pexact (PRA.eval_rec_succ f g)(${x}, ${n})
 
 end PRA
 

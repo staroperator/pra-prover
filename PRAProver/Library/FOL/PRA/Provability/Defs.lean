@@ -29,8 +29,7 @@ fol_def pr over PRA (L T : Nat) : term → formula := fun a => ∃ p, proofOf L 
 fol_theorem pr_of_proofOf (L T : Nat) : PRA ⊢ ∀ a p,
     proofOf L T a p → pr L T a := by
   pintro a p checked
-  pexists p
-  pexact checked
+  pexact ⟨p, checked⟩
 
 /-- Sentence `con_T` asserts the consistency of the theory `T` in PRA. -/
 fol_def con over PRA (L T : Nat) : formula :=

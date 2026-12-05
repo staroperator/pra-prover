@@ -23,8 +23,7 @@ namespace FOL.Term
 theorem instantiateAt_eq_of_shift_eq : ∀ L t d u, shift L d t = u →
     instantiateAt L 0 t d d = u := by
   intro L t d u h
-  rw [instantiateAt, ltb_eq_zero_of_ge d d (le_refl d), ite_zero, sub_self, eqb_self, ite_succ]
-  exact h
+  rw [instantiateAt, ltb_eq_zero_of_ge d d (le_refl d), ite_zero, sub_self, eqb_self, ite_succ, h]
 
 theorem subst_app_one_eq (f : Nat → Nat) : ∀ L j t u, Language.IsFunction L j →
     Language.functionSymbolArity L j = 1 → subst f L t = u →

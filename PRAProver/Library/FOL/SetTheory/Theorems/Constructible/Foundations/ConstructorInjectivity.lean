@@ -35,60 +35,26 @@ fol_theorem natMul_successor_iff : ZF ⊢ ∀ a i j v, finiteOrdinal a → finit
     (natMul a j v ↔ ∃ u, natMul a i u ∧ natAdd u a v) := by
   pintro a i j v fa fi next
   phave build : ∀ u w, natMul a i u → natAdd u a w → natMul a j w
-  · pintro u w mul add
-    pcases mul with ⟨_, z, zero, history⟩
-    pconstructor
-    · pexact fa
-    pexists z
-    pconstructor
-    · pexact zero
-    papply (finiteRecursion_successor (fun i u v => (natAdd u a v)))[z, i, j, u, w]
-    · pexact fi
-    · pexact next
-    · papply finiteOrdinal_of_natAdd_result[u, a, w]
-      pexact add
-    · pexact history
-    · pexact add
+  · pintro u w ⟨_, z, zero, history⟩ add
+    phave fw := finiteOrdinal_of_natAdd_result(u, a, w)[add]
+    phave step := (finiteRecursion_successor (fun i u v => (natAdd u a v)))(z, i, j, u, w)[fi,
+        next, fw, history, add]
+    pexact ⟨fa, z, zero, step⟩
   pconstructor
   · pintro mul
-    phave existsU : ∃ u, finiteOrdinal u ∧ natMul a i u
-    · papply exists_natMul[a, i]
-      · pexact fa
-      · pexact fi
-    pcases existsU with ⟨u, fu, product⟩
-    phave existsW : ∃ w, finiteOrdinal w ∧ natAdd u a w
-    · papply exists_natAdd[u, a]
-      · pexact fu
-      · pexact fa
-    pcases existsW with ⟨w, _, add⟩
-    phave same : v = w
-    · papply natMul_unique[a, j, v, w]
-      · pexact mul
-      · papply build[u, w]
-        · pexact product
-        · pexact add
-    pexists u
-    pconstructor
-    · pexact product
-    · psubst same
-      pexact add
-  · pintro witnesses
-    pcases witnesses with ⟨u, product, add⟩
-    papply build[u, v]
-    · pexact product
-    · pexact add
+    pcases exists_natMul(a, i)[fa, fi] with ⟨u, fu, product⟩
+    pcases exists_natAdd(u, a)[fu, fa] with ⟨w, _, add⟩
+    phave same : v = w := natMul_unique(a, j, v, w)[mul, build(u, w)[product, add]]
+    psubst same
+    pexact ⟨u, product, add⟩
+  · pintro ⟨u, product, add⟩
+    pexact build(u, v)[product, add]
 
 fol_theorem natMul_zero : ZF ⊢ ∀ k z, finiteOrdinal k → natZero z → natMul k z z := by
   pintro k z fk zero
-  pconstructor
-  · pexact fk
-  pexists z
-  pconstructor
-  · pexact zero
-  papply (finiteRecursion_zero (fun i u v => (natAdd u k v)))[z, z]
-  · pexact zero
-  · papply finiteOrdinal_empty[z]
-    pexact zero
+  phave history := (finiteRecursion_zero (fun i u v => (natAdd u k v)))(z, z)[zero,
+      finiteOrdinal_empty(z)[zero]]
+  pexact ⟨fk, z, zero, history⟩
 
 /-- The next multiple after index i is at most the multiple at any index above i. -/
 fol_theorem natMul_next_le : ZF ⊢ ∀ k j, finiteOrdinal k → finiteOrdinal j →
@@ -97,53 +63,18 @@ fol_theorem natMul_next_le : ZF ⊢ ∀ k j, finiteOrdinal k → finiteOrdinal j
   pintro k j fk fj
   pinduction j using finiteOrdinal_induction
   · pintro j empty i a b c less first step last
-    pexfalso
-    papply empty[i]
-    pexact less
+    pexact false_elim[empty(i)[less]]
   · pintro l j fl next previous i a b c less first step last
-    phave cases : i ∈ l ∨ i = l
-    · papply next[i]
-      pexact less
-    pcases cases with earlier | same
-    · phave existsD : ∃ d, natMul k l d ∧ natAdd d k c
-      · papply natMul_successor_iff[k, l, j, c]
-        · pexact fk
-        · pexact fl
-        · pexact next
-        · pexact last
-      pcases existsD with ⟨d, product, add⟩
-      phave bd : b ∈ d ∨ b = d
-      · papply previous[i, a, b, d]
-        · pexact earlier
-        · pexact first
-        · pexact step
-        · pexact product
-      phave dc : (d ∈ c ∨ d = c) ∧ ∀ t, t ∈ k → d ∈ c
-      · papply natAdd_left_mem_or_eq[d, k, c]
-        pexact add
-      pcases dc with ⟨dc, _⟩
-      papply mem_or_eq_trans_of_ordinal[b, d, c]
-      · phave fc : finiteOrdinal c
-        · papply finiteOrdinal_of_natAdd_result[d, k, c]
-          pexact add
-        pcases fc with ⟨oc, _⟩
-        pexact oc
-      · pexact bd
-      · pexact dc
-    · phave atJ : natMul k j b
-      · papply natMul_successor_iff[k, l, j, b]
-        · pexact fk
-        · pexact fl
-        · pexact next
-        · pexists a
-          pconstructor
-          · prw [same] at first
-            pexact first
-          · pexact step
-      pright
-      papply natMul_unique[k, j, b, c]
-      · pexact atJ
-      · pexact last
+    pcases and_left[next(i), less] with earlier | same
+    · pcases and_left[natMul_successor_iff(k, l, j, c)[fk, fl, next], last] with ⟨d, product, add⟩
+      phave bd : b ∈ d ∨ b = d := previous(i, a, b, d)[earlier, first, step, product]
+      pcases natAdd_left_mem_or_eq(d, k, c)[add] with ⟨dc, _⟩
+      pcases finiteOrdinal_of_natAdd_result(d, k, c)[add] with ⟨oc, _⟩
+      pexact mem_or_eq_trans_of_ordinal(b, d, c)[oc, bd, dc]
+    · prw [same] at first
+      phave atJ : natMul k j b :=
+          and_right[natMul_successor_iff(k, l, j, b)[fk, fl, next], ⟨a, first, step⟩]
+      pexact or_right[natMul_unique(k, j, b, c)[atJ, last]]
   · pexact fj
 
 end FOL.ZF
@@ -162,18 +93,10 @@ open SetTheory
 fol_theorem natAdd_step : ZF ⊢ ∀ a i j u v, successor i j → natAdd a i u →
     successor u v → natAdd a j v := by
   pintro a i j u v next add finish
-  phave fi : finiteOrdinal i
-  · pcases add with ⟨fi, _⟩
-    pexact fi
-  papply (finiteRecursion_successor (fun k x y => (successor x y)))[a, i, j, u, v]
-  · pexact fi
-  · pexact next
-  · papply finiteOrdinal_successor[u, v]
-    · papply finiteOrdinal_of_natAdd_result[a, i, u]
-      pexact add
-    · pexact finish
-  · pexact add
-  · pexact finish
+  phave fi : finiteOrdinal i := and_left[add]
+  phave fv := finiteOrdinal_successor(u, v)[finiteOrdinal_of_natAdd_result(a, i, u)[add], finish]
+  pexact (finiteRecursion_successor (fun k x y => (successor x y)))(a, i, j, u, v)[fi, next, fv,
+      add, finish]
 
 fol_theorem natAdd_associate : ZF ⊢ ∀ c, finiteOrdinal c →
     ∀ a b ab bc v, natAdd a b ab → natAdd b c bc → natAdd ab c v →
@@ -181,142 +104,56 @@ fol_theorem natAdd_associate : ZF ⊢ ∀ c, finiteOrdinal c →
   pintro c fc
   pinduction c using finiteOrdinal_induction
   · pintro c empty a b ab bc v hab hbc hv
-    phave sameB : b = bc
-    · papply natAdd_at_zero[b, c, bc]
-      · pexact empty
-      · pexact hbc
-    phave sameV : ab = v
-    · papply natAdd_at_zero[ab, c, v]
-      · pexact empty
-      · pexact hv
+    phave sameB : b = bc := natAdd_at_zero(b, c, bc)[empty, hbc]
+    phave sameV : ab = v := natAdd_at_zero(ab, c, v)[empty, hv]
     prw [sameB, sameV] at hab
     pexact hab
   · pintro c d fc next earlier a b ab bd v hab hbd hv
-    phave atC : ∃ bc, natAdd b c bc ∧ successor bc bd
-    · papply natAdd_at_successor[b, c, d, bd]
-      · pexact next
-      · pexact hbd
-    phave atV : ∃ u, natAdd ab c u ∧ successor u v
-    · papply natAdd_at_successor[ab, c, d, v]
-      · pexact next
-      · pexact hv
-    pcases atC with ⟨bc, hbc, afterBC⟩
-    pcases atV with ⟨u, hu, afterU⟩
-    papply natAdd_step[a, bc, bd, u, v]
-    · pexact afterBC
-    · papply earlier[a, b, ab, bc, u]
-      · pexact hab
-      · pexact hbc
-      · pexact hu
-    · pexact afterU
+    pcases natAdd_at_successor(b, c, d, bd)[next, hbd] with ⟨bc, hbc, afterBC⟩
+    pcases natAdd_at_successor(ab, c, d, v)[next, hv] with ⟨u, hu, afterU⟩
+    pexact natAdd_step(a, bc, bd, u, v)[afterBC, earlier(a, b, ab, bc, u)[hab, hbc, hu], afterU]
   · pexact fc
 
 fol_theorem finiteOrdinal_of_natNum_three : ZF ⊢ ∀ t, natNum 3 t → finiteOrdinal t := by
-  pintro t code
-  pcases code with ⟨two, twoCode, next3⟩
-  pcases twoCode with ⟨one, oneCode, next2⟩
-  pcases oneCode with ⟨zero, empty, next1⟩
-  papply finiteOrdinal_successor[two, t]
-  · papply finiteOrdinal_successor[one, two]
-    · papply finiteOrdinal_successor[zero, one]
-      · papply finiteOrdinal_empty[zero]
-        pexact empty
-      · pexact next1
-    · pexact next2
-  · pexact next3
+  pintro t ⟨two, ⟨one, ⟨zero, empty, next1⟩, next2⟩, next3⟩
+  phave fOne := finiteOrdinal_successor(zero, one)[finiteOrdinal_empty(zero)[empty], next1]
+  pexact finiteOrdinal_successor(two, t)[finiteOrdinal_successor(one, two)[fOne, next2], next3]
 
 /-- Every multiple of six is a multiple of three. -/
 fol_theorem natMul_six_of_three : ZF ⊢ ∀ three six p v, natNum 3 three →
     natAdd three three six → natMul six p v → ∃ q, natMul three q v := by
   pintro three six p v threeCode sixCode product
-  phave ft : finiteOrdinal three
-  · papply finiteOrdinal_of_natNum_three[three]
-    pexact threeCode
-  phave fs : finiteOrdinal six
-  · papply finiteOrdinal_of_natAdd_result[three, three, six]
-    pexact sixCode
+  phave ft := finiteOrdinal_of_natNum_three(three)[threeCode]
+  phave fs := finiteOrdinal_of_natAdd_result(three, three, six)[sixCode]
   phave fp : finiteOrdinal p
   · pcases product with ⟨_, _, _, finite, _⟩
     pexact finite
   phave atIndex : ∀ v, natMul six p v → ∃ q, natMul three q v
   · pinduction p using finiteOrdinal_induction
     · pintro z empty v product
-      phave same : v = z
-      · papply natMul_unique[six, z, v, z]
-        · pexact product
-        · papply natMul_zero[six, z]
-          · pexact fs
-          · pexact empty
-      pexists z
+      phave same : v = z := natMul_unique(six, z, v, z)[product, natMul_zero(six, z)[fs, empty]]
       psubst same
-      papply natMul_zero[three, z]
-      · pexact ft
-      · pexact empty
+      pexact ⟨z, natMul_zero(three, z)[ft, empty]⟩
     · pintro i j fi next earlier v product
-      phave previous : ∃ u, natMul six i u ∧ natAdd u six v
-      · papply natMul_successor_iff[six, i, j, v]
-        · pexact fs
-        · pexact fi
-        · pexact next
-        · pexact product
-      pcases previous with ⟨u, smaller, last⟩
-      phave previousThree : ∃ q, natMul three q u
-      · papply earlier[u]
-        pexact smaller
-      pcases previousThree with ⟨q, threeMul⟩
-      phave existsX : ∃ x, finiteOrdinal x ∧ natAdd u three x
-      · papply exists_natAdd[u, three]
-        · papply finiteOrdinal_of_natAdd_left[u, six, v]
-          pexact last
-        · pexact ft
-      pcases existsX with ⟨x, fx, addX⟩
-      phave existsY : ∃ y, finiteOrdinal y ∧ natAdd x three y
-      · papply exists_natAdd[x, three]
-        · pexact fx
-        · pexact ft
-      pcases existsY with ⟨y, _, addY⟩
-      phave combine : ∀ a b ab bc v, natAdd a b ab → natAdd b three bc →
-          natAdd ab three v → natAdd a bc v
-      · papply natAdd_associate[three]
-        pexact ft
-      phave same : y = v
-      · papply natAdd_unique[u, six, y, v]
-        · papply combine[u, three, x, six, y]
-          · pexact addX
-          · pexact sixCode
-          · pexact addY
-        · pexact last
+      pcases and_left[natMul_successor_iff(six, i, j, v)[fs, fi, next], product]
+          with ⟨u, smaller, last⟩
+      pcases earlier(u)[smaller] with ⟨q, threeMul⟩
+      pcases exists_natAdd(u, three)[finiteOrdinal_of_natAdd_left(u, six, v)[last], ft]
+          with ⟨x, fx, addX⟩
+      pcases exists_natAdd(x, three)[fx, ft] with ⟨y, _, addY⟩
+      phave addSix := natAdd_associate(three)[ft](u, three, x, six, y)[addX, sixCode, addY]
+      phave same : y = v := natAdd_unique(u, six, y, v)[addSix, last]
       phave fq : finiteOrdinal q
       · pcases threeMul with ⟨_, _, _, finite, _⟩
         pexact finite
-      phave existsR : ∃ r, finiteOrdinal r ∧ successor q r
-      · papply exists_finiteOrdinal_successor[q]
-        pexact fq
-      pcases existsR with ⟨r, fr, nextR⟩
-      phave existsS : ∃ s, finiteOrdinal s ∧ successor r s
-      · papply exists_finiteOrdinal_successor[r]
-        pexact fr
-      pcases existsS with ⟨s, _, nextS⟩
-      pexists s
+      pcases exists_finiteOrdinal_successor(q)[fq] with ⟨r, fr, nextR⟩
+      pcases exists_finiteOrdinal_successor(r)[fr] with ⟨s, _, nextS⟩
       prw [same] at addY
-      papply natMul_successor_iff[three, r, s, v]
-      · pexact ft
-      · pexact fr
-      · pexact nextS
-      · pexists x
-        pconstructor
-        · papply natMul_successor_iff[three, q, r, x]
-          · pexact ft
-          · pexact fq
-          · pexact nextR
-          · pexists u
-            pconstructor
-            · pexact threeMul
-            · pexact addX
-        · pexact addY
+      phave atR : natMul three r x :=
+          and_right[natMul_successor_iff(three, q, r, x)[ft, fq, nextR], ⟨u, threeMul, addX⟩]
+      pexact ⟨s, and_right[natMul_successor_iff(three, r, s, v)[ft, fr, nextS], ⟨x, atR, addY⟩]⟩
     · pexact fp
-  papply atIndex[v]
-  pexact product
+  pexact atIndex(v)[product]
 
 end FOL.ZF
 
@@ -331,57 +168,24 @@ fol_theorem natMul_add_positive_compare : ZF ⊢ ∀ k i j a b d t s e,
     natMul k i a → natMul k j b → natAdd a k d →
     t ∈ k ∨ t = k → natAdd a t e → (∃ z, z ∈ s) → natAdd b s e → ⊥ := by
   pintro k i j a b d t s e fk earlier first second next within firstOffset positive secondOffset
-  phave bound : ∀ l x y z, l ∈ j → natMul k l x → natAdd x k y → natMul k j z →
-      y ∈ z ∨ y = z
-  · papply natMul_next_le[k, j]
-    · pexact fk
-    · pcases second with ⟨_, _, _, finite, _⟩
-      pexact finite
-  phave dj : d ∈ b ∨ d = b
-  · papply bound[i, a, d, b]
-    · pexact earlier
-    · pexact first
-    · pexact next
-    · pexact second
+  phave fj : finiteOrdinal j
+  · pcases second with ⟨_, _, _, finite, _⟩
+    pexact finite
+  phave dj : d ∈ b ∨ d = b :=
+      natMul_next_le(k, j)[fk, fj](i, a, d, b)[earlier, first, next, second]
   phave ed : e ∈ d ∨ e = d
   · pcases within with small | same
-    · pleft
-      papply natAdd_mem_right[a, t, k, e, d]
-      · pexact small
-      · pexact firstOffset
-      · pexact next
-    · pright
-      papply natAdd_unique[a, k, e, d]
-      · prw [same] at firstOffset
-        pexact firstOffset
-      · pexact next
-  phave oe : ordinal e
-  · phave fe : finiteOrdinal e
-    · papply finiteOrdinal_of_natAdd_result[b, s, e]
-      pexact secondOffset
-    pcases fe with ⟨ord, _⟩
-    pexact ord
-  phave be : b ∈ e
-  · phave growth : (b ∈ e ∨ b = e) ∧ ∀ z, z ∈ s → b ∈ e
-    · papply natAdd_left_mem_or_eq[b, s, e]
-      pexact secondOffset
-    pcases growth with ⟨_, strict⟩
-    pcases positive with ⟨z, hz⟩
-    papply strict[z]
-    pexact hz
-  phave eb : e ∈ b ∨ e = b
-  · papply mem_or_eq_trans_of_ordinal[e, d, b]
-    · papply ordinal_of_mem[e, b]
-      · pexact oe
-      · pexact be
-    · pexact ed
-    · pexact dj
-  papply not_mem_self[e]
+    · pexact or_left[natAdd_mem_right(a, t, k, e, d)[small, firstOffset, next]]
+    · prw [same] at firstOffset
+      pexact or_right[natAdd_unique(a, k, e, d)[firstOffset, next]]
+  pcases finiteOrdinal_of_natAdd_result(b, s, e)[secondOffset] with ⟨oe, _⟩
+  pcases positive with ⟨z, hz⟩
+  phave be : b ∈ e := and_right[natAdd_left_mem_or_eq(b, s, e)[secondOffset]](z)[hz]
+  phave eb : e ∈ b ∨ e = b :=
+      mem_or_eq_trans_of_ordinal(e, d, b)[ordinal_of_mem(e, b)[oe, be], ed, dj]
+  papply not_mem_self(e)
   pcases eb with inside | same
-  · papply mem_of_mem_of_ordinal[e, b, e]
-    · pexact oe
-    · pexact be
-    · pexact inside
+  · pexact mem_of_mem_of_ordinal(e, b, e)[oe, be, inside]
   · prw [same] at be
     prw [same]
     pexact be
@@ -393,206 +197,86 @@ fol_theorem natMul_add_positive_injective : ZF ⊢ ∀ k i j a b t s e,
     t ∈ k ∨ t = k → s ∈ k ∨ s = k → (∃ z, z ∈ t) → (∃ z, z ∈ s) →
     natAdd a t e → natAdd b s e → i = j ∧ t = s := by
   pintro k i j a b t s e first second tBound sBound tPos sPos atT atS
-  phave fk : finiteOrdinal k
-  · pcases first with ⟨finite, _⟩
-    pexact finite
+  phave fk : finiteOrdinal k := and_left[first]
   phave oi : ordinal i
-  · pcases first with ⟨_, _, _, finite, _⟩
-    pcases finite with ⟨ord, _⟩
+  · pcases first with ⟨_, _, _, ⟨ord, _⟩, _⟩
     pexact ord
   phave oj : ordinal j
-  · pcases second with ⟨_, _, _, finite, _⟩
-    pcases finite with ⟨ord, _⟩
+  · pcases second with ⟨_, _, _, ⟨ord, _⟩, _⟩
     pexact ord
-  phave trichotomy : i ∈ j ∨ i = j ∨ j ∈ i
-  · papply ordinal_trichotomy[i, j]
-    · pexact oi
-    · pexact oj
-  pcases trichotomy with earlier | same | later
+  pcases ordinal_trichotomy(i, j)[oi, oj] with earlier | same | later
   · pexfalso
-    phave next : ∃ d, finiteOrdinal d ∧ natAdd a k d
-    · papply exists_natAdd[a, k]
-      · papply finiteOrdinal_of_natMul_result[k, i, a]
-        pexact first
-      · pexact fk
-    pcases next with ⟨d, _, step⟩
-    papply natMul_add_positive_compare[k, i, j, a, b, d, t, s, e]
-    · pexact fk
-    · pexact earlier
-    · pexact first
-    · pexact second
-    · pexact step
-    · pexact tBound
-    · pexact atT
-    · pexact sPos
-    · pexact atS
-  · phave product : a = b
-    · papply natMul_unique[k, i, a, b]
-      · pexact first
-      · psubst same
-        pexact second
-    pconstructor
-    · pexact same
-    · papply natAdd_left_cancel[a, t, s, e]
-      · pexact atT
-      · psubst product
-        pexact atS
+    pcases exists_natAdd(a, k)[finiteOrdinal_of_natMul_result(k, i, a)[first], fk]
+        with ⟨d, _, step⟩
+    pexact natMul_add_positive_compare(k, i, j, a, b, d, t, s, e)[fk, earlier, first, second,
+        step, tBound, atT, sPos, atS]
+  · prw [← same] at second
+    phave product : a = b := natMul_unique(k, i, a, b)[first, second]
+    prw [← product] at atS
+    pexact ⟨same, natAdd_left_cancel(a, t, s, e)[atT, atS]⟩
   · pexfalso
-    phave next : ∃ d, finiteOrdinal d ∧ natAdd b k d
-    · papply exists_natAdd[b, k]
-      · papply finiteOrdinal_of_natMul_result[k, j, b]
-        pexact second
-      · pexact fk
-    pcases next with ⟨d, _, step⟩
-    papply natMul_add_positive_compare[k, j, i, b, a, d, s, t, e]
-    · pexact fk
-    · pexact later
-    · pexact second
-    · pexact first
-    · pexact step
-    · pexact sBound
-    · pexact atS
-    · pexact tPos
-    · pexact atT
+    pcases exists_natAdd(b, k)[finiteOrdinal_of_natMul_result(k, j, b)[second], fk]
+        with ⟨d, _, step⟩
+    pexact natMul_add_positive_compare(k, j, i, b, a, d, s, t, e)[fk, later, second, first,
+        step, sBound, atS, tPos, atT]
 
 fol_theorem natAdd_offset_one : ZF ⊢ ∀ a b z one, finiteOrdinal a →
     natZero z → successor z one → successor a b → natAdd a one b := by
   pintro a b z one fa empty first next
-  papply natAdd_step[a, z, one, a, b]
-  · pexact first
-  · papply (finiteRecursion_zero (fun i u v => (successor u v)))[z, a]
-    · pexact empty
-    · pexact fa
-  · pexact next
+  pexact natAdd_step(a, z, one, a, b)[first,
+      (finiteRecursion_zero (fun i u v => (successor u v)))(z, a)[empty, fa], next]
 
 fol_theorem equalCode_offset : ZF ⊢ ∀ i j e six z one, equalCode i j e →
     natNum 6 six → natZero z → successor z one →
     ∃ p a, natPair i j p ∧ natMul six p a ∧ natAdd a one e := by
-  pintro i j e six z one code sixCode empty first
-  pcases code with ⟨p, k, a, pair, kCode, product, next⟩
-  phave same : k = six
-  · papply natNum_six_unique[k, six]
-    · pexact kCode
-    · pexact sixCode
-  prw [same] at product
-  pexists p
-  pexists a
-  pconstructor
-  · pexact pair
-  pconstructor
-  · pexact product
-  · papply natAdd_offset_one[a, e, z, one]
-    · papply finiteOrdinal_of_natMul_result[six, p, a]
-      pexact product
-    · pexact empty
-    · pexact first
-    · pexact next
+  pintro i j e six z one ⟨p, k, a, pair, kCode, product, next⟩ sixCode empty first
+  prw [natNum_six_unique(k, six)[kCode, sixCode]] at product
+  phave fa := finiteOrdinal_of_natMul_result(six, p, a)[product]
+  pexact ⟨p, a, pair, product, natAdd_offset_one(a, e, z, one)[fa, empty, first, next]⟩
 
 fol_theorem memCode_offset : ZF ⊢ ∀ i j e six three four, memCode i j e →
     natNum 6 six → natNum 3 three → successor three four →
     ∃ p a, natPair i j p ∧ natMul six p a ∧ natAdd a four e := by
   pintro i j e six three four code sixCode threeCode afterThree
   pcases code with ⟨p, k, a, l, b, pair, kCode, product, lCode, add, next⟩
-  phave sameK : k = six
-  · papply natNum_six_unique[k, six]
-    · pexact kCode
-    · pexact sixCode
-  phave sameL : l = three
-  · papply natNum_three_unique[l, three]
-    · pexact lCode
-    · pexact threeCode
-  prw [sameK] at product
-  prw [sameL] at add
-  pexists p
-  pexists a
-  pconstructor
-  · pexact pair
-  pconstructor
-  · pexact product
-  · papply natAdd_step[a, three, four, b, e]
-    · pexact afterThree
-    · pexact add
-    · pexact next
+  prw [natNum_six_unique(k, six)[kCode, sixCode]] at product
+  prw [natNum_three_unique(l, three)[lCode, threeCode]] at add
+  pexact ⟨p, a, pair, product, natAdd_step(a, three, four, b, e)[afterThree, add, next]⟩
 
 fol_theorem impCode_offset : ZF ⊢ ∀ i j e three z one two, impCode i j e →
     natNum 3 three → natZero z → successor z one → successor one two →
     ∃ p a, natPair i j p ∧ natMul three p a ∧ natAdd a two e := by
   pintro i j e three z one two code threeCode empty first second
   pcases code with ⟨p, k, a, b, pair, kCode, product, nextB, nextE⟩
-  phave same : k = three
-  · papply natNum_three_unique[k, three]
-    · pexact kCode
-    · pexact threeCode
-  prw [same] at product
-  pexists p
-  pexists a
-  pconstructor
-  · pexact pair
-  pconstructor
-  · pexact product
-  · papply natAdd_step[a, one, two, b, e]
-    · pexact second
-    · papply natAdd_offset_one[a, b, z, one]
-      · papply finiteOrdinal_of_natMul_result[three, p, a]
-        pexact product
-      · pexact empty
-      · pexact first
-      · pexact nextB
-    · pexact nextE
+  prw [natNum_three_unique(k, three)[kCode, threeCode]] at product
+  phave fa := finiteOrdinal_of_natMul_result(three, p, a)[product]
+  phave addOne := natAdd_offset_one(a, b, z, one)[fa, empty, first, nextB]
+  pexact ⟨p, a, pair, product, natAdd_step(a, one, two, b, e)[second, addOne, nextE]⟩
 
 fol_theorem allCode_offset : ZF ⊢ ∀ p e three, allCode p e → natNum 3 three →
     ∃ a, natMul three p a ∧ natAdd a three e := by
-  pintro p e three code threeCode
-  pcases code with ⟨k, a, kCode, product, add⟩
-  phave same : k = three
-  · papply natNum_three_unique[k, three]
-    · pexact kCode
-    · pexact threeCode
+  pintro p e three ⟨k, a, kCode, product, add⟩ threeCode
+  phave same : k = three := natNum_three_unique(k, three)[kCode, threeCode]
   prw [same] at product
   prw [same] at add
-  pexists a
-  pconstructor
-  · pexact product
-  · pexact add
+  pexact ⟨a, product, add⟩
 
 fol_theorem natAdd_not_empty_of_positive : ZF ⊢ ∀ a t e,
     (∃ z, z ∈ t) → natAdd a t e → ¬ empty e := by
-  pintro a t e positive add empty
-  phave increase : (a ∈ e ∨ a = e) ∧ ∀ z, z ∈ t → a ∈ e
-  · papply natAdd_left_mem_or_eq[a, t, e]
-    pexact add
-  pcases increase with ⟨_, strict⟩
-  pcases positive with ⟨z, hz⟩
-  papply empty[a]
-  papply strict[z]
-  pexact hz
+  pintro a t e ⟨z, hz⟩ add empty
+  pexact empty(a)[and_right[natAdd_left_mem_or_eq(a, t, e)[add]](z)[hz]]
 
 fol_theorem natMul_residue_reduce : ZF ⊢ ∀ three six i a e,
     natNum 3 three → natAdd three three six → natMul six i a →
     natAdd a three e → ∃ j, natMul three j e := by
   pintro three six i a e threeCode stride product add
-  phave reduce : ∃ j, natMul three j a
-  · papply natMul_six_of_three[three, six, i, a]
-    · pexact threeCode
-    · pexact stride
-    · pexact product
-  pcases reduce with ⟨j, smaller⟩
+  pcases natMul_six_of_three(three, six, i, a)[threeCode, stride, product] with ⟨j, smaller⟩
   phave fj : finiteOrdinal j
   · pcases smaller with ⟨_, _, _, finite, _⟩
     pexact finite
-  phave next : ∃ k, successor j k
-  · papply successor_exists[j]
-  pcases next with ⟨k, after⟩
-  pexists k
-  papply natMul_successor_iff[three, j, k, e]
-  · papply finiteOrdinal_of_natNum_three[three]
-    pexact threeCode
-  · pexact fj
-  · pexact after
-  · pexists a
-    pconstructor
-    · pexact smaller
-    · pexact add
+  pcases successor_exists(j) with ⟨k, after⟩
+  phave ft := finiteOrdinal_of_natNum_three(three)[threeCode]
+  pexact ⟨k, and_right[natMul_successor_iff(three, j, k, e)[ft, fj, after], ⟨a, smaller, add⟩]⟩
 
 fol_theorem empty_not_equalCode_of_offset : ZF ⊢
     ∀ one six,
@@ -603,14 +287,8 @@ fol_theorem empty_not_equalCode_of_offset : ZF ⊢
   pintro one six
   pintro onePositive equalOffset
   pintro e iA jA emptyCode codeA
-  phave viewA : ∃ p a, natPair iA jA p ∧ natMul six p a ∧ natAdd a one e
-  · papply equalOffset[iA, jA, e]
-    pexact codeA
-  pcases viewA with ⟨_, aA, _, _, addA⟩
-  papply natAdd_not_empty_of_positive[aA, one, e]
-  · pexact onePositive
-  · pexact addA
-  · pexact emptyCode
+  pcases equalOffset(iA, jA, e)[codeA] with ⟨_, aA, _, _, addA⟩
+  pexact natAdd_not_empty_of_positive(aA, one, e)[onePositive, addA, emptyCode]
 
 fol_theorem empty_not_memCode_of_offset : ZF ⊢
     ∀ four six,
@@ -621,14 +299,8 @@ fol_theorem empty_not_memCode_of_offset : ZF ⊢
   pintro four six
   pintro fourPositive memOffset
   pintro e iA jA emptyCode codeA
-  phave viewA : ∃ p a, natPair iA jA p ∧ natMul six p a ∧ natAdd a four e
-  · papply memOffset[iA, jA, e]
-    pexact codeA
-  pcases viewA with ⟨_, aA, _, _, addA⟩
-  papply natAdd_not_empty_of_positive[aA, four, e]
-  · pexact fourPositive
-  · pexact addA
-  · pexact emptyCode
+  pcases memOffset(iA, jA, e)[codeA] with ⟨_, aA, _, _, addA⟩
+  pexact natAdd_not_empty_of_positive(aA, four, e)[fourPositive, addA, emptyCode]
 
 fol_theorem empty_not_impCode_of_offset : ZF ⊢
     ∀ two three,
@@ -639,14 +311,8 @@ fol_theorem empty_not_impCode_of_offset : ZF ⊢
   pintro two three
   pintro twoPositive impOffset
   pintro e iA jA emptyCode codeA
-  phave viewA : ∃ p a, natPair iA jA p ∧ natMul three p a ∧ natAdd a two e
-  · papply impOffset[iA, jA, e]
-    pexact codeA
-  pcases viewA with ⟨_, aA, _, _, addA⟩
-  papply natAdd_not_empty_of_positive[aA, two, e]
-  · pexact twoPositive
-  · pexact addA
-  · pexact emptyCode
+  pcases impOffset(iA, jA, e)[codeA] with ⟨_, aA, _, _, addA⟩
+  pexact natAdd_not_empty_of_positive(aA, two, e)[twoPositive, addA, emptyCode]
 
 fol_theorem empty_not_allCode_of_offset : ZF ⊢
     ∀ three,
@@ -657,14 +323,8 @@ fol_theorem empty_not_allCode_of_offset : ZF ⊢
   pintro three
   pintro threePositive allOffset
   pintro e iA emptyCode codeA
-  phave viewA : ∃ a, natMul three iA a ∧ natAdd a three e
-  · papply allOffset[iA, e]
-    pexact codeA
-  pcases viewA with ⟨aA, _, addA⟩
-  papply natAdd_not_empty_of_positive[aA, three, e]
-  · pexact threePositive
-  · pexact addA
-  · pexact emptyCode
+  pcases allOffset(iA, e)[codeA] with ⟨aA, _, addA⟩
+  pexact natAdd_not_empty_of_positive(aA, three, e)[threePositive, addA, emptyCode]
 
 fol_theorem equalCode_not_memCode_of_offsets : ZF ⊢
     ∀ one four six,
@@ -681,32 +341,13 @@ fol_theorem equalCode_not_memCode_of_offsets : ZF ⊢
   pintro one four six
   pintro oneBeforeFour oneBeforeSix fourBeforeSix onePositive fourPositive equalOffset memOffset
   pintro e iA jA iB jB codeA codeB
-  phave viewA : ∃ p a, natPair iA jA p ∧ natMul six p a ∧ natAdd a one e
-  · papply equalOffset[iA, jA, e]
-    pexact codeA
-  pcases viewA with ⟨pA, aA, _, mulA, addA⟩
-  phave viewB : ∃ p a, natPair iB jB p ∧ natMul six p a ∧ natAdd a four e
-  · papply memOffset[iB, jB, e]
-    pexact codeB
-  pcases viewB with ⟨pB, aB, _, mulB, addB⟩
-  phave same : pA = pB ∧ one = four
-  · papply natMul_add_positive_injective[six, pA, pB, aA, aB, one, four, e]
-    · pexact mulA
-    · pexact mulB
-    · pleft
-      pexact oneBeforeSix
-    · pleft
-      pexact fourBeforeSix
-    · pexact onePositive
-    · pexact fourPositive
-    · pexact addA
-    · pexact addB
-  pcases same with ⟨_, impossible⟩
-  papply not_mem_self[four]
-  phave smaller : one ∈ four
-  · pexact oneBeforeFour
-  prw [impossible] at smaller
-  pexact smaller
+  pcases equalOffset(iA, jA, e)[codeA] with ⟨pA, aA, _, mulA, addA⟩
+  pcases memOffset(iB, jB, e)[codeB] with ⟨pB, aB, _, mulB, addB⟩
+  phave impossible : one = four :=
+      and_right[natMul_add_positive_injective(six, pA, pB, aA, aB, one, four, e)[mulA, mulB,
+        or_left[oneBeforeSix], or_left[fourBeforeSix], onePositive, fourPositive, addA, addB]]
+  prw [impossible] at oneBeforeFour
+  pexact not_mem_self(four)[oneBeforeFour]
 
 fol_theorem equalCode_not_impCode_of_offsets : ZF ⊢
     ∀ one two three,
@@ -723,32 +364,13 @@ fol_theorem equalCode_not_impCode_of_offsets : ZF ⊢
   pintro one two three
   pintro oneBeforeThree twoBeforeThree onePositive twoPositive impOffset equalModThree oneBeforeTwo
   pintro e iA jA iB jB codeA codeB
-  phave viewA : ∃ p a, natMul three p a ∧ natAdd a one e
-  · papply equalModThree[iA, jA, e]
-    pexact codeA
-  pcases viewA with ⟨pA, aA, mulA, addA⟩
-  phave viewB : ∃ p a, natPair iB jB p ∧ natMul three p a ∧ natAdd a two e
-  · papply impOffset[iB, jB, e]
-    pexact codeB
-  pcases viewB with ⟨pB, aB, _, mulB, addB⟩
-  phave same : pA = pB ∧ one = two
-  · papply natMul_add_positive_injective[three, pA, pB, aA, aB, one, two, e]
-    · pexact mulA
-    · pexact mulB
-    · pleft
-      pexact oneBeforeThree
-    · pleft
-      pexact twoBeforeThree
-    · pexact onePositive
-    · pexact twoPositive
-    · pexact addA
-    · pexact addB
-  pcases same with ⟨_, impossible⟩
-  papply not_mem_self[two]
-  phave smaller : one ∈ two
-  · pexact oneBeforeTwo
-  prw [impossible] at smaller
-  pexact smaller
+  pcases equalModThree(iA, jA, e)[codeA] with ⟨pA, aA, mulA, addA⟩
+  pcases impOffset(iB, jB, e)[codeB] with ⟨pB, aB, _, mulB, addB⟩
+  phave impossible : one = two :=
+      and_right[natMul_add_positive_injective(three, pA, pB, aA, aB, one, two, e)[mulA, mulB,
+        or_left[oneBeforeThree], or_left[twoBeforeThree], onePositive, twoPositive, addA, addB]]
+  prw [impossible] at oneBeforeTwo
+  pexact not_mem_self(two)[oneBeforeTwo]
 
 fol_theorem equalCode_not_allCode_of_offsets : ZF ⊢
     ∀ one three,
@@ -763,32 +385,13 @@ fol_theorem equalCode_not_allCode_of_offsets : ZF ⊢
   pintro one three
   pintro oneBeforeThree onePositive threePositive allOffset equalModThree
   pintro e iA jA iB codeA codeB
-  phave viewA : ∃ p a, natMul three p a ∧ natAdd a one e
-  · papply equalModThree[iA, jA, e]
-    pexact codeA
-  pcases viewA with ⟨pA, aA, mulA, addA⟩
-  phave viewB : ∃ a, natMul three iB a ∧ natAdd a three e
-  · papply allOffset[iB, e]
-    pexact codeB
-  pcases viewB with ⟨aB, mulB, addB⟩
-  phave same : pA = iB ∧ one = three
-  · papply natMul_add_positive_injective[three, pA, iB, aA, aB, one, three, e]
-    · pexact mulA
-    · pexact mulB
-    · pleft
-      pexact oneBeforeThree
-    · pright
-      prefl
-    · pexact onePositive
-    · pexact threePositive
-    · pexact addA
-    · pexact addB
-  pcases same with ⟨_, impossible⟩
-  papply not_mem_self[three]
-  phave smaller : one ∈ three
-  · pexact oneBeforeThree
-  prw [impossible] at smaller
-  pexact smaller
+  pcases equalModThree(iA, jA, e)[codeA] with ⟨pA, aA, mulA, addA⟩
+  pcases allOffset(iB, e)[codeB] with ⟨aB, mulB, addB⟩
+  phave impossible : one = three :=
+      and_right[natMul_add_positive_injective(three, pA, iB, aA, aB, one, three, e)[mulA, mulB,
+        or_left[oneBeforeThree], or_right[rfl], onePositive, threePositive, addA, addB]]
+  prw [impossible] at oneBeforeThree
+  pexact not_mem_self(three)[oneBeforeThree]
 
 fol_theorem memCode_not_impCode_of_offsets : ZF ⊢
     ∀ one two three,
@@ -805,32 +408,13 @@ fol_theorem memCode_not_impCode_of_offsets : ZF ⊢
   pintro one two three
   pintro oneBeforeThree twoBeforeThree onePositive twoPositive impOffset memModThree oneBeforeTwo
   pintro e iA jA iB jB codeA codeB
-  phave viewA : ∃ p a, natMul three p a ∧ natAdd a one e
-  · papply memModThree[iA, jA, e]
-    pexact codeA
-  pcases viewA with ⟨pA, aA, mulA, addA⟩
-  phave viewB : ∃ p a, natPair iB jB p ∧ natMul three p a ∧ natAdd a two e
-  · papply impOffset[iB, jB, e]
-    pexact codeB
-  pcases viewB with ⟨pB, aB, _, mulB, addB⟩
-  phave same : pA = pB ∧ one = two
-  · papply natMul_add_positive_injective[three, pA, pB, aA, aB, one, two, e]
-    · pexact mulA
-    · pexact mulB
-    · pleft
-      pexact oneBeforeThree
-    · pleft
-      pexact twoBeforeThree
-    · pexact onePositive
-    · pexact twoPositive
-    · pexact addA
-    · pexact addB
-  pcases same with ⟨_, impossible⟩
-  papply not_mem_self[two]
-  phave smaller : one ∈ two
-  · pexact oneBeforeTwo
-  prw [impossible] at smaller
-  pexact smaller
+  pcases memModThree(iA, jA, e)[codeA] with ⟨pA, aA, mulA, addA⟩
+  pcases impOffset(iB, jB, e)[codeB] with ⟨pB, aB, _, mulB, addB⟩
+  phave impossible : one = two :=
+      and_right[natMul_add_positive_injective(three, pA, pB, aA, aB, one, two, e)[mulA, mulB,
+        or_left[oneBeforeThree], or_left[twoBeforeThree], onePositive, twoPositive, addA, addB]]
+  prw [impossible] at oneBeforeTwo
+  pexact not_mem_self(two)[oneBeforeTwo]
 
 fol_theorem memCode_not_allCode_of_offsets : ZF ⊢
     ∀ one three,
@@ -845,32 +429,13 @@ fol_theorem memCode_not_allCode_of_offsets : ZF ⊢
   pintro one three
   pintro oneBeforeThree onePositive threePositive allOffset memModThree
   pintro e iA jA iB codeA codeB
-  phave viewA : ∃ p a, natMul three p a ∧ natAdd a one e
-  · papply memModThree[iA, jA, e]
-    pexact codeA
-  pcases viewA with ⟨pA, aA, mulA, addA⟩
-  phave viewB : ∃ a, natMul three iB a ∧ natAdd a three e
-  · papply allOffset[iB, e]
-    pexact codeB
-  pcases viewB with ⟨aB, mulB, addB⟩
-  phave same : pA = iB ∧ one = three
-  · papply natMul_add_positive_injective[three, pA, iB, aA, aB, one, three, e]
-    · pexact mulA
-    · pexact mulB
-    · pleft
-      pexact oneBeforeThree
-    · pright
-      prefl
-    · pexact onePositive
-    · pexact threePositive
-    · pexact addA
-    · pexact addB
-  pcases same with ⟨_, impossible⟩
-  papply not_mem_self[three]
-  phave smaller : one ∈ three
-  · pexact oneBeforeThree
-  prw [impossible] at smaller
-  pexact smaller
+  pcases memModThree(iA, jA, e)[codeA] with ⟨pA, aA, mulA, addA⟩
+  pcases allOffset(iB, e)[codeB] with ⟨aB, mulB, addB⟩
+  phave impossible : one = three :=
+      and_right[natMul_add_positive_injective(three, pA, iB, aA, aB, one, three, e)[mulA, mulB,
+        or_left[oneBeforeThree], or_right[rfl], onePositive, threePositive, addA, addB]]
+  prw [impossible] at oneBeforeThree
+  pexact not_mem_self(three)[oneBeforeThree]
 
 fol_theorem impCode_not_allCode_of_offsets : ZF ⊢
     ∀ two three,
@@ -885,32 +450,13 @@ fol_theorem impCode_not_allCode_of_offsets : ZF ⊢
   pintro two three
   pintro twoBeforeThree twoPositive threePositive impOffset allOffset
   pintro e iA jA iB codeA codeB
-  phave viewA : ∃ p a, natPair iA jA p ∧ natMul three p a ∧ natAdd a two e
-  · papply impOffset[iA, jA, e]
-    pexact codeA
-  pcases viewA with ⟨pA, aA, _, mulA, addA⟩
-  phave viewB : ∃ a, natMul three iB a ∧ natAdd a three e
-  · papply allOffset[iB, e]
-    pexact codeB
-  pcases viewB with ⟨aB, mulB, addB⟩
-  phave same : pA = iB ∧ two = three
-  · papply natMul_add_positive_injective[three, pA, iB, aA, aB, two, three, e]
-    · pexact mulA
-    · pexact mulB
-    · pleft
-      pexact twoBeforeThree
-    · pright
-      prefl
-    · pexact twoPositive
-    · pexact threePositive
-    · pexact addA
-    · pexact addB
-  pcases same with ⟨_, impossible⟩
-  papply not_mem_self[three]
-  phave smaller : two ∈ three
-  · pexact twoBeforeThree
-  prw [impossible] at smaller
-  pexact smaller
+  pcases impOffset(iA, jA, e)[codeA] with ⟨pA, aA, _, mulA, addA⟩
+  pcases allOffset(iB, e)[codeB] with ⟨aB, mulB, addB⟩
+  phave impossible : two = three :=
+      and_right[natMul_add_positive_injective(three, pA, iB, aA, aB, two, three, e)[mulA, mulB,
+        or_left[twoBeforeThree], or_right[rfl], twoPositive, threePositive, addA, addB]]
+  prw [impossible] at twoBeforeThree
+  pexact not_mem_self(three)[twoBeforeThree]
 
 fol_theorem equalCode_injective_of_offset : ZF ⊢
     ∀ one six,
@@ -922,31 +468,13 @@ fol_theorem equalCode_injective_of_offset : ZF ⊢
   pintro one six
   pintro oneBeforeSix onePositive equalOffset
   pintro e iA jA iB jB codeA codeB
-  phave viewA : ∃ p a, natPair iA jA p ∧ natMul six p a ∧ natAdd a one e
-  · papply equalOffset[iA, jA, e]
-    pexact codeA
-  pcases viewA with ⟨pA, aA, pairA, mulA, addA⟩
-  phave viewB : ∃ p a, natPair iB jB p ∧ natMul six p a ∧ natAdd a one e
-  · papply equalOffset[iB, jB, e]
-    pexact codeB
-  pcases viewB with ⟨pB, aB, pairB, mulB, addB⟩
-  phave same : pA = pB ∧ one = one
-  · papply natMul_add_positive_injective[six, pA, pB, aA, aB, one, one, e]
-    · pexact mulA
-    · pexact mulB
-    · pleft
-      pexact oneBeforeSix
-    · pleft
-      pexact oneBeforeSix
-    · pexact onePositive
-    · pexact onePositive
-    · pexact addA
-    · pexact addB
-  pcases same with ⟨index, _⟩
+  pcases equalOffset(iA, jA, e)[codeA] with ⟨pA, aA, pairA, mulA, addA⟩
+  pcases equalOffset(iB, jB, e)[codeB] with ⟨pB, aB, pairB, mulB, addB⟩
+  phave index : pA = pB :=
+      and_left[natMul_add_positive_injective(six, pA, pB, aA, aB, one, one, e)[mulA, mulB,
+        or_left[oneBeforeSix], or_left[oneBeforeSix], onePositive, onePositive, addA, addB]]
   prw [index] at pairA
-  papply natPair_injective[iA, jA, iB, jB, pB]
-  · pexact pairA
-  · pexact pairB
+  pexact natPair_injective(iA, jA, iB, jB, pB)[pairA, pairB]
 
 fol_theorem memCode_injective_of_offset : ZF ⊢
     ∀ four six,
@@ -958,31 +486,13 @@ fol_theorem memCode_injective_of_offset : ZF ⊢
   pintro four six
   pintro fourBeforeSix fourPositive memOffset
   pintro e iA jA iB jB codeA codeB
-  phave viewA : ∃ p a, natPair iA jA p ∧ natMul six p a ∧ natAdd a four e
-  · papply memOffset[iA, jA, e]
-    pexact codeA
-  pcases viewA with ⟨pA, aA, pairA, mulA, addA⟩
-  phave viewB : ∃ p a, natPair iB jB p ∧ natMul six p a ∧ natAdd a four e
-  · papply memOffset[iB, jB, e]
-    pexact codeB
-  pcases viewB with ⟨pB, aB, pairB, mulB, addB⟩
-  phave same : pA = pB ∧ four = four
-  · papply natMul_add_positive_injective[six, pA, pB, aA, aB, four, four, e]
-    · pexact mulA
-    · pexact mulB
-    · pleft
-      pexact fourBeforeSix
-    · pleft
-      pexact fourBeforeSix
-    · pexact fourPositive
-    · pexact fourPositive
-    · pexact addA
-    · pexact addB
-  pcases same with ⟨index, _⟩
+  pcases memOffset(iA, jA, e)[codeA] with ⟨pA, aA, pairA, mulA, addA⟩
+  pcases memOffset(iB, jB, e)[codeB] with ⟨pB, aB, pairB, mulB, addB⟩
+  phave index : pA = pB :=
+      and_left[natMul_add_positive_injective(six, pA, pB, aA, aB, four, four, e)[mulA, mulB,
+        or_left[fourBeforeSix], or_left[fourBeforeSix], fourPositive, fourPositive, addA, addB]]
   prw [index] at pairA
-  papply natPair_injective[iA, jA, iB, jB, pB]
-  · pexact pairA
-  · pexact pairB
+  pexact natPair_injective(iA, jA, iB, jB, pB)[pairA, pairB]
 
 fol_theorem impCode_injective_of_offset : ZF ⊢
     ∀ two three,
@@ -994,31 +504,13 @@ fol_theorem impCode_injective_of_offset : ZF ⊢
   pintro two three
   pintro twoBeforeThree twoPositive impOffset
   pintro e iA jA iB jB codeA codeB
-  phave viewA : ∃ p a, natPair iA jA p ∧ natMul three p a ∧ natAdd a two e
-  · papply impOffset[iA, jA, e]
-    pexact codeA
-  pcases viewA with ⟨pA, aA, pairA, mulA, addA⟩
-  phave viewB : ∃ p a, natPair iB jB p ∧ natMul three p a ∧ natAdd a two e
-  · papply impOffset[iB, jB, e]
-    pexact codeB
-  pcases viewB with ⟨pB, aB, pairB, mulB, addB⟩
-  phave same : pA = pB ∧ two = two
-  · papply natMul_add_positive_injective[three, pA, pB, aA, aB, two, two, e]
-    · pexact mulA
-    · pexact mulB
-    · pleft
-      pexact twoBeforeThree
-    · pleft
-      pexact twoBeforeThree
-    · pexact twoPositive
-    · pexact twoPositive
-    · pexact addA
-    · pexact addB
-  pcases same with ⟨index, _⟩
+  pcases impOffset(iA, jA, e)[codeA] with ⟨pA, aA, pairA, mulA, addA⟩
+  pcases impOffset(iB, jB, e)[codeB] with ⟨pB, aB, pairB, mulB, addB⟩
+  phave index : pA = pB :=
+      and_left[natMul_add_positive_injective(three, pA, pB, aA, aB, two, two, e)[mulA, mulB,
+        or_left[twoBeforeThree], or_left[twoBeforeThree], twoPositive, twoPositive, addA, addB]]
   prw [index] at pairA
-  papply natPair_injective[iA, jA, iB, jB, pB]
-  · pexact pairA
-  · pexact pairB
+  pexact natPair_injective(iA, jA, iB, jB, pB)[pairA, pairB]
 
 fol_theorem allCode_injective_of_offset : ZF ⊢
     ∀ three,
@@ -1029,28 +521,10 @@ fol_theorem allCode_injective_of_offset : ZF ⊢
   pintro three
   pintro threePositive allOffset
   pintro e iA iB codeA codeB
-  phave viewA : ∃ a, natMul three iA a ∧ natAdd a three e
-  · papply allOffset[iA, e]
-    pexact codeA
-  pcases viewA with ⟨aA, mulA, addA⟩
-  phave viewB : ∃ a, natMul three iB a ∧ natAdd a three e
-  · papply allOffset[iB, e]
-    pexact codeB
-  pcases viewB with ⟨aB, mulB, addB⟩
-  phave same : iA = iB ∧ three = three
-  · papply natMul_add_positive_injective[three, iA, iB, aA, aB, three, three, e]
-    · pexact mulA
-    · pexact mulB
-    · pright
-      prefl
-    · pright
-      prefl
-    · pexact threePositive
-    · pexact threePositive
-    · pexact addA
-    · pexact addB
-  pcases same with ⟨index, _⟩
-  pexact index
+  pcases allOffset(iA, e)[codeA] with ⟨aA, mulA, addA⟩
+  pcases allOffset(iB, e)[codeB] with ⟨aB, mulB, addB⟩
+  pexact and_left[natMul_add_positive_injective(three, iA, iB, aA, aB, three, three, e)[mulA, mulB,
+      or_right[rfl], or_right[rfl], threePositive, threePositive, addA, addB]]
 
 /-- Finite ordinals used as offsets and strides, with their ordering and arithmetic facts. -/
 fol_theorem constructor_numerals_exist : ZF ⊢
@@ -1073,171 +547,35 @@ fol_theorem constructor_numerals_exist : ZF ⊢
       (∃ z, z ∈ four) ∧
       one ∈ two := by
   pcases ZF.emptySet with ⟨zero, empty⟩
-  phave fz : finiteOrdinal zero
-  · papply finiteOrdinal_empty[zero]
-    pexact empty
-  phave oneExists : ∃ one, finiteOrdinal one ∧ successor zero one
-  · papply exists_finiteOrdinal_successor[zero]
-    pexact fz
-  pcases oneExists with ⟨one, fOne, afterOne⟩
-  phave twoExists : ∃ two, finiteOrdinal two ∧ successor one two
-  · papply exists_finiteOrdinal_successor[one]
-    pexact fOne
-  pcases twoExists with ⟨two, fTwo, afterTwo⟩
-  phave threeExists : ∃ three, finiteOrdinal three ∧ successor two three
-  · papply exists_finiteOrdinal_successor[two]
-    pexact fTwo
-  pcases threeExists with ⟨three, fThree, afterThree⟩
-  phave fourExists : ∃ four, finiteOrdinal four ∧ successor three four
-  · papply exists_finiteOrdinal_successor[three]
-    pexact fThree
-  pcases fourExists with ⟨four, fFour, afterFour⟩
-  phave fiveExists : ∃ five, finiteOrdinal five ∧ successor four five
-  · papply exists_finiteOrdinal_successor[four]
-    pexact fFour
-  pcases fiveExists with ⟨five, fFive, afterFive⟩
-  phave sixExists : ∃ six, finiteOrdinal six ∧ successor five six
-  · papply exists_finiteOrdinal_successor[five]
-    pexact fFive
-  pcases sixExists with ⟨six, fSix, afterSix⟩
-  phave threeCode : natNum 3 three
-  · pexists two
-    pconstructor
-    · pexists one
-      pconstructor
-      · pexists zero
-        pconstructor
-        · pexact empty
-        · pexact afterOne
-      · pexact afterTwo
-    · pexact afterThree
-  phave oneAdd : natAdd three one four
-  · papply natAdd_offset_one[three, four, zero, one]
-    · pexact fThree
-    · pexact empty
-    · pexact afterOne
-    · pexact afterFour
-  phave twoAdd : natAdd three two five
-  · papply natAdd_step[three, one, two, four, five]
-    · pexact afterTwo
-    · pexact oneAdd
-    · pexact afterFive
-  phave stride : natAdd three three six
-  · papply natAdd_step[three, two, three, five, six]
-    · pexact afterThree
-    · pexact twoAdd
-    · pexact afterSix
-  phave sixCode : natNum 6 six
-  · pexists five
-    pconstructor
-    · pexists four
-      pconstructor
-      · pexists three
-        pconstructor
-        · pexact threeCode
-        · pexact afterFour
-      · pexact afterFive
-    · pexact afterSix
-  phave oneBeforeThree : one ∈ three
-  · papply mem_of_mem_of_ordinal[three, two, one]
-    · pcases fThree with ⟨ord, _⟩
-      pexact ord
-    · papply successor_mem_self[two, three]
-      pexact afterThree
-    · papply successor_mem_self[one, two]
-      pexact afterTwo
-  phave oneBeforeFour : one ∈ four
-  · papply mem_of_mem_of_ordinal[four, three, one]
-    · pcases fFour with ⟨ord, _⟩
-      pexact ord
-    · papply successor_mem_self[three, four]
-      pexact afterFour
-    · pexact oneBeforeThree
-  phave oneBeforeFive : one ∈ five
-  · papply mem_of_mem_of_ordinal[five, four, one]
-    · pcases fFive with ⟨ord, _⟩
-      pexact ord
-    · papply successor_mem_self[four, five]
-      pexact afterFive
-    · pexact oneBeforeFour
-  phave oneBeforeSix : one ∈ six
-  · papply mem_of_mem_of_ordinal[six, five, one]
-    · pcases fSix with ⟨ord, _⟩
-      pexact ord
-    · papply successor_mem_self[five, six]
-      pexact afterSix
-    · pexact oneBeforeFive
-  phave twoBeforeThree : two ∈ three
-  · papply successor_mem_self[two, three]
-    pexact afterThree
-  phave fourBeforeFive : four ∈ five
-  · papply successor_mem_self[four, five]
-    pexact afterFive
-  phave fourBeforeSix : four ∈ six
-  · papply mem_of_mem_of_ordinal[six, five, four]
-    · pcases fSix with ⟨ord, _⟩
-      pexact ord
-    · papply successor_mem_self[five, six]
-      pexact afterSix
-    · pexact fourBeforeFive
-  phave onePositive : ∃ z, z ∈ one
-  · pexists zero
-    papply successor_mem_self[zero, one]
-    pexact afterOne
-  phave twoPositive : ∃ z, z ∈ two
-  · pexists one
-    papply successor_mem_self[one, two]
-    pexact afterTwo
-  phave threePositive : ∃ z, z ∈ three
-  · pexists two
-    papply successor_mem_self[two, three]
-    pexact afterThree
-  phave fourPositive : ∃ z, z ∈ four
-  · pexists three
-    papply successor_mem_self[three, four]
-    pexact afterFour
-  phave oneBeforeTwo : one ∈ two
-  · papply successor_mem_self[one, two]
-    pexact afterTwo
-  pexists zero
-  pexists one
-  pexists two
-  pexists three
-  pexists four
-  pexists six
-  pconstructor
-  · pexact empty
-  pconstructor
-  · pexact afterOne
-  pconstructor
-  · pexact afterTwo
-  pconstructor
-  · pexact afterFour
-  pconstructor
-  · pexact threeCode
-  pconstructor
-  · pexact sixCode
-  pconstructor
-  · pexact stride
-  pconstructor
-  · pexact oneBeforeThree
-  pconstructor
-  · pexact oneBeforeFour
-  pconstructor
-  · pexact oneBeforeSix
-  pconstructor
-  · pexact twoBeforeThree
-  pconstructor
-  · pexact fourBeforeSix
-  pconstructor
-  · pexact onePositive
-  pconstructor
-  · pexact twoPositive
-  pconstructor
-  · pexact threePositive
-  pconstructor
-  · pexact fourPositive
-  pexact oneBeforeTwo
+  pcases exists_finiteOrdinal_successor(zero)[finiteOrdinal_empty(zero)[empty]]
+      with ⟨one, fOne, afterOne⟩
+  pcases exists_finiteOrdinal_successor(one)[fOne] with ⟨two, fTwo, afterTwo⟩
+  pcases exists_finiteOrdinal_successor(two)[fTwo] with ⟨three, fThree, afterThree⟩
+  pcases exists_finiteOrdinal_successor(three)[fThree] with ⟨four, fFour, afterFour⟩
+  pcases exists_finiteOrdinal_successor(four)[fFour] with ⟨five, fFive, afterFive⟩
+  pcases exists_finiteOrdinal_successor(five)[fFive] with ⟨six, fSix, afterSix⟩
+  phave threeCode : natNum 3 three := ⟨two, ⟨one, ⟨zero, empty, afterOne⟩, afterTwo⟩, afterThree⟩
+  phave oneAdd := natAdd_offset_one(three, four, zero, one)[fThree, empty, afterOne, afterFour]
+  phave twoAdd := natAdd_step(three, one, two, four, five)[afterTwo, oneAdd, afterFive]
+  phave stride := natAdd_step(three, two, three, five, six)[afterThree, twoAdd, afterSix]
+  phave sixCode : natNum 6 six := ⟨five, ⟨four, ⟨three, threeCode, afterFour⟩, afterFive⟩, afterSix⟩
+  phave oneBeforeTwo := successor_mem_self(one, two)[afterTwo]
+  phave twoBeforeThree := successor_mem_self(two, three)[afterThree]
+  phave threeBeforeFour := successor_mem_self(three, four)[afterFour]
+  phave fourBeforeFive := successor_mem_self(four, five)[afterFive]
+  phave fiveBeforeSix := successor_mem_self(five, six)[afterSix]
+  phave oneBeforeThree := mem_of_mem_of_ordinal(..)[and_left[fThree], twoBeforeThree, oneBeforeTwo]
+  phave oneBeforeFour := mem_of_mem_of_ordinal(..)[and_left[fFour], threeBeforeFour, oneBeforeThree]
+  phave oneBeforeFive := mem_of_mem_of_ordinal(..)[and_left[fFive], fourBeforeFive, oneBeforeFour]
+  phave oneBeforeSix := mem_of_mem_of_ordinal(..)[and_left[fSix], fiveBeforeSix, oneBeforeFive]
+  phave fourBeforeSix := mem_of_mem_of_ordinal(..)[and_left[fSix], fiveBeforeSix, fourBeforeFive]
+  phave onePositive : ∃ z, z ∈ one := ⟨zero, successor_mem_self(zero, one)[afterOne]⟩
+  phave twoPositive : ∃ z, z ∈ two := ⟨one, oneBeforeTwo⟩
+  phave threePositive : ∃ z, z ∈ three := ⟨two, twoBeforeThree⟩
+  phave fourPositive : ∃ z, z ∈ four := ⟨three, threeBeforeFour⟩
+  pexact ⟨zero, one, two, three, four, six, empty, afterOne, afterTwo, afterFour, threeCode,
+      sixCode, stride, oneBeforeThree, oneBeforeFour, oneBeforeSix, twoBeforeThree,
+      fourBeforeSix, onePositive, twoPositive, threePositive, fourPositive, oneBeforeTwo⟩
 
 fol_theorem empty_not_equalCode : ZF ⊢
     ∀ e equal0 equal1, empty e → equalCode equal0 equal1 e → ⊥ := by
@@ -1247,14 +585,8 @@ fol_theorem empty_not_equalCode : ZF ⊢
   phave equalOffset : ∀ i j e, equalCode i j e →
       ∃ p a, natPair i j p ∧ natMul six p a ∧ natAdd a one e
   · pintro i j e code
-    papply equalCode_offset[i, j, e, six, zero, one]
-    · pexact code
-    · pexact sixCode
-    · pexact empty
-    · pexact afterOne
-  papply empty_not_equalCode_of_offset[one, six]
-  · pexact onePositive
-  · pexact equalOffset
+    pexact equalCode_offset(i, j, e, six, zero, one)[code, sixCode, empty, afterOne]
+  pexact empty_not_equalCode_of_offset(one, six)[onePositive, equalOffset]
 
 fol_theorem empty_not_memCode : ZF ⊢
     ∀ e member0 member1, empty e → memCode member0 member1 e → ⊥ := by
@@ -1264,14 +596,8 @@ fol_theorem empty_not_memCode : ZF ⊢
   phave memOffset : ∀ i j e, memCode i j e →
       ∃ p a, natPair i j p ∧ natMul six p a ∧ natAdd a four e
   · pintro i j e code
-    papply memCode_offset[i, j, e, six, three, four]
-    · pexact code
-    · pexact sixCode
-    · pexact threeCode
-    · pexact afterFour
-  papply empty_not_memCode_of_offset[four, six]
-  · pexact fourPositive
-  · pexact memOffset
+    pexact memCode_offset(i, j, e, six, three, four)[code, sixCode, threeCode, afterFour]
+  pexact empty_not_memCode_of_offset(four, six)[fourPositive, memOffset]
 
 fol_theorem empty_not_impCode : ZF ⊢
     ∀ e imp0 imp1, empty e → impCode imp0 imp1 e → ⊥ := by
@@ -1281,15 +607,8 @@ fol_theorem empty_not_impCode : ZF ⊢
   phave impOffset : ∀ i j e, impCode i j e →
       ∃ p a, natPair i j p ∧ natMul three p a ∧ natAdd a two e
   · pintro i j e code
-    papply impCode_offset[i, j, e, three, zero, one, two]
-    · pexact code
-    · pexact threeCode
-    · pexact empty
-    · pexact afterOne
-    · pexact afterTwo
-  papply empty_not_impCode_of_offset[two, three]
-  · pexact twoPositive
-  · pexact impOffset
+    pexact impCode_offset(..)[code, threeCode, empty, afterOne, afterTwo]
+  pexact empty_not_impCode_of_offset(two, three)[twoPositive, impOffset]
 
 fol_theorem empty_not_allCode : ZF ⊢
     ∀ e all0, empty e → allCode all0 e → ⊥ := by
@@ -1299,12 +618,8 @@ fol_theorem empty_not_allCode : ZF ⊢
   phave allOffset : ∀ i e, allCode i e →
       ∃ a, natMul three i a ∧ natAdd a three e
   · pintro i e code
-    papply allCode_offset[i, e, three]
-    · pexact code
-    · pexact threeCode
-  papply empty_not_allCode_of_offset[three]
-  · pexact threePositive
-  · pexact allOffset
+    pexact allCode_offset(i, e, three)[code, threeCode]
+  pexact empty_not_allCode_of_offset(three)[threePositive, allOffset]
 
 fol_theorem equalCode_not_memCode : ZF ⊢
     ∀ e i j k l, equalCode i j e → memCode k l e → ⊥ := by
@@ -1315,27 +630,13 @@ fol_theorem equalCode_not_memCode : ZF ⊢
   phave equalOffset : ∀ i j e, equalCode i j e →
       ∃ p a, natPair i j p ∧ natMul six p a ∧ natAdd a one e
   · pintro i j e code
-    papply equalCode_offset[i, j, e, six, zero, one]
-    · pexact code
-    · pexact sixCode
-    · pexact empty
-    · pexact afterOne
+    pexact equalCode_offset(i, j, e, six, zero, one)[code, sixCode, empty, afterOne]
   phave memOffset : ∀ i j e, memCode i j e →
       ∃ p a, natPair i j p ∧ natMul six p a ∧ natAdd a four e
   · pintro i j e code
-    papply memCode_offset[i, j, e, six, three, four]
-    · pexact code
-    · pexact sixCode
-    · pexact threeCode
-    · pexact afterFour
-  papply equalCode_not_memCode_of_offsets[one, four, six]
-  · pexact oneBeforeFour
-  · pexact oneBeforeSix
-  · pexact fourBeforeSix
-  · pexact onePositive
-  · pexact fourPositive
-  · pexact equalOffset
-  · pexact memOffset
+    pexact memCode_offset(i, j, e, six, three, four)[code, sixCode, threeCode, afterFour]
+  pexact equalCode_not_memCode_of_offsets(one, four, six)[oneBeforeFour, oneBeforeSix,
+      fourBeforeSix, onePositive, fourPositive, equalOffset, memOffset]
 
 fol_theorem equalCode_not_impCode : ZF ⊢
     ∀ e i j p q, equalCode i j e → impCode p q e → ⊥ := by
@@ -1346,46 +647,19 @@ fol_theorem equalCode_not_impCode : ZF ⊢
   phave equalOffset : ∀ i j e, equalCode i j e →
       ∃ p a, natPair i j p ∧ natMul six p a ∧ natAdd a one e
   · pintro i j e code
-    papply equalCode_offset[i, j, e, six, zero, one]
-    · pexact code
-    · pexact sixCode
-    · pexact empty
-    · pexact afterOne
+    pexact equalCode_offset(i, j, e, six, zero, one)[code, sixCode, empty, afterOne]
   phave impOffset : ∀ i j e, impCode i j e →
       ∃ p a, natPair i j p ∧ natMul three p a ∧ natAdd a two e
   · pintro i j e code
-    papply impCode_offset[i, j, e, three, zero, one, two]
-    · pexact code
-    · pexact threeCode
-    · pexact empty
-    · pexact afterOne
-    · pexact afterTwo
+    pexact impCode_offset(..)[code, threeCode, empty, afterOne, afterTwo]
   phave equalModThree : ∀ i j e, equalCode i j e →
       ∃ p a, natMul three p a ∧ natAdd a one e
   · pintro i j e code
-    phave offset : ∃ p a, natPair i j p ∧ natMul six p a ∧ natAdd a one e
-    · papply equalOffset[i, j, e]
-      pexact code
-    pcases offset with ⟨p, a, _, product, last⟩
-    phave converted : ∃ q, natMul three q a
-    · papply natMul_six_of_three[three, six, p, a]
-      · pexact threeCode
-      · pexact stride
-      · pexact product
-    pcases converted with ⟨q, mul⟩
-    pexists q
-    pexists a
-    pconstructor
-    · pexact mul
-    · pexact last
-  papply equalCode_not_impCode_of_offsets[one, two, three]
-  · pexact oneBeforeThree
-  · pexact twoBeforeThree
-  · pexact onePositive
-  · pexact twoPositive
-  · pexact impOffset
-  · pexact equalModThree
-  · pexact oneBeforeTwo
+    pcases equalOffset(i, j, e)[code] with ⟨p, a, _, product, last⟩
+    pcases natMul_six_of_three(three, six, p, a)[threeCode, stride, product] with ⟨q, mul⟩
+    pexact ⟨q, a, mul, last⟩
+  pexact equalCode_not_impCode_of_offsets(one, two, three)[oneBeforeThree, twoBeforeThree,
+      onePositive, twoPositive, impOffset, equalModThree, oneBeforeTwo]
 
 fol_theorem equalCode_not_allCode : ZF ⊢
     ∀ e equal0 equal1 all0, equalCode equal0 equal1 e → allCode all0 e → ⊥ := by
@@ -1396,41 +670,19 @@ fol_theorem equalCode_not_allCode : ZF ⊢
   phave equalOffset : ∀ i j e, equalCode i j e →
       ∃ p a, natPair i j p ∧ natMul six p a ∧ natAdd a one e
   · pintro i j e code
-    papply equalCode_offset[i, j, e, six, zero, one]
-    · pexact code
-    · pexact sixCode
-    · pexact empty
-    · pexact afterOne
+    pexact equalCode_offset(i, j, e, six, zero, one)[code, sixCode, empty, afterOne]
   phave allOffset : ∀ i e, allCode i e →
       ∃ a, natMul three i a ∧ natAdd a three e
   · pintro i e code
-    papply allCode_offset[i, e, three]
-    · pexact code
-    · pexact threeCode
+    pexact allCode_offset(i, e, three)[code, threeCode]
   phave equalModThree : ∀ i j e, equalCode i j e →
       ∃ p a, natMul three p a ∧ natAdd a one e
   · pintro i j e code
-    phave offset : ∃ p a, natPair i j p ∧ natMul six p a ∧ natAdd a one e
-    · papply equalOffset[i, j, e]
-      pexact code
-    pcases offset with ⟨p, a, _, product, last⟩
-    phave converted : ∃ q, natMul three q a
-    · papply natMul_six_of_three[three, six, p, a]
-      · pexact threeCode
-      · pexact stride
-      · pexact product
-    pcases converted with ⟨q, mul⟩
-    pexists q
-    pexists a
-    pconstructor
-    · pexact mul
-    · pexact last
-  papply equalCode_not_allCode_of_offsets[one, three]
-  · pexact oneBeforeThree
-  · pexact onePositive
-  · pexact threePositive
-  · pexact allOffset
-  · pexact equalModThree
+    pcases equalOffset(i, j, e)[code] with ⟨p, a, _, product, last⟩
+    pcases natMul_six_of_three(three, six, p, a)[threeCode, stride, product] with ⟨q, mul⟩
+    pexact ⟨q, a, mul, last⟩
+  pexact equalCode_not_allCode_of_offsets(one, three)[oneBeforeThree, onePositive, threePositive,
+      allOffset, equalModThree]
 
 fol_theorem memCode_not_impCode : ZF ⊢
     ∀ e i j p q, memCode i j e → impCode p q e → ⊥ := by
@@ -1441,51 +693,19 @@ fol_theorem memCode_not_impCode : ZF ⊢
   phave impOffset : ∀ i j e, impCode i j e →
       ∃ p a, natPair i j p ∧ natMul three p a ∧ natAdd a two e
   · pintro i j e code
-    papply impCode_offset[i, j, e, three, zero, one, two]
-    · pexact code
-    · pexact threeCode
-    · pexact empty
-    · pexact afterOne
-    · pexact afterTwo
+    pexact impCode_offset(..)[code, threeCode, empty, afterOne, afterTwo]
   phave memModThree : ∀ i j e, memCode i j e →
       ∃ p a, natMul three p a ∧ natAdd a one e
   · pintro i j e code
     pcases code with ⟨p, k, a, d, b, _, kCode, product, dCode, add, next⟩
-    phave sameK : k = six
-    · papply natNum_six_unique[k, six]
-      · pexact kCode
-      · pexact sixCode
-    phave sameD : d = three
-    · papply natNum_three_unique[d, three]
-      · pexact dCode
-      · pexact threeCode
-    prw [sameK] at product
-    prw [sameD] at add
-    phave reduced : ∃ q, natMul three q b
-    · papply natMul_residue_reduce[three, six, p, a, b]
-      · pexact threeCode
-      · pexact stride
-      · pexact product
-      · pexact add
-    pcases reduced with ⟨q, mul⟩
-    pexists q
-    pexists b
-    pconstructor
-    · pexact mul
-    · papply natAdd_offset_one[b, e, zero, one]
-      · papply finiteOrdinal_of_natAdd_result[a, three, b]
-        pexact add
-      · pexact empty
-      · pexact afterOne
-      · pexact next
-  papply memCode_not_impCode_of_offsets[one, two, three]
-  · pexact oneBeforeThree
-  · pexact twoBeforeThree
-  · pexact onePositive
-  · pexact twoPositive
-  · pexact impOffset
-  · pexact memModThree
-  · pexact oneBeforeTwo
+    prw [natNum_six_unique(k, six)[kCode, sixCode]] at product
+    prw [natNum_three_unique(d, three)[dCode, threeCode]] at add
+    pcases natMul_residue_reduce(three, six, p, a, b)[threeCode, stride, product, add]
+        with ⟨q, mul⟩
+    phave fb := finiteOrdinal_of_natAdd_result(a, three, b)[add]
+    pexact ⟨q, b, mul, natAdd_offset_one(b, e, zero, one)[fb, empty, afterOne, next]⟩
+  pexact memCode_not_impCode_of_offsets(one, two, three)[oneBeforeThree, twoBeforeThree,
+      onePositive, twoPositive, impOffset, memModThree, oneBeforeTwo]
 
 fol_theorem memCode_not_allCode : ZF ⊢
     ∀ e member0 member1 all0, memCode member0 member1 e → allCode all0 e → ⊥ := by
@@ -1496,46 +716,19 @@ fol_theorem memCode_not_allCode : ZF ⊢
   phave allOffset : ∀ i e, allCode i e →
       ∃ a, natMul three i a ∧ natAdd a three e
   · pintro i e code
-    papply allCode_offset[i, e, three]
-    · pexact code
-    · pexact threeCode
+    pexact allCode_offset(i, e, three)[code, threeCode]
   phave memModThree : ∀ i j e, memCode i j e →
       ∃ p a, natMul three p a ∧ natAdd a one e
   · pintro i j e code
     pcases code with ⟨p, k, a, d, b, _, kCode, product, dCode, add, next⟩
-    phave sameK : k = six
-    · papply natNum_six_unique[k, six]
-      · pexact kCode
-      · pexact sixCode
-    phave sameD : d = three
-    · papply natNum_three_unique[d, three]
-      · pexact dCode
-      · pexact threeCode
-    prw [sameK] at product
-    prw [sameD] at add
-    phave reduced : ∃ q, natMul three q b
-    · papply natMul_residue_reduce[three, six, p, a, b]
-      · pexact threeCode
-      · pexact stride
-      · pexact product
-      · pexact add
-    pcases reduced with ⟨q, mul⟩
-    pexists q
-    pexists b
-    pconstructor
-    · pexact mul
-    · papply natAdd_offset_one[b, e, zero, one]
-      · papply finiteOrdinal_of_natAdd_result[a, three, b]
-        pexact add
-      · pexact empty
-      · pexact afterOne
-      · pexact next
-  papply memCode_not_allCode_of_offsets[one, three]
-  · pexact oneBeforeThree
-  · pexact onePositive
-  · pexact threePositive
-  · pexact allOffset
-  · pexact memModThree
+    prw [natNum_six_unique(k, six)[kCode, sixCode]] at product
+    prw [natNum_three_unique(d, three)[dCode, threeCode]] at add
+    pcases natMul_residue_reduce(three, six, p, a, b)[threeCode, stride, product, add]
+        with ⟨q, mul⟩
+    phave fb := finiteOrdinal_of_natAdd_result(a, three, b)[add]
+    pexact ⟨q, b, mul, natAdd_offset_one(b, e, zero, one)[fb, empty, afterOne, next]⟩
+  pexact memCode_not_allCode_of_offsets(one, three)[oneBeforeThree, onePositive, threePositive,
+      allOffset, memModThree]
 
 fol_theorem impCode_not_allCode : ZF ⊢
     ∀ e imp0 imp1 all0, impCode imp0 imp1 e → allCode all0 e → ⊥ := by
@@ -1545,24 +738,13 @@ fol_theorem impCode_not_allCode : ZF ⊢
   phave impOffset : ∀ i j e, impCode i j e →
       ∃ p a, natPair i j p ∧ natMul three p a ∧ natAdd a two e
   · pintro i j e code
-    papply impCode_offset[i, j, e, three, zero, one, two]
-    · pexact code
-    · pexact threeCode
-    · pexact empty
-    · pexact afterOne
-    · pexact afterTwo
+    pexact impCode_offset(..)[code, threeCode, empty, afterOne, afterTwo]
   phave allOffset : ∀ i e, allCode i e →
       ∃ a, natMul three i a ∧ natAdd a three e
   · pintro i e code
-    papply allCode_offset[i, e, three]
-    · pexact code
-    · pexact threeCode
-  papply impCode_not_allCode_of_offsets[two, three]
-  · pexact twoBeforeThree
-  · pexact twoPositive
-  · pexact threePositive
-  · pexact impOffset
-  · pexact allOffset
+    pexact allCode_offset(i, e, three)[code, threeCode]
+  pexact impCode_not_allCode_of_offsets(two, three)[twoBeforeThree, twoPositive, threePositive,
+      impOffset, allOffset]
 
 fol_theorem equalCode_injective : ZF ⊢
     ∀ e i j i' j', equalCode i j e → equalCode i' j' e → i = i' ∧ j = j' := by
@@ -1572,15 +754,8 @@ fol_theorem equalCode_injective : ZF ⊢
   phave equalOffset : ∀ i j e, equalCode i j e →
       ∃ p a, natPair i j p ∧ natMul six p a ∧ natAdd a one e
   · pintro i j e code
-    papply equalCode_offset[i, j, e, six, zero, one]
-    · pexact code
-    · pexact sixCode
-    · pexact empty
-    · pexact afterOne
-  papply equalCode_injective_of_offset[one, six]
-  · pexact oneBeforeSix
-  · pexact onePositive
-  · pexact equalOffset
+    pexact equalCode_offset(i, j, e, six, zero, one)[code, sixCode, empty, afterOne]
+  pexact equalCode_injective_of_offset(one, six)[oneBeforeSix, onePositive, equalOffset]
 
 fol_theorem memCode_injective : ZF ⊢
     ∀ e i j i' j', memCode i j e → memCode i' j' e → i = i' ∧ j = j' := by
@@ -1590,15 +765,8 @@ fol_theorem memCode_injective : ZF ⊢
   phave memOffset : ∀ i j e, memCode i j e →
       ∃ p a, natPair i j p ∧ natMul six p a ∧ natAdd a four e
   · pintro i j e code
-    papply memCode_offset[i, j, e, six, three, four]
-    · pexact code
-    · pexact sixCode
-    · pexact threeCode
-    · pexact afterFour
-  papply memCode_injective_of_offset[four, six]
-  · pexact fourBeforeSix
-  · pexact fourPositive
-  · pexact memOffset
+    pexact memCode_offset(i, j, e, six, three, four)[code, sixCode, threeCode, afterFour]
+  pexact memCode_injective_of_offset(four, six)[fourBeforeSix, fourPositive, memOffset]
 
 fol_theorem impCode_injective : ZF ⊢
     ∀ e p q p' q', impCode p q e → impCode p' q' e → p = p' ∧ q = q' := by
@@ -1608,16 +776,8 @@ fol_theorem impCode_injective : ZF ⊢
   phave impOffset : ∀ i j e, impCode i j e →
       ∃ p a, natPair i j p ∧ natMul three p a ∧ natAdd a two e
   · pintro i j e code
-    papply impCode_offset[i, j, e, three, zero, one, two]
-    · pexact code
-    · pexact threeCode
-    · pexact empty
-    · pexact afterOne
-    · pexact afterTwo
-  papply impCode_injective_of_offset[two, three]
-  · pexact twoBeforeThree
-  · pexact twoPositive
-  · pexact impOffset
+    pexact impCode_offset(..)[code, threeCode, empty, afterOne, afterTwo]
+  pexact impCode_injective_of_offset(two, three)[twoBeforeThree, twoPositive, impOffset]
 
 fol_theorem allCode_injective : ZF ⊢
     ∀ e p p', allCode p e → allCode p' e → p = p' := by
@@ -1627,12 +787,8 @@ fol_theorem allCode_injective : ZF ⊢
   phave allOffset : ∀ i e, allCode i e →
       ∃ a, natMul three i a ∧ natAdd a three e
   · pintro i e code
-    papply allCode_offset[i, e, three]
-    · pexact code
-    · pexact threeCode
-  papply allCode_injective_of_offset[three]
-  · pexact threePositive
-  · pexact allOffset
+    pexact allCode_offset(i, e, three)[code, threeCode]
+  pexact allCode_injective_of_offset(three)[threePositive, allOffset]
 
 end FOL.ZF
 

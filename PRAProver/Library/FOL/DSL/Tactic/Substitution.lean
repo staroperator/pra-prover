@@ -1,8 +1,7 @@
 module
 
 public import PRAProver.Library.FOL.Common.Proof.Congruence
-public meta import PRAProver.Library.FOL.DSL.Tactic.Context
-public meta import PRAProver.Library.FOL.DSL.Proof.Logic
+public meta import PRAProver.Library.FOL.DSL.Tactic.ProofTerm
 
 /-!
 # Equality substitution in first-order formulas
@@ -20,15 +19,15 @@ open Lean Elab Command PRAProver.Surface PRAProver.Surface.Tactic
 open TacticSupport
 open PRAProver.Library.Tactic.Construction
 
-syntax (name := psubstTac) "psubst " folRef : praTactic
+syntax (name := psubstTac) "psubst " folProof : praTactic
 
 /-- Substitute an equal term using the checked formula-substitution theorem. -/
 @[pra_tactic psubstTac]
 def evalSubst : Tactic := closedFirst fun stx => do
-  let `(praTactic| psubst $ref:folRef) := stx | throwUnsupportedSyntax
+  let `(praTactic| psubst $ref:folProof) := stx | throwUnsupportedSyntax
   let g ← currentGoal
   let target := g.formula
-  let equation ← rule g ref
+  let equation ← proofTerm g ref
   let (p, graph) ← equation.run {}
   let .equal (.var x) t := graph.nodes[p]!.formula |
     throwError "psubst expects an equation with a variable on the left"

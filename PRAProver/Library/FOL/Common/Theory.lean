@@ -61,12 +61,11 @@ theorem isProof_mono (L : Nat) (T U : Nat → Nat) :
     · rw [hz, isProof_zero L T] at hp
       exact false_elim (zero_ne_succ 0 hp)
     have children_lt : Proof.premises p < p := by
-      have he := succ_pred p hz
       have bound : Proof.premises p ≤ pred p :=
         le_trans _ _ _ (unpairRight_le (unpairRight (pred p)))
           (unpairRight_le (pred p))
       have h := lt_of_le_of_lt _ _ _ bound (lt_succ_self (pred p))
-      rw [he] at h
+      rw [succ_pred p hz] at h
       exact h
     have left_lt : unpairLeft (Proof.premises p) < p :=
       lt_of_le_of_lt _ _ _ (unpairLeft_le (Proof.premises p)) children_lt
@@ -83,10 +82,8 @@ theorem isProof_mono (L : Nat) (T U : Nat → Nat) :
     rw [hu]
     rw [ht] at hp
     by_cases h0 : Proof.rule p = 0
-    · rw [h0] at hp
-      rw [h0]
-      rw [eqb_self 0, ite_succ] at hp
-      rw [eqb_self 0, ite_succ]
+    · rw [h0, eqb_self 0, ite_succ] at hp
+      rw [h0, eqb_self 0, ite_succ]
       exact hp
     rw [and_right (eqb_eq_zero (Proof.rule p) 0) h0] at hp
     rw [and_right (eqb_eq_zero (Proof.rule p) 0) h0]
@@ -96,19 +93,16 @@ theorem isProof_mono (L : Nat) (T U : Nat → Nat) :
       by_cases hc : Proof.premises p = 0
       · rw [hc] at hp
         rw [hc]
-        apply and_right (eqb_eq_one _ _)
-        exact inclusion _ (and_left (eqb_eq_one _ _) hp)
+        exact and_right (eqb_eq_one _ _) (inclusion _ (and_left (eqb_eq_one _ _) hp))
       · rw [and_right (eqb_eq_zero (Proof.premises p) 0) hc] at hp
         exact false_elim (zero_ne_succ 0 hp)
     rw [and_right (eqb_eq_zero (Proof.rule p) 1) h1] at hp
     rw [and_right (eqb_eq_zero (Proof.rule p) 1) h1]
     by_cases h2 : Proof.rule p = 2
-    · rw [h2] at hp
-      rw [h2]
+    · rw [h2, ite_zero, ite_zero, eqb_self 2, ite_succ] at hp
+      rw [h2, ite_zero, ite_zero, eqb_self 2, ite_succ]
       let a := unpairLeft (Proof.premises p)
       let b := unpairRight (Proof.premises p)
-      rw [ite_zero, ite_zero, eqb_self 2, ite_succ] at hp
-      rw [ite_zero, ite_zero, eqb_self 2, ite_succ]
       have parts := and_left (band_eq_one _ _) hp
       have both := and_left (band_eq_one _ _)
         (and_right (bool_eq_one _ (band_bool _ _)) (and_left parts))
@@ -137,8 +131,7 @@ theorem isProof_mono (L : Nat) (T U : Nat → Nat) :
 
 theorem subtheory_of_axiom_inclusion (L : Nat) (T U : Nat → Nat) :
     (∀ A, T A = 1 → U A = 1) → Subtheory L T U := by
-  intro inclusion A h
-  rcases h with ⟨p, hp, ha⟩
+  rintro inclusion A ⟨p, hp, ha⟩
   exact ⟨p, isProof_mono L T U inclusion p hp, ha⟩
 
 /-- The axiom test for adjoining the formula with code `A` to the theory `T`. -/
@@ -183,15 +176,12 @@ theorem Consistent.of_subtheory (L : Nat) (T U : Nat → Nat) :
 
 theorem Independent.of_subtheory (L : Nat) (T U : Nat → Nat) :
     Subtheory L T U → ∀ A, Independent L U A → Independent L T A := by
-  intro htu A h
-  rcases h with ⟨positive, negative⟩
-  exact ⟨(fun ht => positive (htu A ht)),
-    (fun ht => negative (htu (Formula.neg A) ht))⟩
+  rintro htu A ⟨positive, negative⟩
+  exact ⟨fun ht => positive (htu A ht), fun ht => negative (htu (Formula.neg A) ht)⟩
 
 theorem Incomplete.of_subtheory (L : Nat) (T U : Nat → Nat) :
     Subtheory L T U → Incomplete L U → Incomplete L T := by
-  intro htu h
-  rcases h with ⟨A, closed, ha⟩
+  rintro htu ⟨A, closed, ha⟩
   exact ⟨A, closed, Independent.of_subtheory L T U htu A ha⟩
 
 end FOL

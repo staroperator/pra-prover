@@ -24,10 +24,8 @@ fol_theorem continuumHypothesisAt_of_powerset_bound : ZFC ⊢
     ∀ k s, successorCardinal(k, s) →
       (∀ p, powerset k p → injectsInto(p, s)) → continuumHypothesisAt(k) := by
   pintro k s next bound
-  papply ZF.continuumHypothesisAt_of_powerset_bound[k, s]
-  · pexact exists_cardinal_equinumerous
-  · pexact next
-  · pexact bound
+  pexact ZF.continuumHypothesisAt_of_powerset_bound(k, s)[exists_cardinal_equinumerous, next,
+      bound]
 
 /-- It suffices to prove GCH at every infinite initial ordinal. -/
 fol_theorem GCH_of_cardinals : ZFC ⊢
@@ -35,7 +33,7 @@ fol_theorem GCH_of_cardinals : ZFC ⊢
   pintro gap
   papply ZF.GCH_of_cardinals
   · pintro a infinite
-    pexact exists_cardinal_equinumerous[a]
+    pexact exists_cardinal_equinumerous(a)
   · pexact gap
 
 /-- A bound on the size of each infinite cardinal's power set by its successor implies GCH
@@ -46,17 +44,10 @@ fol_theorem GCH_of_powerset_bound : ZFC ⊢
   pintro powerBound
   papply GCH_of_cardinals
   pintro k ck ik
-  phave next : ∃ s, successorCardinal(k, s)
-  · papply exists_successorCardinal[k]
-    pexact ck
-  pcases next with ⟨s, hs⟩
-  papply continuumHypothesisAt_of_powerset_bound[k, s]
-  · pexact hs
-  · pintro p hp
-    papply powerBound[k, s, p]
-    · pexact ik
-    · pexact hs
-    · pexact hp
+  pcases exists_successorCardinal(k)[ck] with ⟨s, hs⟩
+  papply continuumHypothesisAt_of_powerset_bound(k, s)[hs]
+  pintro p hp
+  pexact powerBound(k, s, p)[ik, hs, hp]
 
 end ZFC
 

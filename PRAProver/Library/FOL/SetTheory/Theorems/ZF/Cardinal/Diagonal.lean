@@ -27,71 +27,26 @@ open SetTheory
 
 fol_theorem exists_valueAtPair : ZF ⊢ ∀ a b c d f x y, cartesianProduct(a, b, c) →
     injectiveGraph(f, c, d) → x ∈ a → y ∈ b → ∃ z, z ∈ d ∧ valueAtPair(f, x, y, z) := by
-  pintro a b c d f x y product embedding hx hy
-  pcases embedding with ⟨graph, into, _⟩
-  pcases graph with ⟨_, total⟩
-  pcases orderedPair_exists[x, y] with ⟨k, pair⟩
-  phave kc : k ∈ c
-  · papply product[k]
-    pexists x
-    pexists y
-    pconstructor
-    · pexact hx
-    · pconstructor
-      · pexact hy
-      · pexact pair
-  phave value : ∃ z, valueAt f k z ∧ ∀ t, valueAt f k t → t = z
-  · papply total[k]
-    pexact kc
-  pcases value with ⟨z, kz, _⟩
-  pexists z
-  pconstructor
-  · papply into[k, z]
-    · pexact kc
-    · pexact kz
-  · pexists k
-    pconstructor
-    · pexact pair
-    · pexact kz
+  pintro a b c d f x y product ⟨⟨_, total⟩, into, _⟩ hx hy
+  pcases orderedPair_exists(x, y) with ⟨k, pair⟩
+  phave kc : k ∈ c := and_right[product(k), ⟨x, y, hx, hy, pair⟩]
+  pcases total(k)[kc] with ⟨z, kz, _⟩
+  pexact ⟨z, into(k, z)[kc, kz], ⟨k, pair, kz⟩⟩
 
 fol_theorem valueAtPair_unique : ZF ⊢ ∀ f c x y s t, functionOn f c →
     valueAtPair(f, x, y, s) → valueAtPair(f, x, y, t) → s = t := by
-  pintro f c x y s t graph first second
-  pcases first with ⟨k, pk, ks⟩
-  pcases second with ⟨l, pl, lt⟩
-  phave eq : l = k
-  · papply orderedPair_unique[x, y, l, k]
-    · pexact pl
-    · pexact pk
+  pintro f c x y s t graph ⟨k, pk, ks⟩ ⟨l, pl, lt⟩
+  phave eq : l = k := orderedPair_unique(x, y, l, k)[pl, pk]
   prw [eq] at lt
-  papply valueAt_unique[f, c, k, s, t]
-  · pexact graph
-  · papply mem_of_valueAt[f, c, k, s]
-    · pexact graph
-    · pexact ks
-  · pexact ks
-  · pexact lt
+  pexact valueAt_unique(f, c, k, s, t)[graph, mem_of_valueAt(f, c, k, s)[graph, ks], ks, lt]
 
 fol_theorem valueAtPair_inj : ZF ⊢ ∀ f c d x y u v s, injectiveGraph(f, c, d) →
     valueAtPair(f, x, y, s) → valueAtPair(f, u, v, s) → x = u ∧ y = v := by
-  pintro f c d x y u v s embedding first second
-  pcases embedding with ⟨graph, _, inj⟩
-  pcases first with ⟨k, pk, ks⟩
-  pcases second with ⟨l, pl, ls⟩
-  phave eq : l = k
-  · papply inj[l, k, s]
-    · papply mem_of_valueAt[f, c, l, s]
-      · pexact graph
-      · pexact ls
-    · papply mem_of_valueAt[f, c, k, s]
-      · pexact graph
-      · pexact ks
-    · pexact ls
-    · pexact ks
+  pintro f c d x y u v s ⟨graph, _, inj⟩ ⟨k, pk, ks⟩ ⟨l, pl, ls⟩
+  phave eq : l = k := inj(l, k, s)[mem_of_valueAt(f, c, l, s)[graph, ls],
+      mem_of_valueAt(f, c, k, s)[graph, ks], ls, ks]
   prw [eq] at pl
-  papply orderedPair_inj[x, y, u, v, k]
-  · pexact pk
-  · pexact pl
+  pexact orderedPair_inj(x, y, u, v, k)[pk, pl]
 
 /-! ## Comparing a power set with a covering set -/
 
@@ -101,39 +56,17 @@ fol_theorem exists_row_disjoint_from_image : ZF ⊢ ∀ a p c d f k, powerset a 
   pintro a p c d f k power graph embedding
   phave diagonal : ∃ s, subset s a ∧
       ∀ x, x ∈ a → ¬ ∃ t y, valueAtPair(k, s, t, y) ∧ valueAt f x y
-  · papply (exists_subset_omitted (fun x s => ∃ t y, valueAtPair(k, s, t, y) ∧ valueAt f x y))[a]
-    pintro x u v hx first second
-    pcases first with ⟨t, y, kt, fy⟩
-    pcases second with ⟨z, b, kz, fb⟩
-    phave eq : b = y
-    · papply valueAt_unique[f, a, x, b, y]
-      · pexact graph
-      · pexact hx
-      · pexact fb
-      · pexact fy
-    phave same : u = v ∧ t = z
-    · papply valueAtPair_inj[k, c, d, u, t, v, z, y]
-      · pexact embedding
-      · pexact kt
-      · prw [← eq]
-        pexact kz
-    pcases same with ⟨uv, _⟩
-    pexact uv
+  · papply (exists_subset_omitted (fun x s => ∃ t y, valueAtPair(k, s, t, y) ∧ valueAt f x y))(a)
+    pintro x u v hx ⟨t, y, kt, fy⟩ ⟨z, b, kz, fb⟩
+    phave eq : b = y := valueAt_unique(f, a, x, b, y)[graph, hx, fb, fy]
+    prw [eq] at kz
+    pexact and_left[valueAtPair_inj(k, c, d, u, t, v, z, y)[embedding, kt, kz]]
   pcases diagonal with ⟨s, sub, absent⟩
   pexists s
   pconstructor
-  · papply power[s]
-    pexact sub
+  · pexact and_right[power(s), sub]
   · pintro x t y hx kt fy
-    phave denied : ¬ ∃ v z, valueAtPair(k, s, v, z) ∧ valueAt f x z
-    · papply absent[x]
-      pexact hx
-    papply denied
-    pexists t
-    pexists y
-    pconstructor
-    · pexact kt
-    · pexact fy
+    pexact absent(x)[hx, ⟨t, y, kt, fy⟩]
 
 /-- Suppose the image of a function on a and the image of an injection on h cover d.
 If pairs of subsets of a inject into d, all subsets of a inject into h. -/
@@ -141,92 +74,33 @@ fol_theorem powerset_injectsInto_of_cover : ZF ⊢ ∀ a p c d h f g, powerset a
     cartesianProduct(p, p, c) → functionOn f a → injectiveGraph(g, h, d) →
     (∀ y, y ∈ d → (∃ x, x ∈ a ∧ valueAt f x y) ∨ (∃ v, v ∈ h ∧ valueAt g v y)) →
     injectsInto(c, d) → injectsInto(p, h) := by
-  pintro a p c d h f g power product graph embedding cover injection
-  pcases injection with ⟨k, pairs⟩
-  phave row : ∃ s, s ∈ p ∧ ∀ x t y, x ∈ a → valueAtPair(k, s, t, y) → ¬ valueAt f x y
-  · papply exists_row_disjoint_from_image[a, p, c, d, f, k]
-    · pexact power
-    · pexact graph
-    · pexact pairs
-  pcases row with ⟨s, hs, absent⟩
+  pintro a p c d h f g power product graph embedding cover ⟨k, pairs⟩
+  pcases exists_row_disjoint_from_image(..)[power, graph, pairs] with ⟨s, hs, absent⟩
   phave total : ∀ t, t ∈ p → ∃ v, v ∈ h ∧ ∃ y, valueAtPair(k, s, t, y) ∧ valueAt g v y
   · pintro t ht
-    phave value : ∃ y, y ∈ d ∧ valueAtPair(k, s, t, y)
-    · papply exists_valueAtPair[p, p, c, d, k, s, t]
-      · pexact product
-      · pexact pairs
-      · pexact hs
-      · pexact ht
-    pcases value with ⟨y, hy, ky⟩
-    phave cases : (∃ x, x ∈ a ∧ valueAt f x y) ∨ (∃ v, v ∈ h ∧ valueAt g v y)
-    · papply cover[y]
-      pexact hy
-    pcases cases with first | second
-    · pcases first with ⟨x, hx, fx⟩
-      pexfalso
-      papply absent[x, t, y]
-      · pexact hx
-      · pexact ky
-      · pexact fx
-    · pcases second with ⟨v, hv, gv⟩
-      pexists v
-      pconstructor
-      · pexact hv
-      · pexists y
-        pconstructor
-        · pexact ky
-        · pexact gv
-  phave kg : functionOn k c
-  · pcases pairs with ⟨domain, _⟩
-    pexact domain
+    pcases exists_valueAtPair(p, p, c, d, k, s, t)[product, pairs, hs, ht] with ⟨y, hy, ky⟩
+    pcases cover(y)[hy] with ⟨x, hx, fx⟩ | ⟨v, hv, gv⟩
+    · pexact false_elim[absent(x, t, y)[hx, ky, fx]]
+    · pexact ⟨v, hv, y, ky, gv⟩
+  phave kg : functionOn k c := and_left[pairs]
   pcases embedding with ⟨gg, _, ginj⟩
   papply (injectsInto_of_relation (fun t v => v ∈ h ∧ ∃ y, valueAtPair(k, s, t, y) ∧
-    valueAt g v y))[p, h]
+    valueAt g v y))(p, h)
   · pintro t ht
-    phave found : ∃ v, v ∈ h ∧ ∃ y, valueAtPair(k, s, t, y) ∧ valueAt g v y
-    · papply total[t]
-      pexact ht
-    pcases found with ⟨v, hv, y, ky, gv⟩
+    pcases total(t)[ht] with ⟨v, hv, y, ky, gv⟩
     pexists v
     pconstructor
     · pexact hv
-    · pconstructor
-      · pconstructor
-        · pexact hv
-        · pexists y
-          pconstructor
-          · pexact ky
-          · pexact gv
-      · pintro u hit
-        pcases hit with ⟨hu, z, kz, gu⟩
-        phave eq : z = y
-        · papply valueAtPair_unique[k, c, s, t, z, y]
-          · pexact kg
-          · pexact kz
-          · pexact ky
-        papply ginj[u, v, y]
-        · pexact hu
-        · pexact hv
-        · prw [← eq]
-          pexact gu
-        · pexact gv
-  · pintro t u v ht hu first second
-    pcases first with ⟨hv, y, ky, gy⟩
-    pcases second with ⟨_, z, kz, gz⟩
-    phave eq : y = z
-    · papply valueAt_unique[g, h, v, y, z]
-      · pexact gg
-      · pexact hv
-      · pexact gy
-      · pexact gz
-    phave same : s = s ∧ t = u
-    · papply valueAtPair_inj[k, c, d, s, t, s, u, z]
-      · pexact pairs
-      · prw [← eq]
-        pexact ky
-      · pexact kz
-    pcases same with ⟨_, tu⟩
-    pexact tu
+    pconstructor
+    · pexact ⟨hv, y, ky, gv⟩
+    pintro u ⟨hu, z, kz, gu⟩
+    phave eq : z = y := valueAtPair_unique(k, c, s, t, z, y)[kg, kz, ky]
+    prw [eq] at gu
+    pexact ginj(u, v, y)[hu, hv, gu, gv]
+  · pintro t u v ht hu ⟨hv, y, ky, gy⟩ ⟨_, z, kz, gz⟩
+    phave eq : y = z := valueAt_unique(g, h, v, y, z)[gg, hv, gy, gz]
+    prw [eq] at ky
+    pexact and_right[valueAtPair_inj(k, c, d, s, t, s, u, z)[pairs, ky, kz]]
 
 end ZF
 

@@ -12,6 +12,7 @@ is translated to numerical proof trees and checked by the common PRA theorems.
 - `Derivation` stores formulas, their justifications, and shared proof transformations.
 - `deduct` discharges a hypothesis by constructing an implication proof.
 - `generalize` and `instantiate` construct universal quantification and its instances.
+- `behind` applies a step behind leading premises.
 -/
 
 public meta section
@@ -168,18 +169,23 @@ partial def deduct (h : Name) (a : FormulaView) (i : Nat) : DeriveM Nat := do
   modify fun s => { s with transforms := s.transforms.insert key result }
   return result
 
-/-- Instantiate the next universal quantifier, preserving any preceding implication premises. -/
-partial def instantiate (i : Nat) (t : TermView) : DeriveM Nat := do
-  match ← conclusion i with
-  | .all x a =>
-    let result := a.replace x t
-    mp (← logical (.imp (.all x a) result) 3 [.formula a [x],
-      if a.variables.contains x then .term t else .number 0, .number 0]) i
-  | .imp a _ =>
+/-- Instantiate the universal quantifier at the head of a step. -/
+def instantiate (i : Nat) (t : TermView) : DeriveM Nat := do
+  let .all x a ← conclusion i | throwError "universal instantiation requires a quantifier"
+  let result := a.replace x t
+  mp (← logical (.imp (.all x a) result) 3 [.formula a [x],
+    if a.variables.contains x then .term t else .number 0, .number 0]) i
+
+/-- Apply `operation` behind the first `count` premises of a step: from `A₁ → ⋯ → Aₙ → B` and
+an operation that turns a proof of `B` into a proof of `C`, prove `A₁ → ⋯ → Aₙ → C`. -/
+def behind (count : Nat) (i : Nat) (operation : Nat → DeriveM Nat) : DeriveM Nat := do
+  match count with
+  | 0 => operation i
+  | count + 1 =>
+    let .imp a _ ← conclusion i | throwError "expected a premise"
     let name ← liftCoreM (mkFreshUserName `_folPremise)
     let premise ← addNode a (.hypothesis name)
-    deduct name a (← instantiate (← mp i premise) t)
-  | _ => throwError "universal instantiation requires a quantifier"
+    deduct name a (← behind count (← mp i premise) operation)
 
 def eqRefl (t : TermView) : DeriveM Nat :=
   logical (.equal t t) 6 [.term t, .number 0, .number 0]

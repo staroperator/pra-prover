@@ -118,8 +118,7 @@ theorem constant_value : ∀ n x,
     induction n with k ih
     · exact constant_value_zero.witness_correct x
     · exact constant_value_step.witness_correct k x (proof k) ih
-  exists proof n
-  exact checked
+  exact ⟨proof n, checked⟩
 
 /-- Evaluate a program with its left input fixed to `num a`. -/
 theorem eval_fixLeft (f a x : Nat) :
@@ -203,8 +202,7 @@ theorem pairNumProofStep_correct : ∀ i p,
         (num n)) p) (eq_symm code) h
     have next : pair (S a) c = S i := by rw [pair_succ_eq, code]
     rw [PairNumProofOf, ← next, unpairLeft_pair, unpairRight_pair, pairNumProofStep]
-    rw [hb, and_right (eqb_eq_zero (S c) 0) (_root_.succ_ne_zero c)]
-    rw [pred_succ]
+    rw [hb, and_right (eqb_eq_zero (S c) 0) (_root_.succ_ne_zero c), pred_succ]
     exact pair_num_succ.witness_correct a c p prev
 
 /-- Pairing `num a` and `num b` gives `num (pair a b)`. -/
@@ -221,8 +219,7 @@ theorem pair_num : ∀ a b,
       exact pairNumProofStep_correct i (proof i) ih
   have h := valid (pair a b)
   rw [PairNumProofOf, unpairLeft_pair, unpairRight_pair] at h
-  exists proof (pair a b)
-  exact h
+  exact ⟨proof (pair a b), h⟩
 
 end FOL.PRA
 

@@ -1,7 +1,6 @@
 module
 
-public meta import PRAProver.Library.FOL.DSL.Display
-public meta import PRAProver.Library.FOL.DSL.Proof.Logic
+public meta import PRAProver.Library.FOL.DSL.Tactic.ProofTerm
 
 /-!
 # Basic FOL tactics
@@ -10,8 +9,8 @@ public meta import PRAProver.Library.FOL.DSL.Proof.Logic
 reasoning through the shared PRA tactic interface. Object assumptions form an explicit local
 context, and implication introduction uses the checked deduction rule. A tactic that needs the
 connective of a formula opens the definition at its head; `passumption`, `pexact`, and `papply`
-accept a formula that agrees with the goal once definitions are opened. A proof reference names
-an assumption, an axiom, or a PRA proof, or applies one to arguments in the application form.
+accept a formula that agrees with the goal once definitions are opened. `pexact`, `papply`,
+`pcases`, and `phave … := p` take a proof term.
 
 `pcases h with pat` uses names, ignored components, tuple patterns, and alternatives to name
 the resulting variables and assumptions. A local source hypothesis is removed from each branch,
@@ -41,48 +40,6 @@ private def dischargeResult (goal : FormulaView) (p : Nat) : DeriveM Nat := do
   unless target.equiv (← conclusion p) do throwError "pexact conclusion differs from the goal"
   discharge introduced p
 
-/-- Instantiate the leading universal quantifiers of a derived formula with `args`. The terms
-are collected in one substitution by `Sequent.subst_consSubst_of_all` and
-`subst_consSubst_of_subst_all`, and the resulting formula is calculated once. A formula whose
-quantifiers stand behind implications is instantiated step by step inside the derivation. -/
-private def instantiated (g : ProofGoal) (initial : DeriveM Nat)
-    (args : Array (TSyntax `folTerm)) : TacticM (DeriveM Nat) := do
-  let terms ← args.toList.mapM (termArgument g)
-  let isQuantified : FormulaView → Bool := fun | .all _ _ => true | _ => false
-  let initial ← if terms.isEmpty then pure initial else exposeStep g initial isQuantified
-  -- Each step opens the definitions in front of the next quantifier before instantiating it.
-  let mut stepwise := initial
-  for t in terms do
-    let exposed ← exposeStep g stepwise isQuantified
-    stepwise := do instantiate (← exposed) t
-  if terms.isEmpty then return stepwise
-  let (root, graph) ← initial.run {}
-  let mut body := graph.nodes[root]!.formula
-  for t in terms do
-    let .all x a := body | return stepwise
-    body := a.replace x t
-  let L := languageTerm g.theory.language
-  let theory := g.theory.axiomTest
-  let Γ := g.context.code
-  let (formula, derived) ← derivedProof g graph root
-  let mut code ← formula.encode L [] g.free
-  let mut values : List Core.Term := []
-  let mut proof := asSequent L theory Γ code derived
-  for t in terms do
-    let (.definition `FOL.Formula.all [], [A]) := getAppFnArgs code | return stepwise
-    let value ← t.encode L [] g.free
-    proof := if values.isEmpty then
-        applyTheorem `FOL.Sequent.subst_consSubst_of_all [Γ, A, value] [L, theory] [proof]
-      else applyTheorem `FOL.Sequent.subst_consSubst_of_subst_all [Γ, A, value]
-        [L, theory, SubstitutionView.encode L ⟨values, 0⟩] [proof]
-    values := value :: values
-    code := A
-  let substituted := applyDefinition `FOL.Formula.subst [L, code]
-    [SubstitutionView.encode L ⟨values, 0⟩]
-  let result ← transportUnder L theory Γ substituted (← body.encode L [] g.free)
-    (ofSequent L theory Γ substituted proof)
-  return addNode body (if Γ == emptyList then .proven result else .localProof result)
-
 /-- Close the goal with the derivation step `step`. The step may prove the goal behind some of
 its leading premises, or state it with some definitions opened or closed. -/
 private def exactStep (g : ProofGoal) (step : DeriveM Nat) : TacticM Unit := do
@@ -91,22 +48,6 @@ private def exactStep (g : ProofGoal) (step : DeriveM Nat) : TacticM Unit := do
     if error.isInterrupt then throw error
     let some converted ← convertStep g step g.formula | throw error
     finish g converted
-
-private def instantiatedRule (g : ProofGoal) (ref : TSyntax `folRef)
-    (args : Array (TSyntax `folTerm)) : TacticM (DeriveM Nat) := do
-  instantiated g (← rule g ref) args
-
-private def isExistence : FormulaView → Bool
-  | .imp (.all _ (.imp _ .falsum)) .falsum => true
-  | _ => false
-
-private def isConjunction : FormulaView → Bool
-  | .imp (.imp _ (.imp _ .falsum)) .falsum => true
-  | _ => false
-
-private def isDisjunction : FormulaView → Bool
-  | .imp (.imp _ .falsum) _ => true
-  | _ => false
 
 private def introduce (name : Ident) : TacticM Unit := do
   let g ← currentGoalAs fun | .all _ _ | .imp _ _ => true | _ => false
@@ -183,12 +124,6 @@ private def applyRule (g : ProofGoal) (initial : DeriveM Nat) : TacticM Unit := 
       let mut q := p
       for r in inputs do q ← mp q r
       return q)
-
-/-- Instantiate the object quantifiers of a derivation step with `args` and reduce the goal to
-the premises of the result. -/
-def applyInstantiated (g : ProofGoal) (initial : DeriveM Nat)
-    (args : Array (TSyntax `folTerm)) : TacticM Unit := do
-  applyRule g (← instantiated g initial args)
 
 private def splitGoal (g : ProofGoal) (kind : Nat) : TacticM Unit := do
   refineDerivation g do
@@ -275,17 +210,31 @@ private def dropCaseSource (index : Nat) : TacticM Unit := do
   Tactic.applyProof (view.decodeProof (.impIntro `_folPremise premise proof))
     [view.decodePredicate premise]
 
-private def caseSource (g : ProofGoal) (ref : TSyntax `folRef) :
+/-- The assumption or PRA hypothesis that `pcases` takes apart, when the proof term is a name
+followed only by parenthesis groups. -/
+private partial def sourceName? : TSyntax `folProof → Option Ident
+  | `(folProof| $name:ident) => some name
+  | `(folProof| ($p:folProof)) => sourceName? p
+  | `(folProof| $p:folProof($_:folTermItem,*)) => sourceName? p
+  | _ => none
+
+private def caseSource (g : ProofGoal) (ref : TSyntax `folProof) :
     TacticM (TacticM Unit) := do
-  match ref with
-  | `(folRef| $name:ident) =>
-    let name := name.getId.eraseMacroScopes
-    if let some index := (g.context.entries.map (·.1)).idxOf? name then
-      return dropCaseSource index
-    if let some index := (← getGoal).names.proofs.idxOf? name then
-      return Tactic.clearHypothesis index
-    return pure ()
-  | _ => return pure ()
+  let some name := sourceName? ref | return pure ()
+  let name := name.getId.eraseMacroScopes
+  if let some index := (g.context.entries.map (·.1)).idxOf? name then
+    return dropCaseSource index
+  if let some index := (← getGoal).names.proofs.idxOf? name then
+    return Tactic.clearHypothesis index
+  return pure ()
+
+/-- Add the formula `a`, proved by `step`, to the assumptions under the name `name`. -/
+private def haveStep (g : ProofGoal) (name : Ident) (a : FormulaView) (step : DeriveM Nat) :
+    TacticM Unit := do
+  refineDerivation g do
+    let p ← step
+    return ([.imp a g.formula], fun ps => mp ps[0]! p)
+  introduceAssumption name
 
 mutual
 
@@ -309,7 +258,7 @@ private partial def introduceCase (reserved : List Name) (pat : TSyntax `praCase
     let name ← freshCaseName reserved
     introduceAssumption name
     let g ← currentGoal
-    casesPattern reserved g (← rule g (← `(folRef| $name:ident))) pat (dropCaseSource 0)
+    casesPattern reserved g (← rule g (← `(folProof| $name:ident))) pat (dropCaseSource 0)
 
 private partial def casesPattern (reserved : List Name) (g : ProofGoal)
     (initial : DeriveM Nat) (pat : TSyntax `praCasesPattern)
@@ -361,10 +310,18 @@ end
 @[pra_tactic pintroTac, pra_tactic pexactTac, pra_tactic papplyTac,
   pra_tactic passumptionTac, pra_tactic pconstructorTac, pra_tactic pleftTac,
   pra_tactic prightTac, pra_tactic pexistsTac, pra_tactic pcasesTac, pra_tactic phaveTac,
-  pra_tactic pcontradictionTac, pra_tactic pexfalsoTac]
+  pra_tactic phaveFromTac, pra_tactic pcontradictionTac, pra_tactic pexfalsoTac]
 def evalBasicTactic : Tactic := closedFirst fun stx => do
   match stx with
-  | `(praTactic| pintro $xs:ident*) => for x in xs do introduce x
+  | `(praTactic| pintro $patterns:praCasesPattern*) =>
+    -- A pattern that splits a disjunction leaves several goals; the patterns after it are
+    -- introduced in each of them.
+    let reserved := patterns.toList.flatMap (caseNames ·.raw)
+    let main ← mainGoal
+    let rest := (← get).drop 1
+    set [main]
+    for pattern in patterns do onAllGoals (introduceCase reserved pattern)
+    modify (· ++ rest)
   | `(praTactic| passumption) =>
     let g ← currentGoal
     if let some p ← contextProjection (languageTerm g.theory.language)
@@ -396,7 +353,7 @@ def evalBasicTactic : Tactic := closedFirst fun stx => do
     let mut current := g
     for i in [:hs.length + 1] do
       for (name, _) in current.context.entries do
-        let step ← rule current (← `(folRef| $(mkIdent name):ident))
+        let step ← rule current (← `(folProof| $(mkIdent name):ident))
         if let some converted ← convertStep current step current.formula then
           finish current converted
           return
@@ -407,33 +364,42 @@ def evalBasicTactic : Tactic := closedFirst fun stx => do
   | `(praTactic| pconstructor) => splitGoal (← currentGoalAs isConjunction) 0
   | `(praTactic| pleft) => splitGoal (← currentGoalAs isDisjunction) 1
   | `(praTactic| pright) => splitGoal (← currentGoalAs isDisjunction) 2
-  | `(praTactic| papply $ref:folRef $[[$args:folTerm,*]]?) =>
+  | `(praTactic| papply $ref:folProof) =>
     let g ← currentGoal
-    applyRule g (← instantiatedRule g ref (args.map (·.getElems) |>.getD #[]))
-  | `(praTactic| pcases $ref:folRef $[[$args:folTerm,*]]? with $pat:praCasesPattern) =>
+    applyRule g (← proofTerm g ref none (some g.formula))
+  | `(praTactic| pcases $ref:folProof with $pat:praCasesPattern) =>
     let g ← currentGoal
-    let initial ← instantiatedRule g ref (args.map (·.getElems) |>.getD #[])
+    let initial ← proofTerm g ref
     let main ← mainGoal
     let rest := (← get).drop 1
     set [main]
     casesPattern (caseNames pat) g initial pat (← caseSource g ref)
     modify (· ++ rest)
-  | `(praTactic| pexists $term:folTerm) =>
-    let g ← currentGoalAs isExistence
-    let .imp (.all x (.imp body .falsum)) .falsum := g.formula |
-      throwError "pexists expects an existential goal"
-    let t ← termArgument g term
-    let L := languageTerm g.theory.language
-    let theory := g.theory.axiomTest
-    let A ← body.encode L [] (x :: g.free)
-    let witness ← t.encode L [] g.free
-    let explicit ← (body.replace x t).encode L [] g.free
-    applySequentRule g [explicit] (applyDefinition `FOL.Formula.ex [A]) fun proofs => do
-      let instantiated := applyDefinition `FOL.Formula.instantiate [L, A, witness]
-      let p ← transportUnder L theory g.context.code explicit instantiated proofs[0]!
-      return ofSequent L theory g.context.code (applyDefinition `FOL.Formula.ex [A])
-        (applyTheorem `FOL.Sequent.ex_intro [g.context.code, A, witness] [L, theory]
-          [asSequent L theory g.context.code instantiated p])
+  | `(praTactic| pexists $terms:folTerm,*) =>
+    for term in terms.getElems do withRef term do
+      let g ← currentGoalAs isExistence
+      let .imp (.all x (.imp body .falsum)) .falsum := g.formula |
+        throwError "pexists expects an existential goal"
+      let t ← termArgument g term
+      let L := languageTerm g.theory.language
+      let theory := g.theory.axiomTest
+      let A ← body.encode L [] (x :: g.free)
+      let witness ← t.encode L [] g.free
+      let explicit ← (body.replace x t).encode L [] g.free
+      applySequentRule g [explicit] (applyDefinition `FOL.Formula.ex [A]) fun proofs => do
+        let instantiated := applyDefinition `FOL.Formula.instantiate [L, A, witness]
+        let p ← transportUnder L theory g.context.code explicit instantiated proofs[0]!
+        return ofSequent L theory g.context.code (applyDefinition `FOL.Formula.ex [A])
+          (applyTheorem `FOL.Sequent.ex_intro [g.context.code, A, witness] [L, theory]
+            [asSequent L theory g.context.code instantiated p])
+  | `(praTactic| phave $name:ident := $proof:folProof) =>
+    let g ← currentGoal
+    let step ← proofTerm g proof
+    haveStep g name (← stepFormula step) step
+  | `(praTactic| phave $name:ident : $formula:folFormula := $proof:folProof) =>
+    let g ← currentGoal
+    let a ← formulaArgument g formula
+    haveStep g name a (← provedBy g proof a)
   | `(praTactic| phave $name:ident : $formula:folFormula) =>
     let g ← currentGoal
     let a ← formulaArgument g formula
@@ -472,9 +438,9 @@ def evalBasicTactic : Tactic := closedFirst fun stx => do
     else
       refineDerivation g do
         return ([target.neg.neg], fun ps => doubleNegation target ps[0]!)
-  | `(praTactic| pexact $ref:folRef $[[$args:folTerm,*]]?) =>
+  | `(praTactic| pexact $ref:folProof) =>
     let g ← currentGoal
-    exactStep g (← instantiatedRule g ref (args.map (·.getElems) |>.getD #[]))
+    exactStep g (← proofTerm g ref (some g.formula))
   | _ => throwUnsupportedSyntax
 
 end PRAProver.Library.FOL.DSL

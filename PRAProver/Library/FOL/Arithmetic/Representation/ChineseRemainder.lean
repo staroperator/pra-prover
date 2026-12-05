@@ -59,19 +59,13 @@ open Arithmetic
 
 fol_theorem bezout_one : PA ⊢ ∀ m, bezout 1 m := by
   pintro m
-  pexists 1
-  pexists 0
+  pexists 1, 0
   pring
 
 fol_theorem bezout_mul : PA ⊢
     ∀ a b m, bezout a m → bezout b m → bezout (a * b) m := by
-  pintro a b m ha hb
-  pcases ha with ⟨x, hx⟩
-  pcases hx with ⟨y, he⟩
-  pcases hb with ⟨u, hu⟩
-  pcases hu with ⟨v, hf⟩
-  pexists x * u
-  pexists y + v + m * y * v
+  pintro a b m ⟨x, y, he⟩ ⟨u, v, hf⟩
+  pexists x * u, y + v + m * y * v
   ptrans a * x * (b * u)
   · pring
   · ptrans (1 + m * y) * (1 + m * v)
@@ -82,38 +76,25 @@ fol_theorem bezout_mul : PA ⊢
 fol_theorem remainder_adjust_eq : PA ⊢ ∀ b d m r x y w,
     d * x = 1 + m * y → b + w = m * b + r → b + d * (x * w) = m * (b + y * w) + r := by
   pintro b d m r x y w he hw
-  ptrans b + d * x * w
-  · psymm
-    prw [mul_assoc]
-  · ptrans b + w + m * (y * w)
-    · prw [he, right_distrib, one_mul, mul_assoc, add_assoc]
-    · ptrans m * b + m * (y * w) + r
-      · ptrans m * b + r + m * (y * w)
-        · prw [hw]
-        · pexact add_right_comm[m * b, r, m * (y * w)]
-      · prw [left_distrib]
+  ptrans b + w + m * (y * w)
+  · prw [← mul_assoc(d, x, w), he, right_distrib, one_mul, mul_assoc, add_assoc]
+  · prw [hw, add_right_comm(m * b, r, m * (y * w)), left_distrib]
 
 /-- Given `bezout d m` and `r < m`, some multiple `d * t` adjusts `b` so that
 `b + d * t` has remainder `r` modulo `m`. -/
 fol_theorem exists_remainder_add_mul : PA ⊢
     ∀ b d m r, 0 < m → r < m → bezout d m → ∃ t,
     remainder r (b + d * t) m := by
-  pintro b d m r hm hr hd
-  phave hex : ∃ k, m = succ(k)
-  · papply positive_predecessor[m]
-    passumption
-  · pcases hex with ⟨k, hk⟩
-    pcases hd with ⟨x, hx⟩
-    pcases hx with ⟨y, he⟩
-    pexists x * (r + k * b)
-    pconstructor
-    · passumption
-    · pexists b + y * (r + k * b)
-      papply remainder_adjust_eq[b, d, m, r, x, y, r + k * b]
-      · pexact he
-      · ptrans succ(k) * b + r
-        · pring
-        · prw [hk]
+  pintro b d m r hm hr ⟨x, y, he⟩
+  pcases positive_predecessor(m)[hm] with ⟨k, hk⟩
+  pexists x * (r + k * b)
+  pconstructor
+  · pexact hr
+  · pexists b + y * (r + k * b)
+    papply remainder_adjust_eq(b, d, m, r, x, y, r + k * b)[he]
+    ptrans succ(k) * b + r
+    · pring
+    · prw [hk]
 
 fol_theorem remainderPrefix_succ_add_mul (p : formula of 2) : PA ⊢
     ∀ c k b d t r, remainderPrefix p c k b →
@@ -121,60 +102,30 @@ fol_theorem remainderPrefix_succ_add_mul (p : formula of 2) : PA ⊢
     remainder r (b + d * t) (betaModulus c k) →
     remainderPrefix p c succ(k) (b + d * t) := by
   pintro c k b d t r hcode hmultiple hr hrem i hi
-  phave cases : i < k ∨ i = k
-  · papply lt_succ_iff_lt_or_eq[i, k]
-    passumption
-  · pcases cases with hik | he
-    · phave hex : ∃ w, p(i, w) ∧
-          remainder w b (betaModulus c i)
-      · papply hcode[i]
-        passumption
-      · pcases hex with ⟨w, hw⟩
-        pcases hw with ⟨hpw, hremw⟩
-        pexists w
-        pconstructor
-        · passumption
-        · papply remainder_add_divisible[w, b, betaModulus c i, d, t]
-          · passumption
-          · papply hmultiple[i]
-            passumption
-    · psubst he
-      pexists r
-      pconstructor
-      · passumption
-      · passumption
+  pcases and_left[lt_succ_iff_lt_or_eq(i, k), hi] with hik | he
+  · pcases hcode(i)[hik] with ⟨w, hpw, hremw⟩
+    pexact ⟨w, hpw, remainder_add_divisible(..)[hremw, hmultiple(i)[hik]]⟩
+  · psubst he
+    pexact ⟨r, hr, hrem⟩
 
 fol_theorem divides_betaModulus_mul_of_lt_succ : PA ⊢
     ∀ c k d, (∀ i, i < k → divides (betaModulus c i) d) →
     ∀ i, i < succ(k) → divides (betaModulus c i) (d * (betaModulus c k)) := by
   pintro c k d h i hi
-  phave cases : i < k ∨ i = k
-  · papply lt_succ_iff_lt_or_eq[i, k]
-    passumption
-  · pcases cases with hik | he
-    · papply divides_mul_right[betaModulus c i, d,
-        betaModulus c k]
-      papply h[i]
-      passumption
-    · psubst he
-      pexists d
-      pexact mul_comm[d, betaModulus c k]
+  pcases and_left[lt_succ_iff_lt_or_eq(i, k), hi] with hik | he
+  · pexact divides_mul_right(betaModulus c i, d, betaModulus c k)[h(i)[hik]]
+  · psubst he
+    pexact ⟨d, mul_comm(d, betaModulus c k)⟩
 
 fol_theorem bezout_mul_betaModulus_of_le : PA ⊢
     ∀ c k l d, (∀ i j, i < j → j < l → (bezout (betaModulus c i)
     (betaModulus c j))) → (∀ j, k ≤ j → j < l → bezout d (betaModulus c j)) →
     ∀ j, succ(k) ≤ j → j < l → bezout (d * (betaModulus c k)) (betaModulus c j) := by
   pintro c k l d hpairs hfuture j hkj hjl
-  papply bezout_mul[d, betaModulus c k, betaModulus c j]
-  · papply hfuture[j]
-    · papply le_trans[k, succ(k), j]
-      · pexact le_succ_self[k]
-      · passumption
-    · passumption
-  · papply hpairs[k, j]
-    · papply Q.succ_le_iff_lt[k, j]
-      passumption
-    · passumption
+  phave hk : k ≤ j := le_trans(k, succ(k), j)[le_succ_self(k), hkj]
+  phave hlt : k < j := and_left[Q.succ_le_iff_lt(k, j), hkj]
+  pexact bezout_mul(d, betaModulus c k, betaModulus c j)[hfuture(j)[hk, hjl],
+      hpairs(k, j)[hlt, hjl]]
 
 /-- Pairwise Bézout relations give the multiplier needed at each stage of finite coding. -/
 fol_theorem exists_divides_betaModulus_and_bezout : PA ⊢
@@ -187,33 +138,20 @@ fol_theorem exists_divides_betaModulus_and_bezout : PA ⊢
     pexists 1
     pconstructor
     · pintro i hi
-      pexfalso
-      papply Q.not_lt_zero[i]
-      passumption
+      pexact false_elim[Q.not_lt_zero(i)[hi]]
     · pintro j hj hjl
-      pexact bezout_one[betaModulus c j]
+      pexact bezout_one(betaModulus c j)
   · pintro k ih hpairs
-    phave hex : ∃ d, (∀ i, i < k → divides (betaModulus c i) d) ∧
-        ∀ j, k ≤ j → j < l → bezout d (betaModulus c j)
-    · papply ih
-      passumption
-    · pcases hex with ⟨d, hd⟩
-      pexists d * betaModulus c k
-      pconstructor
-      · papply divides_betaModulus_mul_of_lt_succ[c, k, d]
-        papply hd
-      · papply bezout_mul_betaModulus_of_le[c, k, l, d]
-        · passumption
-        · papply hd
+    pcases ih[hpairs] with ⟨d, hmultiple, hfuture⟩
+    pexact ⟨d * betaModulus c k, divides_betaModulus_mul_of_lt_succ(c, k, d)[hmultiple],
+        bezout_mul_betaModulus_of_le(c, k, l, d)[hpairs, hfuture]⟩
 
 fol_theorem remainderPrefix_zero (p : formula of 2) : PA ⊢
     ∀ c, ∃ b, remainderPrefix p c 0 b := by
   pintro c
   pexists 0
   pintro i hi
-  pexfalso
-  papply Q.not_lt_zero[i]
-  passumption
+  pexact false_elim[Q.not_lt_zero(i)[hi]]
 
 fol_theorem remainderPrefix_succ_of_bezout (p : formula of 2) : PA ⊢
     ∀ c k b d r, remainderPrefix p c k b →
@@ -221,56 +159,32 @@ fol_theorem remainderPrefix_succ_of_bezout (p : formula of 2) : PA ⊢
     bezout d (betaModulus c k) → p(k, r) → r <
     betaModulus c k → ∃ b, remainderPrefix p c succ(k) b := by
   pintro c k b d r hcode hmultiple hbezout hpr hrlt
-  phave hadjust : ∃ t, remainder r (b + d * t) (betaModulus c k)
-  · papply exists_remainder_add_mul[b, d, betaModulus c k, r]
-    · pexact Q.zero_lt_succ[succ(k) * c]
-    · passumption
-    · passumption
-  · pcases hadjust with ⟨t, ht⟩
-    pexists b + d * t
-    papply (PA.remainderPrefix_succ_add_mul (fun i r => p(i, r)))[c, k, b, d, t, r]
-    · passumption
-    · passumption
-    · passumption
-    · passumption
+  pcases exists_remainder_add_mul(b, d, betaModulus c k, r)[Q.zero_lt_succ(succ(k) * c), hrlt,
+      hbezout] with ⟨t, ht⟩
+  pexists b + d * t
+  pexact (PA.remainderPrefix_succ_add_mul (fun i r => p(i, r)))(c, k, b, d, t, r)[hcode,
+      hmultiple, hpr, ht]
 
 fol_theorem remainderPrefix_succ (p : formula of 2) : PA ⊢
     ∀ c l k, (∀ i j, i < j → j < l → (bezout (betaModulus c i)
     (betaModulus c j))) → k < l → (∃ r, p(k, r) ∧ r < betaModulus c k) →
     (∃ b, remainderPrefix p c k b) → ∃ b, remainderPrefix p c succ(k) b := by
-  pintro c l k hpairs hkl hchoice hcode
-  pcases hcode with ⟨b, hb⟩
-  phave hdex : ∃ d, (∀ i, i < k → divides (betaModulus c i) d) ∧
-      ∀ j, k ≤ j → j < l → bezout d (betaModulus c j)
-  · papply exists_divides_betaModulus_and_bezout[c, l, k]
-    passumption
-  · pcases hdex with ⟨d, hd⟩
-    pcases hd with ⟨hmultiple, hfuture⟩
-    pcases hchoice with ⟨r, hr⟩
-    papply (PA.remainderPrefix_succ_of_bezout (fun i r => p(i, r)))[c, k, b, d, r]
-    · passumption
-    · passumption
-    · papply hfuture[k]
-      · pexact le_refl[k]
-      · passumption
-    · papply hr
-    · papply hr
+  pintro c l k hpairs hkl ⟨r, hpr, hrlt⟩ ⟨b, hb⟩
+  pcases exists_divides_betaModulus_and_bezout(c, l, k)[hpairs] with ⟨d, hmultiple, hfuture⟩
+  pexact (PA.remainderPrefix_succ_of_bezout (fun i r => p(i, r)))(c, k, b, d, r)[hb, hmultiple,
+      hfuture(k)[le_refl(k), hkl], hpr, hrlt]
 
 fol_theorem remainderPrefix_total (p : formula of 2) : PA ⊢
     ∀ c l n, (∀ i, i < l → ∃ r, p(i, r) ∧ r < betaModulus c i) → (∀ i j, i < j → j <
     l → bezout (betaModulus c i) (betaModulus c j)) → n
     ≤ l → ∃ b, remainderPrefix p c n b := by
   pintro c l n hchoices hpairs hn
-  pinduction n using PA.bounded_induction[l]
-  · papply (PA.remainderPrefix_zero (fun i r => p(i, r)))[c]
+  pinduction n using PA.bounded_induction(l)
+  · papply (PA.remainderPrefix_zero (fun i r => p(i, r)))(c)
   · pintro k hkl ih
-    papply (PA.remainderPrefix_succ (fun i r => p(i, r)))[c, l, k]
-    · passumption
-    · passumption
-    · papply hchoices[k]
-      passumption
-    · passumption
-  · passumption
+    pexact (PA.remainderPrefix_succ (fun i r => p(i, r)))(c, l, k)[hpairs, hkl,
+        hchoices(k)[hkl], ih]
+  · pexact hn
 
 /-- PA realizes a finite family of admissible residues by one number. -/
 fol_theorem chinese_remainder (p : formula of 2) : PA ⊢
@@ -278,10 +192,7 @@ fol_theorem chinese_remainder (p : formula of 2) : PA ⊢
     → bezout (betaModulus c i) (betaModulus c j)) → ∃ b,
     remainderPrefix p c l b := by
   pintro c l hchoices hpairs
-  papply (PA.remainderPrefix_total (fun i r => p(i, r)))[c, l, l]
-  · passumption
-  · passumption
-  · pexact le_refl[l]
+  pexact (PA.remainderPrefix_total (fun i r => p(i, r)))(c, l, l)[hchoices, hpairs, le_refl(l)]
 
 end PA
 

@@ -46,82 +46,27 @@ fol_theorem compGraph_num_iff (p q : formula of 2) (a b c : Nat) : Q ⊢
     compGraph p q y ${num a} ↔ y = ${num c} := by
   pintro hq hp y
   pconstructor
-  · pintro h
-    pcases h with ⟨u, hu⟩
-    pcases hu with ⟨hqu, hpu⟩
-    phave eu : u = ${num b}
-    · papply hq[u]
-      passumption
-    · phave huResult : ∀ z, p(u, z) ↔ z = ${num c}
-      · psubst eu
-        passumption
-      · papply huResult[y]
-        passumption
+  · pintro ⟨u, hqu, hpu⟩
+    prw [and_left[hq(u), hqu]] at hpu
+    pexact and_left[hp(y), hpu]
   · pintro hy
-    phave witness : ∃ u, u = ${num b}
-    · pexists ${num b}
-      prefl
-    · pcases witness with ⟨u, hu⟩
-      pexists u
-      pconstructor
-      · papply hq[u]
-        passumption
-      · psubst hu
-        papply hp[y]
-        passumption
+    pexact ⟨${num b}, and_right[hq(${num b}), rfl], and_right[hp(y), hy]⟩
 
 fol_theorem eq_num_of_pairCompGraph (p q : formula of 2) (a b c : Nat) : Q ⊢
     (∀ u, p(${num a}, u) ↔ u = ${num b}) → (∀ v, q(${num a}, v) ↔ v = ${num c}) → ∀ y,
     pairCompGraph p q y ${num a} → y = ${num (pair b c)} := by
   have pairing := pairGraph_num_iff b c
-  pintro hp hq y
-  pintro h
-  pcases h with ⟨u, h⟩
-  pcases h with ⟨v, h⟩
-  pcases h with ⟨hu, h⟩
-  pcases h with ⟨hv, huv⟩
-  phave eu : u = ${num b}
-  · papply hp[u]
-    passumption
-  · phave ev : v = ${num c}
-    · papply hq[v]
-      passumption
-    · papply pairing[y]
-      phave move : pairGraph y u v → pairGraph y ${num b} ${num c}
-      · psubst eu
-        psubst ev
-        pintro h
-        passumption
-      · papply move
-        passumption
+  pintro hp hq y ⟨u, v, hu, hv, huv⟩
+  prw [and_left[hp(u), hu], and_left[hq(v), hv]] at huv
+  pexact and_left[pairing(y), huv]
 
 fol_theorem pairCompGraph_of_eq_num (p q : formula of 2) (a b c : Nat) : Q ⊢
     (∀ u, p(${num a}, u) ↔ u = ${num b}) → (∀ v, q(${num a}, v) ↔ v = ${num c}) → ∀ y, y =
     ${num (pair b c)} → pairCompGraph p q y ${num a} := by
   have pairing := pairGraph_num_iff b c
-  pintro hp hq y
-  pintro hy
-  phave values : ∃ u v, u = ${num b} ∧ v = ${num c}
-  · pexists ${num b}
-    pexists ${num c}
-    pconstructor
-    · prefl
-    · prefl
-  · pcases values with ⟨u, values⟩
-    pcases values with ⟨v, values⟩
-    pcases values with ⟨hu, hv⟩
-    pexists u
-    pexists v
-    pconstructor
-    · papply hp[u]
-      passumption
-    · pconstructor
-      · papply hq[v]
-        passumption
-      · psubst hu
-        psubst hv
-        papply pairing[y]
-        passumption
+  pintro hp hq y hy
+  pexact ⟨${num b}, ${num c}, and_right[hp(${num b}), rfl], and_right[hq(${num c}), rfl],
+    and_right[pairing(y), hy]⟩
 
 fol_theorem pairCompGraph_num_iff (p q : formula of 2) (a b c : Nat) : Q ⊢
     (∀ u, p(${num a}, u) ↔ u = ${num b}) → (∀ v, q(${num a}, v) ↔ v = ${num c}) → ∀ y,
@@ -129,18 +74,10 @@ fol_theorem pairCompGraph_num_iff (p q : formula of 2) (a b c : Nat) : Q ⊢
   have forward := eq_num_of_pairCompGraph p q a b c
   have backward := pairCompGraph_of_eq_num p q a b c
   pintro hp hq
-  phave hf : ∀ y, pairCompGraph p q y ${num a} → y = ${num (pair b c)}
-  · papply forward
-    · passumption
-    · passumption
-  · phave hb : ∀ y, y = ${num (pair b c)} → pairCompGraph p q y ${num a}
-    · papply backward
-      · passumption
-      · passumption
-    · pintro y
-      pconstructor
-      · pexact hf[y]
-      · pexact hb[y]
+  phave hf := forward[hp, hq]
+  phave hb := backward[hp, hq]
+  pintro y
+  pexact ⟨hf(y), hb(y)⟩
 
 /-- Q numeralwise representations are closed under composition. The depth argument reserves
 the output and input positions before any further parameters. -/
@@ -151,9 +88,7 @@ theorem represents_compGraph (f g : Nat → Nat) (p q : Nat) :
     (FOL.shiftSubst language 2) language 2) language q) y x)) := by
   rw [unaryFormula]
   intro hp hq x
-  papply compGraph_num_iff ${p} ${q} x (g x) (f (g x))
-  · pexact hq x
-  · pexact hp (g x)
+  pexact (compGraph_num_iff ${p} ${q} x (g x) (f (g x)))[(hq x), (hp (g x))]
 
 end Q
 
@@ -164,79 +99,35 @@ open Arithmetic
 fol_theorem compGraph_total (p q : formula of 2) : PA ⊢
     (∀ x, ∃ y, p(x, y)) → (∀ x, ∃ y, q(x, y)) → ∀ x, ∃ y, compGraph p q y x := by
   pintro hp hq x
-  pcases hq[x] with ⟨u, hu⟩
-  pcases hp[u] with ⟨y, hy⟩
-  pexists y
-  pexists u
-  pconstructor
-  · passumption
-  · passumption
+  pcases hq(x) with ⟨u, hu⟩
+  pcases hp(u) with ⟨y, hy⟩
+  pexact ⟨y, u, hu, hy⟩
 
 fol_theorem compGraph_unique (p q : formula of 2) : PA ⊢
     (∀ x y z, p(x, y) → p(x, z) → y = z) → (∀ x y z, q(x, y) → q(x, z) → y = z) → ∀ x y
     z, compGraph p q y x → compGraph p q z x → y = z :=
     by
-  pintro hp hq x y z hy hz
-  pcases hy with ⟨u, hu⟩
-  pcases hu with ⟨hqu, hpu⟩
-  pcases hz with ⟨v, hv⟩
-  pcases hv with ⟨hqv, hpv⟩
-  phave euv : u = v
-  · papply hq[x, u, v]
-    · passumption
-    · passumption
-  · papply hp[u, y, z]
-    · passumption
-    · psubst euv
-      passumption
+  pintro hp hq x y z ⟨u, hqu, hpu⟩ ⟨v, hqv, hpv⟩
+  prw [← hq(x, u, v)[hqu, hqv]] at hpv
+  pexact hp(u, y, z)[hpu, hpv]
 
 /-- Pairing the outputs of two total graphs gives a total graph. -/
 fol_theorem pairCompGraph_total (p q : formula of 2) : PA ⊢
     (∀ x, ∃ y, p(x, y)) → (∀ x, ∃ y, q(x, y)) → ∀ x, ∃ y, pairCompGraph p q y x :=
     by
   pintro hp hq x
-  pcases hp[x] with ⟨u, hu⟩
-  pcases hq[x] with ⟨v, hv⟩
-  pcases pairGraph_total[u, v] with ⟨y, hy⟩
-  pexists y
-  pexists u
-  pexists v
-  pconstructor
-  · passumption
-  · pconstructor
-    · passumption
-    · passumption
+  pcases hp(x) with ⟨u, hu⟩
+  pcases hq(x) with ⟨v, hv⟩
+  pcases pairGraph_total(u, v) with ⟨y, hy⟩
+  pexact ⟨y, u, v, hu, hv, hy⟩
 
 fol_theorem pairCompGraph_unique (p q : formula of 2) : PA ⊢
     (∀ x y z, p(x, y) → p(x, z) → y = z) → (∀ x y z, q(x, y) → q(x, z) → y = z) → ∀ x y
     z, pairCompGraph p q y x → pairCompGraph p q z x → y
     = z := by
-  pintro hp hq x y z hy hz
-  pcases hy with ⟨a, hy⟩
-  pcases hy with ⟨b, hy⟩
-  pcases hy with ⟨ha, hy⟩
-  pcases hy with ⟨hb, hy⟩
-  pcases hz with ⟨c, hz⟩
-  pcases hz with ⟨d, hz⟩
-  pcases hz with ⟨hc, hz⟩
-  pcases hz with ⟨hd, hz⟩
-  phave hac : a = c
-  · papply hp[x, a, c]
-    · passumption
-    · passumption
-  · phave hbd : b = d
-    · papply hq[x, b, d]
-      · passumption
-      · passumption
-    · papply pairGraph_unique[c, d, y, z]
-      · phave h : pairGraph y a b → pairGraph y c d
-        · psubst hac
-          psubst hbd
-          pintro h
-          passumption
-        · papply h
-          passumption
-      · passumption
+  pintro hp hq x y z ⟨a, b, ha, hb, hy⟩ ⟨c, d, hc, hd, hz⟩
+  prw [hp(x, a, c)[ha, hc], hq(x, b, d)[hb, hd]] at hy
+  pexact pairGraph_unique(c, d, y, z)[hy, hz]
 
 end PA
 

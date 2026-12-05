@@ -85,10 +85,8 @@ theorem subst_congr (f g : Nat → Nat) : ∀ L,
     exact h i
   · intro j args hj ih
     rw [subst_app f L j args hj, subst_app g L j args hj]
-    apply eq_congr (app L j)
-    apply Tuple.map_congr_of_get_eq (subst f L) (subst g L)
-    intro i hi
-    exact ih i hi
+    exact eq_congr (app L j) (Tuple.map_congr_of_get_eq (subst f L) (subst g L)
+      (Language.functionSymbolArity L j) args ih)
 
 /-- Substituting twice composes the replacement functions on variable indices. -/
 theorem subst_comp (f g : Nat → Nat) : ∀ L t,
@@ -104,14 +102,9 @@ theorem subst_comp (f g : Nat → Nat) : ∀ L t,
     exact eq_trans (eq_congr (subst f L) (subst_var g L i))
       (eq_symm (subst_var (fun i => subst f L (g i)) L i))
   · intro j args hj ih
-    have entries : Tuple.map (fun t => subst f L (subst g L t))
-        (Language.functionSymbolArity L j) args =
-        Tuple.map (subst (fun i => subst f L (g i)) L)
-          (Language.functionSymbolArity L j) args := by
-      apply Tuple.map_congr_of_get_eq
-        (fun t => subst f L (subst g L t)) (subst (fun i => subst f L (g i)) L)
-      intro i hi
-      exact ih i hi
+    have entries := Tuple.map_congr_of_get_eq
+      (fun t => subst f L (subst g L t)) (subst (fun i => subst f L (g i)) L)
+      (Language.functionSymbolArity L j) args ih
     exact eq_trans (eq_congr (subst f L) (subst_app g L j args hj))
       (eq_trans (subst_app f L j
         (Tuple.map (subst g L) (Language.functionSymbolArity L j) args) hj)
@@ -124,21 +117,14 @@ theorem subst_comp (f g : Nat → Nat) : ∀ L t,
 theorem subst_id : ∀ L t, subst (var L) L t = t := by
   intro L
   apply induction_eq (subst (var L) L) (fun t => t) L
-  · intro j hj
-    exact subst_const (var L) L j hj
-  · intro i
-    exact subst_var (var L) L i
+  · exact subst_const (var L) L
+  · exact subst_var (var L) L
   · intro j args hj ih
     rw [subst_app (var L) L j args hj]
-    apply eq_congr (app L j)
-    have h : Tuple.map (subst (var L) L) (Language.functionSymbolArity L j) args =
-        Tuple.map (fun t => t) (Language.functionSymbolArity L j) args := by
-      apply Tuple.map_congr_of_get_eq (subst (var L) L) (fun t => t)
-      intro i hi
-      exact ih i hi
     have hi : Tuple.map (fun t => t) (Language.functionSymbolArity L j) args = args := by
       rw [Language.functionSymbolArity, Tuple.map_id]
-    exact eq_trans h hi
+    exact eq_congr (app L j) (eq_trans (Tuple.map_congr_of_get_eq (subst (var L) L) (fun t => t)
+      (Language.functionSymbolArity L j) args ih) hi)
 
 theorem shift_var : ∀ L d i, shift L d (var L i) = var L (i + d) :=
   fun L d i => subst_var (fun j => var L (j + d)) L i
@@ -165,8 +151,7 @@ theorem le_subst (h : Nat → Nat) : ∀ L, (∀ n, var L n ≤ h n) → ∀ s, 
   · intro j args hj ih
     rw [subst_app h L j args hj]
     apply app_mono L j args (Tuple.map (subst h L) (Language.functionSymbolArity L j) args)
-    have hm := Tuple.map_mono (fun t => t) (subst h L) (Language.functionSymbolArity L j) args
-      (fun i hi => ih i hi)
+    have hm := Tuple.map_mono (fun t => t) (subst h L) (Language.functionSymbolArity L j) args ih
     have he : Tuple.map (fun t => t) (Language.functionSymbolArity L j) args = args := by
       rw [Language.functionSymbolArity, Tuple.map_id]
     exact eq_subst (fun z => z ≤ Tuple.map (subst h L) (Language.functionSymbolArity L j) args)
@@ -178,9 +163,8 @@ theorem le_shift : ∀ L d t, t ≤ shift L d t :=
 
 theorem shift_zero : ∀ L t, shift L 0 t = t := by
   intro L t
-  have h := subst_congr (fun i => var L (i + 0)) (var L) L
-    (fun i => eq_congr (var L) (add_zero i)) t
-  exact eq_trans h (subst_id L t)
+  exact eq_trans (subst_congr (fun i => var L (i + 0)) (var L) L
+    (fun i => eq_congr (var L) (add_zero i)) t) (subst_id L t)
 
 theorem shift_shift : ∀ L d e t, shift L d (shift L e t) = shift L (e + d) t := by
   intro L d e t
@@ -320,10 +304,8 @@ theorem liftSubst_liftSubst (f : Nat → Nat) : ∀ L d e i,
         liftSubst_of_lt f L e (i - d) he, Term.shift_var, sub_add_cancel_of_le i d hid,
         liftSubst_of_lt f L (d + e) i hie]
     · have hei := le_of_not_lt e (i - d) he
-      have hde : d + e ≤ i := by
-        apply le_of_not_lt (d + e) i
-        intro h
-        exact he (and_right (sub_lt_iff i d e hid) h)
+      have hde : d + e ≤ i :=
+        le_of_not_lt (d + e) i (fun h => he (and_right (sub_lt_iff i d e hid) h))
       rw [liftSubst_of_le (liftSubst f L e) L d i hid,
         liftSubst_of_le f L e (i - d) hei,
         liftSubst_of_le f L (d + e) i hde, Term.shift_shift, add_comm e d, sub_add]
@@ -333,8 +315,8 @@ theorem liftSubst_liftSubst (f : Nat → Nat) : ∀ L d e i,
 theorem liftSubst_tail (f : Nat → Nat) : ∀ L d e, (∀ i, f (i + d) = Term.var L (i + e)) →
     ∀ k i, liftSubst f L k (i + (d + k)) = Term.var L (i + (e + k)) := by
   intro L d e h k i
-  have regroup : i + (d + k) = i + d + k := eq_symm (add_assoc i d k)
-  rw [regroup, liftSubst_add f L k (i + d), h i, Term.shift_var L k (i + e), add_assoc i e k]
+  rw [← add_assoc i d k, liftSubst_add f L k (i + d), h i, Term.shift_var L k (i + e),
+    add_assoc i e k]
 
 namespace Term
 
@@ -342,9 +324,8 @@ theorem subst_liftSubst_shift (f : Nat → Nat) : ∀ L d t,
     subst (liftSubst f L d) L (shift L d t) = shift L d (subst f L t) := by
   intro L d t
   let s := fun i => var L (i + d)
-  have pointwise : ∀ i, subst (liftSubst f L d) L (s i) = subst s L (f i) := by
-    intro i
-    exact eq_trans (subst_var (liftSubst f L d) L (i + d)) (liftSubst_add f L d i)
+  have pointwise : ∀ i, subst (liftSubst f L d) L (s i) = subst s L (f i) :=
+    fun i => eq_trans (subst_var (liftSubst f L d) L (i + d)) (liftSubst_add f L d i)
   exact eq_trans (subst_comp (liftSubst f L d) s L t)
     (eq_trans (subst_congr (fun i => subst (liftSubst f L d) L (s i))
       (fun i => subst s L (f i)) L pointwise t) (eq_symm (subst_comp s f L t)))
@@ -628,17 +609,14 @@ theorem substWithDepth_id : ∀ L A d, substWithDepth (fun _ i => Term.var L i) 
   intro L
   let f := fun _ i => Term.var L i
   apply induction_eq (substWithDepth f L) (fun A _ => A) L
-  · intro d
-    exact substWithDepth_falsum f L d
+  · exact substWithDepth_falsum f L
   · intro t u d
     exact eq_trans (substWithDepth_equal f L t u d)
       (eq_congr₂ (equal L) (Term.subst_id L t) (Term.subst_id L u))
   · intro j xs d hj
     rw [substWithDepth_rel f L j xs d hj]
-    apply eq_congr (rel L j)
-    have h := Tuple.map_congr (Term.subst (Term.var L) L) (fun t => t)
-      (Term.subst_id L) (Language.relationSymbolArity L j) xs
-    exact eq_trans h (Tuple.map_id _ xs)
+    exact eq_congr (rel L j) (eq_trans (Tuple.map_congr (Term.subst (Term.var L) L) (fun t => t)
+      (Term.subst_id L) (Language.relationSymbolArity L j) xs) (Tuple.map_id _ xs))
   · intro A B d hA hB
     rw [substWithDepth_imp f, hA, hB]
   · intro A d hA
@@ -788,7 +766,6 @@ theorem isQuantifierFree_substWithDepth (f : Nat → Nat → Nat) : ∀ L A d,
 theorem isQuantifierFree_subst (f : Nat → Nat) : ∀ L A,
     isQuantifierFree L (subst f L A) = isQuantifierFree L A := by
   intro L A
-  rw [subst]
   exact isQuantifierFree_substWithDepth (FOL.liftSubst f L) L A 0
 
 /-- Shifting a quantified formula shifts its body beneath the quantifier. -/
@@ -898,7 +875,7 @@ theorem iter_shift_eq_subst : ∀ L n A,
   · rw [iter_succ (shift L), ih, shift_eq_subst L (subst (FOL.shiftSubst L k) L A),
       subst_comp (FOL.shiftSubst L 1) (FOL.shiftSubst L k) L A]
     exact subst_congr (fun i => Term.subst (FOL.shiftSubst L 1) L (FOL.shiftSubst L k i))
-      (FOL.shiftSubst L (S k)) L (fun i => Term.subst_shiftSubst_shiftSubst L 1 k i) A
+      (FOL.shiftSubst L (S k)) L (Term.subst_shiftSubst_shiftSubst L 1 k) A
 
 /-- A formula written outside `d` binders and raised past them and `k` more is raised past
 `e + k` binders after a substitution that sends the positions from `d` on to those from `e`
@@ -929,9 +906,7 @@ end Formula
 theorem liftSubst_succ (f : Nat → Nat) : ∀ L n i,
     liftSubst f L (S n) (S i) = Term.shift L 1 (liftSubst f L n i) := by
   intro L n i
-  have h := liftSubst_liftSubst f L 1 n (S i)
-  rw [one_add] at h
-  rw [← h]
+  rw [← one_add n, ← liftSubst_liftSubst f L 1 n (S i)]
   exact liftSubst_add (liftSubst f L n) L 1 i
 
 namespace Term
@@ -971,8 +946,7 @@ theorem subst_consSubst_liftSubst (f g a b : Nat → Nat) : ∀ L n t u,
   by_cases hz : i = 0
   · rw [hz, consSubst_zero t a, ht,
       liftSubst_of_lt g L (S n) 0 (lt_of_le_of_lt 0 n (S n) (zero_le n) (lt_succ_self n)),
-      subst_var (consSubst u b),
-      consSubst_zero u b]
+      subst_var (consSubst u b), consSubst_zero u b]
   · rw [← succ_pred i hz, consSubst_succ t a, liftSubst_succ g,
       subst_consSubst_shift_eq b]
     exact h (pred i)

@@ -93,73 +93,36 @@ fol_theorem transitive_iff_in_class (C : formula of 1) : ZF ⊢
   pintro closed a ha
   pconstructor
   · pintro trans x hx y hy hxa hyx
-    papply trans[x, y]
-    · pexact hxa
-    · pexact hyx
+    pexact trans(x, y)[hxa, hyx]
   · pintro trans x y hxa hyx
-    phave hx : C(x)
-    · papply closed[a, x]
-      · pexact ha
-      · pexact hxa
-    phave atX : ∀ y, C(y) → x ∈ a → y ∈ x → y ∈ a
-    · papply trans[x]
-      pexact hx
-    papply atX[y]
-    · papply closed[x, y]
-      · pexact hx
-      · pexact hyx
-    · pexact hxa
-    · pexact hyx
+    phave hx : C(x) := closed(a, x)[ha, hxa]
+    pexact trans(x)[hx](y)[closed(x, y)[hx, hyx], hxa, hyx]
 
 fol_theorem ordinal_iff_in_class (C : formula of 1) : ZF ⊢
     (∀ a x, C(a) → x ∈ a → C(x)) →
     ∀ a, C(a) → (ordinal a ↔
       (transitiveInClass C)(a) ∧ ∀ x, C(x) → x ∈ a → (transitiveInClass C)(x)) := by
   pintro closed a ha
-  phave transport : ∀ x, C(x) → (transitive x ↔ (transitiveInClass C)(x))
-  · papply (transitive_iff_in_class C)
-    pexact closed
-  phave atA : transitive a ↔ (transitiveInClass C)(a)
-  · papply transport[a]
-    pexact ha
+  phave transport : ∀ x, C(x) → (transitive x ↔ (transitiveInClass C)(x)) :=
+    (transitive_iff_in_class C)[closed]
   pconstructor
-  · pintro oa
-    pcases oa with ⟨trans, members⟩
+  · pintro ⟨trans, members⟩
     pconstructor
-    · papply atA
-      pexact trans
+    · pexact and_left[transport(a)[ha], trans]
     · pintro x hx hxa
-      phave atX : transitive x ↔ (transitiveInClass C)(x)
-      · papply transport[x]
-        pexact hx
-      papply atX
-      papply members[x]
-      pexact hxa
-  · pintro oa
-    pcases oa with ⟨trans, members⟩
+      pexact and_left[transport(x)[hx], members(x)[hxa]]
+  · pintro ⟨trans, members⟩
     pconstructor
-    · papply atA
-      pexact trans
+    · pexact and_right[transport(a)[ha], trans]
     · pintro x hxa
-      phave hx : C(x)
-      · papply closed[a, x]
-        · pexact ha
-        · pexact hxa
-      phave atX : transitive x ↔ (transitiveInClass C)(x)
-      · papply transport[x]
-        pexact hx
-      papply atX
-      papply members[x]
-      · pexact hx
-      · pexact hxa
+      phave hx : C(x) := closed(a, x)[ha, hxa]
+      pexact and_right[transport(x)[hx], members(x)[hx, hxa]]
 
 fol_theorem ordinal_iff_in_L : ZF ⊢ free a |
     L(a) → (ordinal a ↔ ordinalInL a) := by
   pintro ha
   prw [ordinalInL]
-  papply (ordinal_iff_in_class L)[a]
-  · pexact transitive_L
-  · pexact ha
+  pexact (ordinal_iff_in_class L)[transitive_L](a)[ha]
 
 /-- For a constructible set the actual relativization of the ordinal formula is equivalent
 to the ordinary ordinal formula. The set is named by free variable zero. -/
@@ -295,19 +258,12 @@ fol_theorem unorderedPair_iff_in_L : ZF ⊢ ∀ x y p, L(x) → L(y) → L(p) �
   pintro x y p hx hy hp
   pconstructor
   · pintro pair z hz
-    pexact pair[z]
+    pexact pair(z)
   · pintro pair z
     pconstructor
     · pintro hz
-      phave hLz : L(z)
-      · papply transitive_L[p, z]
-        · pexact hp
-        · pexact hz
-      phave test : z ∈ p ↔ z = x ∨ z = y
-      · papply pair[z]
-        pexact hLz
-      papply test
-      pexact hz
+      phave hLz : L(z) := transitive_L(p, z)[hp, hz]
+      pexact and_left[pair(z)[hLz], hz]
     · pintro either
       phave hLz : L(z)
       · pcases either with zx | zy
@@ -315,11 +271,7 @@ fol_theorem unorderedPair_iff_in_L : ZF ⊢ ∀ x y p, L(x) → L(y) → L(p) �
           pexact hx
         · prw [zy]
           pexact hy
-      phave test : z ∈ p ↔ z = x ∨ z = y
-      · papply pair[z]
-        pexact hLz
-      papply test
-      pexact either
+      pexact and_right[pair(z)[hLz], either]
 
 /-- The two witnesses in an ordinary Kuratowski pair belong to the pair, so transitivity
 supplies their constructibility. -/
@@ -327,71 +279,25 @@ fol_theorem orderedPair_iff_in_L : ZF ⊢ ∀ x y p, L(x) → L(y) → L(p) →
     (orderedPair x y p ↔ orderedPairInL x y p) := by
   pintro x y p hx hy hp
   pconstructor
-  · pintro pair
-    pcases pair with ⟨s, t, singleton, doubleton, outer⟩
-    phave hs : L(s)
-    · papply transitive_L[p, s]
-      · pexact hp
-      · papply outer[s]
-        pleft
-        prefl
-    phave ht : L(t)
-    · papply transitive_L[p, t]
-      · pexact hp
-      · papply outer[t]
-        pright
-        prefl
-    phave tests : unorderedPairInL x x s ∧ unorderedPairInL x y t ∧
-        unorderedPairInL s t p
-    · pconstructor
-      · papply unorderedPair_iff_in_L[x, x, s]
-        · pexact hx
-        · pexact hx
-        · pexact hs
-        · pexact singleton
-      · pconstructor
-        · papply unorderedPair_iff_in_L[x, y, t]
-          · pexact hx
-          · pexact hy
-          · pexact ht
-          · pexact doubleton
-        · papply unorderedPair_iff_in_L[s, t, p]
-          · pexact hs
-          · pexact ht
-          · pexact hp
-          · pexact outer
+  · pintro ⟨s, t, singleton, doubleton, outer⟩
+    phave hs : L(s) := transitive_L(p, s)[hp, and_right[outer(s), or_left[rfl]]]
+    phave ht : L(t) := transitive_L(p, t)[hp, and_right[outer(t), or_right[rfl]]]
+    phave tests : unorderedPairInL x x s ∧ unorderedPairInL x y t ∧ unorderedPairInL s t p :=
+      ⟨and_left[unorderedPair_iff_in_L(x, x, s)[hx, hx, hs], singleton],
+        and_left[unorderedPair_iff_in_L(x, y, t)[hx, hy, ht], doubleton],
+        and_left[unorderedPair_iff_in_L(s, t, p)[hs, ht, hp], outer]⟩
     pintro denied
-    papply denied[s]
-    · pexact hs
-    · pintro deniedAtS
-      papply deniedAtS[t]
-      · pexact ht
-      · pexact tests
+    papply denied(s)[hs]
+    pintro deniedAtS
+    pexact deniedAtS(t)[ht, tests]
   · pintro pair denied
     papply pair
     pintro s hs inner
     papply inner
-    pintro t ht tests
-    pcases tests with ⟨singleton, doubleton, outer⟩
-    papply denied[s]
-    pexists t
-    pconstructor
-    · papply unorderedPair_iff_in_L[x, x, s]
-      · pexact hx
-      · pexact hx
-      · pexact hs
-      · pexact singleton
-    · pconstructor
-      · papply unorderedPair_iff_in_L[x, y, t]
-        · pexact hx
-        · pexact hy
-        · pexact ht
-        · pexact doubleton
-      · papply unorderedPair_iff_in_L[s, t, p]
-        · pexact hs
-        · pexact ht
-        · pexact hp
-        · pexact outer
+    pintro t ht ⟨singleton, doubleton, outer⟩
+    pexact denied(s)[⟨t, and_right[unorderedPair_iff_in_L(x, x, s)[hx, hx, hs], singleton],
+        and_right[unorderedPair_iff_in_L(x, y, t)[hx, hy, ht], doubleton],
+        and_right[unorderedPair_iff_in_L(s, t, p)[hs, ht, hp], outer]⟩]
 
 /-- A constructible graph has the same values at constructible arguments when graph lookup
 is restricted to L. -/
@@ -399,37 +305,17 @@ fol_theorem valueAt_iff_in_L_forall : ZF ⊢ ∀ f x y, L(f) → L(x) → L(y) �
     (valueAt f x y ↔ valueAtInL f x y) := by
   pintro f x y hf hx hy
   pconstructor
-  · pintro value denied
-    pcases value with ⟨p, member, pair⟩
-    phave hp : L(p)
-    · papply transitive_L[f, p]
-      · pexact hf
-      · pexact member
-    papply denied[p]
-    · pexact hp
-    · pconstructor
-      · pexact member
-      · papply orderedPair_iff_in_L[x, y, p]
-        · pexact hx
-        · pexact hy
-        · pexact hp
-        · pexact pair
+  · pintro ⟨p, member, pair⟩ denied
+    phave hp : L(p) := transitive_L(f, p)[hf, member]
+    pexact denied(p)[hp, ⟨member, and_left[orderedPair_iff_in_L(x, y, p)[hx, hy, hp], pair]⟩]
   · pintro value denied
     papply value
-    pintro p hp witness
-    pcases witness with ⟨member, pair⟩
-    papply denied[p]
-    pconstructor
-    · pexact member
-    · papply orderedPair_iff_in_L[x, y, p]
-      · pexact hx
-      · pexact hy
-      · pexact hp
-      · pexact pair
+    pintro p hp ⟨member, pair⟩
+    pexact denied(p)[⟨member, and_right[orderedPair_iff_in_L(x, y, p)[hx, hy, hp], pair]⟩]
 
 fol_theorem valueAt_iff_in_L : ZF ⊢ free f x y | L(f) → L(x) → L(y) →
     (valueAt f x y ↔ valueAtInL f x y) := by
-  pexact valueAt_iff_in_L_forall[f, x, y]
+  pexact valueAt_iff_in_L_forall(f, x, y)
 
 /-- For a constructible graph and constructible arguments, graph lookup agrees with its
 actual relativization to L. Free variables zero, one, and two name the graph, input, and output. -/
@@ -449,43 +335,21 @@ theorem valueAt_iff_relativize :
 /-- Both coordinates of a constructible Kuratowski pair are constructible. -/
 fol_theorem orderedPair_coordinates_in_L : ZF ⊢ ∀ x y p,
     L(p) → orderedPair x y p → L(x) ∧ L(y) := by
-  pintro x y p hp pair
-  pcases pair with ⟨s, t, singleton, doubleton, outer⟩
-  phave ht : L(t)
-  · papply transitive_L[p, t]
-    · pexact hp
-    · papply outer[t]
-      pright
-      prefl
-  pconstructor
-  · papply transitive_L[t, x]
-    · pexact ht
-    · papply doubleton[x]
-      pleft
-      prefl
-  · papply transitive_L[t, y]
-    · pexact ht
-    · papply doubleton[y]
-      pright
-      prefl
+  pintro x y p hp ⟨s, t, singleton, doubleton, outer⟩
+  phave ht : L(t) := transitive_L(p, t)[hp, and_right[outer(t), or_right[rfl]]]
+  pexact ⟨transitive_L(t, x)[ht, and_right[doubleton(x), or_left[rfl]]],
+    transitive_L(t, y)[ht, and_right[doubleton(y), or_right[rfl]]]⟩
 
 /-- Both coordinates of an edge of a constructible graph are constructible. -/
 fol_theorem valueAt_coordinates_in_L : ZF ⊢ ∀ f x y,
     L(f) → valueAt f x y → L(x) ∧ L(y) := by
-  pintro f x y hf value
-  pcases value with ⟨p, member, pair⟩
-  papply orderedPair_coordinates_in_L[x, y, p]
-  · papply transitive_L[f, p]
-    · pexact hf
-    · pexact member
-  · pexact pair
+  pintro f x y hf ⟨p, member, pair⟩
+  pexact orderedPair_coordinates_in_L(x, y, p)[transitive_L(f, p)[hf, member], pair]
 
 /-- A value of a constructible graph is constructible. -/
 fol_theorem valueAt_output_in_L : ZF ⊢ ∀ f x y, L(f) → valueAt f x y → L(y) := by
   pintro f x y hf value
-  papply valueAt_coordinates_in_L[f, x, y]
-  · pexact hf
-  · pexact value
+  pexact and_right[valueAt_coordinates_in_L(f, x, y)[hf, value]]
 
 end FOL.ZF
 
@@ -584,122 +448,49 @@ fol_theorem functionOn_iff_in_L_forall : ZF ⊢ ∀ f d, L(f) → L(d) →
     (functionOn f d ↔ functionOnInL f d) := by
   pintro f d hf hd
   pconstructor
-  · pintro graph
-    pcases graph with ⟨edges, values⟩
+  · pintro ⟨edges, values⟩
     pconstructor
     · pintro p hp member
-      phave edge : ∃ x y, x ∈ d ∧ orderedPair x y p
-      · papply edges[p]
-        pexact member
-      pcases edge with ⟨x, y, domain, pair⟩
-      phave coordinates : L(x) ∧ L(y)
-      · papply orderedPair_coordinates_in_L[x, y, p]
-        · pexact hp
-        · pexact pair
-      pcases coordinates with ⟨hx, hy⟩
+      pcases edges(p)[member] with ⟨x, y, domain, pair⟩
+      pcases orderedPair_coordinates_in_L(x, y, p)[hp, pair] with ⟨hx, hy⟩
       pintro denied
-      papply denied[x]
-      · pexact hx
-      · pintro deniedAtX
-        papply deniedAtX[y]
-        · pexact hy
-        · pconstructor
-          · pexact domain
-          · papply orderedPair_iff_in_L[x, y, p]
-            · pexact hx
-            · pexact hy
-            · pexact hp
-            · pexact pair
+      papply denied(x)[hx]
+      pintro deniedAtX
+      pexact deniedAtX(y)[hy, ⟨domain, and_left[orderedPair_iff_in_L(x, y, p)[hx, hy, hp], pair]⟩]
     · pintro x hx domain
-      phave result : ∃ y, valueAt f x y ∧ ∀ z, valueAt f x z → z = y
-      · papply values[x]
-        pexact domain
-      pcases result with ⟨y, lookup, unique⟩
-      phave hy : L(y)
-      · papply valueAt_output_in_L[f, x, y]
-        · pexact hf
-        · pexact lookup
+      pcases values(x)[domain] with ⟨y, lookup, unique⟩
+      phave hy : L(y) := valueAt_output_in_L(f, x, y)[hf, lookup]
       pintro denied
-      papply denied[y]
-      · pexact hy
-      · pconstructor
-        · papply valueAt_iff_in_L_forall[f, x, y]
-          · pexact hf
-          · pexact hx
-          · pexact hy
-          · pexact lookup
-        · pintro z hz lookupZ
-          papply unique[z]
-          papply valueAt_iff_in_L_forall[f, x, z]
-          · pexact hf
-          · pexact hx
-          · pexact hz
-          · pexact lookupZ
-  · pintro graph
-    pcases graph with ⟨edges, values⟩
+      papply denied(y)[hy]
+      pconstructor
+      · pexact and_left[valueAt_iff_in_L_forall(f, x, y)[hf, hx, hy], lookup]
+      · pintro z hz lookupZ
+        pexact unique(z)[and_right[valueAt_iff_in_L_forall(f, x, z)[hf, hx, hz], lookupZ]]
+  · pintro ⟨edges, values⟩
     pconstructor
     · pintro p member
-      phave hp : L(p)
-      · papply transitive_L[f, p]
-        · pexact hf
-        · pexact member
-      phave hasEdge : ¬ ∀ x, L(x) → ¬ ¬ ∀ y, L(y) → ¬
-          (x ∈ d ∧ orderedPairInL x y p)
-      · papply edges[p]
-        · pexact hp
-        · pexact member
+      phave hp : L(p) := transitive_L(f, p)[hf, member]
       pintro denied
-      papply hasEdge
+      papply edges(p)[hp, member]
       pintro x hx inner
       papply inner
-      pintro y hy edge
-      pcases edge with ⟨domain, pair⟩
-      papply denied[x]
-      pexists y
-      pconstructor
-      · pexact domain
-      · papply orderedPair_iff_in_L[x, y, p]
-        · pexact hx
-        · pexact hy
-        · pexact hp
-        · pexact pair
+      pintro y hy ⟨domain, pair⟩
+      pexact denied(x)[⟨y, domain, and_right[orderedPair_iff_in_L(x, y, p)[hx, hy, hp], pair]⟩]
     · pintro x domain
-      phave hx : L(x)
-      · papply transitive_L[d, x]
-        · pexact hd
-        · pexact domain
-      phave hasValue : ¬ ∀ y, L(y) → ¬ (valueAtInL f x y ∧
-          ∀ z, L(z) → valueAtInL f x z → z = y)
-      · papply values[x]
-        · pexact hx
-        · pexact domain
+      phave hx : L(x) := transitive_L(d, x)[hd, domain]
       pintro denied
-      papply hasValue
-      pintro y hy result
-      pcases result with ⟨lookup, unique⟩
-      papply denied[y]
+      papply values(x)[hx, domain]
+      pintro y hy ⟨lookup, unique⟩
+      papply denied(y)
       pconstructor
-      · papply valueAt_iff_in_L_forall[f, x, y]
-        · pexact hf
-        · pexact hx
-        · pexact hy
-        · pexact lookup
+      · pexact and_right[valueAt_iff_in_L_forall(f, x, y)[hf, hx, hy], lookup]
       · pintro z lookupZ
-        phave hz : L(z)
-        · papply valueAt_output_in_L[f, x, z]
-          · pexact hf
-          · pexact lookupZ
-        papply unique[z]
-        · pexact hz
-        · papply valueAt_iff_in_L_forall[f, x, z]
-          · pexact hf
-          · pexact hx
-          · pexact hz
-          · pexact lookupZ
+        phave hz : L(z) := valueAt_output_in_L(f, x, z)[hf, lookupZ]
+        pexact unique(z)[hz, and_left[valueAt_iff_in_L_forall(f, x, z)[hf, hx, hz], lookupZ]]
 
 fol_theorem functionOn_iff_in_L : ZF ⊢ free f d | L(f) → L(d) →
     (functionOn f d ↔ functionOnInL f d) := by
-  pexact functionOn_iff_in_L_forall[f, d]
+  pexact functionOn_iff_in_L_forall(f, d)
 
 /-- For a constructible graph and domain, `functionOn` agrees with its relativization to L.
 Free variables zero and one name the graph and its domain. -/
@@ -719,43 +510,17 @@ fol_theorem assignment_iff_in_L : ZF ⊢ free a n s | L(a) → L(n) → L(s) →
     (assignment a n s ↔ assignmentInL a n s) := by
   pintro ha hn hs
   pconstructor
-  · pintro assign
-    pcases assign with ⟨graph, range⟩
+  · pintro ⟨graph, range⟩
     pconstructor
-    · papply functionOn_iff_in_L_forall[s, n]
-      · pexact hs
-      · pexact hn
-      · pexact graph
+    · pexact and_left[functionOn_iff_in_L_forall(s, n)[hs, hn], graph]
     · pintro i hi x hx lookup
-      papply range[i, x]
-      papply valueAt_iff_in_L_forall[s, i, x]
-      · pexact hs
-      · pexact hi
-      · pexact hx
-      · pexact lookup
-  · pintro assign
-    pcases assign with ⟨graph, range⟩
+      pexact range(i, x)[and_right[valueAt_iff_in_L_forall(s, i, x)[hs, hi, hx], lookup]]
+  · pintro ⟨graph, range⟩
     pconstructor
-    · papply functionOn_iff_in_L_forall[s, n]
-      · pexact hs
-      · pexact hn
-      · pexact graph
+    · pexact and_right[functionOn_iff_in_L_forall(s, n)[hs, hn], graph]
     · pintro i x lookup
-      phave coordinates : L(i) ∧ L(x)
-      · papply valueAt_coordinates_in_L[s, i, x]
-        · pexact hs
-        · pexact lookup
-      pcases coordinates with ⟨hi, hx⟩
-      phave rangeAtI : ∀ x, L(x) → valueAtInL s i x → x ∈ a
-      · papply range[i]
-        pexact hi
-      papply rangeAtI[x]
-      · pexact hx
-      · papply valueAt_iff_in_L_forall[s, i, x]
-        · pexact hs
-        · pexact hi
-        · pexact hx
-        · pexact lookup
+      pcases valueAt_coordinates_in_L(s, i, x)[hs, lookup] with ⟨hi, hx⟩
+      pexact range(i)[hi](x)[hx, and_left[valueAt_iff_in_L_forall(s, i, x)[hs, hi, hx], lookup]]
 
 /-- For constructible parameters, the assignment predicate agrees with its relativization to L.
 Free variables zero, one, and two name the range bound, domain, and graph. -/
@@ -891,153 +656,64 @@ fol_theorem empty_iff_in_L : ZF ⊢ ∀ a, L(a) → (empty a ↔ emptyInL a) := 
   pintro a ha
   pconstructor
   · pintro empty z hz
-    pexact empty[z]
+    pexact empty(z)
   · pintro empty z hz
-    phave lz : L(z)
-    · papply transitive_L[a, z]
-      · pexact ha
-      · pexact hz
-    papply empty[z]
-    · pexact lz
-    · pexact hz
+    pexact empty(z)[transitive_L(a, z)[ha, hz], hz]
 
 fol_theorem successor_iff_in_L : ZF ⊢ ∀ a b, L(a) → L(b) →
     (successor a b ↔ successorInL a b) := by
   pintro a b ha hb
   pconstructor
   · pintro succ z hz
-    pexact succ[z]
+    pexact succ(z)
   · pintro succ z
     pconstructor
     · pintro member
-      phave hz : L(z)
-      · papply transitive_L[b, z]
-        · pexact hb
-        · pexact member
-      papply succ[z]
-      · pexact hz
-      · pexact member
+      pexact and_left[succ(z)[transitive_L(b, z)[hb, member]], member]
     · pintro added
       phave hz : L(z)
       · pcases added with member | same
-        · papply transitive_L[a, z]
-          · pexact ha
-          · pexact member
+        · pexact transitive_L(a, z)[ha, member]
         · psubst same
           pexact ha
-      papply succ[z]
-      · pexact hz
-      · pexact added
+      pexact and_right[succ(z)[hz], added]
 
 /-- The successor of a constructible set is definable over a level containing that set. -/
 fol_theorem successor_constructible : ZF ⊢ ∀ a b, L(a) → successor a b → L(b) := by
-  pintro a b ha succ
-  pcases ha with ⟨i, c, level, hc⟩
-  phave properties : transitive c ∧
-      ∀ j d, j ∈ i → constructibleLevel j d → ∀ z, z ∈ d → z ∈ c
-  · papply level_transitive_and_contains_earlier[i, c]
-    pexact level
-  pcases properties with ⟨trans, _⟩
-  papply constructible_of_definableSubset[i, c, b]
-  · pexact level
-  · papply definableSubset_successor[c, a, b]
-    · pexact trans
-    · pexact hc
-    · pexact succ
+  pintro a b ⟨i, c, level, hc⟩ succ
+  phave trans : transitive c := and_left[level_transitive_and_contains_earlier(i, c)[level]]
+  pexact constructible_of_definableSubset(i, c, b)[level,
+    definableSubset_successor(c, a, b)[trans, hc, succ]]
 
 fol_theorem prependedValue_coordinates_in_L : ZF ⊢ ∀ p x i y, L(p) → L(x) →
     prependedValue p x i y → L(i) ∧ L(y) := by
-  pintro p x i y hp hx value
-  pcases value with ⟨empty, same⟩ | ⟨j, succ, lookup⟩
+  pintro p x i y hp hx (⟨empty, same⟩ | ⟨j, succ, lookup⟩)
   · pconstructor
-    · papply empty_constructible[i]
-      pexact empty
+    · pexact empty_constructible(i)[empty]
     · psubst same
       pexact hx
-  · phave coordinates : L(j) ∧ L(y)
-    · papply valueAt_coordinates_in_L[p, j, y]
-      · pexact hp
-      · pexact lookup
-    pcases coordinates with ⟨hj, hy⟩
-    pconstructor
-    · papply successor_constructible[j, i]
-      · pexact hj
-      · pexact succ
-    · pexact hy
+  · pcases valueAt_coordinates_in_L(p, j, y)[hp, lookup] with ⟨hj, hy⟩
+    pexact ⟨successor_constructible(j, i)[hj, succ], hy⟩
 
 fol_theorem prependedValue_iff_in_L : ZF ⊢ ∀ p x i y, L(p) → L(i) → L(y) →
     (prependedValue p x i y ↔ prependedValueInL p x i y) := by
   pintro p x i y hp hi hy
   pconstructor
-  · phave emptyIff : empty i ↔ emptyInL i
-    · papply empty_iff_in_L[i]
-      pexact hi
-    pcases emptyIff with ⟨emptyToL, _⟩
-    pintro value
-    pcases value with ⟨empty, same⟩ | ⟨j, succ, lookup⟩
-    · pleft
-      pconstructor
-      · papply emptyToL
-        pexact empty
-      · pexact same
+  · pintro (⟨empty, same⟩ | ⟨j, succ, lookup⟩)
+    · pexact or_left[⟨and_left[empty_iff_in_L(i)[hi], empty], same⟩]
     · pright
-      phave hj : L(j)
-      · papply transitive_L[i, j]
-        · pexact hi
-        · papply successor_mem_self[j, i]
-          pexact succ
-      phave succIff : successor j i ↔ successorInL j i
-      · papply successor_iff_in_L[j, i]
-        · pexact hj
-        · pexact hi
-      pcases succIff with ⟨succToL, _⟩
-      phave lookupIff : valueAt p j y ↔ valueAtInL p j y
-      · papply valueAt_iff_in_L_forall[p, j, y]
-        · pexact hp
-        · pexact hj
-        · pexact hy
-      pcases lookupIff with ⟨lookupToL, _⟩
+      phave hj : L(j) := transitive_L(i, j)[hi, successor_mem_self(j, i)[succ]]
       pintro denied
-      papply denied[j]
-      · pexact hj
-      · pconstructor
-        · papply succToL
-          pexact succ
-        · papply lookupToL
-          pexact lookup
-  · phave emptyIff : empty i ↔ emptyInL i
-    · papply empty_iff_in_L[i]
-      pexact hi
-    pcases emptyIff with ⟨_, emptyFromL⟩
-    pintro value
-    pcases value with ⟨empty, same⟩ | existsShift
-    · pleft
-      pconstructor
-      · papply emptyFromL
-        pexact empty
-      · pexact same
+      pexact denied(j)[hj, ⟨and_left[successor_iff_in_L(j, i)[hj, hi], succ],
+          and_left[valueAt_iff_in_L_forall(p, j, y)[hp, hj, hy], lookup]⟩]
+  · pintro (⟨empty, same⟩ | existsShift)
+    · pexact or_left[⟨and_right[empty_iff_in_L(i)[hi], empty], same⟩]
     · pright
       pintro denied
       papply existsShift
-      pintro j hj shift
-      pcases shift with ⟨succ, lookup⟩
-      phave succIff : successor j i ↔ successorInL j i
-      · papply successor_iff_in_L[j, i]
-        · pexact hj
-        · pexact hi
-      pcases succIff with ⟨_, succFromL⟩
-      phave lookupIff : valueAt p j y ↔ valueAtInL p j y
-      · papply valueAt_iff_in_L_forall[p, j, y]
-        · pexact hp
-        · pexact hj
-        · pexact hy
-      pcases lookupIff with ⟨_, lookupFromL⟩
-      papply denied[j]
-      pconstructor
-      · papply succFromL
-        pexact succ
-      · papply lookupFromL
-        pexact lookup
+      pintro j hj ⟨succ, lookup⟩
+      pexact denied(j)[⟨and_right[successor_iff_in_L(j, i)[hj, hi], succ],
+          and_right[valueAt_iff_in_L_forall(p, j, y)[hp, hj, hy], lookup]⟩]
 
 /-- Extending an assignment agrees inside and outside L for constructible inputs. -/
 fol_theorem prependAssignment_iff_in_L : ZF ⊢ free p x s | L(p) → L(x) → L(s) →
@@ -1046,71 +722,25 @@ fol_theorem prependAssignment_iff_in_L : ZF ⊢ free p x s | L(p) → L(x) → L
   pconstructor
   · pintro prepend i hi y hy
     pconstructor
-    · pintro lookup
-      papply prependedValue_iff_in_L[p, x, i, y]
-      · pexact hp
-      · pexact hi
-      · pexact hy
-      · papply prepend[i, y]
-        papply valueAt_iff_in_L_forall[s, i, y]
-        · pexact hs
-        · pexact hi
-        · pexact hy
-        · pexact lookup
-    · pintro value
-      papply valueAt_iff_in_L_forall[s, i, y]
-      · pexact hs
-      · pexact hi
-      · pexact hy
-      · papply prepend[i, y]
-        papply prependedValue_iff_in_L[p, x, i, y]
-        · pexact hp
-        · pexact hi
-        · pexact hy
-        · pexact value
+    · pintro lookupInL
+      phave value := and_left[prepend(i, y), and_right[valueAt_iff_in_L_forall(s, i, y)[hs, hi,
+          hy], lookupInL]]
+      pexact and_left[prependedValue_iff_in_L(p, x, i, y)[hp, hi, hy], value]
+    · pintro valueInL
+      phave value := and_right[prependedValue_iff_in_L(p, x, i, y)[hp, hi, hy], valueInL]
+      pexact and_left[valueAt_iff_in_L_forall(s, i, y)[hs, hi, hy], and_right[prepend(i, y), value]]
   · pintro prepend i y
     pconstructor
     · pintro lookup
-      phave coordinates : L(i) ∧ L(y)
-      · papply valueAt_coordinates_in_L[s, i, y]
-        · pexact hs
-        · pexact lookup
-      pcases coordinates with ⟨hi, hy⟩
-      papply prependedValue_iff_in_L[p, x, i, y]
-      · pexact hp
-      · pexact hi
-      · pexact hy
-      · phave atI : ∀ z, L(z) → (valueAtInL s i z ↔ prependedValueInL p x i z)
-        · papply prepend[i]
-          pexact hi
-        papply atI[y]
-        · pexact hy
-        · papply valueAt_iff_in_L_forall[s, i, y]
-          · pexact hs
-          · pexact hi
-          · pexact hy
-          · pexact lookup
+      pcases valueAt_coordinates_in_L(s, i, y)[hs, lookup] with ⟨hi, hy⟩
+      phave lookupInL := and_left[valueAt_iff_in_L_forall(s, i, y)[hs, hi, hy], lookup]
+      phave valueInL := and_left[prepend(i)[hi](y)[hy], lookupInL]
+      pexact and_right[prependedValue_iff_in_L(p, x, i, y)[hp, hi, hy], valueInL]
     · pintro value
-      phave coordinates : L(i) ∧ L(y)
-      · papply prependedValue_coordinates_in_L[p, x, i, y]
-        · pexact hp
-        · pexact hx
-        · pexact value
-      pcases coordinates with ⟨hi, hy⟩
-      papply valueAt_iff_in_L_forall[s, i, y]
-      · pexact hs
-      · pexact hi
-      · pexact hy
-      · phave atI : ∀ z, L(z) → (valueAtInL s i z ↔ prependedValueInL p x i z)
-        · papply prepend[i]
-          pexact hi
-        papply atI[y]
-        · pexact hy
-        · papply prependedValue_iff_in_L[p, x, i, y]
-          · pexact hp
-          · pexact hi
-          · pexact hy
-          · pexact value
+      pcases prependedValue_coordinates_in_L(p, x, i, y)[hp, hx, value] with ⟨hi, hy⟩
+      phave valueInL := and_left[prependedValue_iff_in_L(p, x, i, y)[hp, hi, hy], value]
+      phave lookupInL := and_right[prepend(i)[hi](y)[hy], valueInL]
+      pexact and_right[valueAt_iff_in_L_forall(s, i, y)[hs, hi, hy], lookupInL]
 
 /-- Assignment extension agrees with its numerical relativization to L. Free positions zero,
 one, and two name the original graph, the new first entry, and the extended graph. -/
@@ -1223,29 +853,16 @@ fol_theorem ordinal_iff_in_L_forall : ZF ⊢ ∀ i, L(i) → (ordinal i ↔ ordi
 
 /-- The membership test and the exclusion of successor ordinals hold inside L. -/
 fol_theorem limitOrdinal_in_L : ZF ⊢ ∀ i, L(i) → limitOrdinal i → limitOrdinalInL i := by
-  pintro i hi limit
-  pcases limit with ⟨oi, populated, noPred⟩
+  pintro i hi ⟨oi, ⟨x, hx⟩, noPred⟩
   pconstructor
-  · papply ordinal_iff_in_L_forall[i]
-    · pexact hi
-    · pexact oi
+  · pexact and_left[ordinal_iff_in_L_forall(i)[hi], oi]
   pconstructor
-  · pcases populated with ⟨x, hx⟩
-    pintro none
-    papply none[x]
-    · papply transitive_L[i, x]
-      · pexact hi
-      · pexact hx
-    · pexact hx
+  · pintro none
+    pexact none(x)[transitive_L(i, x)[hi, hx], hx]
   · pintro pred
     papply pred
     pintro j hj step
-    papply noPred
-    pexists j
-    papply successor_iff_in_L[j, i]
-    · pexact hj
-    · pexact hi
-    · pexact step
+    pexact noPred[⟨j, and_right[successor_iff_in_L(j, i)[hj, hi], step]⟩]
 
 /-- All earlier indices and all values read from the constructible graph belong to L.
 Their elements therefore suffice to test equality with the union. -/
@@ -1254,71 +871,25 @@ fol_theorem iUnion_of_in_L : ZF ⊢ ∀ h i b, L(h) → L(i) → L(b) →
   pintro h i b lh li lb union x
   pconstructor
   · pintro member
-    phave lx : L(x)
-    · papply transitive_L[b, x]
-      · pexact lb
-      · pexact member
-    phave atX : x ∈ b ↔ ¬ ∀ j, L(j) → ¬ ¬ ∀ a, L(a) → ¬
-        (j ∈ i ∧ valueAtInL h j a ∧ x ∈ a)
-    · papply union[x]
-      pexact lx
+    phave lx : L(x) := transitive_L(b, x)[lb, member]
     pcontradiction
     pintro none
-    phave located : ¬ ∀ j, L(j) → ¬ ¬ ∀ a, L(a) → ¬
-        (j ∈ i ∧ valueAtInL h j a ∧ x ∈ a)
-    · papply atX
-      pexact member
-    papply located
+    papply and_left[union(x)[lx], member]
     pintro j lj more
     papply more
-    pintro a la triple
-    pcases triple with ⟨index, lookup, contains⟩
-    papply none
-    pexists j
-    pexists a
-    pconstructor
-    · pexact index
-    pconstructor
-    · papply valueAt_iff_in_L_forall[h, j, a]
-      · pexact lh
-      · pexact lj
-      · pexact la
-      · pexact lookup
-    · pexact contains
-  · pintro located
-    pcases located with ⟨j, a, index, lookup, contains⟩
-    phave lj : L(j)
-    · papply transitive_L[i, j]
-      · pexact li
-      · pexact index
-    phave la : L(a)
-    · papply valueAt_output_in_L[h, j, a]
-      · pexact lh
-      · pexact lookup
-    phave lx : L(x)
-    · papply transitive_L[a, x]
-      · pexact la
-      · pexact contains
-    phave atX : x ∈ b ↔ ¬ ∀ j, L(j) → ¬ ¬ ∀ a, L(a) → ¬
-        (j ∈ i ∧ valueAtInL h j a ∧ x ∈ a)
-    · papply union[x]
-      pexact lx
-    papply atX
+    pintro a la ⟨index, lookup, contains⟩
+    pexact none[⟨j, a, index, and_right[valueAt_iff_in_L_forall(h, j, a)[lh, lj, la], lookup],
+        contains⟩]
+  · pintro ⟨j, a, index, lookup, contains⟩
+    phave lj : L(j) := transitive_L(i, j)[li, index]
+    phave la : L(a) := valueAt_output_in_L(h, j, a)[lh, lookup]
+    phave lx : L(x) := transitive_L(a, x)[la, contains]
+    papply and_right[union(x)[lx]]
     pintro none
-    papply none[j]
-    · pexact lj
-    · pintro noValue
-      papply noValue[a]
-      · pexact la
-      · pconstructor
-        · pexact index
-        pconstructor
-        · papply valueAt_iff_in_L_forall[h, j, a]
-          · pexact lh
-          · pexact lj
-          · pexact la
-          · pexact lookup
-        · pexact contains
+    papply none(j)[lj]
+    pintro noValue
+    pexact noValue(a)[la,
+        ⟨index, and_left[valueAt_iff_in_L_forall(h, j, a)[lh, lj, la], lookup], contains⟩]
 
 end FOL.ZF
 

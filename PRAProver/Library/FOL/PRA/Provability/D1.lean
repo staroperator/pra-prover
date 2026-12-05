@@ -173,9 +173,8 @@ theorem isTreeProofOf_iff : ∀ t p,
 theorem evaluationProofOf_of_evaluates (e x y t p : Nat) :
     Evaluates e x y t → TreeProofOf t p → EvaluationProofOf e x y p := by
   rintro ⟨hv, he, hx, hy⟩ h
-  have checked := h hv
-  rw [he, hx, hy] at checked
-  exact checked
+  rw [← he, ← hx, ← hy]
+  exact h hv
 
 theorem evaluationProofStep_correct : ∀ t history,
     (∀ u, u < t → TreeProofOf u (Sequence.rget history u)) →
@@ -197,30 +196,24 @@ theorem evaluationProofStep_correct : ∀ t history,
   change EvaluationProofOf e x y (evaluationProofStep t history)
   rcases Primrec.Code.cases e with h0 | h1 | h2 | h3 | rest
   · rw [h0] at h
-    have hy := output_zero_of_evaluates x y t h
-    rw [hy, evaluationProofStep, h0]
+    rw [output_zero_of_evaluates x y t h, evaluationProofStep, h0]
     exact eval_zero_num.witness_correct x
   · rw [h1] at h
-    have hy := output_succ_of_evaluates x y t h
-    rw [hy, evaluationProofStep, h1]
+    rw [output_succ_of_evaluates x y t h, evaluationProofStep, h1]
     exact eval_succ_num.witness_correct x
   · rw [h2] at h
-    have hy := output_left_of_evaluates x y t h
-    rw [hy, evaluationProofStep, h2]
+    rw [output_left_of_evaluates x y t h, evaluationProofStep, h2]
     exact eval_left_num.witness_correct x
   · rw [h3] at h
-    have hy := output_right_of_evaluates x y t h
-    rw [hy, evaluationProofStep, h3]
+    rw [output_right_of_evaluates x y t h, evaluationProofStep, h3]
     exact eval_right_num.witness_correct x
-  · rcases rest with ⟨f, g, cases⟩
-    rcases cases with hpair | hcomp | hrec
+  · rcases rest with ⟨f, g, hpair | hcomp | hrec⟩
     · rw [hpair] at h
       rcases evaluates_pair_elim f g x y t h with ⟨h₁, h₂, hy⟩
       have p := evaluationProofOf_of_evaluates f x u l a h₁ hl
       have q := evaluationProofOf_of_evaluates g x v r b h₂ hr
       rw [hy, evaluationProofStep, hpair, Primrec.Code.tag_pair f g,
-        Primrec.Code.args_pair f g,
-        unpairLeft_pair, unpairRight_pair]
+        Primrec.Code.args_pair f g, unpairLeft_pair, unpairRight_pair]
       exact eval_pair_code_num.witness_correct f g x u v a b p q
     · rw [hcomp] at h
       rcases evaluates_comp_elim f g x y t h with ⟨h₁, h₂⟩
@@ -275,21 +268,14 @@ with computation trace witness `tr`. -/
 theorem pr_of_provable (L : Nat) (T : Nat → Nat) (e : Nat) (tr : Nat → Nat) :
     Primrec.ComputedBy T e tr → ∀ a, FOL.Provable L T a →
       (PRA ⊢ pr L e ${num a}) := by
-  intro computes a h
-  rcases h with ⟨p, hp, ha⟩
-  have verifier := FOL.isProof.computedBy L e T tr computes p
-  have verified := eval_num_of_evaluates
-    (FOL.isProof.code L e) p (FOL.isProof L T p)
-    (FOL.isProof.trace L e T tr p) verifier
-  have conclusion := eval_num_of_evaluates
-    FOL.Proof.conclusion.code p (FOL.Proof.conclusion p)
-    (FOL.Proof.conclusion.trace p) (FOL.Proof.conclusion.computedBy p)
+  rintro computes a ⟨p, hp, ha⟩
+  have verified := eval_num_of_evaluates (FOL.isProof.code L e) p (FOL.isProof L T p)
+    (FOL.isProof.trace L e T tr p) (FOL.isProof.computedBy L e T tr computes p)
+  have conclusion := eval_num_of_evaluates FOL.Proof.conclusion.code p
+    (FOL.Proof.conclusion p) (FOL.Proof.conclusion.trace p) (FOL.Proof.conclusion.computedBy p)
   rw [hp, num_succ 0, num_zero] at verified
   rw [ha] at conclusion
-  pexists ${num p}
-  pconstructor
-  · pexact verified
-  · pexact conclusion
+  pexact ⟨${num p}, verified, conclusion⟩
 
 end FOL.PRA
 

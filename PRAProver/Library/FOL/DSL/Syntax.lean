@@ -60,7 +60,7 @@ syntax:lead (name := formulaTermWide) (priority := 1) folTerm : folFormula
 syntax:max "⊥" : folFormula
 syntax:max (name := formulaSplice) (priority := high) "$" "{" praExpr "}" : folFormula
 syntax:max (name := formulaSpliceApplication) (priority := high)
-  "$" "{" praExpr "}" "[" folTerm,* "]" : folFormula
+  "$" "{" praExpr "}" noWs "(" folTerm,* ")" : folFormula
 syntax:max ident : folFormula
 syntax:max (priority := high) "(" folFormula ")" : folFormula
 syntax:max (priority := high) ident noWs "(" folTerm,* ")" : folFormula
@@ -143,38 +143,64 @@ syntax (name := folTheorem) "fol_theorem " ident (ppSpace praParam)* " : "
 syntax (name := openFolTheorem) "fol_theorem " ident (ppSpace praParam)* " : "
   atomic(folTheoryRef " ⊢ ") &"free " ident+ " | " folFormula " := " praExpr : praDecl
 
-/-! A proof reference names an assumption, an axiom, or a PRA proof, applies one to its
-arguments in the application form, or splices a PRA proof expression. The bracketed list that
-may follow instantiates the leading object quantifiers of the proof. -/
-declare_syntax_cat folRef
+/-! A proof term states one formula and is built from the left.
 
-syntax:max (name := nameRef) ident : folRef
-syntax:max (name := applicationRef) "(" ident folArg+ ")" : folRef
-/-! An applied reference without parentheses. The instantiation list `[t₁, …]` of a tactic
-follows a reference without a space, so it attaches to a name, a parenthesized reference, or a
-splice; an applied reference is instantiated in parentheses, `(thm a b)[x]`. -/
-syntax:max (name := appliedRef) ident (colGt folArg)+ : folRef
-syntax:max (name := spliceRef) "$" "{" praExpr "}" : folRef
-syntax (name := pintroTac) "pintro" (ppSpace colGt ident)+ : praTactic
-syntax (name := papplyTac) "papply " folRef (noWs "[" folTerm,* "]")? : praTactic
+- An atom is a name of an assumption, an axiom, or a PRA proof; a splice `${e}` of a PRA proof
+  expression; or an application `thm a₁ … aₘ` of a theorem to its PRA arguments. The arguments
+  follow after spaces. An application that takes a group is written in parentheses.
+- `p(t₁, …, tₙ)` supplies object terms for the leading universal quantifiers of `p`. The
+  parenthesis follows `p` without a space. An item `_` stands for a term that is found from
+  the proofs supplied in brackets and from the statement that the position expects. A last item
+  `..` stands for `_` at every remaining leading quantifier.
+- `p[q₁, …, qₙ]` supplies proofs of the leading premises of `p`. The bracket follows `p` without
+  a space.
+- A rule with the name of a PRA proof rule takes its proof in brackets and never its formulas:
+  `and_left[p]` and `and_right[p]` are the two sides of the conjunction that `p` proves, and
+  the two directions of an equivalence; `eq_symm[p]` is `b = a` for a proof `p` of `a = b`;
+  `or_left[p]` and `or_right[p]` prove a disjunction from a proof of one side; `false_elim[p]`
+  proves any statement from a proof `p` of `⊥`; and `rfl` proves `t = t`. The last four prove
+  the statement that their position expects, like an introduction.
+- `⟨a₁, …, aₙ⟩` proves a conjunction or an existential statement. Each item is a proof where
+  the statement is a conjunction and a term where it is existential, so an item is parsed both
+  ways and the statement selects the reading.
+
+Groups apply from left to right, each to the statement that the groups before it leave. -/
+declare_syntax_cat folProof
+declare_syntax_cat folItem
+declare_syntax_cat folTermItem
+
+syntax:max (name := nameProof) ident : folProof
+syntax:max (name := spliceProof) "$" "{" praExpr "}" : folProof
+syntax:max (name := groupedProof) "(" folProof ")" : folProof
+syntax:max (name := tupleProof) "⟨" folItem ", " folItem,+ "⟩" : folProof
+syntax (name := givenTerm) folTerm : folTermItem
+syntax (name := unknownTerm) "_" : folTermItem
+syntax (name := remainingTerms) ".." : folTermItem
+syntax:max (name := termsProof) folProof:max noWs "(" folTermItem,* ")" : folProof
+syntax:max (name := premisesProof) folProof:max noWs "[" folProof,+ "]" : folProof
+syntax:lead (name := appliedProof) ident (colGt ws folArg)+ : folProof
+syntax (name := proofItem) folProof : folItem
+syntax (name := termItem) folTerm : folItem
+syntax (name := pintroTac) "pintro" (ppSpace colGt praCasesPattern:arg)+ : praTactic
+syntax (name := papplyTac) "papply " folProof : praTactic
 syntax (name := passumptionTac) "passumption" : praTactic
 syntax (name := pconstructorTac) "pconstructor" : praTactic
 syntax (name := pleftTac) "pleft" : praTactic
 syntax (name := prightTac) "pright" : praTactic
-syntax (name := pexistsTac) "pexists " folTerm : praTactic
-syntax (name := pcasesTac) "pcases " folRef (noWs "[" folTerm,* "]")?
-  " with " praCasesPattern : praTactic
-syntax (name := phaveTac) "phave " ident " : " folFormula : praTactic
+syntax (name := pexistsTac) "pexists " folTerm,+ : praTactic
+syntax (name := pcasesTac) "pcases " folProof " with " praCasesPattern : praTactic
+syntax (name := phaveTac) "phave " ident " : " folFormula (" := " folProof)? : praTactic
+syntax (name := phaveFromTac) "phave " ident " := " folProof : praTactic
 syntax (name := pcontradictionTac) "pcontradiction" : praTactic
 syntax (name := pexfalsoTac) "pexfalso" : praTactic
 syntax (name := preflTac) "prefl" : praTactic
 syntax (name := ptransTac) "ptrans " folTerm : praTactic
 syntax (name := psymmTac) "psymm" : praTactic
 syntax (name := pcongrTac) "pcongr" : praTactic
-syntax folRewriteRule := ("← ")? folRef
+syntax folRewriteRule := ("← ")? folProof
 syntax (name := prwTac) "prw" (" [" folRewriteRule,* "]")? (" at " ident)? : praTactic
-syntax (name := pexactTac) "pexact " folRef (noWs "[" folTerm,* "]")? : praTactic
+syntax (name := pexactTac) "pexact " folProof : praTactic
 syntax (name := pinductionTac) "pinduction " (colGt ident)+
-  (" using " ident (noWs "[" folTerm,* "]")?)? : praTactic
+  (" using " ident (noWs "(" folTerm,* ")")?)? : praTactic
 
 end PRAProver.Library.FOL.DSL

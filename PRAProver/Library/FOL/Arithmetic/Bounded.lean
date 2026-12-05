@@ -48,15 +48,8 @@ fol_theorem bounded_induction (p : formula of 1) : PA ⊢
   · pintro hzero hstep hbound
     passumption
   · pintro k ih hzero hstep hbound
-    papply hstep[k]
-    · papply Q.succ_le_iff_lt[k, l]
-      passumption
-    · papply ih
-      · passumption
-      · passumption
-      · papply le_trans[k, succ(k), l]
-        · pexact le_succ_self[k]
-        · passumption
+    papply hstep(k)[and_left[Q.succ_le_iff_lt(k, l), hbound]]
+    pexact ih[hzero, hstep, le_trans(k, succ(k), l)[le_succ_self(k), hbound]]
 
 /-- In `PA`, if every index `i < l` has a witness for `p`, then some `b` bounds a witness for each
 `i < l`. -/
@@ -67,43 +60,21 @@ fol_theorem finite_witness_bound (p : formula of 2) : PA ⊢
   · pintro h
     pexists 0
     pintro i hi
-    pexfalso
-    papply Q.not_lt_zero[i]
-    passumption
+    pexact false_elim[Q.not_lt_zero(i)[hi]]
   · pintro k ih h
     phave hb : ∃ b, (boundedWitnesses p)(k, b)
     · papply ih
       pintro i hi
-      papply h[i]
-      papply lt_of_lt_of_le[i, k, succ(k)]
-      · passumption
-      · pexact le_succ_self[k]
-    · pcases hb with ⟨b, hbound⟩
-      phave hr : ∃ r, p(k, r)
-      · papply h[k]
-        pexact lt_succ_self[k]
-      · pcases hr with ⟨r, hpr⟩
-        pexists b + r
-        pintro i hi
-        phave cases : i < k ∨ i = k
-        · papply lt_succ_iff_lt_or_eq[i, k]
-          passumption
-        · pcases cases with hik | he
-          · phave hw : ∃ w, p(i, w) ∧ w ≤ b
-            · papply hbound[i]
-              passumption
-            · pcases hw with ⟨w, hwbody⟩
-              pcases hwbody with ⟨hpw, hwb⟩
-              pexists w
-              pconstructor
-              · passumption
-              · papply le_add_of_le_right[w, b, r]
-                passumption
-          · pexists r
-            pconstructor
-            · psubst he
-              passumption
-            · pexact le_add_left[r, b]
+      pexact h(i)[lt_of_lt_of_le(i, k, succ(k))[hi, le_succ_self(k)]]
+    pcases hb with ⟨b, hbound⟩
+    pcases h(k)[lt_succ_self(k)] with ⟨r, hpr⟩
+    pexists b + r
+    pintro i hi
+    pcases and_left[lt_succ_iff_lt_or_eq(i, k), hi] with hik | he
+    · pcases hbound(i)[hik] with ⟨w, hpw, hwb⟩
+      pexact ⟨w, hpw, le_add_of_le_right(w, b, r)[hwb]⟩
+    · psubst he
+      pexact ⟨r, hpr, le_add_left(r, b)⟩
 
 /-- In `PA`, every bound `l` has a positive common multiple `a` divisible by all `i` with
 `0 < i ≤ l`. -/
@@ -113,38 +84,20 @@ fol_theorem finite_common_multiple : PA ⊢
   pinduction l
   · pexists 1
     pconstructor
-    · pexact Q.zero_lt_succ[0]
+    · pexact Q.zero_lt_succ(0)
     · pintro i hi hle
-      pexfalso
-      papply not_lt_of_ge[0, i]
-      · passumption
-      · passumption
-  · pintro k ih
-    pcases ih with ⟨a, ha⟩
-    pcases ha with ⟨hapos, hall⟩
+      pexact false_elim[not_lt_of_ge(0, i)[hle, hi]]
+  · pintro k ⟨a, hapos, hall⟩
     pexists a * succ(k)
     pconstructor
-    · papply mul_pos_iff[a, succ(k)]
-      pconstructor
-      · passumption
-      · pexact Q.zero_lt_succ[k]
+    · pexact and_right[mul_pos_iff(a, succ(k)), ⟨hapos, Q.zero_lt_succ(k)⟩]
     · pintro i hi hle
-      phave cases : i < succ(k) ∨ i = succ(k)
-      · papply le_iff_lt_or_eq[i, succ(k)]
-        passumption
-      · pcases cases with hik | he
-        · phave hd : divides i a
-          · papply hall[i]
-            · passumption
-            · papply Q.lt_succ_iff_le[i, k]
-              passumption
-          · pcases hd with ⟨q, he⟩
-            pexists q * succ(k)
-            prw [he, mul_assoc]
-        · pexists a
-          phave hc : a * succ(k) = succ(k) * a
-          · pexact mul_comm[a, succ(k)]
-          · prw [he, hc]
+      pcases and_left[le_iff_lt_or_eq(i, succ(k)), hle] with hik | he
+      · pcases hall(i)[hi, and_left[Q.lt_succ_iff_le(i, k), hik]] with ⟨q, he⟩
+        pexists q * succ(k)
+        prw [he, mul_assoc]
+      · pexists a
+        prw [he, mul_comm(a, succ(k))]
 
 end PA
 

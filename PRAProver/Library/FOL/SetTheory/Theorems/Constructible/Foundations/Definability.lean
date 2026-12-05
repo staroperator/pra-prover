@@ -41,18 +41,11 @@ fol_theorem assignment_empty : ZF ⊢ ∀ a zero, empty zero → assignment a ze
   pconstructor
   · pconstructor
     · pintro p hp
-      pexfalso
-      papply empty[p]
-      pexact hp
+      pexact false_elim[empty(p)[hp]]
     · pintro i hi
-      pexfalso
-      papply empty[i]
-      pexact hi
-  · pintro i x value
-    pcases value with ⟨p, hp, _⟩
-    pexfalso
-    papply empty[p]
-    pexact hp
+      pexact false_elim[empty(i)[hi]]
+  · pintro i x ⟨p, hp, _⟩
+    pexact false_elim[empty(p)[hp]]
 
 /-! ## One-variable assignments -/
 
@@ -62,75 +55,39 @@ fol_theorem unaryAssignment_value_eq : ZF ⊢ ∀ n e s x i y, empty e →
   phave index : i ∈ n
   · pcases hy with ⟨p, hp, pair⟩
     pcases graph with ⟨entries, _⟩
-    phave coords : ∃ j z, j ∈ n ∧ orderedPair j z p
-    · papply entries[p]
-      pexact hp
-    pcases coords with ⟨j, z, hj, other⟩
-    phave eq : i = j ∧ y = z
-    · papply orderedPair_inj[i, y, j, z, p]
-      · pexact pair
-      · pexact other
-    pcases eq with ⟨ei, _⟩
+    pcases entries(p)[hp] with ⟨j, z, hj, other⟩
+    pcases orderedPair_inj(i, y, j, z, p)[pair, other] with ⟨ei, _⟩
     psubst ei
     pexact hj
-  phave ei : i = e
-  · papply empty_successor_mem[e, n, i]
-    · pexact he
-    · pexact succ
-    · pexact index
-  papply valueAt_unique[s, n, i, y, x]
-  · pexact graph
-  · pexact index
-  · pexact hy
-  · psubst ei
-    pexact hx
+  phave ei : i = e := and_left[empty_successor_mem(e, n, i)[he, succ], index]
+  papply valueAt_unique(s, n, i, y, x)[graph, index, hy]
+  psubst ei
+  pexact hx
 
 fol_theorem unaryAssignment_unique : ZF ⊢ ∀ e n x s t, empty e → successor e n →
     functionOn s n → valueAt s e x → functionOn t n → valueAt t e x → s = t := by
   pintro e n x s t he succ hs hx ht hy
-  papply ZF.extensionality[s, t]
+  papply ZF.extensionality(s, t)
   pintro p
   pconstructor
   · phave incl : ∀ q, q ∈ s → q ∈ t
-    · papply graph_subset_of_values[s, t, n]
-      · pexact hs
-      · pintro i a hi ha
-        phave ei : i = e
-        · papply empty_successor_mem[e, n, i]
-          · pexact he
-          · pexact succ
-          · pexact hi
-        phave ea : a = x
-        · papply unaryAssignment_value_eq[n, e, s, x, i, a]
-          · pexact he
-          · pexact succ
-          · pexact hs
-          · pexact hx
-          · pexact ha
-        psubst ei
-        psubst ea
-        pexact hy
-    pexact incl[p]
+    · papply graph_subset_of_values(s, t, n)[hs]
+      pintro i a hi ha
+      phave ei : i = e := and_left[empty_successor_mem(e, n, i)[he, succ], hi]
+      phave ea : a = x := unaryAssignment_value_eq(n, e, s, x, i, a)[he, succ, hs, hx, ha]
+      psubst ei
+      psubst ea
+      pexact hy
+    pexact incl(p)
   · phave incl : ∀ q, q ∈ t → q ∈ s
-    · papply graph_subset_of_values[t, s, n]
-      · pexact ht
-      · pintro i a hi ha
-        phave ei : i = e
-        · papply empty_successor_mem[e, n, i]
-          · pexact he
-          · pexact succ
-          · pexact hi
-        phave ea : a = x
-        · papply unaryAssignment_value_eq[n, e, t, x, i, a]
-          · pexact he
-          · pexact succ
-          · pexact ht
-          · pexact hy
-          · pexact ha
-        psubst ei
-        psubst ea
-        pexact hx
-    pexact incl[p]
+    · papply graph_subset_of_values(t, s, n)[ht]
+      pintro i a hi ha
+      phave ei : i = e := and_left[empty_successor_mem(e, n, i)[he, succ], hi]
+      phave ea : a = x := unaryAssignment_value_eq(n, e, t, x, i, a)[he, succ, ht, hy, ha]
+      psubst ei
+      psubst ea
+      pexact hx
+    pexact incl(p)
 
 /-- The assignments with one variable form a set, including when the value set is empty. -/
 fol_theorem unary_assignmentSet_exists : ZF ⊢ ∀ a e n, empty e → successor e n →
@@ -143,207 +100,97 @@ fol_theorem unary_assignmentSet_exists : ZF ⊢ ∀ a e n, empty e → successor
           ∀ t, functionOn t n ∧ valueAt t e x → t = s) →
         ∃ rows, ∀ s, s ∈ rows ↔ ∃ x, x ∈ a ∧ functionOn s n ∧ valueAt s e x
     · pexact (ZF.replacement
-        (fun domain x s => (functionOn s n) ∧ (valueAt s e x)))[a]
+        (fun domain x s => (functionOn s n) ∧ (valueAt s e x)))(a)
     papply collect
     pintro x hx
-    phave existsGraph : ∃ s, functionOn s n ∧ valueAt s e x
-    · papply functionOn_successor_empty[e, n, x]
-      · pexact he
-      · pexact succ
-    pcases existsGraph with ⟨s, hs, hv⟩
+    pcases functionOn_successor_empty(e, n, x)[he, succ] with ⟨s, hs, hv⟩
     pexists s
     pconstructor
-    · pconstructor
-      · pexact hs
-      · pexact hv
-    · pintro t ht
-      pcases ht with ⟨hfun, hvalue⟩
-      papply unaryAssignment_unique[e, n, x, t, s]
-      · pexact he
-      · pexact succ
-      · pexact hfun
-      · pexact hvalue
-      · pexact hs
-      · pexact hv
+    · pexact ⟨hs, hv⟩
+    · pintro t ⟨hfun, hvalue⟩
+      pexact unaryAssignment_unique(e, n, x, t, s)[he, succ, hfun, hvalue, hs, hv]
   pcases collected with ⟨rows, hr⟩
   pexists rows
   pintro s
   pconstructor
   · pintro hs
-    phave member : ∃ x, x ∈ a ∧ functionOn s n ∧ valueAt s e x
-    · papply hr[s]
-      pexact hs
-    pcases member with ⟨x, hx, graph, value⟩
+    pcases and_left[hr(s), hs] with ⟨x, hx, graph, value⟩
     pconstructor
     · pexact graph
     · pintro i y hy
-      phave eq : y = x
-      · papply unaryAssignment_value_eq[n, e, s, x, i, y]
-        · pexact he
-        · pexact succ
-        · pexact graph
-        · pexact value
-        · pexact hy
+      phave eq : y = x :=
+          unaryAssignment_value_eq(n, e, s, x, i, y)[he, succ, graph, value, hy]
       psubst eq
       pexact hx
-  · pintro hs
-    pcases hs with ⟨graph, range⟩
-    phave someValue : ∃ x, valueAt s e x ∧ ∀ z, valueAt s e z → z = x
-    · pcases graph with ⟨_, total⟩
-      papply total[e]
-      papply successor_mem_self[e, n]
-      pexact succ
-    pcases someValue with ⟨x, value, _⟩
-    papply hr[s]
-    pexists x
-    pconstructor
-    · papply range[e, x]
-      pexact value
-    · pconstructor
-      · pexact graph
-      · pexact value
+  · pintro ⟨graph, range⟩
+    pcases and_right[graph](e)[successor_mem_self(e, n)[succ]] with ⟨x, value, _⟩
+    pexact and_right[hr(s), ⟨x, range(e, x)[value], graph, value⟩]
 
 /-! ## Extending an assignment at a binder -/
 
 fol_theorem prependAssignment_head : ZF ⊢ ∀ p x s z, prependAssignment p x s →
     empty z → valueAt s z x := by
   pintro p x s z cons empty
-  papply cons[z, x]
-  pleft
-  pconstructor
-  · pexact empty
-  · prefl
+  pexact and_right[cons(z, x), or_left[⟨empty, rfl⟩]]
 
 fol_theorem prependAssignment_tail : ZF ⊢ ∀ p x s j k y, prependAssignment p x s →
     successor j k → valueAt p j y → valueAt s k y := by
   pintro p x s j k y cons succ value
-  papply cons[k, y]
-  pright
-  pexists j
-  pconstructor
-  · pexact succ
-  · pexact value
+  pexact and_right[cons(k, y), or_right[⟨j, succ, value⟩]]
 
 fol_theorem prependAssignment_exists : ZF ⊢ ∀ a m n p x,
     finiteOrdinal m → successor m n → assignment a m p → x ∈ a →
     ∃ s, assignment a n s ∧ prependAssignment p x s := by
-  pintro a m n p x finite succ row hx
-  pcases row with ⟨graph, range⟩
+  pintro a m n p x finite succ ⟨graph, range⟩ hx
   phave entries : ∀ i, i ∈ n → ∃ y, prependedValue p x i y ∧
       ∀ v, prependedValue p x i v → v = y
   · pintro i hi
-    phave fn : finiteOrdinal n
-    · papply finiteOrdinal_successor[m, n]
-      · pexact finite
-      · pexact succ
-    pcases fn with ⟨ord, cases⟩
-    phave split : empty i ∨ ∃ j, successor j i
-    · papply cases[i]
-      pleft
-      pexact hi
-    pcases split with zero | pred
+    pcases finiteOrdinal_successor(m, n)[finite, succ] with ⟨ord, cases⟩
+    pcases cases(i)[or_left[hi]] with zero | ⟨j, step⟩
     · pexists x
       pconstructor
-      · pleft
-        pconstructor
-        · pexact zero
-        · prefl
-      · pintro v hv
-        pcases hv with ⟨_, eq⟩ | ⟨j, step, _⟩
+      · pexact or_left[⟨zero, rfl⟩]
+      · pintro v (⟨_, eq⟩ | ⟨j, step, _⟩)
         · pexact eq
-        · pexfalso
-          papply empty_not_successor[i, j]
-          · pexact zero
-          · pexact step
-    · pcases pred with ⟨j, step⟩
-      phave ji : j ∈ i
-      · papply successor_mem_self[j, i]
-        pexact step
+        · pexact false_elim[empty_not_successor(i, j)[zero, step]]
+    · phave ji : j ∈ i := successor_mem_self(j, i)[step]
       phave jm : j ∈ m
-      · phave old : i ∈ m ∨ i = m
-        · papply succ[i]
-          pexact hi
-        pcases old with im | eq
-        · pcases finite with ⟨om, _⟩
-          papply mem_of_mem_of_ordinal[m, i, j]
-          · pexact om
-          · pexact im
-          · pexact ji
-        · phave back : m = i
-          · psymm
-            pexact eq
-          psubst back
+      · pcases and_left[succ(i), hi] with im | eq
+        · pexact mem_of_mem_of_ordinal(m, i, j)[and_left[finite], im, ji]
+        · psubst eq_symm[eq]
           pexact ji
-      pcases graph with ⟨_, total⟩
-      phave val : ∃ y, valueAt p j y ∧ ∀ v, valueAt p j v → v = y
-      · papply total[j]
-        pexact jm
-      pcases val with ⟨y, hy, unique⟩
+      pcases and_right[graph](j)[jm] with ⟨y, hy, unique⟩
       pexists y
       pconstructor
-      · pright
-        pexists j
-        pconstructor
-        · pexact step
-        · pexact hy
-      · pintro v hv
-        pcases hv with ⟨zero, _⟩ | ⟨l, ls, value⟩
-        · pexfalso
-          papply zero[j]
-          pexact ji
-        · phave eq : l = j
-          · papply successor_inj[l, j, i]
-            · pexact ls
-            · pexact step
-          papply unique[v]
-          phave back : j = l
-          · psymm
-            pexact eq
-          psubst back
-          pexact value
-  phave graphExists : ∃ s, functionOn s n ∧
-      ∀ i y, valueAt s i y ↔ prependedValue p x i y ∧ i ∈ n
-  · papply (functionGraph_exists (fun i y => (prependedValue p x i y)))[n]
-    pexact entries
-  pcases graphExists with ⟨s, func, values⟩
+      · pexact or_right[⟨j, step, hy⟩]
+      · pintro v (⟨zero, _⟩ | ⟨l, ls, value⟩)
+        · pexact false_elim[zero(j)[ji]]
+        · phave eq : l = j := successor_inj(l, j, i)[ls, step]
+          prw [eq] at value
+          pexact unique(v)[value]
+  pcases (functionGraph_exists (fun i y => (prependedValue p x i y)))(n)[entries]
+      with ⟨s, func, values⟩
   pexists s
   pconstructor
   · pconstructor
     · pexact func
     · pintro i y value
-      phave entry : prependedValue p x i y ∧ i ∈ n
-      · papply values[i, y]
-        pexact value
-      pcases entry with ⟨either, _⟩
-      pcases either with ⟨_, eq⟩ | ⟨j, _, v⟩
+      pcases and_left[and_left[values(i, y), value]] with ⟨_, eq⟩ | ⟨j, _, v⟩
       · psubst eq
         pexact hx
-      · papply range[j, y]
-        pexact v
+      · pexact range(j, y)[v]
   · pintro i y
     pconstructor
     · pintro v
-      phave entry : prependedValue p x i y ∧ i ∈ n
-      · papply values[i, y]
-        pexact v
-      pcases entry with ⟨hv, _⟩
-      pexact hv
+      pexact and_left[and_left[values(i, y), v]]
     · pintro entry
-      papply values[i, y]
+      papply and_right[values(i, y)]
       pconstructor
       · pexact entry
       · pcases entry with ⟨zero, _⟩ | ⟨j, next, v⟩
-        · papply zero_mem_finite_successor[m, n, i]
-          · pexact finite
-          · pexact succ
-          · pexact zero
-        · papply successor_mem_finite_successor[m, n, j, i]
-          · pexact finite
-          · pexact succ
-          · papply mem_of_valueAt[p, m, j, y]
-            · pexact graph
-            · pexact v
-          · pexact next
+        · pexact zero_mem_finite_successor(m, n, i)[finite, succ, zero]
+        · phave jm := mem_of_valueAt(p, m, j, y)[graph, v]
+          pexact successor_mem_finite_successor(m, n, j, i)[finite, succ, jm, next]
 
 end ZF
 
@@ -358,84 +205,58 @@ namespace ZF
 open SetTheory
 
 fol_theorem definableSubset_sub : ZF ⊢ ∀ a b x, definableSubset a b → x ∈ b → x ∈ a := by
-  pintro a b x definable hx
-  pcases definable with ⟨m, p, n, e, r, _, _, _, _, _, defines⟩
-  phave member : x ∈ a ∧ ∃ s, prependAssignment p x s ∧ s ∈ r
-  · papply defines[x]
-    pexact hx
-  pcases member with ⟨ha, _⟩
-  pexact ha
+  pintro a b x ⟨m, p, n, e, r, _, _, _, _, _, defines⟩ hx
+  pexact and_left[and_left[defines(x), hx]]
 
 fol_theorem exists_definablePowerset : ZF ⊢ ∀ base, ∃ d, definablePowerset base d := by
   pintro base
-  pcases ZF.powerSet[base] with ⟨p, powers⟩
-  papply (separate_bounded_predicate (fun x => (definableSubset base x)))[p]
+  pcases ZF.powerSet(base) with ⟨p, powers⟩
+  papply (separate_bounded_predicate (fun x => (definableSubset base x)))(p)
   pintro b definable
-  pcases powers[b] with ⟨read, make⟩
-  papply make
+  papply and_right[powers(b)]
   pintro x hx
-  papply definableSubset_sub[base, b, x]
-  · pexact definable
-  · pexact hx
+  pexact definableSubset_sub(base, b, x)[definable, hx]
 
 fol_theorem definablePowerset_unique : ZF ⊢ ∀ a d f,
     definablePowerset a d → definablePowerset a f → d = f := by
   pintro a d f hd hf
-  papply ZF.extensionality[d, f]
+  papply ZF.extensionality(d, f)
   pintro b
-  pcases hd[b] with ⟨fromD, toD⟩
-  pcases hf[b] with ⟨fromF, toF⟩
   pconstructor
   · pintro h
-    papply toF
-    papply fromD
-    pexact h
+    pexact and_right[hf(b), and_left[hd(b), h]]
   · pintro h
-    papply toD
-    papply fromF
-    pexact h
+    pexact and_right[hd(b), and_left[hf(b), h]]
 
 fol_theorem exists_unique_definablePowerset : ZF ⊢ ∀ a,
     ∃ d, definablePowerset a d ∧ ∀ f, definablePowerset a f → f = d := by
   pintro a
-  pcases exists_definablePowerset[a] with ⟨d, hd⟩
+  pcases exists_definablePowerset(a) with ⟨d, hd⟩
   pexists d
   pconstructor
   · pexact hd
   · pintro f hf
-    papply definablePowerset_unique[a, f, d]
-    · pexact hf
-    · pexact hd
+    pexact definablePowerset_unique(a, f, d)[hf, hd]
 
 fol_theorem definablePowerset_empty_of_definable : ZF ⊢ ∀ e one,
     empty e → successor e one → definableSubset e e → definablePowerset e one := by
   pintro e one empty succ self b
-  pcases succ[b] with ⟨member, insert⟩
   pconstructor
   · pintro hb
-    phave split : b ∈ e ∨ b = e
-    · papply member
-      pexact hb
-    · pcases split with impossible | eq
-      · pexfalso
-        papply empty[b]
-        pexact impossible
-      · psubst eq
-        pexact self
+    pcases and_left[succ(b), hb] with impossible | eq
+    · pexact false_elim[empty(b)[impossible]]
+    · psubst eq
+      pexact self
   · pintro definable
-    papply insert
+    papply and_right[succ(b)]
     pright
-    papply ZF.extensionality[b, e]
+    papply ZF.extensionality(b, e)
     pintro x
     pconstructor
     · pintro hx
-      papply definableSubset_sub[e, b, x]
-      · pexact definable
-      · pexact hx
+      pexact definableSubset_sub(e, b, x)[definable, hx]
     · pintro hx
-      pexfalso
-      papply empty[x]
-      pexact hx
+      pexact false_elim[empty(x)[hx]]
 
 end ZF
 
@@ -453,43 +274,21 @@ fol_theorem empty_successor_successor_successor_mem : ZF ⊢ ∀ e one two three
     empty e → successor e one → successor one two → successor two three →
     (i ∈ three ↔ i = e ∨ i = one ∨ i = two) := by
   pintro e one two three i he hone htwo hthree
-  phave old : i ∈ two ↔ i = e ∨ i = one
-  · papply empty_successor_successor_mem[e, one, two, i]
-    · pexact he
-    · pexact hone
-    · pexact htwo
+  phave old : i ∈ two ↔ i = e ∨ i = one :=
+      empty_successor_successor_mem(e, one, two, i)[he, hone, htwo]
   pconstructor
   · pintro hi
-    phave cases : i ∈ two ∨ i = two
-    · papply hthree[i]
-      pexact hi
-    pcases cases with hi | eq
-    · phave cases : i = e ∨ i = one
-      · papply old
-        pexact hi
-      pcases cases with eq | eq
-      · pleft
-        pexact eq
-      · pright
-        pleft
-        pexact eq
-    · pright
-      pright
-      pexact eq
+    pcases and_left[hthree(i), hi] with hi | eq
+    · pcases and_left[old, hi] with eq | eq
+      · pexact or_left[eq]
+      · pexact or_right[or_left[eq]]
+    · pexact or_right[or_right[eq]]
   · pintro cases
-    papply hthree[i]
-    pcases cases with ei | cases
-    · pleft
-      papply old
-      pleft
-      pexact ei
-    · pcases cases with ei | ei
-      · pleft
-        papply old
-        pright
-        pexact ei
-      · pright
-        pexact ei
+    papply and_right[hthree(i)]
+    pcases cases with ei | ei | ei
+    · pexact or_left[and_right[old, or_left[ei]]]
+    · pexact or_left[and_right[old, or_right[ei]]]
+    · pexact or_right[ei]
 
 /-- Any three values in `a` are the coordinates of an assignment in `rows`. -/
 fol_theorem assignmentSet_realize_three : ZF ⊢ ∀ a e one two three rows x y z,
@@ -499,97 +298,47 @@ fol_theorem assignmentSet_realize_three : ZF ⊢ ∀ a e one two three rows x y 
   pintro a e one two three rows x y z he hone htwo hthree hrows hx hy hz
   phave valueAt_index : ∀ s n i x,
     functionOn s n → valueAt s i x → i ∈ n
-  · pintro s n i x graph value
-    pcases graph with ⟨entries, _⟩
-    pcases value with ⟨p, hp, pair⟩
-    phave coords : ∃ j y, j ∈ n ∧ orderedPair j y p
-    · papply entries[p]
-      pexact hp
-    pcases coords with ⟨j, y, hj, other⟩
-    phave eq : i = j ∧ x = y
-    · papply orderedPair_inj[i, x, j, y, p]
-      · pexact pair
-      · pexact other
-    pcases eq with ⟨ei, _⟩
+  · pintro s n i x ⟨entries, _⟩ ⟨p, hp, pair⟩
+    pcases entries(p)[hp] with ⟨j, y, hj, other⟩
+    pcases orderedPair_inj(i, x, j, y, p)[pair, other] with ⟨ei, _⟩
     psubst ei
     pexact hj
-  phave twoGraph : ∃ h, functionOn h two ∧ valueAt h e x ∧ valueAt h one y
-  · papply functionOn_successor_successor_empty[e, one, two, x, y]
-    · pexact he
-    · pexact hone
-    · pexact htwo
-  pcases twoGraph with ⟨h, hfun, hvalx, hvaly⟩
-  phave threeGraph : ∃ s, functionOn s three ∧
-      (∀ i v, i ∈ two → (valueAt s i v ↔ valueAt h i v)) ∧ valueAt s two z
-  · papply functionOn_append[h, two, three, z]
-    · pexact hfun
-    · pexact not_mem_self[two]
-    · pexact hthree
-  pcases threeGraph with ⟨s, graph, old, valz⟩
-  phave valx : valueAt s e x
-  · papply old[e, x]
-    · papply valueAt_index[h, two, e, x]
-      · pexact hfun
-      · pexact hvalx
-    · pexact hvalx
-  phave valy : valueAt s one y
-  · papply old[one, y]
-    · papply successor_mem_self[one, two]
-      pexact htwo
-    · pexact hvaly
+  pcases functionOn_successor_successor_empty(e, one, two, x, y)[he, hone, htwo]
+      with ⟨h, hfun, hvalx, hvaly⟩
+  pcases functionOn_append(h, two, three, z)[hfun, not_mem_self(two), hthree]
+      with ⟨s, graph, old, valz⟩
+  phave valx : valueAt s e x := and_right[old(e, x)[valueAt_index(h, two, e, x)[hfun, hvalx]],
+      hvalx]
+  phave valy : valueAt s one y := and_right[old(one, y)[successor_mem_self(one, two)[htwo]], hvaly]
   pexists s
   pconstructor
-  · papply hrows[s]
+  · papply and_right[hrows(s)]
     pconstructor
     · pexact graph
     pintro i v value
-    phave hi : i ∈ three
-    · papply valueAt_index[s, three, i, v]
-      · pexact graph
-      · pexact value
-    phave indices : i ∈ three ↔ i = e ∨ i = one ∨ i = two
-    · papply empty_successor_successor_successor_mem[e, one, two, three, i]
-      · pexact he
-      · pexact hone
-      · pexact htwo
-      · pexact hthree
-    phave cases : i = e ∨ i = one ∨ i = two
-    · papply indices
-      pexact hi
-    pcases cases with eq | rest
+    phave hi : i ∈ three := valueAt_index(s, three, i, v)[graph, value]
+    pcases and_left[empty_successor_successor_successor_mem(e, one, two, three, i)[he, hone, htwo,
+        hthree], hi]
+        with eq | eq | eq
     · phave ev : v = x
-      · papply valueAt_unique[s, three, i, v, x]
-        · pexact graph
-        · pexact hi
-        · pexact value
-        · psubst eq
-          pexact valx
+      · papply valueAt_unique(s, three, i, v, x)[graph, hi, value]
+        psubst eq
+        pexact valx
       psubst ev
       pexact hx
-    · pcases rest with eq | eq
-      · phave ev : v = y
-        · papply valueAt_unique[s, three, i, v, y]
-          · pexact graph
-          · pexact hi
-          · pexact value
-          · psubst eq
-            pexact valy
-        psubst ev
-        pexact hy
-      · phave ev : v = z
-        · papply valueAt_unique[s, three, i, v, z]
-          · pexact graph
-          · pexact hi
-          · pexact value
-          · psubst eq
-            pexact valz
-        psubst ev
-        pexact hz
-  · pconstructor
-    · pexact valx
-    pconstructor
-    · pexact valy
-    · pexact valz
+    · phave ev : v = y
+      · papply valueAt_unique(s, three, i, v, y)[graph, hi, value]
+        psubst eq
+        pexact valy
+      psubst ev
+      pexact hy
+    · phave ev : v = z
+      · papply valueAt_unique(s, three, i, v, z)[graph, hi, value]
+        psubst eq
+        pexact valz
+      psubst ev
+      pexact hz
+  · pexact ⟨valx, valy, valz⟩
 
 end ZF
 
@@ -615,20 +364,16 @@ open SetTheory
 fol_theorem assignment_separation (P : formula of 1) : ZF ⊢ ∀ a n,
     ∃ r, ∀ s, s ∈ r ↔ assignment a n s ∧ P(s) := by
   pintro a n
-  pcases assignmentSet_exists[a, n] with ⟨rows, spec⟩
-  papply (separate_bounded_predicate (fun s => (assignment a n s) ∧ P(s)))[rows]
-  pintro s both
-  pcases both with ⟨row, _⟩
-  papply spec[s]
-  pexact row
+  pcases assignmentSet_exists(a, n) with ⟨rows, spec⟩
+  papply (separate_bounded_predicate (fun s => (assignment a n s) ∧ P(s)))(rows)
+  pintro s ⟨row, _⟩
+  pexact and_right[spec(s), row]
 
 fol_theorem definesRelation_congr (P Q : formula of 1) : ZF ⊢ ∀ a n,
     (definesRelation P)(a, n) → (∀ s, assignment a n s → (P(s) ↔ Q(s))) →
     (definesRelation Q)(a, n) := by
-  pintro a n hyp equiv
-  pcases hyp with ⟨e, r, finite, ext, spec⟩
-  pexists e
-  pexists r
+  pintro a n ⟨e, r, finite, ext, spec⟩ equiv
+  pexists e, r
   pconstructor
   · pexact finite
   pconstructor
@@ -636,258 +381,122 @@ fol_theorem definesRelation_congr (P Q : formula of 1) : ZF ⊢ ∀ a n,
   pintro s
   pconstructor
   · pintro hs
-    phave both : assignment a n s ∧ P(s)
-    · papply spec[s]
-      pexact hs
-    pcases both with ⟨row, hp⟩
-    pconstructor
-    · pexact row
-    · papply equiv[s]
-      · pexact row
-      · pexact hp
-  · pintro both
-    pcases both with ⟨row, hq⟩
-    papply spec[s]
-    pconstructor
-    · pexact row
-    · papply equiv[s]
-      · pexact row
-      · pexact hq
+    pcases and_left[spec(s), hs] with ⟨row, hp⟩
+    pexact ⟨row, and_left[equiv(s)[row], hp]⟩
+  · pintro ⟨row, hq⟩
+    pexact and_right[spec(s), ⟨row, and_right[equiv(s)[row], hq]⟩]
 
 fol_theorem definesRelation_equal : ZF ⊢ ∀ a n i j, finiteOrdinal n → i ∈ n → j ∈ n →
     (definesRelation (fun s => (equalEntries s i j)))(a, n) := by
   pintro a n i j finite hi hj
-  phave code : ∃ e, finiteOrdinal e ∧ equalCode i j e
-  · papply exists_equalCode[i, j]
-    · papply finiteOrdinal_of_mem[n, i]
-      · pexact finite
-      · pexact hi
-    · papply finiteOrdinal_of_mem[n, j]
-      · pexact finite
-      · pexact hj
-  pcases code with ⟨e, fe, he⟩
-  phave setExists : ∃ r, ∀ s, s ∈ r ↔ assignment a n s ∧ equalEntries s i j
-  · papply (assignment_separation (fun s => (equalEntries s i j)))[a, n]
-  pcases setExists with ⟨r, truth⟩
-  pexists e
-  pexists r
-  pconstructor
-  · pexact fe
-  pconstructor
-  · papply formulaExtension_equal[a, n, e, r, i, j]
-    · pexact finite
-    · pexact he
-    · pexact hi
-    · pexact hj
-    · pexact truth
-  · pexact truth
+  pcases exists_equalCode(i, j)[finiteOrdinal_of_mem(n, i)[finite, hi],
+      finiteOrdinal_of_mem(n, j)[finite, hj]] with ⟨e, fe, he⟩
+  pcases (assignment_separation (fun s => (equalEntries s i j)))(a, n) with ⟨r, truth⟩
+  pexists e, r
+  pexact ⟨fe, formulaExtension_equal(a, n, e, r, i, j)[finite, he, hi, hj, truth], truth⟩
 
 fol_theorem definesRelation_mem : ZF ⊢ ∀ a n i j, finiteOrdinal n → i ∈ n → j ∈ n →
     (definesRelation (fun s => (memberEntries s i j)))(a, n) := by
   pintro a n i j finite hi hj
-  phave code : ∃ e, finiteOrdinal e ∧ memCode i j e
-  · papply exists_memCode[i, j]
-    · papply finiteOrdinal_of_mem[n, i]
-      · pexact finite
-      · pexact hi
-    · papply finiteOrdinal_of_mem[n, j]
-      · pexact finite
-      · pexact hj
-  pcases code with ⟨e, fe, he⟩
-  phave setExists : ∃ r, ∀ s, s ∈ r ↔ assignment a n s ∧ memberEntries s i j
-  · papply (assignment_separation (fun s => (memberEntries s i j)))[a, n]
-  pcases setExists with ⟨r, truth⟩
-  pexists e
-  pexists r
-  pconstructor
-  · pexact fe
-  pconstructor
-  · papply formulaExtension_mem[a, n, e, r, i, j]
-    · pexact finite
-    · pexact he
-    · pexact hi
-    · pexact hj
-    · pexact truth
-  · pexact truth
+  pcases exists_memCode(i, j)[finiteOrdinal_of_mem(n, i)[finite, hi],
+      finiteOrdinal_of_mem(n, j)[finite, hj]] with ⟨e, fe, he⟩
+  pcases (assignment_separation (fun s => (memberEntries s i j)))(a, n) with ⟨r, truth⟩
+  pexists e, r
+  pexact ⟨fe, formulaExtension_mem(a, n, e, r, i, j)[finite, he, hi, hj, truth], truth⟩
 
 fol_theorem definesRelation_false : ZF ⊢ ∀ a n, finiteOrdinal n →
     (definesRelation (fun s => ⊥))(a, n) := by
   pintro a n finite
   pcases ZF.emptySet with ⟨z, empty⟩
-  pexists z
-  pexists z
+  pexists z, z
   pconstructor
-  · papply finiteOrdinal_empty[z]
-    pexact empty
+  · pexact finiteOrdinal_empty(z)[empty]
   pconstructor
-  · papply formulaExtension_falsum[a, n, z, z]
-    · pexact finite
-    · pexact empty
-    · pexact empty
+  · pexact formulaExtension_falsum(a, n, z, z)[finite, empty, empty]
   pintro s
   pconstructor
   · pintro hs
-    pexfalso
-    papply empty[s]
-    pexact hs
-  · pintro both
-    pcases both with ⟨_, absurd⟩
-    pexfalso
-    pexact absurd
+    pexact false_elim[empty(s)[hs]]
+  · pintro ⟨_, absurd⟩
+    pexact false_elim[absurd]
 
 /-! ## Logical operations on definable relations -/
 
 fol_theorem definesRelation_imp (P Q : formula of 1) : ZF ⊢ ∀ a n, finiteOrdinal n →
     (definesRelation P)(a, n) → (definesRelation Q)(a, n) →
     (definesRelation (fun s => P(s) → Q(s)))(a, n) := by
-  pintro a n finite antecedent consequent
-  pcases antecedent with ⟨p, u, fp, leftExt, hu⟩
-  pcases consequent with ⟨q, v, fq, rightExt, hv⟩
-  phave code : ∃ e, finiteOrdinal e ∧ impCode p q e
-  · papply exists_impCode[p, q]
-    · pexact fp
-    · pexact fq
-  pcases code with ⟨e, fe, he⟩
-  phave sep : ∃ r, ∀ s, s ∈ r ↔ assignment a n s ∧ (s ∈ u → s ∈ v)
-  · papply (assignment_separation (fun s => s ∈ u → s ∈ v))[a, n]
-  pcases sep with ⟨r, truth⟩
-  pexists e
-  pexists r
+  pintro a n finite ⟨p, u, fp, leftExt, hu⟩ ⟨q, v, fq, rightExt, hv⟩
+  pcases exists_impCode(p, q)[fp, fq] with ⟨e, fe, he⟩
+  pcases (assignment_separation (fun s => s ∈ u → s ∈ v))(a, n) with ⟨r, truth⟩
+  pexists e, r
   pconstructor
   · pexact fe
   pconstructor
-  · papply formulaExtension_imp[a, n, e, r, p, q, u, v]
-    · pexact finite
-    · pexact he
-    · pexact leftExt
-    · pexact rightExt
-    · pexact truth
+  · pexact formulaExtension_imp(a, n, e, r, p, q, u, v)[finite, he, leftExt, rightExt, truth]
   pintro s
   pconstructor
   · pintro hs
-    phave both : assignment a n s ∧ (s ∈ u → s ∈ v)
-    · papply truth[s]
-      pexact hs
-    pcases both with ⟨row, fn⟩
+    pcases and_left[truth(s), hs] with ⟨row, fn⟩
     pconstructor
     · pexact row
     · pintro hp
-      phave rhs : assignment a n s ∧ Q(s)
-      · papply hv[s]
-        papply fn
-        papply hu[s]
-        pconstructor
-        · pexact row
-        · pexact hp
-      pcases rhs with ⟨_, hq⟩
-      pexact hq
-  · pintro both
-    pcases both with ⟨row, fn⟩
-    papply truth[s]
+      phave inV := fn[and_right[hu(s), ⟨row, hp⟩]]
+      pexact and_right[and_left[hv(s), inV]]
+  · pintro ⟨row, fn⟩
+    papply and_right[truth(s)]
     pconstructor
     · pexact row
     · pintro hs
-      phave lhs : assignment a n s ∧ P(s)
-      · papply hu[s]
-        pexact hs
-      pcases lhs with ⟨_, hp⟩
-      papply hv[s]
-      pconstructor
-      · pexact row
-      · papply fn
-        pexact hp
+      pexact and_right[hv(s), ⟨row, fn[and_right[and_left[hu(s), hs]]]⟩]
 
 fol_theorem definesRelation_not (P : formula of 1) : ZF ⊢ ∀ a n, finiteOrdinal n →
     (definesRelation P)(a, n) → (definesRelation (fun s => ¬ P(s)))(a, n) := by
   pintro a n finite hyp
-  papply (definesRelation_imp P (fun s => ⊥))[a, n]
-  · pexact finite
-  · pexact hyp
-  · papply definesRelation_false[a, n]
-    pexact finite
+  pexact (definesRelation_imp P (fun s => ⊥))(a, n)[finite, hyp,
+      definesRelation_false(a, n)[finite]]
 
 fol_theorem definesRelation_or (P Q : formula of 1) : ZF ⊢ ∀ a n, finiteOrdinal n →
     (definesRelation P)(a, n) → (definesRelation Q)(a, n) →
     (definesRelation (fun s => P(s) ∨ Q(s)))(a, n) := by
   pintro a n finite lhs rhs
-  papply (definesRelation_imp (fun s => ¬ P(s)) Q)[a, n]
-  · pexact finite
-  · papply (definesRelation_not P)[a, n]
-    · pexact finite
-    · pexact lhs
-  · pexact rhs
+  pexact (definesRelation_imp (fun s => ¬ P(s)) Q)(a, n)[finite,
+      (definesRelation_not P)(a, n)[finite, lhs], rhs]
 
 fol_theorem definesRelation_and (P Q : formula of 1) : ZF ⊢ ∀ a n, finiteOrdinal n →
     (definesRelation P)(a, n) → (definesRelation Q)(a, n) →
     (definesRelation (fun s => P(s) ∧ Q(s)))(a, n) := by
   pintro a n finite lhs rhs
-  papply (definesRelation_not (fun s => P(s) → ¬ Q(s)))[a, n]
-  · pexact finite
-  · papply (definesRelation_imp P (fun s => ¬ Q(s)))[a, n]
-    · pexact finite
-    · pexact lhs
-    · papply (definesRelation_not Q)[a, n]
-      · pexact finite
-      · pexact rhs
+  phave notQ := (definesRelation_not Q)(a, n)[finite, rhs]
+  pexact (definesRelation_not (fun s => P(s) → ¬ Q(s)))(a, n)[finite,
+      (definesRelation_imp P (fun s => ¬ Q(s)))(a, n)[finite, lhs, notQ]]
 
 fol_theorem definesRelation_all (P : formula of 1) : ZF ⊢ ∀ a n m, finiteOrdinal n →
     successor n m → (definesRelation P)(a, m) →
     (definesRelation (fun s => ∀ x t, x ∈ a → prependAssignment s x t →
       assignment a m t → P(t)))(a, n) := by
-  pintro a n m finite succ body
-  pcases body with ⟨p, u, fp, ext, hu⟩
-  phave code : ∃ e, finiteOrdinal e ∧ allCode p e
-  · papply exists_allCode[p]
-    pexact fp
-  pcases code with ⟨e, fe, he⟩
-  phave sep : ∃ r, ∀ s, s ∈ r ↔ assignment a n s ∧
-      ∀ x t, x ∈ a → prependAssignment s x t → assignment a m t → t ∈ u
-  · papply (assignment_separation (fun s => ∀ x t, x ∈ a → prependAssignment s x t →
-      assignment a m t → t ∈ u))[a, n]
-  pcases sep with ⟨r, truth⟩
-  pexists e
-  pexists r
+  pintro a n m finite succ ⟨p, u, fp, ext, hu⟩
+  pcases exists_allCode(p)[fp] with ⟨e, fe, he⟩
+  pcases (assignment_separation (fun s => ∀ x t, x ∈ a → prependAssignment s x t →
+      assignment a m t → t ∈ u))(a, n) with ⟨r, truth⟩
+  pexists e, r
   pconstructor
   · pexact fe
   pconstructor
-  · papply formulaExtension_all[a, n, e, r, p, m, u]
-    · pexact finite
-    · pexact he
-    · pexact succ
-    · pexact ext
-    · pexact truth
+  · pexact formulaExtension_all(a, n, e, r, p, m, u)[finite, he, succ, ext, truth]
   pintro s
   pconstructor
   · pintro hs
-    phave both : assignment a n s ∧
-        ∀ x t, x ∈ a → prependAssignment s x t → assignment a m t → t ∈ u
-    · papply truth[s]
-      pexact hs
-    pcases both with ⟨row, allRows⟩
+    pcases and_left[truth(s), hs] with ⟨row, allRows⟩
     pconstructor
     · pexact row
     · pintro x t hx cons ht
-      phave sat : assignment a m t ∧ P(t)
-      · papply hu[t]
-        papply allRows[x, t]
-        · pexact hx
-        · pexact cons
-        · pexact ht
-      pcases sat with ⟨_, hp⟩
-      pexact hp
-  · pintro both
-    pcases both with ⟨row, allRows⟩
-    papply truth[s]
+      pexact and_right[and_left[hu(t), allRows(x, t)[hx, cons, ht]]]
+  · pintro ⟨row, allRows⟩
+    papply and_right[truth(s)]
     pconstructor
     · pexact row
     · pintro x t hx cons ht
-      papply hu[t]
-      pconstructor
-      · pexact ht
-      · papply allRows[x, t]
-        · pexact hx
-        · pexact cons
-        · pexact ht
+      pexact and_right[hu(t), ⟨ht, allRows(x, t)[hx, cons, ht]⟩]
 
 fol_theorem definesRelation_exists (P : formula of 1) : ZF ⊢ ∀ a n m, finiteOrdinal n →
     successor n m → (definesRelation P)(a, m) →
@@ -896,18 +505,12 @@ fol_theorem definesRelation_exists (P : formula of 1) : ZF ⊢ ∀ a n m, finite
   pintro a n m finite succ body
   papply (definesRelation_congr (fun s => ¬ ∀ x t, x ∈ a → prependAssignment s x t →
     assignment a m t → ¬ P(t)) (fun s => ∃ x t, x ∈ a ∧ prependAssignment s x t ∧
-    assignment a m t ∧ P(t)))[a, n]
-  · papply (definesRelation_not (fun s => ∀ x t, x ∈ a → prependAssignment s x t →
-      assignment a m t → ¬ P(t)))[a, n]
-    · pexact finite
-    · papply (definesRelation_all (fun t => ¬ P(t)))[a, n, m]
-      · pexact finite
-      · pexact succ
-      · papply (definesRelation_not P)[a, m]
-        · papply finiteOrdinal_successor[n, m]
-          · pexact finite
-          · pexact succ
-        · pexact body
+    assignment a m t ∧ P(t)))(a, n)
+  · phave finiteM : finiteOrdinal m := finiteOrdinal_successor(n, m)[finite, succ]
+    papply (definesRelation_not (fun s => ∀ x t, x ∈ a → prependAssignment s x t →
+      assignment a m t → ¬ P(t)))(a, n)[finite]
+    pexact (definesRelation_all (fun t => ¬ P(t)))(a, n, m)[finite, succ,
+        (definesRelation_not P)(a, m)[finiteM, body]]
   · pintro s row
     pconstructor
     · pintro existsRow
@@ -915,23 +518,9 @@ fol_theorem definesRelation_exists (P : formula of 1) : ZF ⊢ ∀ a n m, finite
       pintro noRow
       papply existsRow
       pintro x t hx cons ht hp
-      papply noRow
-      pexists x
-      pexists t
-      pconstructor
-      · pexact hx
-      pconstructor
-      · pexact cons
-      pconstructor
-      · pexact ht
-      · pexact hp
-    · pintro witness denied
-      pcases witness with ⟨x, t, hx, cons, ht, hp⟩
-      papply denied[x, t]
-      · pexact hx
-      · pexact cons
-      · pexact ht
-      · pexact hp
+      pexact noRow[⟨x, t, hx, cons, ht, hp⟩]
+    · pintro ⟨x, t, hx, cons, ht, hp⟩ denied
+      pexact denied(x, t)[hx, cons, ht, hp]
 
 end ZF
 
@@ -984,71 +573,29 @@ fol_theorem evaluationOperations_provable : ZF ⊢ evaluationOperations := by
   pintro a n e finite
   pconstructor
   · pintro empty
-    papply formulaExtension_falsum[a, n, e, e]
-    · pexact finite
-    · pexact empty
-    · pexact empty
+    pexact formulaExtension_falsum(a, n, e, e)[finite, empty, empty]
   pconstructor
   · pintro i j code hi hj
-    phave rows : ∃ r, ∀ s, s ∈ r ↔ assignment a n s ∧ equalEntries s i j
-    · papply (assignment_separation (fun s => (equalEntries s i j)))[a, n]
-    pcases rows with ⟨r, truth⟩
-    pexists r
-    pconstructor
-    · papply formulaExtension_equal[a, n, e, r, i, j]
-      · pexact finite
-      · pexact code
-      · pexact hi
-      · pexact hj
-      · pexact truth
-    · pexact truth
+    pcases (assignment_separation (fun s => (equalEntries s i j)))(a, n) with ⟨r, truth⟩
+    pexact ⟨r, formulaExtension_equal(a, n, e, r, i, j)[finite, code, hi, hj, truth], truth⟩
   pconstructor
   · pintro i j code hi hj
-    phave rows : ∃ r, ∀ s, s ∈ r ↔ assignment a n s ∧ memberEntries s i j
-    · papply (assignment_separation (fun s => (memberEntries s i j)))[a, n]
-    pcases rows with ⟨r, truth⟩
-    pexists r
-    pconstructor
-    · papply formulaExtension_mem[a, n, e, r, i, j]
-      · pexact finite
-      · pexact code
-      · pexact hi
-      · pexact hj
-      · pexact truth
-    · pexact truth
+    pcases (assignment_separation (fun s => (memberEntries s i j)))(a, n) with ⟨r, truth⟩
+    pexact ⟨r, formulaExtension_mem(a, n, e, r, i, j)[finite, code, hi, hj, truth], truth⟩
   pconstructor
   · pintro p q u v code left right
-    phave rows : ∃ r, ∀ s, s ∈ r ↔ assignment a n s ∧ (s ∈ u → s ∈ v)
-    · papply (assignment_separation (fun s => s ∈ u → s ∈ v))[a, n]
-    pcases rows with ⟨r, truth⟩
+    pcases (assignment_separation (fun s => s ∈ u → s ∈ v))(a, n) with ⟨r, truth⟩
     pexists r
-    pconstructor
-    · papply formulaExtension_imp[a, n, e, r, p, q, u, v]
-      · pexact finite
-      · pexact code
-      · pexact left
-      · pexact right
-      · pexact truth
-    · pexact truth
+    pexact ⟨formulaExtension_imp(a, n, e, r, p, q, u, v)[finite, code, left, right, truth], truth⟩
   pintro p m u code next child
-  phave rows : ∃ r, ∀ s, s ∈ r ↔ assignment a n s ∧ ∀ x t, x ∈ a → prependAssignment s x t →
-       assignment a m t → t ∈ u
-  · papply (assignment_separation (fun s => ∀ x t, x ∈ a → prependAssignment s x t →
-      assignment a m t → t ∈ u))[a, n]
-  pcases rows with ⟨r, truth⟩
+  pcases (assignment_separation (fun s => ∀ x t, x ∈ a → prependAssignment s x t →
+      assignment a m t → t ∈ u))(a, n) with ⟨r, truth⟩
   pexists r
-  pconstructor
-  · papply formulaExtension_all[a, n, e, r, p, m, u]
-    · pexact finite
-    · pexact code
-    · pexact next
-    · pexact child
-    · pexact truth
-  · pexact truth
+  pexact ⟨formulaExtension_all(a, n, e, r, p, m, u)[finite, code, next, child, truth], truth⟩
 
 fol_theorem sectionExistence_provable : ZF ⊢ sectionExistence := by
   pintro a p r
-  papply (separate (fun domain x => ∃ s, prependAssignment p x s ∧ s ∈ r))[a]
+  papply (separate (fun domain x => ∃ s, prependAssignment p x s ∧ s ∈ r))(a)
 
 end FOL.ZF
 
@@ -1061,15 +608,9 @@ open SetTheory
 /-- Every index in the domain of an assignment has a value. -/
 fol_theorem assignment_valueAt_exists : ZF ⊢ ∀ a n s i, assignment a n s →
     i ∈ n → ∃ x, valueAt s i x := by
-  pintro a n s i row hi
-  pcases row with ⟨graph, _⟩
-  pcases graph with ⟨_, total⟩
-  phave witness : ∃ x, valueAt s i x ∧ ∀ y, valueAt s i y → y = x
-  · papply total[i]
-    pexact hi
-  pcases witness with ⟨x, hx, _⟩
-  pexists x
-  pexact hx
+  pintro a n s i ⟨graph, _⟩ hi
+  pcases and_right[graph](i)[hi] with ⟨x, hx, _⟩
+  pexact ⟨x, hx⟩
 
 /-- A formula for Q on extended assignments defines a bounded universal quantifier over P
 when Q agrees with P at each extension by a member of the domain. -/
@@ -1081,38 +622,15 @@ fol_theorem definesRelation_boundedAll (P : formula of 2) (Q : formula of 1) : Z
   pintro a n m finite succ body agrees
   papply (definesRelation_congr
     (fun s => ∀ x t, x ∈ a → prependAssignment s x t → assignment a m t → Q(t))
-    (fun s => ∀ x, x ∈ a → P(s, x)))[a, n]
-  · papply (definesRelation_all Q)[a, n, m]
-    · pexact finite
-    · pexact succ
-    · pexact body
+    (fun s => ∀ x, x ∈ a → P(s, x)))(a, n)
+  · pexact (definesRelation_all Q)(a, n, m)[finite, succ, body]
   · pintro s row
     pconstructor
     · pintro allRows x hx
-      phave extension : ∃ t, assignment a m t ∧ prependAssignment s x t
-      · papply prependAssignment_exists[a, n, m, s, x]
-        · pexact finite
-        · pexact succ
-        · pexact row
-        · pexact hx
-      pcases extension with ⟨t, ht, cons⟩
-      papply agrees[s, x, t]
-      · pexact row
-      · pexact hx
-      · pexact cons
-      · pexact ht
-      · papply allRows[x, t]
-        · pexact hx
-        · pexact cons
-        · pexact ht
+      pcases prependAssignment_exists(a, n, m, s, x)[finite, succ, row, hx] with ⟨t, ht, cons⟩
+      pexact and_left[agrees(s, x, t)[row, hx, cons, ht], allRows(x, t)[hx, cons, ht]]
     · pintro allValues x t hx cons ht
-      papply agrees[s, x, t]
-      · pexact row
-      · pexact hx
-      · pexact cons
-      · pexact ht
-      · papply allValues[x]
-        pexact hx
+      pexact and_right[agrees(s, x, t)[row, hx, cons, ht], allValues(x)[hx]]
 
 end FOL.ZF
 
@@ -1138,60 +656,21 @@ fol_theorem definableSubset_of_relation (P : formula of 1) : ZF ⊢ ∀ a b m p 
     (∀ x, x ∈ b → x ∈ a) →
     (∀ x s, x ∈ a → prependAssignment p x s → assignment a n s → (P(s) ↔ x ∈ b)) →
     definableSubset a b := by
-  pintro a b m p n finite params succ defined sub agree
-  pcases defined with ⟨e, r, fe, ext, truth⟩
-  pexists m
-  pexists p
-  pexists n
-  pexists e
-  pexists r
-  pconstructor
-  · pexact finite
-  pconstructor
-  · pexact params
-  pconstructor
-  · pexact succ
-  pconstructor
-  · pexact fe
-  pconstructor
-  · pexact ext
-  pintro x
-  pconstructor
-  · pintro hb
-    phave hx : x ∈ a
-    · papply sub[x]
-      pexact hb
+  pintro a b m p n finite params succ ⟨e, r, fe, ext, truth⟩ sub agree
+  pexists m, p, n, e, r
+  phave cells : ∀ x, x ∈ b ↔ x ∈ a ∧ ∃ s, prependAssignment p x s ∧ s ∈ r
+  · pintro x
     pconstructor
-    · pexact hx
-    phave row : ∃ s, assignment a n s ∧ prependAssignment p x s
-    · papply prependAssignment_exists[a, m, n, p, x]
-      · pexact finite
-      · pexact succ
-      · pexact params
-      · pexact hx
-    pcases row with ⟨s, hs, cons⟩
-    pexists s
-    pconstructor
-    · pexact cons
-    papply truth[s]
-    pconstructor
-    · pexact hs
-    · papply agree[x, s]
-      · pexact hx
-      · pexact cons
-      · pexact hs
-      · pexact hb
-  · pintro cell
-    pcases cell with ⟨hx, s, cons, hr⟩
-    phave both : assignment a n s ∧ P(s)
-    · papply truth[s]
-      pexact hr
-    pcases both with ⟨hs, hp⟩
-    papply agree[x, s]
-    · pexact hx
-    · pexact cons
-    · pexact hs
-    · pexact hp
+    · pintro hb
+      phave hx : x ∈ a := sub(x)[hb]
+      pcases prependAssignment_exists(a, m, n, p, x)[finite, succ, params, hx]
+          with ⟨s, hs, cons⟩
+      phave hp := and_right[agree(x, s)[hx, cons, hs], hb]
+      pexact ⟨hx, s, cons, and_right[truth(s), ⟨hs, hp⟩]⟩
+    · pintro ⟨hx, s, cons, hr⟩
+      pcases and_left[truth(s), hr] with ⟨hs, hp⟩
+      pexact and_left[agree(x, s)[hx, cons, hs], hp]
+  pexact ⟨finite, params, succ, fe, ext, cells⟩
 
 /-! ## Defining the whole domain -/
 
@@ -1199,21 +678,13 @@ fol_theorem definableSubset_of_relation (P : formula of 1) : ZF ⊢ ∀ a b m p 
 fol_theorem definableSubset_self : ZF ⊢ ∀ a, definableSubset a a := by
   pintro a
   pcases ZF.emptySet with ⟨zero, empty⟩
-  phave oneExists : ∃ one, successor zero one ∧ zero ∈ one ∧ finiteOrdinal one
-  · papply finiteOrdinal_empty_successor_exists[zero]
-    pexact empty
-  pcases oneExists with ⟨one, succ, index, finiteOne⟩
+  pcases finiteOrdinal_empty_successor_exists(zero)[empty] with ⟨one, succ, index, finiteOne⟩
   papply (definableSubset_of_relation
-    (fun s => (equalEntries s zero zero)))[a, a, zero, zero, one]
-  · papply finiteOrdinal_empty[zero]
-    pexact empty
-  · papply assignment_empty[a, zero]
-    pexact empty
+    (fun s => (equalEntries s zero zero)))(a, a, zero, zero, one)
+  · pexact finiteOrdinal_empty(zero)[empty]
+  · pexact assignment_empty(a, zero)[empty]
   · pexact succ
-  · papply definesRelation_equal[a, one, zero, zero]
-    · pexact finiteOne
-    · pexact index
-    · pexact index
+  · pexact definesRelation_equal(a, one, zero, zero)[finiteOne, index, index]
   · pintro x hx
     pexact hx
   · pintro x s hx prepend row
@@ -1221,21 +692,15 @@ fol_theorem definableSubset_self : ZF ⊢ ∀ a, definableSubset a a := by
     · pintro same
       pexact hx
     · pintro ha
-      phave value : valueAt s zero x
-      · papply prependAssignment_head[zero, x, s, zero]
-        · pexact prepend
-        · pexact empty
-      pexists x
-      pconstructor
-      · pexact value
-      · pexact value
+      phave value : valueAt s zero x := prependAssignment_head(zero, x, s, zero)[prepend, empty]
+      pexact ⟨x, value, value⟩
 
 /-! ## Defining the empty set over itself -/
 
 /-- The empty set is definable over itself by a single atomic equality. -/
 fol_theorem definableSubset_empty : ZF ⊢ ∀ e, empty e → definableSubset e e := by
   pintro e empty
-  pexact ZF.definableSubset_self[e]
+  pexact ZF.definableSubset_self(e)
 
 end ZF
 
@@ -1258,157 +723,65 @@ fol_theorem finiteOrdinal_three_exists : ZF ⊢ ∃ zero one two three, empty ze
     successor zero one ∧ successor one two ∧ successor two three ∧
     finiteOrdinal three ∧ zero ∈ three ∧ one ∈ three ∧ two ∈ three := by
   pcases ZF.emptySet with ⟨zero, empty⟩
-  phave oneExists : ∃ one, successor zero one ∧ zero ∈ one ∧ finiteOrdinal one
-  · papply finiteOrdinal_empty_successor_exists[zero]
-    pexact empty
-  pcases oneExists with ⟨one, zeroOne, hz, finiteOne⟩
-  pcases successor_exists[one] with ⟨two, oneTwo⟩
-  pcases successor_exists[two] with ⟨three, twoThree⟩
-  pexists zero
-  pexists one
-  pexists two
-  pexists three
-  pconstructor
-  · pexact empty
-  pconstructor
-  · pexact zeroOne
-  pconstructor
-  · pexact oneTwo
-  pconstructor
-  · pexact twoThree
-  pconstructor
-  · papply finiteOrdinal_successor[two, three]
-    · papply finiteOrdinal_successor[one, two]
-      · pexact finiteOne
-      · pexact oneTwo
-    · pexact twoThree
-  pconstructor
-  · papply twoThree[zero]
-    pleft
-    papply oneTwo[zero]
-    pleft
-    pexact hz
-  pconstructor
-  · papply twoThree[one]
-    pleft
-    papply successor_mem_self[one, two]
-    pexact oneTwo
-  · papply successor_mem_self[two, three]
-    pexact twoThree
+  pcases finiteOrdinal_empty_successor_exists(zero)[empty] with ⟨one, zeroOne, hz, finiteOne⟩
+  pcases successor_exists(one) with ⟨two, oneTwo⟩
+  pcases successor_exists(two) with ⟨three, twoThree⟩
+  phave finiteTwo := finiteOrdinal_successor(one, two)[finiteOne, oneTwo]
+  phave finiteThree := finiteOrdinal_successor(two, three)[finiteTwo, twoThree]
+  phave zeroIndex : zero ∈ two := and_right[oneTwo(zero), or_left[hz]]
+  phave oneIndex : one ∈ two := successor_mem_self(one, two)[oneTwo]
+  pexact ⟨zero, one, two, three, empty, zeroOne, oneTwo, twoThree, finiteThree,
+      and_right[twoThree(zero), or_left[zeroIndex]], and_right[twoThree(one), or_left[oneIndex]],
+      successor_mem_self(two, three)[twoThree]⟩
 
 fol_theorem assignment_successor_empty : ZF ⊢ ∀ a zero one x, empty zero →
     successor zero one → x ∈ a → ∃ p, assignment a one p ∧ valueAt p zero x := by
   pintro a zero one x empty succ hx
-  phave extended : ∃ p, assignment a one p ∧ prependAssignment zero x p
-  · papply prependAssignment_exists[a, zero, one, zero, x]
-    · papply finiteOrdinal_empty[zero]
-      pexact empty
-    · pexact succ
-    · papply assignment_empty[a, zero]
-      pexact empty
-    · pexact hx
-  pcases extended with ⟨p, row, prepend⟩
-  pexists p
-  pconstructor
-  · pexact row
-  · papply prependAssignment_head[zero, x, p, zero]
-    · pexact prepend
-    · pexact empty
+  pcases prependAssignment_exists(a, zero, one, zero, x)[finiteOrdinal_empty(zero)[empty], succ,
+      assignment_empty(a, zero)[empty], hx] with ⟨p, row, prepend⟩
+  pexact ⟨p, row, prependAssignment_head(zero, x, p, zero)[prepend, empty]⟩
 
 fol_theorem memberEntries_iff_of_valueAt : ZF ⊢ ∀ t n i j u v, functionOn t n →
     i ∈ n → j ∈ n → valueAt t i u → valueAt t j v →
     (memberEntries t i j ↔ u ∈ v) := by
   pintro t n i j u v graph hi hj hu hv
   pconstructor
-  · pintro witness
-    pcases witness with ⟨a, b, ha, hb, hab⟩
-    phave ea : u = a
-    · papply valueAt_unique[t, n, i, u, a]
-      · pexact graph
-      · pexact hi
-      · pexact hu
-      · pexact ha
-    phave eb : v = b
-    · papply valueAt_unique[t, n, j, v, b]
-      · pexact graph
-      · pexact hj
-      · pexact hv
-      · pexact hb
+  · pintro ⟨a, b, ha, hb, hab⟩
+    phave ea : u = a := valueAt_unique(t, n, i, u, a)[graph, hi, hu, ha]
+    phave eb : v = b := valueAt_unique(t, n, j, v, b)[graph, hj, hv, hb]
     psubst ea
     psubst eb
     pexact hab
   · pintro huv
-    pexists u
-    pexists v
-    pconstructor
-    · pexact hu
-    pconstructor
-    · pexact hv
-    · pexact huv
+    pexact ⟨u, v, hu, hv, huv⟩
 
 /-- An element of a transitive set is definable over it using that element as a parameter. -/
 fol_theorem definableSubset_of_mem_transitive : ZF ⊢ ∀ a x, transitive a →
     x ∈ a → definableSubset a x := by
   pintro a x trans hx
   pcases ZF.emptySet with ⟨zero, empty⟩
-  pcases successor_exists[zero] with ⟨one, zeroOne⟩
-  pcases successor_exists[one] with ⟨two, oneTwo⟩
-  phave finiteZero : finiteOrdinal zero
-  · papply finiteOrdinal_empty[zero]
-    pexact empty
-  phave finiteOne : finiteOrdinal one
-  · papply finiteOrdinal_successor[zero, one]
-    · pexact finiteZero
-    · pexact zeroOne
-  phave finiteTwo : finiteOrdinal two
-  · papply finiteOrdinal_successor[one, two]
-    · pexact finiteOne
-    · pexact oneTwo
-  phave zeroIndex : zero ∈ two
-  · papply oneTwo[zero]
-    pleft
-    papply successor_mem_self[zero, one]
-    pexact zeroOne
-  phave oneIndex : one ∈ two
-  · papply successor_mem_self[one, two]
-    pexact oneTwo
-  phave parameter : ∃ p, assignment a one p ∧ valueAt p zero x
-  · papply assignment_successor_empty[a, zero, one, x]
-    · pexact empty
-    · pexact zeroOne
-    · pexact hx
-  pcases parameter with ⟨p, assignmentP, parameterValue⟩
-  phave defined : (definesRelation (fun s => (memberEntries s zero one)))(a, two)
-  · papply definesRelation_mem[a, two, zero, one]
-    · pexact finiteTwo
-    · pexact zeroIndex
-    · pexact oneIndex
-  papply (definableSubset_of_relation (fun s => (memberEntries s zero one)))[a, x, one, p, two]
-  · pexact finiteOne
-  · pexact assignmentP
-  · pexact oneTwo
-  · pexact defined
+  pcases successor_exists(zero) with ⟨one, zeroOne⟩
+  pcases successor_exists(one) with ⟨two, oneTwo⟩
+  phave finiteZero : finiteOrdinal zero := finiteOrdinal_empty(zero)[empty]
+  phave finiteOne : finiteOrdinal one := finiteOrdinal_successor(zero, one)[finiteZero, zeroOne]
+  phave finiteTwo : finiteOrdinal two := finiteOrdinal_successor(one, two)[finiteOne, oneTwo]
+  phave zeroIndex : zero ∈ two := and_right[oneTwo(zero), or_left[successor_mem_self(zero,
+      one)[zeroOne]]]
+  phave oneIndex : one ∈ two := successor_mem_self(one, two)[oneTwo]
+  pcases assignment_successor_empty(a, zero, one, x)[empty, zeroOne, hx]
+      with ⟨p, assignmentP, parameterValue⟩
+  phave defined : (definesRelation (fun s => (memberEntries s zero one)))(a, two) :=
+      definesRelation_mem(a, two, zero, one)[finiteTwo, zeroIndex, oneIndex]
+  papply (definableSubset_of_relation (fun s => (memberEntries s zero one)))(a, x, one, p,
+      two)[finiteOne, assignmentP, oneTwo, defined]
   · pintro z hz
-    papply trans[x, z]
-    · pexact hx
-    · pexact hz
-  · pintro z s hza prepend row
-    phave headValue : valueAt s zero z
-    · papply prependAssignment_head[p, z, s, zero]
-      · pexact prepend
-      · pexact empty
-    phave tailValue : valueAt s one x
-    · papply prependAssignment_tail[p, z, s, zero, one, x]
-      · pexact prepend
-      · pexact zeroOne
-      · pexact parameterValue
-    pcases row with ⟨graph, _⟩
-    papply memberEntries_iff_of_valueAt[s, two, zero, one, z, x]
-    · pexact graph
-    · pexact zeroIndex
-    · pexact oneIndex
-    · pexact headValue
-    · pexact tailValue
+    pexact trans(x, z)[hx, hz]
+  · pintro z s hza prepend ⟨graph, _⟩
+    phave headValue : valueAt s zero z := prependAssignment_head(p, z, s, zero)[prepend, empty]
+    phave tailValue : valueAt s one x :=
+        prependAssignment_tail(p, z, s, zero, one, x)[prepend, zeroOne, parameterValue]
+    pexact memberEntries_iff_of_valueAt(s, two, zero, one, z, x)[graph, zeroIndex, oneIndex,
+        headValue, tailValue]
 
 end ZF
 
