@@ -51,7 +51,7 @@ infinite cardinal.
 | Tarski's theorem: every infinite set is equinumerous with its square | `ZF.AC_iff_infiniteSquareEquinumerous` | [`ZF/Choice/Cardinal.lean`](ZF/Choice/Cardinal.lean) |
 
 The generalized continuum hypothesis gives the axiom of choice
-([`ZF/GCHImpliesAC.lean`](ZF/GCHImpliesAC.lean)):
+([`ZF/CH/Choice.lean`](ZF/CH/Choice.lean)):
 
 ```lean
 theorem ZF.AC_of_GCH : ZF ⊢ GCH → AC
@@ -59,8 +59,8 @@ theorem ZF.AC_of_GCH : ZF ⊢ GCH → AC
 
 With the aleph function, where `aleph(i, k)` says that `k` is `ℵ_i`, the two continuum
 hypotheses take their familiar forms: `ℵ_1` is equinumerous with the power set of ω, and every
-`ℵ_{i+1}` is equinumerous with the power set of `ℵ_i` ([`ZF/CH.lean`](ZF/CH.lean),
-[`ZFC/CH.lean`](ZFC/CH.lean)):
+`ℵ_{i+1}` is equinumerous with the power set of `ℵ_i`
+([`ZF/CH/Aleph.lean`](ZF/CH/Aleph.lean), [`ZFC/CH/Cardinal.lean`](ZFC/CH/Cardinal.lean)):
 
 ```lean
 theorem ZF.GCH_iff_AC_and_aleph : ZF ⊢ GCH ↔ AC ∧ ∀ i j k s p, aleph(i, k) →

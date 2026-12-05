@@ -1,20 +1,18 @@
 module
 
-public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Aleph
-public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Choice
+public import PRAProver.Library.FOL.SetTheory.Defs.CH
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Countable
-public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.GCHImpliesAC
 
 /-!
 # The continuum hypothesis in ZF
 
 This module proves general facts about the continuum hypothesis CH and the generalized
-continuum hypothesis GCH in ZF, and then restates both with the aleph function. First it shows
-that `continuumHypothesisAt` is invariant under bijections. When every set has a cardinal
-representative, `continuumHypothesisAt(k)` follows from an injection of `𝒫(k)` into `k⁺`, and
-GCH follows once it holds at every infinite cardinal. Specializing GCH to ω gives CH. The main
-result of the second part, `ZF.GCH_iff_AC_and_aleph`, states that GCH holds exactly when the
-axiom of choice holds and every `ℵ_{i+1}` is equinumerous with the power set of `ℵ_i`.
+continuum hypothesis GCH in ZF. It first shows that `continuumHypothesisAt` is invariant under
+bijections. When every set has a cardinal representative, `continuumHypothesisAt(k)` follows
+from an injection of `𝒫(k)` into `k⁺`, and GCH follows once it holds at every infinite
+cardinal. Specializing GCH to ω gives CH. The last section compares, for one cardinal `k`, the
+statement that no size lies strictly between `k` and `𝒫(k)` with the statement that `k⁺` is
+equinumerous with `𝒫(k)`.
 -/
 
 pra
@@ -85,17 +83,12 @@ fol_theorem CH_of_GCH : ZF ⊢ GCH → CH := by
   pexact ⟨w, hw, gch(w)[infinite_omega(w)[hw]]⟩
 
 /-!
-## Formulations with the aleph function
+## Successor cardinals and power sets
 Let `s` be the successor cardinal of `k` and `p` the power set of `k`.
 - `continuumHypothesisAt_of_equinumerous_powerset`: if `s` is equinumerous with `p`, no size
   lies strictly between `k` and `p`.
 - `equinumerous_powerset_of_continuumHypothesisAt`: the converse, when `p` is equinumerous
   with a cardinal.
-- `CH_of_aleph` applies the first statement to ω and `ℵ_1`: CH holds when `ℵ_1` is
-  equinumerous with the power set of ω.
-- `GCH_iff_AC_and_aleph` applies both statements to `ℵ_i` and `ℵ_{i+1}`: GCH holds exactly
-  when the axiom of choice holds and every `ℵ_{i+1}` is equinumerous with the power set of
-  `ℵ_i`.
 -/
 
 /-- If the successor cardinal `s` of `k` is equinumerous with the power set of `k`, no size
@@ -168,51 +161,6 @@ fol_theorem equinumerous_powerset_of_continuumHypothesisAt : ZF ⊢ ∀ k s p,
   · prw [eq]
     pexact mp
   · pexact false_elim[and_right[and_right[and_right[next]]](m)[gt, km, cm]]
-
-/-- The continuum hypothesis holds when `ℵ_1` is equinumerous with the power set of ω. -/
-fol_theorem CH_of_aleph : ZF ⊢
-    (∀ e one w k p, empty e → successor e one → omega(w) → aleph(one, k) → powerset w p →
-      equinumerous(k, p)) → CH := by
-  pintro form
-  pcases ZF.emptySet with ⟨e, he⟩
-  pcases successor_exists(e) with ⟨one, succ⟩
-  pcases exists_omega with ⟨w, hw⟩
-  pcases exists_aleph(one)[ordinal_successor(e, one)[ordinal_empty(e)[he], succ]]
-      with ⟨k, hk⟩
-  pcases ZF.powerSet(w) with ⟨p, power⟩
-  phave next : successorCardinal(w, k) :=
-    successorCardinal_of_aleph(e, one, w, k)[aleph_empty(e, w)[he, hw], succ, hk]
-  pexact ⟨w, hw, continuumHypothesisAt_of_equinumerous_powerset(w, k, p)[next, power,
-      form(e, one, w, k, p)[he, succ, hw, hk, power]]⟩
-
-/-- The generalized continuum hypothesis holds exactly when the axiom of choice holds and,
-for every index `i`, `ℵ_{i+1}` is equinumerous with the power set of `ℵ_i`. GCH gives the
-axiom of choice, which makes every power set equinumerous with a cardinal. Conversely, under
-choice every infinite set is equinumerous with some `ℵ_i`. -/
-fol_theorem GCH_iff_AC_and_aleph : ZF ⊢ GCH ↔ AC ∧ ∀ i j k s p, aleph(i, k) →
-    successor i j → aleph(j, s) → powerset k p → equinumerous(s, p) := by
-  pconstructor
-  · pintro gch
-    phave choice : AC := AC_of_GCH[gch]
-    pconstructor
-    · pexact choice
-    · pintro i j k s p hk succ hs power
-      pexact equinumerous_powerset_of_continuumHypothesisAt(k, s, p)[
-          exists_cardinal_equinumerous(p)[choice],
-          successorCardinal_of_aleph(i, j, k, s)[hk, succ, hs], power,
-          gch(k)[and_left[and_right[and_right[hk]]]]]
-  · pintro ⟨choice, form⟩
-    papply GCH_of_cardinals
-    · pintro a _
-      pexact exists_cardinal_equinumerous(a)[choice]
-    · pintro k ck inf
-      pcases exists_aleph_of_infinite_cardinal(k)[ck, inf] with ⟨i, hk⟩
-      pcases successor_exists(i) with ⟨j, succ⟩
-      pcases exists_aleph(j)[ordinal_successor(i, j)[and_left[hk], succ]] with ⟨s, hs⟩
-      pcases ZF.powerSet(k) with ⟨p, power⟩
-      pexact continuumHypothesisAt_of_equinumerous_powerset(k, s, p)[
-          successorCardinal_of_aleph(i, j, k, s)[hk, succ, hs], power,
-          form(i, j, k, s, p)[hk, succ, hs, power]]
 
 end ZF
 

@@ -37,7 +37,7 @@ theorem ZFC.consistent_with_GCH_of_ZF :
     Consistent SetTheory.language ZF.isAxiom → Consistent SetTheory.language (withAxiom ZFC.isAxiom GCH)
 ```
 
-GCH implies AC, in ZF ([doc](https://staroperator.github.io/pra-prover/PRAProver.Library.FOL.SetTheory.Theorems.ZF.GCHImpliesAC.html#d-FOL.ZF.AC_of_GCH)):
+GCH implies AC, in ZF ([doc](https://staroperator.github.io/pra-prover/PRAProver.Library.FOL.SetTheory.Theorems.ZF.CH.Choice.html#d-FOL.ZF.AC_of_GCH)):
 
 ```lean
 theorem ZF.AC_of_GCH : ZF ⊢ GCH → AC

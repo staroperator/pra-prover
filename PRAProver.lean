@@ -129,6 +129,8 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.Constructible.ZF.RowMatch
 public import PRAProver.Library.FOL.SetTheory.Theorems.Constructible.ZF.Separation
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Basic
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.CH
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.CH.Aleph
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.CH.Choice
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Aleph
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Arithmetic
@@ -147,7 +149,6 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Enumeration
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Function
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Function.Assignment
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Function.Inverse
-public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.GCHImpliesAC
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Hartogs
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Mostowski
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Nat.Arithmetic
@@ -159,6 +160,7 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Relation
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.TransfiniteRecursion
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Union
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZFC.CH
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZFC.CH.Cardinal
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZFC.Cardinal
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZFC.Cardinal.Cofinality
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZFC.Choice
