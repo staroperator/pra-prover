@@ -20,6 +20,7 @@ well-known results; the many lemmas behind them are in the files it links to.
 | Cantor's theorem: no set is equinumerous with its power set | `ZF.not_equinumerous_powerset` | [`ZF/Cardinal.lean`](ZF/Cardinal.lean) |
 | Cantor–Schröder–Bernstein theorem: two sets that inject into each other are equinumerous | `ZF.equinumerous_of_injectsInto` | [`ZF/Cardinal.lean`](ZF/Cardinal.lean) |
 | Hartogs' theorem: for every set there is a least ordinal that does not inject into it | `ZF.exists_hartogs` | [`ZF/Hartogs.lean`](ZF/Hartogs.lean) |
+| Hessenberg's theorem: the square of an infinite cardinal injects into the cardinal | `ZF.infinite_cardinal_square_injectsInto` | [`ZF/Cardinal/Square.lean`](ZF/Cardinal/Square.lean) |
 
 ## The axiom of choice
 
@@ -56,9 +57,7 @@ the same file: the union of a countable family of countable sets is countable
 (`ZF.omega_injectsInto_of_infinite`).
 
 In `ZFC`, every set is equinumerous with a cardinal (`ZFC.exists_cardinal_equinumerous` in
-[`ZFC/Choice.lean`](ZFC/Choice.lean)), and the square of an infinite cardinal has the same size
-as the cardinal (`ZFC.infinite_cardinal_square_injectsInto` in
-[`ZFC/Cardinal.lean`](ZFC/Cardinal.lean)).
+[`ZFC/Choice.lean`](ZFC/Choice.lean)).
 
 ## Gödel's constructible universe
 

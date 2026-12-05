@@ -2,9 +2,9 @@ module
 
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Choice
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Diagonal
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Square
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Hartogs
-public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Union
 
 /-!
 # Comparability of sets and squares of infinite sets
@@ -125,31 +125,15 @@ fol_theorem injectsInto_hartogs_of_union_square : ZF ⊢ ∀ y h s c, hartogs(y,
     pexact and_left[valueAtPair_inj(f, c, s, a, i, b, j, v)[fc, fa, fb]]
 
 /-- Tarski's theorem: the axiom of choice holds exactly when every infinite set is equinumerous
-with its square. Under choice, the square of a set injects into the set through the initial
-ordinal of the set, and the diagonal gives the reverse injection. Conversely, enlarge a set `x`
+with its square. Under choice, every set is in bijection with an ordinal, and `ZF` proves the
+statement for the infinite sets of this kind without choice. Conversely, enlarge a set `x`
 to `y = x ∪ ω` and let `h` be the Hartogs ordinal of `y`. The union `y ∪ h` is infinite, so its
 square injects into it, and `y` embeds into `h`. -/
 fol_theorem AC_iff_infiniteSquareEquinumerous : ZF ⊢ AC ↔ infiniteSquareEquinumerous := by
   pconstructor
   · pintro choice a c infiniteA product
-    pcases exists_cardinal_equinumerous(a)[choice] with ⟨k, card, ka⟩
-    pcases exists_cartesianProduct(k, k) with ⟨q, productK⟩
-    phave ak := injectsInto_of_equinumerous(a, k)[equinumerous_symm(k, a)[ka]]
-    papply equinumerous_of_injectsInto(c, a)
-    · phave cq := cartesianProduct_injectsInto(a, a, k, k, c, q)[product, productK, ak, ak]
-      phave infiniteK := infinite_of_equinumerous(a, k)[infiniteA, equinumerous_symm(k, a)[ka]]
-      phave qk := infinite_cardinal_square_injectsInto(k, q)[choice, card, infiniteK, productK]
-      phave intoA := injectsInto_of_equinumerous(k, a)[ka]
-      pexact injectsInto_trans(c, q, a)[cq, injectsInto_trans(q, k, a)[qk, intoA]]
-    · papply (injectsInto_of_relation (fun x p => (orderedPair x x p)))(a, c)
-      · pintro x hx
-        pcases orderedPair_exists(x, x) with ⟨p, pair⟩
-        phave only : ∀ t, orderedPair x x t → t = p
-        · pintro t ht
-          pexact orderedPair_unique(x, x, t, p)[ht, pair]
-        pexact ⟨p, and_right[product(p), ⟨x, x, hx, hx, pair⟩], pair, only⟩
-      · pintro x z p hx hz px pz
-        pexact and_left[orderedPair_inj(x, x, z, z, p)[px, pz]]
+    pexact infinite_square_equinumerous_of_ordinal(a, c)[exists_ordinal_equinumerous(a)[choice],
+        infiniteA, product]
   · pintro square
     papply AC_of_injectsInto_ordinal
     pintro x

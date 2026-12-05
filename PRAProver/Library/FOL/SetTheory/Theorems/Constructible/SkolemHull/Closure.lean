@@ -444,7 +444,7 @@ fol_theorem skolemStep_injectsInto_of_square (W : formula of 2) : ZFC ⊢ ∀ a 
     · phave tInto := finiteAssignmentSet_injectsInto_of_square(u, t, w, k, q)[assignments,
           numbers, wInto, uInto, square, qInto]
       pexact ZF.injectsInto_trans(p, q, k)[
-          cartesianProduct_injectsInto(w, t, k, k, p, q)[product, square, wInto, tInto], qInto]
+          ZF.cartesianProduct_injectsInto(w, t, k, k, p, q)[product, square, wInto, tInto], qInto]
   phave split : ∀ x, x ∈ v ↔ x ∈ u ∨ x ∈ d
   · pintro x
     pconstructor
@@ -471,11 +471,11 @@ fol_theorem exists_small_skolem_closed (W : formula of 2) : ZFC ⊢ ∀ a seed k
   pcases ZF.exists_cartesianProduct(w, k) with ⟨p, product⟩
   phave wInto := ZF.injectsInto_of_subset(w, k)[
       ZF.omega_subset_of_infinite_ordinal(w, k)[numbers, and_left[ck], inf]]
-  phave qInto := infinite_cardinal_square_injectsInto(k, q)[ck, inf, square]
+  phave qInto := ZF.infinite_cardinal_square_injectsInto(k, q)[ck, inf, square]
   papply (exists_small_skolem_closed_of_stage_bound W)(w, a, seed, k, p)[numbers, seedSub,
       seedBound, product]
   · papply ZF.injectsInto_trans(p, q, k)
-    · papply cartesianProduct_injectsInto(w, k, k, k, p, q)[product, square, wInto]
+    · papply ZF.cartesianProduct_injectsInto(w, k, k, k, p, q)[product, square, wInto]
       papply ZF.injectsInto_of_subset(k, k)
       pintro x hx
       pexact hx
@@ -550,7 +550,7 @@ fol_theorem exists_small_hull_seed : ZFC ⊢ ∀ a k x,
   · papply ZF.injectsInto_of_subset(k, k)
     pintro y hy
     pexact hy
-  phave qInto := infinite_cardinal_square_injectsInto(k, q)[ck, inf, square]
+  phave qInto := ZF.infinite_cardinal_square_injectsInto(k, q)[ck, inf, square]
   pexact union_injectsInto_of_square(k, p, seed, w, k, q)[membership, numbers, wink, kInto,
       pInto, square, qInto]
 

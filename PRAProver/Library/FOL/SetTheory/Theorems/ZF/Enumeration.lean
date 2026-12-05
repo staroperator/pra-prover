@@ -173,9 +173,9 @@ fol_theorem enumerationValue_of_not_covered : ZF ⊢ ∀ a f i x,
 - `ZF.exists_enumerationCovers` and `ZF.exists_ordinal_equinumerous_of_subsetChoiceFunction` show
   that the enumeration covers `a` before some ordinal and yields a bijection from the least
   covering ordinal onto `a`.
-- `ZF.exists_firstStageChoice` and `ZF.enumerationValue_stage_of_available` select from the
-  earliest stage of an increasing ordinal cover so that unused elements keep the enumeration
-  within earlier stages.
+- `ZF.enumerationValue_stage_of_available` considers a selector whose choice from each subset
+  lies in every stage of a cover that meets the subset. While an element is unused, the
+  enumeration stays within each stage that contains the element.
 -/
 
 /-- The class enumeration has exhausted the set by some ordinal stage. -/
@@ -235,27 +235,6 @@ fol_theorem exists_ordinal_equinumerous_of_subsetChoiceFunction : ZF ⊢ ∀ a f
                 atJ]]]
           · pexact eq
           · pexact false_elim[and_right[fresh(j, x)[hj, atJ]](i)[gt, atI]]
-
-fol_theorem exists_firstStageChoice (B : formula of 2) : ZF ⊢ ∀ k r, ordinal k →
-    (∀ i j x, i ∈ j → j ∈ k → B(i, x) → B(j, x)) →
-    (∀ z, z ∈ r → ∃ i, i ∈ k ∧ B(i, z)) → (∃ z, z ∈ r) →
-    ∃ y, (firstStageChoice B)(k, r, y) := by
-  pintro k r ok increasing covered ⟨z, hz⟩
-  pcases covered(z)[hz] with ⟨i, hi, iz⟩
-  phave first : ∃ m, ordinal m ∧ (m ∈ k ∧ ∃ y, y ∈ r ∧ B(m, y)) ∧
-      ∀ t, t ∈ m → ¬ (t ∈ k ∧ ∃ u, u ∈ r ∧ B(t, u))
-  · papply (exists_least_ordinal (fun t => t ∈ k ∧ ∃ u, u ∈ r ∧ B(t, u)))
-    pexact ⟨i, ordinal_of_mem(k, i)[ok, hi], hi, z, hz, iz⟩
-  pcases first with ⟨m, om, ⟨hm, y, hy, my⟩, earlier⟩
-  pexists y
-  pconstructor
-  · pexact hy
-  · pintro t u ht hu tu
-    pcases ordinal_trichotomy(t, m)[ordinal_of_mem(k, t)[ok, ht], om] with lt | eq | gt
-    · pexact false_elim[earlier(t)[lt, ⟨ht, u, hu, tu⟩]]
-    · prw [eq]
-      pexact my
-    · pexact increasing(m, t, y)[gt, ht, my]
 
 /-- While z is still available, each value y selected by f belongs to every stage containing z. -/
 fol_theorem enumerationValue_stage_of_available (B : formula of 2) : ZF ⊢ ∀ k a f i z t y,

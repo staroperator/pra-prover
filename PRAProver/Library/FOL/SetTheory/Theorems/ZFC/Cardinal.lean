@@ -4,12 +4,13 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Function.Assignment
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZFC.Choice
 
 /-!
-# Infinite cardinal products, indexed unions, and finite assignments in ZFC
+# Indexed unions and finite assignments in ZFC
 
-This module establishes the cardinal arithmetic of infinite initial ordinals in ZFC needed for
-bounding constructible levels and Skolem hulls: every infinite cardinal `k` satisfies `k × k ≈ k`,
-unions indexed by `k` of sets of size at most `k` have size at most `k`, and the set of all
-finite assignments over a set of size at most `k` also injects into `k`.
+This module bounds unions and sets of finite assignments by an infinite cardinal `k` in ZFC, as
+needed for constructible levels and Skolem hulls: a union indexed by `k` of sets of size at most
+`k` has size at most `k`, and the set of all finite assignments over a set of size at most `k`
+injects into `k`. Each bound assumes that `k × k` injects into `k`, which
+`ZF.infinite_cardinal_square_injectsInto` proves for every infinite cardinal `k`.
 -/
 
 pra
@@ -17,10 +18,9 @@ pra
 namespace FOL
 
 /-!
-## Products and indexed unions
+## Indexed unions
 - `ZFC.indexed_union_injectsInto_product` embeds an indexed union into the product of its index
   set with a uniform size bound on the fibers.
-- `ZFC.cartesianProduct_injectsInto` combines injections on both factors of a Cartesian product.
 - `ZFC.union_injectsInto_of_square` bounds a binary union by `k` whenever `k × k` injects into `k`.
 -/
 
@@ -100,12 +100,6 @@ fol_theorem indexed_union_injectsInto_product (P : formula of 2) : ZFC ⊢ ∀ i
       prw [← sameGraph, ← sameValue] at yz
       pexact distinct(x, z, y)[inX, inZ, yx, yz]
 
-/-- Two injections give an injection between the corresponding Cartesian products. -/
-fol_theorem cartesianProduct_injectsInto : ZFC ⊢ ∀ a b c d p q,
-    cartesianProduct(a, b, p) → cartesianProduct(c, d, q) →
-    injectsInto(a, c) → injectsInto(b, d) → injectsInto(p, q) := by
-  pexact ZF.cartesianProduct_injectsInto
-
 /-- A pairing injection bounds the union of two sets that each inject into its target. -/
 fol_theorem union_injectsInto_of_square : ZFC ⊢ ∀ a b u w k q,
     union a b u → omega(w) → injectsInto(w, k) →
@@ -144,25 +138,13 @@ fol_theorem union_injectsInto_of_square : ZFC ⊢ ∀ a b u w k q,
       · psubst eq
         pexact bInto
   · papply ZF.injectsInto_trans(p, q, k)
-    · papply cartesianProduct_injectsInto(d, k, k, k, p, q)[product, square]
+    · papply ZF.cartesianProduct_injectsInto(d, k, k, k, p, q)[product, square]
       · pexact ZF.injectsInto_trans(d, w, k)[
           ZF.unorderedPair_injectsInto_omega(a, b, d, w)[pair, numbers], wInto]
       · papply ZF.injectsInto_of_subset(k, k)
         pintro x hx
         pexact hx
     · pexact qInto
-
-/-!
-## The square of an infinite cardinal
-- `ZFC.infinite_cardinal_square_injectsInto` states that `k × k` injects into `k` for every
-  infinite cardinal `k`.
--/
-
-/-- The square of an infinite initial ordinal injects into the ordinal itself. -/
-fol_theorem infinite_cardinal_square_injectsInto : ZFC ⊢ ∀ k q,
-    cardinal(k) → infinite(k) → cartesianProduct(k, k, q) → injectsInto(q, k) := by
-  pintro k q cardinalK infiniteK productK
-  pexact ZF.infinite_cardinal_square_injectsInto(k, q)[ZFC.AC, cardinalK, infiniteK, productK]
 
 /-!
 ## Cardinality of finite assignment sets
@@ -263,7 +245,7 @@ fol_theorem assignmentSet_injectsInto_of_square : ZFC ⊢ ∀ a k q,
     papply ZF.injectsInto_trans(d, c, k)
     · pexact successor_assignmentSet_injectsInto_product(..)[succ, earlier, later, product]
     · papply ZF.injectsInto_trans(c, q, k)
-      · pexact cartesianProduct_injectsInto(..)[product, square, previous(b)[earlier], aInto]
+      · pexact ZF.cartesianProduct_injectsInto(..)[product, square, previous(b)[earlier], aInto]
       · pexact qInto
   · pexact fn
 
@@ -307,7 +289,7 @@ fol_theorem finiteAssignmentSet_injectsInto_of_square : ZFC ⊢ ∀ a t w k q,
       phave bounds := assignmentSet_injectsInto_of_square(a, k, q)[inhabited, aInto, square, qInto]
       pexact bounds(n)[and_left[numbers(n), hn]](b)[hb]
   · papply ZF.injectsInto_trans(p, q, k)
-    · papply cartesianProduct_injectsInto(w, k, k, k, p, q)[product, square, wInto]
+    · papply ZF.cartesianProduct_injectsInto(w, k, k, k, p, q)[product, square, wInto]
       papply ZF.injectsInto_of_subset(k, k)
       pintro x hx
       pexact hx

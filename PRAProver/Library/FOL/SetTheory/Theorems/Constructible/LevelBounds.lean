@@ -179,13 +179,13 @@ fol_theorem level_injectsInto_of_square : ZFC ⊢ ∀ w k q,
   papply level_injectsInto_of_product_bounds(w, k)[numbers]
   · pintro a t c aInto assignments product
     papply ZF.injectsInto_trans(c, q, k)
-    · papply cartesianProduct_injectsInto(w, t, k, k, c, q)[product, square, wInto]
+    · papply ZF.cartesianProduct_injectsInto(w, t, k, k, c, q)[product, square, wInto]
       pexact finiteAssignmentSet_injectsInto_of_square(a, t, w, k, q)[assignments, numbers,
           wInto, aInto, square, qInto]
     · pexact qInto
   · pintro i c iInto product
     papply ZF.injectsInto_trans(c, q, k)
-    · papply cartesianProduct_injectsInto(i, k, k, k, c, q)[product, square, iInto]
+    · papply ZF.cartesianProduct_injectsInto(i, k, k, k, c, q)[product, square, iInto]
       papply ZF.injectsInto_of_subset(k, k)
       pintro x hx
       pexact hx
@@ -204,7 +204,7 @@ fol_theorem level_injectsInto_of_infinite_cardinal : ZFC ⊢ ∀ i a k,
     · papply ZF.injectsInto_of_subset(w, k)
       pexact ZF.omega_subset_of_infinite_ordinal(w, k)[hw, and_left[ck], inf]
     · pexact product
-    · pexact infinite_cardinal_square_injectsInto(k, q)[ck, inf, product]
+    · pexact ZF.infinite_cardinal_square_injectsInto(k, q)[ck, inf, product]
   pexact levels(i)[oi, bound](a)[level]
 
 /-- A constructible level with an infinite index injects into that index. -/
