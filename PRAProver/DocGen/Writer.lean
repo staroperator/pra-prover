@@ -8,6 +8,8 @@ public meta import PRAProver.DocGen.Pretty
 
 `writeModule` reads a module's own checked Core declarations and writes documentation data.
 Lean module comments and persistent editor metadata supply the documentation text.
+Each declaration is written with the names of the declarations it mentions, which the site
+turns into its dependency views.
 -/
 
 meta section
@@ -55,6 +57,79 @@ private def moduleComments (docs : Array Lean.ModuleDoc) (starts : Array (Option
         pos.any fun pos => !Position.lt pos doc.declarationRange.pos).getD starts.size
     Json.mkObj [("doc", toJson doc.doc), ("before", toJson before)]
 
+/-- The global names met while walking Core expressions, in order of first appearance.
+`visited` holds the memory addresses of the nodes already walked. -/
+private structure References where
+  visited : Std.HashSet USize := {}
+  seen : NameSet := {}
+  names : Array Name := #[]
+
+private abbrev Walk := StateM References
+
+/-- Run `visit` unless `node` was walked before. Expressions read from an `.olean` file store
+each repeated part once, and a proof can repeat a part so often that it is far larger written
+out than stored. Walking each stored node once keeps the work proportional to the stored size. -/
+private unsafe def once (node : α) (visit : Walk Unit) : Walk Unit := do
+  let address := ptrAddrUnsafe node
+  if (← get).visited.contains address then return
+  modify fun state => { state with visited := state.visited.insert address }
+  visit
+
+private def record (name : Name) : Walk Unit :=
+  modify fun state => if state.seen.contains name then state else
+    { state with seen := state.seen.insert name, names := state.names.push name }
+
+private unsafe def termReferences (t : Core.Term) : Walk Unit :=
+  match t with
+  | .bvar _ | .parameter _ | .zero | .succ => pure ()
+  | .lam _ body => once t (termReferences body)
+  | .app f a | .letE _ f a | .primrec f a => once t do termReferences f; termReferences a
+  | .definition name functions => once t do record name; functions.forM termReferences
+
+private unsafe def predicateReferences (p : Core.Predicate) : Walk Unit :=
+  match p with
+  | .false | .true | .parameter _ => pure ()
+  | .equal a b => once p do termReferences a; termReferences b
+  | .imp a b | .and a b | .or a b | .letPredicate _ a b => once p do
+    predicateReferences a; predicateReferences b
+  | .all body | .ex body | .lam _ body => once p (predicateReferences body)
+  | .app head argument => once p do predicateReferences head; termReferences argument
+  | .letTerm _ value body => once p do termReferences value; predicateReferences body
+  | .definition name functions predicates => once p do
+    record name; functions.forM termReferences; predicates.forM predicateReferences
+
+private unsafe def proofReferences (proof : Core.Proof) : Walk Unit :=
+  match proof with
+  | .hyp _ | .trueIntro | .eqRefl | .succNeZero | .succInj => pure ()
+  | .theoremE name functions predicates => once proof do
+    record name; functions.forM termReferences; predicates.forM predicateReferences
+  | .impIntro _ type body | .forallIntro _ type body | .letPredicate _ type body
+  | .ascribe type body => once proof do predicateReferences type; proofReferences body
+  | .impElim a b | .andIntro a b => once proof do proofReferences a; proofReferences b
+  | .andLeft a b | .andRight a b | .orLeft a b | .orRight a b | .existsElim a b =>
+    once proof do predicateReferences a; predicateReferences b
+  | .orElim a b c => once proof do
+    predicateReferences a; predicateReferences b; predicateReferences c
+  | .falseElim a | .eqSubst a | .lem a | .induction a => once proof (predicateReferences a)
+  | .forallElim body argument => once proof do proofReferences body; termReferences argument
+  | .existsIntro motive witness body => once proof do
+    predicateReferences motive; termReferences witness; proofReferences body
+  | .letE _ type value body => once proof do
+    predicateReferences type; proofReferences value; proofReferences body
+  | .letTerm _ value body => once proof do termReferences value; proofReferences body
+
+/-- The declarations named by `d`: first those in the statement of a theorem or the body of a
+definition, then those that only the proof of a theorem names. -/
+private unsafe def references (d : Core.Declaration) : Array Name × Array Name :=
+  let run (walk : Walk Unit) (state : References := {}) := (walk.run state).2
+  match d with
+  | .function f => ((run (termReferences f.body)).names, #[])
+  | .predicate p => ((run (predicateReferences p.body)).names, #[])
+  | .theoremE t =>
+    let statement := run (predicateReferences t.type)
+    let proof := run (proofReferences t.body) { statement with names := #[] }
+    (statement.names, proof.names)
+
 /-- Write all PRA declarations owned by `owner`, preserving their order in the module export.
 An empty export skips loading dependencies. For populated modules, stored source positions place
 module comments between declarations. Parser and notation extensions are initialized while PRA
@@ -95,6 +170,7 @@ public unsafe def writeModule (directory : System.FilePath) (owner : Name) : IO 
     let start := info.location?.bind fun loc =>
       if loc.module == owner then some loc.range.pos else none
     starts := starts.push start
+    let (uses, proofUses) := references declaration
     entries := entries.push (Json.mkObj [
       ("name", toJson declaration.name.toString), ("kind", toJson kind),
       ("signature", toJson (plain signatureCode)),
@@ -102,6 +178,8 @@ public unsafe def writeModule (directory : System.FilePath) (owner : Name) : IO 
       ("signatureCode", toJson signatureCode),
       ("bodyCode", toJson bodyCode),
       ("sourceLine", toJson (start.map (·.line))),
+      ("uses", toJson (uses.map (·.toString))),
+      ("proofUses", toJson (proofUses.map (·.toString))),
       ("doc", toJson info.doc?)])
   let some idx := env.getModuleIdx? owner | throw (IO.userError s!"missing module: {owner}")
   writeData directory owner env.header.moduleData[idx]!.imports

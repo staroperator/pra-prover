@@ -15,6 +15,47 @@ a namespace to see its modules, or a module to see its neighbors.
 Arrows point from prerequisite to importer. Namespace views omit an arrow when
 another path in the same view connects its endpoints. A selected module shows every direct import.
 
+Each of the three tabs remembers the page last visited under it, so a click on another tab
+returns to that page instead of the tab's first page. The tab of the page being read leads to
+its first page. From a module page, **Module dependencies** still opens that module. The
+browser keeps the remembered pages in its local storage.
+
+The **Declaration dependencies** tab works on single declarations. Each declaration on a
+module page has buttons that open it there:
+
+- **specification**, for a theorem, shows every definition needed to read the statement: the
+  definitions the statement mentions, the definitions those mention, and so on. The list shows
+  them with their docstrings, each after the definitions it mentions, with modules in the
+  order of their imports.
+- **dependencies** lists what the declaration mentions: for a definition the definitions in its
+  body, and for a theorem the definitions in its statement, the theorems its proof uses, and the
+  definitions that appear only in the proof.
+- **uses** lists the declarations that mention it, in a definition body, a theorem statement,
+  or a proof.
+
+Each view opens as a list, and **Graph** draws the same declarations. The graph puts each
+declaration left of everything that mentions it, so a theorem is at the right of its
+specification and of its dependencies, and a declaration is at the left of its uses. An arrow
+leads from a declaration to one that mentions it, and a mention that a chain of arrows already
+implies has no arrow. The graphs of dependencies and of uses show the declarations of the list
+and the mentions among them, in statements, bodies and proofs. A declaration mentioned several
+columns away sends out one line, and the declarations that mention it branch off that line.
+Select a box to read its docstring and its direct mentions among the boxes. A heavy border
+marks what the statement itself mentions, in the graphs of a specification and of dependencies,
+and what mentions the declaration in a statement or body instead of only in a proof, in the
+graph of uses; the tooltip of the box says so.
+
+A declaration appears there as on its module page: a theorem with its full statement and
+docstring, and a definition with its signature, its docstring, and its body folded under
+**Definition**. The page shows bodies of up to 20,000 characters, which covers every definition
+written by hand. A longer body is a generated program, and its place shows a link to the module
+page.
+
+On that page, the name of a declaration opens the same view of that declaration, so following
+names stays in the dependencies, the uses, or the specifications. A definition has no
+specification view and opens in its dependencies. The `documentation` link beside a declaration
+returns to its module page.
+
 To add a `source` link beside each declaration, pass the URL of the source tree. For example,
 this builds links to the current commit on GitHub:
 
@@ -62,6 +103,11 @@ links back from `B` to each module that lists it. Both lists use alphabetical or
 
 The right sidebar lists the page's declarations. Search covers every declaration in the site.
 `manifest.json` records the module and declaration counts.
+`declaration-dependencies-data.js` holds the data of the declaration dependency page: for every
+declaration its module, the declarations it mentions, its docstring, and for a definition its
+signature. Theorem statements and definition bodies are larger, so each module has a file
+`MODULE.code.js` with its own, which the page loads when it first shows a declaration of that
+module.
 
 Each page refers to the stylesheet and the scripts with a version number in the address, such
 as `style.css?v=…`. The number changes whenever these files change, so a browser that stored an
@@ -84,11 +130,14 @@ so the generator can follow their imports.
 - `Pretty.lean` reconstructs signatures and definition bodies from Core syntax. Its `Context`,
   `CodeSpan`, and `render` interfaces carry global reference identities through formatting.
   `Context.withNotations` reads binary notation from Surface's registry.
-- `Writer.lean` extracts declarations, module comments, and editor docstrings. Declarations without
-  source locations are placed alongside the next located declaration; trailing ones stay at the
-  end. If a module has no declaration locations, its comments appear first.
+- `Writer.lean` extracts declarations, module comments, and editor docstrings. It records the
+  names each declaration mentions, in its statement or body and in its proof. A stored proof
+  keeps one copy of each repeated part, and the walk visits each stored part once. Declarations
+  without source locations are placed alongside the next located declaration; trailing ones
+  stay at the end. If a module has no declaration locations, its comments appear first.
 - `Site.lean` renders Markdown, resolves links, and writes pages, navigation, the search index,
-  and the manifest.
+  the declaration dependency data with its file per module, and the manifest.
 - `Driver.lean` dispatches build operations; `Main.lean` is the executable's entry point.
-- `style.css` supplies both site themes. `search.js` handles declaration search, and
-  `dependencies.js` draws the module graph.
+- `style.css` supplies both site themes. `search.js` handles declaration search,
+  `dependencies.js` draws the module graph, `declaration-dependencies.js` draws the
+  declaration dependency page, and `tabs.js` makes the header tabs remember their last page.

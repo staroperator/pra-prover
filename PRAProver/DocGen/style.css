@@ -77,9 +77,10 @@ h2 { font-size: 18px; font-weight: 550; }
 .decl-header, .definition-body { white-space: pre-wrap; overflow-wrap: anywhere;
   font: 13px/1.7 var(--font-mono); }
 .decl-kind, .decl-name { font-weight: 700; }
-.decl-header .source { float: right; margin-left: 12px; padding: 0 7px;
-  border: 1px solid var(--border); border-radius: var(--radius);
+.decl-links { float: right; display: flex; gap: 6px; margin-left: 12px; white-space: nowrap; }
+.decl-links a { padding: 0 7px; border: 1px solid var(--border); border-radius: var(--radius);
   font: 12px/1.65 var(--font-sans); }
+.decl-links a:hover { background: var(--accent); text-decoration: none; }
 pre {
   margin: 10px 0; padding: 16px; background: var(--code-background);
   border: 1px solid var(--border); border-radius: var(--radius);
@@ -96,7 +97,7 @@ pre {
 .definition summary { cursor: pointer; color: var(--primary); padding: 5px 0; }
 .definition-body { padding-left: 16px; }
 .decl-header a, .definition-body a { text-decoration: underline; text-underline-offset: 3px; }
-.decl-header .decl-name a, .decl-header .source { text-decoration: none; }
+.decl-header .decl-name a, .decl-links a { text-decoration: none; }
 .toc { border-left: 1px solid var(--border); }
 .declaration-list { list-style: none; margin: 0; padding: 0; }
 .declaration-list a { font-family: var(--font-mono); line-height: 1.5;
@@ -144,7 +145,77 @@ input[type=search] {
 .graph-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
   padding: 10px 0; color: var(--muted-foreground); font-size: 13px; }
 .graph-footer:empty { display: none; }
+.declaration-map { max-width: 1440px; margin: auto; }
+.declaration-map nav { padding: 0; }
+.declaration-search { max-width: 640px; }
+.search-results { max-height: 320px; margin: 4px 0 0; padding: 0; overflow-y: auto;
+  list-style: none; }
+.search-results:not(:empty) { border: 1px solid var(--border); border-radius: var(--radius); }
+.search-results li { display: flex; justify-content: space-between; align-items: baseline;
+  gap: 12px; padding: 4px 12px; border-bottom: 1px solid var(--border); }
+.row-name { font: 13px/1.6 var(--font-mono); overflow-wrap: anywhere; }
+.view-tabs { display: flex; gap: 20px; margin: 20px 0 14px;
+  border-bottom: 1px solid var(--border); }
+.view-tabs a { margin-bottom: -1px; padding: 6px 2px; border-bottom: 2px solid transparent;
+  font-size: 14px; color: var(--muted-foreground); }
+.view-tabs a:hover, .view-tabs a[aria-current] { color: var(--primary); text-decoration: none; }
+.view-tabs a[aria-current] { border-bottom-color: currentColor; font-weight: 600; }
+.view-toggle { display: inline-flex; overflow: hidden; border: 1px solid var(--border);
+  border-radius: var(--radius); }
+.view-toggle a { padding: 3px 14px; }
+.view-toggle a:hover, .view-toggle a[aria-current] { background: var(--accent);
+  text-decoration: none; }
+.view-toggle a[aria-current] { font-weight: 600; }
+.declaration-map h3 { margin: 24px 0 8px; font-size: 15px; font-weight: 600; }
+.module-group { margin: 4px 0; font-size: 13px; }
+.module-group > summary { cursor: pointer; padding: 2px 0; }
+.declaration-rows { margin: 4px 0 12px 14px; padding: 0; list-style: none; }
+.declaration-rows li { display: flex; justify-content: space-between; align-items: baseline;
+  gap: 16px; padding: 1px 8px 1px 10px; border-left: 4px solid var(--definition-color); }
+.declaration-rows li.theorem { border-left-color: var(--theorem-color); }
+.declaration-rows li:hover { background: var(--accent); }
+.declaration-rows .decl-links { float: none; flex: none; gap: 12px; }
+.declaration-rows .decl-links a { padding: 0; border: 0; color: var(--muted-foreground); }
+.declaration-rows .decl-links a:hover { background: none; color: var(--primary); }
+.drawing-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  margin: 12px 0 8px; font-size: 13px; }
+.drawing-controls button, .drawing-related button { padding: 1px 9px;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--background);
+  color: var(--primary); font: inherit; cursor: pointer; }
+.drawing-controls button:hover, .drawing-related button:hover {
+  background: var(--accent); }
+.drawing { display: block; }
+.drawing-lines path { fill: none; stroke: var(--muted-foreground); stroke-width: 1.2px;
+  opacity: .6; }
+.drawing marker path { fill: none; stroke: context-stroke; }
+.has-selection .drawing-lines path { opacity: .2; }
+.drawing-lines path.selected, .drawing-lines path.hovered {
+  stroke: var(--primary); stroke-width: 2.2px; opacity: 1; }
+.drawing-node { cursor: pointer; outline: none; }
+.drawing-node .box { fill: var(--background); stroke: var(--muted-foreground); }
+.drawing-node .kind { fill: var(--definition-color); }
+.drawing-node.theorem .kind { fill: var(--theorem-color); }
+.drawing-node text { fill: var(--foreground); font: 12px var(--font-mono); }
+.drawing-node .namespace { fill: var(--muted-foreground); }
+.drawing-node.heavy .box { stroke: var(--foreground); stroke-width: 2.4px; }
+.drawing-node.studied .box, .drawing-node.selected .box,
+.drawing-node:hover .box, .drawing-node:focus-visible .box {
+  fill: var(--accent); stroke: var(--primary); }
+.drawing-node.studied .box, .drawing-node.selected .box { stroke-width: 2.4px; }
+.has-selection .drawing-node:not(.related) { opacity: .4; }
+.drawing-detail { margin-top: 12px; }
+.drawing-related { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px;
+  margin: 6px 0; font-size: 13px; }
+.drawing-related button { font: 12px/1.6 var(--font-mono); }
+.specification-mentions { margin: 6px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.specification-mentions a { font: 12px/1.6 var(--font-mono); }
+.badge { margin-right: 10px; padding: 1px 8px; border: 1px solid var(--border);
+  border-radius: 999px; font-size: 12px; }
+.specification-list h3 { margin-top: 32px; }
+.specification-list .declaration { margin: 14px 0; }
+.declaration.flash { outline: 2px solid var(--primary); outline-offset: 8px; }
 @media (max-width: 680px) {
+  .decl-links { float: none; flex-wrap: wrap; margin: 0 0 4px; }
   .graph-stage:not(.graph-dense) { flex-direction: column; padding: 32px 12px; }
   .graph-stage:not(.graph-dense) .graph-rank { flex-direction: row; justify-content: center; }
   .graph-node { width: clamp(108px, 35vw, 132px); }

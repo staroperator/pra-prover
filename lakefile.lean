@@ -174,7 +174,8 @@ library_facet docs (lib) : System.FilePath := do
   let names := modules.map (·.name)
   let jobs ← modules.mapM fun mod => fetch <| mod.facet `docs
   let mut deps := (Job.mixArray jobs)
-  for file in ["style.css", "search.js", "dependencies.js"] do
+  for file in ["style.css", "search.js", "dependencies.js", "declaration-dependencies.js",
+      "tabs.js"] do
     deps := deps.mix (← inputTextFile (pkg.dir / "PRAProver/DocGen" / file))
   let directory := pkg.buildDir / "doc"
   let sourceArgs := match get_config? sourceUrlBase with

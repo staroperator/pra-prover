@@ -8,6 +8,11 @@ public meta import Lean
 `writeSite` assembles extracted declarations into module pages, a module index, and a browser
 search index. Each module has one page with an anchor for every declaration. Navigation uses
 relative URLs so the directory can be published under a GitHub Pages project.
+
+`declarationGraph` collects which declarations each declaration mentions. The page
+`declaration-dependencies.html` reads this data in the browser and shows, for one declaration,
+its dependencies, its uses, and the specification of a theorem. `moduleCode` writes the
+statements and definition bodies of each module to a file that the page loads on demand.
 -/
 
 meta section
@@ -30,6 +35,8 @@ private structure Entry where
   sourceLine : Option Nat := none
   signatureCode : Array CodeSpan := #[]
   bodyCode : Option (Array CodeSpan) := none
+  uses : Array String := #[]
+  proofUses : Array String := #[]
   deriving FromJson, Inhabited
 
 private structure ModuleComment where
@@ -282,24 +289,29 @@ private def navigation (modules : Array ModuleData) (current : String := "")
     moduleTree (modules.map fun m => (m.owner.splitOn ".", m.owner)) current ++
     "</div></details></nav>"
 
+private def declarationGraphPage := "declaration-dependencies.html"
+
 /-- One page of the site. `version` is added to the addresses of the stylesheet and the scripts.
 It changes whenever one of these files changes, so a browser that stored an older copy loads
-the new file together with the new page. -/
-private def sitePage (version title content : String) (dependencies : Bool := false)
+the new file together with the new page. `active` names the header tab of the page.
+`tabs.js` makes each of the other tabs return to the page last visited under it. -/
+private def sitePage (version title content : String) (active : String := "index")
     (graphModule : Option String := none) : String :=
   let graphHref := "dependencies.html" ++ (graphModule.map (fun m => "#module=" ++ url m)).getD ""
-  let tab := fun (href label : String) (active : Bool) =>
-    let current := if active then " aria-current=\"true\"" else ""
-    s!"<a href=\"{escape href}\"{current}>{escape label}</a>"
+  let tab := fun (href label name : String) =>
+    let current := if name == active then " aria-current=\"true\"" else ""
+    s!"<a href=\"{escape href}\" data-tab=\"{name}\"{current}>{escape label}</a>"
   "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">" ++
   "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" ++
   s!"<title>{escape title} · PRA Library</title>" ++
   s!"<link rel=\"stylesheet\" href=\"style.css?v={version}\"></head><body>" ++
   "<header><a class=\"brand\" href=\"index.html\">PRA Library</a>" ++
   "<nav class=\"site-tabs\" aria-label=\"Library sections\">" ++
-  tab "index.html" "Definitions & theorems" (!dependencies) ++
-  tab graphHref "Module dependencies" dependencies ++ "</nav>" ++
-  "<a href=\"index.html#search\">Search</a></header>" ++ content ++ "</body></html>"
+  tab "index.html" "Definitions & theorems" "index" ++
+  tab graphHref "Module dependencies" "modules" ++
+  tab declarationGraphPage "Declaration dependencies" "declarations" ++ "</nav>" ++
+  "<a href=\"index.html#search\">Search</a></header>" ++ content ++
+  s!"<script src=\"tabs.js?v={version}\"></script></body></html>"
 
 private def shell (version title nav body toc : String) (graphModule : Option String := none) :
     String :=
@@ -311,11 +323,83 @@ private def shell (version title nav body toc : String) (graphModule : Option St
 
 private def dependencyPage (version : String) (imports : ModuleImports) : String :=
   let graph := Json.mkObj (imports.toList.map fun (name, deps) => (name, toJson deps))
-  sitePage version "Module dependencies" (dependencies := true) <|
+  sitePage version "Module dependencies" (active := "modules") <|
     "<main class=\"dependency-map\"><h1>Module dependencies</h1>" ++
     "<noscript>Enable JavaScript to explore the map.</noscript>" ++
     s!"<div id=\"module-graph\" data-imports=\"{escape graph.compress}\"></div>" ++
     s!"<script src=\"dependencies.js?v={version}\"></script></main>"
+
+private partial def visitModule (imports : ModuleImports)
+    (state : Std.HashSet String × Array String) (owner : String) :
+    Std.HashSet String × Array String :=
+  if state.1.contains owner then state else
+    let state := (imports.getD owner #[]).foldl (visitModule imports)
+      (state.1.insert owner, state.2)
+    (state.1, state.2.push owner)
+
+/-- List the modules so that each one follows the modules it imports. The imports of a module
+are visited in the order they are written, starting from `owners` in the given order. -/
+private def dependencyOrder (imports : ModuleImports) (owners : List String) : Array String :=
+  (owners.foldl (visitModule imports) ({}, #[])).2
+
+/-- The part of a definition's signature after its name, such as `(f : Nat → Nat) : Nat`. -/
+private def signatureTail (entry : Entry) : String :=
+  let start := (entry.signature.splitOn " ").headD "" ++ " " ++ entry.name
+  if entry.signature.startsWith start then trimmed (entry.signature.drop start.length).toString
+  else entry.signature
+
+/-- The longest definition body, in characters, that the declaration dependency page shows
+itself. Every definition written by hand is shorter; the longer ones are generated programs,
+some of them millions of characters long, and are left to their module page. -/
+private def bodyLimit := 20000
+
+/-- The place of every declaration in the list of the declaration dependency page: modules in
+the given order, and within a module in page order. -/
+private def declarationPositions (modules : Array ModuleData) : Std.HashMap String Nat :=
+  Id.run do
+    let mut positions : Std.HashMap String Nat := {}
+    for m in modules do
+      for e in m.entries do positions := positions.insert e.name positions.size
+    return positions
+
+/-- The data behind the declaration dependency page, as a script that sets
+`window.praDeclarationGraph`. `modules` lists the documented modules so that each one follows
+its imports. `declarations` lists every declaration in that module order, and within a module
+in page order, so a declaration follows everything it mentions. Each row holds the name, `1`
+for a theorem and `0` for a definition, the position of the module, the positions of the
+declarations mentioned in the statement or the definition body, the positions of those
+mentioned only in the proof, the signature after the name for a definition, and the docstring
+as HTML. Theorem statements and definition bodies are large, and `moduleCode` writes them to
+one file per module. `codeVersions` lists, in the order of `modules`, the number that the page
+adds to the address of each of these files, so a browser reloads a file that changed. -/
+private def declarationGraph (modules : Array ModuleData) (codeVersions : Array String) :
+    String := Id.run do
+  let positions := declarationPositions modules
+  let mut rows := #[]
+  for m in modules, index in [:modules.size] do
+    for e in m.entries do
+      let resolve := fun (names : Array String) =>
+        (names.filterMap positions.get?).qsort (· < ·)
+      let uses := resolve e.uses
+      let proofUses := (resolve e.proofUses).filter (!uses.contains ·)
+      let theoremE := e.kind == "theorem"
+      rows := rows.push (Json.arr #[toJson e.name, toJson (if theoremE then 1 else 0 : Nat),
+        toJson index, toJson uses, toJson proofUses,
+        toJson (if theoremE then "" else signatureTail e),
+        toJson ((e.doc.map markdown).getD "")])
+  return "window.praDeclarationGraph=" ++ (Json.mkObj [
+    ("modules", toJson (modules.map (·.owner))), ("codeVersions", toJson codeVersions),
+    ("declarations", .arr rows)]).compress ++ ";\n"
+
+/-- The declaration dependency page. `dataVersion` is the version of its data file, which
+changes with the declarations and not with the scripts. -/
+private def declarationGraphHtml (version dataVersion : String) : String :=
+  sitePage version "Declaration dependencies" (active := "declarations") <|
+    "<main class=\"declaration-map\"><h1>Declaration dependencies</h1>" ++
+    "<noscript>Enable JavaScript to explore the dependencies.</noscript>" ++
+    "<div id=\"declaration-graph\"></div>" ++
+    s!"<script src=\"declaration-dependencies-data.js?v={dataVersion}\"></script>" ++
+    s!"<script src=\"declaration-dependencies.js?v={version}\"></script></main>"
 
 /-- Remove the first `count` characters of `code`. -/
 private def dropCode (count : Nat) (code : Array CodeSpan) : Array CodeSpan := Id.run do
@@ -328,9 +412,53 @@ private def dropCode (count : Nat) (code : Array CodeSpan) : Array CodeSpan := I
       count := 0
   return result
 
+/-- Formatted text for the declaration dependency page: plain text, and for each reference a
+pair of its text and the position of the declaration it names. `plain` stands in for data
+extracted without reference identities. -/
+private def codeData (positions : Std.HashMap String Nat) (plain : String)
+    (code : Array CodeSpan) : Json := Id.run do
+  if code.isEmpty then return .arr #[toJson plain]
+  let mut parts : Array Json := #[]
+  let mut text := ""
+  for span in code do
+    match span.target.bind positions.get? with
+    | some position =>
+      unless text.isEmpty do parts := parts.push (toJson text)
+      text := ""
+      parts := parts.push (toJson (span.text, position))
+    | none => text := text ++ span.text
+  unless text.isEmpty do parts := parts.push (toJson text)
+  return .arr parts
+
+/-- The large texts of one module for the declaration dependency page, as a script that the
+page loads when it first shows a declaration of the module. The script stores, under the
+position `index` of the module in `window.praDeclarationCode`, one value for each declaration
+at the declaration's position: for a theorem the statement after its name, as on the module
+page; for a definition its body, or the length of a body longer than `bodyLimit`. -/
+private def moduleCode (positions : Std.HashMap String Nat) (index : Nat) (m : ModuleData) :
+    String :=
+  let rows := m.entries.toList.filterMap fun e => do
+    let position ← positions.get? e.name
+    let value := match e.body with
+      | some body =>
+        if body.length > bodyLimit then toJson body.length
+        else codeData positions body (e.bodyCode.getD #[])
+      | none =>
+        let start := (e.signature.splitOn " ").headD "" ++ " " ++ e.name
+        if e.signature.startsWith start then
+          codeData positions (e.signature.drop start.length).toString
+            (dropCode start.length e.signatureCode)
+        else codeData positions (" " ++ e.signature) e.signatureCode
+    return (toString position, value)
+  s!"(window.praDeclarationCode ||= \{})[{index}] = " ++ (Json.mkObj rows).compress ++ ";\n"
+
+private def moduleCodeName (owner : String) : String := owner ++ ".code.js"
+
 /-- The page section of one declaration, laid out like a declaration of doc-gen4: the signature
 as running text with the keyword and the name in bold, then the docstring, then the collapsed
-body of a definition. The section has the kind of the declaration as a class, which the
+body of a definition. The buttons at the right of the signature open the declaration
+dependency page: `specification` for a theorem, and `dependencies` and `uses` for every
+declaration. The section has the kind of the declaration as a class, which the
 stylesheet uses to color its border. Signatures and bodies stay outside `pre` elements, so only
 code blocks of the docstring get the box of a code block. -/
 private def entryHtml (links : Links) (sourceFile : Option String) (entry : Entry) : String :=
@@ -338,6 +466,12 @@ private def entryHtml (links : Links) (sourceFile : Option String) (entry : Entr
     let line := entry.sourceLine.map (fun n => s!"#L{n}") |>.getD ""
     s!"<a class=\"source\" href=\"{escape (file ++ line)}\" " ++
       s!"aria-label=\"Source for {escape entry.name}\">source</a>") |>.getD ""
+  let view := fun (mode label : String) =>
+    s!"<a href=\"{declarationGraphPage}#{mode}={url entry.name}\" " ++
+      s!"aria-label=\"{label} of {escape entry.name}\">{mode}</a>"
+  let views := "<span class=\"decl-links\">" ++
+    (if entry.kind == "theorem" then view "specification" "Specification" else "") ++
+    view "dependencies" "Dependencies" ++ view "uses" "Uses" ++ source ++ "</span>"
   let keyword := (entry.signature.splitOn " ").headD ""
   let start := keyword ++ " " ++ entry.name
   let name := link ("#" ++ url (anchor entry.name)) entry.name
@@ -354,7 +488,7 @@ private def entryHtml (links : Links) (sourceFile : Option String) (entry : Entr
     "<div class=\"definition-body\">" ++
     codeHtml links s (entry.bodyCode.getD #[]) ++ "</div></details>") |>.getD ""
   s!"<section class=\"declaration {escape entry.kind}\" id=\"{escape (anchor entry.name)}\">" ++
-    "<div class=\"decl-header\">" ++ source ++ signature ++ "</div>" ++ doc ++ body ++
+    "<div class=\"decl-header\">" ++ views ++ signature ++ "</div>" ++ doc ++ body ++
     "</section>"
 
 private def writeModulePage (dir : System.FilePath) (version nav : String) (links : Links)
@@ -389,7 +523,8 @@ private def fileStamp (path : System.FilePath) : IO Json := do
   return toJson #[path.fileName.getD "", toString info.byteSize,
     toString info.modified.sec, toString info.modified.nsec]
 
-private def siteAssets := ["style.css", "search.js", "dependencies.js"]
+private def siteAssets :=
+  ["style.css", "search.js", "dependencies.js", "declaration-dependencies.js", "tabs.js"]
 
 /-- A number that changes whenever the stylesheet or a script of the site changes. -/
 private def assetVersion (assets : System.FilePath) : IO String := do
@@ -502,6 +637,18 @@ public def writeSite (dataDir directory assets : System.FilePath) (owners : List
   IO.FS.writeFile (temporary / "index.html")
     (shell version "Index" nav body (link "#modules" "Modules"))
   IO.FS.writeFile (temporary / "dependencies.html") (dependencyPage version visibleImports)
+  let order := dependencyOrder imports owners
+  let ordered := order.filterMap fun owner => modules.find? (·.owner == owner)
+  let positions := declarationPositions ordered
+  let mut codeVersions := #[]
+  for m in ordered, index in [:ordered.size] do
+    let code := moduleCode positions index m
+    codeVersions := codeVersions.push (toString (hash code))
+    IO.FS.writeFile (temporary / moduleCodeName m.owner) code
+  let graph := declarationGraph ordered codeVersions
+  IO.FS.writeFile (temporary / "declaration-dependencies-data.js") graph
+  IO.FS.writeFile (temporary / declarationGraphPage)
+    (declarationGraphHtml version (toString (hash graph)))
   IO.FS.writeFile (temporary / "manifest.json") (Json.mkObj [
     ("modules", .arr manifest), ("definitions", toJson definitions),
     ("theorems", toJson theorems)]).pretty
