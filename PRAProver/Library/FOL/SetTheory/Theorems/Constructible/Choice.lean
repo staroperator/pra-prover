@@ -394,8 +394,8 @@ fol_theorem exists_chosen_tuple : ZF ⊢ ∀ n, finiteOrdinal n → ∀ a f s,
   pintro d finite a f s choose rows inhabited
   phave prefixes : ∀ n, finiteOrdinal n → (∀ j, j ∈ n → j ∈ d) →
       ∃ p, p ∈ s ∧ chosenPrefix(a, f, s, p, n)
-  · papply (finiteOrdinal_induction (fun n => (∀ j, j ∈ n → j ∈ d) →
-      ∃ p, p ∈ s ∧ chosenPrefix(a, f, s, p, n)))
+  · pintro n fn
+    pinduction n using finiteOrdinal_induction
     · pintro n empty subset
       pcases inhabited with ⟨p, hp⟩
       pexists p
@@ -425,6 +425,7 @@ fol_theorem exists_chosen_tuple : ZF ⊢ ∀ n, finiteOrdinal n → ∀ a f s,
       · pexact rows
       · pexact hp
       · pexact least
+    · pexact fn
   papply prefixes[d]
   · pexact finite
   · pintro j hj
@@ -436,7 +437,8 @@ fol_theorem chosen_tuple_unique : ZF ⊢ ∀ a f s d p q,
     chosenPrefix(a, f, s, p, d) → chosenPrefix(a, f, s, q, d) → p = q := by
   pintro a f s d p q ord choose hp rowP rowQ first second
   phave allCoords : ∀ i, i ∈ d → ∀ v, valueAt p i v ↔ valueAt q i v
-  · papply (ordinal_induction (fun i => ∀ v, (valueAt p i v) ↔ (valueAt q i v)))[d]
+  · pintro i hi
+    pinduction i using ordinal_induction[d]
     · pexact ord
     · pintro i hi prev
       pcases tupleCoordinates_exists[a, s, p, i] with ⟨b, coords⟩
@@ -503,6 +505,7 @@ fol_theorem chosen_tuple_unique : ZF ⊢ ∀ a f s d p q,
         · pcases rowP with ⟨graph, _⟩
           pexact graph
         · pexact sameP
+    · pexact hi
   papply graph_eq_of_agree[p, q, d]
   · pcases rowP with ⟨graph, _⟩
     pexact graph
@@ -1350,8 +1353,8 @@ fol_theorem selector_step_successor : ZF ⊢ ∀ j i h, ordinal j → successor 
 fol_theorem selector_step_exists_unique : ZF ⊢
     ∀ i, ordinal i → ∀ h, selectorHistory(i, h) →
     ∃ f, selectorStep(i, h, f) ∧ ∀ g, selectorStep(i, h, g) → g = f := by
-  papply (ordinal_induction_cases (fun i => ∀ h, selectorHistory(i, h) →
-    ∃ f, selectorStep(i, h, f) ∧ ∀ g, selectorStep(i, h, g) → g = f))
+  pintro i oi
+  pinduction i using ordinal_induction_cases
   · pintro i empty h unused
     papply selector_step_empty[i, h]
     pexact empty
@@ -1364,6 +1367,7 @@ fol_theorem selector_step_exists_unique : ZF ⊢
     papply selector_step_limit[i, h]
     · pexact limit
     · pexact history
+  · pexact oi
 
 /-- Every constructible level has a graph choosing from each of its nonempty subsets. -/
 fol_theorem exists_constructible_level_selector : ZF ⊢ ∀ i a,

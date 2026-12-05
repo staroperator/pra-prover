@@ -68,34 +68,30 @@ fol_theorem ind (p : Nat) : PA ⊢ ${PA.induction.formula p} := by
 
 fol_theorem zero_add : PA ⊢ ∀ y, 0 + y = y := by
   pintro y
-  pinduction y with
-  | zero =>
-    prw [Q.add_zero]
-  | succ k ih =>
+  pinduction y
+  · prw [Q.add_zero]
+  · pintro k ih
     prw [Q.add_succ, ih]
 
 fol_theorem succ_add : PA ⊢ ∀ x y, succ(x) + y = succ(x + y) := by
   pintro x y
-  pinduction y with
-  | zero =>
-    prw [Q.add_zero]
-  | succ k ih =>
+  pinduction y
+  · prw [Q.add_zero]
+  · pintro k ih
     prw [Q.add_succ, ih]
 
 fol_theorem add_assoc : PA ⊢ ∀ x y z, x + y + z = x + (y + z) := by
   pintro x y z
-  pinduction z with
-  | zero =>
-    prw [Q.add_zero]
-  | succ k ih =>
+  pinduction z
+  · prw [Q.add_zero]
+  · pintro k ih
     prw [Q.add_succ, ih]
 
 fol_theorem add_comm : PA ⊢ ∀ x y, x + y = y + x := by
   pintro x y
-  pinduction y using PA.induction (motive := fun n => x + n = n + x) with
-  | zero =>
-    prw [Q.add_zero, zero_add]
-  | succ k ih =>
+  pinduction y
+  · prw [Q.add_zero, zero_add]
+  · pintro k ih
     prw [Q.add_succ, ih, succ_add]
 
 fol_theorem one_add_comm : PA ⊢ free x | 1 + x = x + 1 := by
@@ -125,12 +121,10 @@ fol_theorem add_left_comm : PA ⊢ ∀ x y z, x + (y + z) = y + (x + z) := by
 
 fol_theorem add_right_cancel : PA ⊢ ∀ x y z, x + z = y + z → x = y := by
   pintro x y z
-  pinduction z with
-  | zero =>
-    pintro h
+  pinduction z
+  · pintro h
     prw [Q.add_zero, h]
-  | succ k ih =>
-    pintro h
+  · pintro k ih h
     papply ih
     papply Q.succ_inj[x + k, y + k]
     prw [Q.add_succ, h]
@@ -146,44 +140,39 @@ fol_theorem add_left_cancel : PA ⊢ ∀ x y z, z + x = z + y → x = y := by
 
 fol_theorem zero_mul : PA ⊢ ∀ y, 0 * y = 0 := by
   pintro y
-  pinduction y with
-  | zero =>
-    prw [Q.mul_zero]
-  | succ k ih =>
+  pinduction y
+  · prw [Q.mul_zero]
+  · pintro k ih
     prw [Q.mul_succ, ih, Q.add_zero]
 
 fol_theorem succ_mul : PA ⊢ ∀ x y, succ(x) * y = x * y + y := by
   pintro x y
-  pinduction y with
-  | zero =>
-    prw [Q.mul_zero, Q.add_zero]
-  | succ k ih =>
+  pinduction y
+  · prw [Q.mul_zero, Q.add_zero]
+  · pintro k ih
     phave h : x * k + k + x = x * k + x + k
     · pexact add_right_comm[x * k, k, x]
     · prw [Q.mul_succ, ih, Q.add_succ, h]
 
 fol_theorem mul_comm : PA ⊢ ∀ x y, x * y = y * x := by
   pintro x y
-  pinduction y with
-  | zero =>
-    prw [Q.mul_zero, zero_mul]
-  | succ k ih =>
+  pinduction y
+  · prw [Q.mul_zero, zero_mul]
+  · pintro k ih
     prw [Q.mul_succ, succ_mul, ih]
 
 fol_theorem one_mul : PA ⊢ ∀ y, 1 * y = y := by
   pintro y
-  pinduction y with
-  | zero =>
-    prw [Q.mul_zero]
-  | succ k ih =>
+  pinduction y
+  · prw [Q.mul_zero]
+  · pintro k ih
     prw [Q.mul_succ, ih, Q.add_succ, Q.add_zero]
 
 fol_theorem mul_add : PA ⊢ ∀ x y z, x * (y + z) = x * y + x * z := by
   pintro x y z
-  pinduction z with
-  | zero =>
-    prw [Q.add_zero, Q.mul_zero]
-  | succ k ih =>
+  pinduction z
+  · prw [Q.add_zero, Q.mul_zero]
+  · pintro k ih
     prw [Q.add_succ, Q.mul_succ, ih, add_assoc]
 
 fol_theorem left_distrib : PA ⊢ ∀ x y z, x * (y + z) = x * y + x * z := by
@@ -201,10 +190,9 @@ fol_theorem right_distrib : PA ⊢ ∀ x y z, (x + y) * z = x * z + y * z := by
 
 fol_theorem mul_assoc : PA ⊢ ∀ x y z, x * y * z = x * (y * z) := by
   pintro x y z
-  pinduction z with
-  | zero =>
-    prw [Q.mul_zero]
-  | succ k ih =>
+  pinduction z
+  · prw [Q.mul_zero]
+  · pintro k ih
     prw [Q.mul_succ, ih, mul_add]
 
 fol_theorem mul_right_comm : PA ⊢ ∀ x y z, x * y * z = x * z * y := by
@@ -280,11 +268,10 @@ fol_theorem lt_iff_le_not_ge : PA ⊢ ∀ x y, x < y ↔ x ≤ y ∧ ¬ y ≤ x 
 
 fol_theorem le_total : PA ⊢ ∀ x y, x ≤ y ∨ y ≤ x := by
   pintro x y
-  pinduction x with
-  | zero =>
-    pleft
+  pinduction x
+  · pleft
     pexact Q.zero_le[y]
-  | succ k ih =>
+  · pintro k ih
     pcases ih with hky | hyk
     · pcases hky with ⟨a, ha⟩
       pcases Q.zero_or_succ[a] with ha0 | hex
@@ -803,14 +790,12 @@ fol_theorem strong_ind_bounded (p : Nat) : PA ⊢
     ${FOL.Formula.all (FOL.Formula.imp (belowAll p) p)} →
     ${FOL.Formula.all (belowAll p)} := by
   pintro hs x
-  pinduction x with
-  | zero =>
-    pintro y hy
+  pinduction x
+  · pintro y hy
     pexfalso
     papply Q.not_lt_zero[y]
     passumption
-  | succ k ih =>
-    pintro y hy
+  · pintro k ih y hy
     papply hs[y]
     pintro z hz
     papply ih[z]

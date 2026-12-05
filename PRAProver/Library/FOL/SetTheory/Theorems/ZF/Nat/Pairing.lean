@@ -75,8 +75,8 @@ fol_theorem finiteOrdinal_relation_strict (R : formula of 2) : ZF ⊢ ∀ j i u 
   pintro j i u v total increases fj member ov before after
   phave monotone : ∀ j, finiteOrdinal j →
       ∀ i u v, i ∈ j → ordinal v → R(i, u) → R(j, v) → u ∈ v
-  · papply (finiteOrdinal_induction (fun j =>
-      ∀ i u v, i ∈ j → ordinal v → R(i, u) → R(j, v) → u ∈ v))
+  · pintro j fj
+    pinduction j using finiteOrdinal_induction
     · pintro j empty i u v member ov before after
       pexfalso
       papply empty[i]
@@ -107,6 +107,7 @@ fol_theorem finiteOrdinal_relation_strict (R : formula of 2) : ZF ⊢ ∀ j i u 
         · pexact next
         · pexact before
         · pexact after
+    · pexact fj
   phave atJ : ∀ i u v, i ∈ j → ordinal v → R(i, u) → R(j, v) → u ∈ v
   · papply monotone[j]
     pexact fj

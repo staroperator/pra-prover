@@ -409,13 +409,12 @@ fol_theorem recursion_total (p : formula of 2) (q : formula of 4) (graph : formu
     (∀ y n x u, graph(x, n, u) → q(x, u, n, y) → graph(x, succ(n), y)) → (∀ x, ∃ y, p(x, y))
     → (∀ i u x, ∃ v, q(x, u, i, v)) → ∀ x n, ∃ y, graph(x, n, y) := by
   pintro base step hp hq x n
-  pinduction n with
-  | zero =>
-    pcases hp[x] with ⟨y, hy⟩
+  pinduction n
+  · pcases hp[x] with ⟨y, hy⟩
     pexists y
     papply base[y, x]
     passumption
-  | succ k ih =>
+  · pintro k ih
     pcases ih with ⟨u, hu⟩
     pcases hq[k, u, x] with ⟨v, hv⟩
     pexists v
@@ -430,16 +429,14 @@ fol_theorem recursion_unique (p : formula of 2) (q : formula of 4) (graph : form
     (∀ i u x y z, q(x, u, i, y) → q(x, u, i, z) → y = z) → ∀ x n y z, graph(x, n, y) →
     graph(x, n, z) → y = z := by
   pintro base step hp hq x n
-  pinduction n with
-  | zero =>
-    pintro y z hy hz
+  pinduction n
+  · pintro y z hy hz
     papply hp[x, y, z]
     · papply base[y, x]
       passumption
     · papply base[z, x]
       passumption
-  | succ k ih =>
-    pintro y z hy hz
+  · pintro k ih y z hy hz
     phave ystep : ∃ u,
         graph(x, k, u) ∧ q(x, u, k, y)
     · papply step[y, k, x]

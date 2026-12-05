@@ -55,8 +55,8 @@ fol_theorem finiteRecursion_unique_of_base_eq (step : formula of 3) : ZF ⊢
   pcases ordinalD with ⟨trans, _⟩
   phave agreement : ∀ j, finiteOrdinal j →
       ∀ u v, j ∈ d → valueAt h j u → valueAt g j v → u = v
-  · papply (finiteOrdinal_induction (fun j =>
-      ∀ u v, j ∈ d → valueAt h j u → valueAt g j v → u = v))
+  · pintro j fj
+    pinduction j using finiteOrdinal_induction
     · pintro j empty u v hj leftVal rightVal
       phave je : j = e
       · papply natZero_unique[j, e]
@@ -123,6 +123,7 @@ fol_theorem finiteRecursion_unique_of_base_eq (step : formula of 3) : ZF ⊢
         · psubst same
           pexact hw
         · pexact rightVal
+    · pexact fj
   papply agreement[n, y, z]
   · pexact finite
   · papply successor_mem_self[n, d]
@@ -369,8 +370,7 @@ fol_theorem exists_finiteRecursion (step : formula of 3) : ZF ⊢
       (∀ i u, finiteOrdinal i → finiteOrdinal u → ∃ v, finiteOrdinal v ∧ step(i, u, v)) →
       ∃ y, finiteOrdinal y ∧ finiteRecursion (fun i u v => step(i, u, v)) b n y := by
   pintro b n hb hn total
-  papply (finiteOrdinal_induction (fun i =>
-    ∃ y, finiteOrdinal y ∧ finiteRecursion (fun j u v => step(j, u, v)) b i y))[n]
+  pinduction n using finiteOrdinal_induction
   · pintro e empty
     pexists b
     pconstructor
@@ -625,8 +625,8 @@ fol_theorem natAdd_left_mem_or_eq : ZF ⊢ ∀ a b r, natAdd a b r →
     pexact fb
   phave monotone : ∀ j, finiteOrdinal j → ∃ u, finiteOrdinal u ∧ natAdd a j u ∧
       (a ∈ u ∨ a = u) ∧ ∀ k, k ∈ j → a ∈ u
-  · papply (finiteOrdinal_induction (fun j => ∃ u, finiteOrdinal u ∧ natAdd a j u ∧
-      (a ∈ u ∨ a = u) ∧ ∀ k, k ∈ j → a ∈ u))
+  · pintro j fj
+    pinduction j using finiteOrdinal_induction
     · pintro j empty
       pexists a
       pconstructor
@@ -666,6 +666,7 @@ fol_theorem natAdd_left_mem_or_eq : ZF ⊢ ∀ a b r, natAdd a b r →
         pexact av
       · pintro k hk
         pexact av
+    · pexact fj
   phave existsU : ∃ u, finiteOrdinal u ∧ natAdd a b u ∧
       (a ∈ u ∨ a = u) ∧ ∀ k, k ∈ b → a ∈ u
   · papply monotone[b]
@@ -760,8 +761,8 @@ fol_theorem natAdd_right_mem_or_eq : ZF ⊢ ∀ a b r, natAdd a b r →
     pexact fb
   phave bounds : ∀ j, finiteOrdinal j → ∃ u, finiteOrdinal u ∧ natAdd a j u ∧
       (j ∈ u ∨ j = u)
-  · papply (finiteOrdinal_induction (fun j => ∃ u, finiteOrdinal u ∧ natAdd a j u ∧
-      (j ∈ u ∨ j = u)))
+  · pintro j fj
+    pinduction j using finiteOrdinal_induction
     · pintro j empty
       pexists a
       pconstructor
@@ -806,6 +807,7 @@ fol_theorem natAdd_right_mem_or_eq : ZF ⊢ ∀ a b r, natAdd a b r →
         · pexact next
         · pexact step
         · pexact before
+    · pexact fj
   phave existsU : ∃ u, finiteOrdinal u ∧ natAdd a b u ∧ (b ∈ u ∨ b = u)
   · papply bounds[b]
     pexact fb
@@ -827,8 +829,8 @@ fol_theorem natMul_right_mem_or_eq : ZF ⊢ ∀ a b r l, natMul a b r → l ∈ 
     pexact zero
   phave bounds : ∀ j, finiteOrdinal j → ∃ u, finiteOrdinal u ∧
       finiteRecursion (fun i u v => (natAdd u a v)) z j u ∧ (j ∈ u ∨ j = u)
-  · papply (finiteOrdinal_induction (fun j => ∃ u, finiteOrdinal u ∧
-      finiteRecursion (fun i u v => (natAdd u a v)) z j u ∧ (j ∈ u ∨ j = u)))
+  · pintro j fj
+    pinduction j using finiteOrdinal_induction
     · pintro j empty
       pexists z
       pconstructor
@@ -880,6 +882,7 @@ fol_theorem natMul_right_mem_or_eq : ZF ⊢ ∀ a b r l, natMul a b r → l ∈ 
         · pexact ov
         · pexact next
         · pexact iv
+    · pexact fj
   phave existsU : ∃ u, finiteOrdinal u ∧
       finiteRecursion (fun i u v => (natAdd u a v)) z b u ∧ (b ∈ u ∨ b = u)
   · papply bounds[b]
@@ -921,8 +924,8 @@ fol_theorem natTriangular_mem_or_eq : ZF ⊢
     pexact finite
   phave bounds : ∀ j, finiteOrdinal j → ∃ u, finiteOrdinal u ∧
       natTriangular j u ∧ (j ∈ u ∨ j = u)
-  · papply (finiteOrdinal_induction (fun j => ∃ u, finiteOrdinal u ∧
-      natTriangular j u ∧ (j ∈ u ∨ j = u)))
+  · pintro j fj
+    pinduction j using finiteOrdinal_induction
     · pintro j empty
       phave finite : finiteOrdinal j
       · papply finiteOrdinal_empty[j]
@@ -971,6 +974,7 @@ fol_theorem natTriangular_mem_or_eq : ZF ⊢
           · pexact add
       · papply natAdd_right_mem_or_eq[u, j, v]
         pexact add
+    · pexact fj
   phave existsU : ∃ u, finiteOrdinal u ∧ natTriangular n u ∧ (n ∈ u ∨ n = u)
   · papply bounds[n]
     pexact fn

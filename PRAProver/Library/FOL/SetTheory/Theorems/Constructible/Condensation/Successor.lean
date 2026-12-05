@@ -358,296 +358,295 @@ fol_theorem formulaExtension_of_membershipIsomorphism : ZF ⊢
       ∃ v, formulaExtension b n e v ∧
         ∀ s t, assignment a n s → assignment b n t → matchingAssignments(f, s, t) →
           (s ∈ r ↔ t ∈ v) := by
-  papply (formulaExtension_induction (fun a n e r =>
-    ∀ b f, membershipIsomorphism(f, a, b) → ∃ v, formulaExtension b n e v ∧
-      ∀ s t, assignment a n s → assignment b n t → matchingAssignments(f, s, t) →
-        (s ∈ r ↔ t ∈ v)))
-  pintro a n e r h fn rule ih b f iso
-  phave ops : emptyEvaluation b n e ∧ equalEvaluation b n e ∧
-      memberEvaluation b n e ∧ impEvaluation b n e ∧ allEvaluation b n e
-  · papply evaluationOperations_provable[b, n, e]
-    pexact fn
-  pcases ops with ⟨emptyOp, equalOp, memOp, impOp, allOp⟩
-  pcases rule with bot | equal | member | impl | all
-  · pcases bot with ⟨zero, empty⟩
-    pexists e
-    pconstructor
-    · papply emptyOp
-      pexact zero
-    · pintro s t sa tb matchRow
+  pintro a n e r evaluation
+  pinduction a n e r using formulaExtension_induction
+  · pintro a n e r h fn rule ih b f iso
+    phave ops : emptyEvaluation b n e ∧ equalEvaluation b n e ∧
+        memberEvaluation b n e ∧ impEvaluation b n e ∧ allEvaluation b n e
+    · papply evaluationOperations_provable[b, n, e]
+      pexact fn
+    pcases ops with ⟨emptyOp, equalOp, memOp, impOp, allOp⟩
+    pcases rule with bot | equal | member | impl | all
+    · pcases bot with ⟨zero, empty⟩
+      pexists e
       pconstructor
-      · pintro sr
-        pexfalso
-        papply empty[s]
-        pexact sr
-      · pintro te
-        pexfalso
-        papply zero[t]
-        pexact te
-  · pcases equal with ⟨i, j, code, hi, hj, truth⟩
-    phave eval : ∃ v, formulaExtension b n e v ∧
-        ∀ t, t ∈ v ↔ assignment b n t ∧ equalEntries t i j
-    · papply equalOp[i, j]
-      · pexact code
-      · pexact hi
-      · pexact hj
-    pcases eval with ⟨v, hv, other⟩
-    pexists v
-    pconstructor
-    · pexact hv
-    · pintro s t sa tb matchRow
-      phave agree : equalEntries s i j ↔ equalEntries t i j
-      · papply matchingAssignments_equalEntries_iff[f, a, b, n, s, t, i, j]
-        · pexact iso
-        · pexact sa
-        · pexact tb
-        · pexact matchRow
+      · papply emptyOp
+        pexact zero
+      · pintro s t sa tb matchRow
+        pconstructor
+        · pintro sr
+          pexfalso
+          papply empty[s]
+          pexact sr
+        · pintro te
+          pexfalso
+          papply zero[t]
+          pexact te
+    · pcases equal with ⟨i, j, code, hi, hj, truth⟩
+      phave eval : ∃ v, formulaExtension b n e v ∧
+          ∀ t, t ∈ v ↔ assignment b n t ∧ equalEntries t i j
+      · papply equalOp[i, j]
+        · pexact code
         · pexact hi
         · pexact hj
+      pcases eval with ⟨v, hv, other⟩
+      pexists v
       pconstructor
-      · pintro sr
-        phave test : assignment a n s ∧ equalEntries s i j
-        · papply truth[s]
-          pexact sr
-        pcases test with ⟨_, holds⟩
-        papply other[t]
-        pconstructor
-        · pexact tb
-        · papply agree
-          pexact holds
-      · pintro tv
-        phave test : assignment b n t ∧ equalEntries t i j
-        · papply other[t]
-          pexact tv
-        pcases test with ⟨_, holds⟩
-        papply truth[s]
-        pconstructor
-        · pexact sa
-        · papply agree
-          pexact holds
-  · pcases member with ⟨i, j, code, hi, hj, truth⟩
-    phave eval : ∃ v, formulaExtension b n e v ∧
-        ∀ t, t ∈ v ↔ assignment b n t ∧ memberEntries t i j
-    · papply memOp[i, j]
-      · pexact code
-      · pexact hi
-      · pexact hj
-    pcases eval with ⟨v, hv, other⟩
-    pexists v
-    pconstructor
-    · pexact hv
-    · pintro s t sa tb matchRow
-      phave agree : memberEntries s i j ↔ memberEntries t i j
-      · papply matchingAssignments_memberEntries_iff[f, a, b, n, s, t, i, j]
-        · pexact iso
-        · pexact sa
-        · pexact tb
-        · pexact matchRow
-        · pexact hi
-        · pexact hj
-      pconstructor
-      · pintro sr
-        phave test : assignment a n s ∧ memberEntries s i j
-        · papply truth[s]
-          pexact sr
-        pcases test with ⟨_, holds⟩
-        papply other[t]
-        pconstructor
-        · pexact tb
-        · papply agree
-          pexact holds
-      · pintro tv
-        phave test : assignment b n t ∧ memberEntries t i j
-        · papply other[t]
-          pexact tv
-        pcases test with ⟨_, holds⟩
-        papply truth[s]
-        pconstructor
-        · pexact sa
-        · papply agree
-          pexact holds
-  · pcases impl with ⟨p, q, u, v, code, left, right, truth⟩
-    phave smaller : p ∈ e ∧ q ∈ e
-    · papply impCode_children_mem[p, q, e]
-      pexact code
-    pcases smaller with ⟨pe, qe⟩
-    phave prevLeft : ∀ c g, membershipIsomorphism(g, a, c) →
-        ∃ j, formulaExtension c n p j ∧
-          ∀ s t, assignment a n s → assignment c n t → matchingAssignments(g, s, t) →
-            (s ∈ u ↔ t ∈ j)
-    · papply ih[n, p, u]
-      · pexact left
-      · pexact pe
-    phave prevRight : ∀ c g, membershipIsomorphism(g, a, c) →
-        ∃ k, formulaExtension c n q k ∧
-          ∀ s t, assignment a n s → assignment c n t → matchingAssignments(g, s, t) →
-            (s ∈ v ↔ t ∈ k)
-    · papply ih[n, q, v]
-      · pexact right
-      · pexact qe
-    phave leftEval : ∃ j, formulaExtension b n p j ∧
-        ∀ s t, assignment a n s → assignment b n t → matchingAssignments(f, s, t) →
-          (s ∈ u ↔ t ∈ j)
-    · papply prevLeft[b, f]
-      pexact iso
-    phave rightEval : ∃ k, formulaExtension b n q k ∧
-        ∀ s t, assignment a n s → assignment b n t → matchingAssignments(f, s, t) →
-          (s ∈ v ↔ t ∈ k)
-    · papply prevRight[b, f]
-      pexact iso
-    pcases leftEval with ⟨j, hj, compareLeft⟩
-    pcases rightEval with ⟨k, hk, compareRight⟩
-    phave eval : ∃ z, formulaExtension b n e z ∧
-        ∀ t, t ∈ z ↔ assignment b n t ∧ (t ∈ j → t ∈ k)
-    · papply impOp[p, q, j, k]
-      · pexact code
-      · pexact hj
-      · pexact hk
-    pcases eval with ⟨z, hz, other⟩
-    pexists z
-    pconstructor
-    · pexact hz
-    · pintro s t sa tb matchRow
-      phave lj : s ∈ u ↔ t ∈ j
-      · papply compareLeft[s, t]
-        · pexact sa
-        · pexact tb
-        · pexact matchRow
-      phave rk : s ∈ v ↔ t ∈ k
-      · papply compareRight[s, t]
-        · pexact sa
-        · pexact tb
-        · pexact matchRow
-      pconstructor
-      · pintro sr
-        phave test : assignment a n s ∧ (s ∈ u → s ∈ v)
-        · papply truth[s]
-          pexact sr
-        pcases test with ⟨_, implies⟩
-        papply other[t]
-        pconstructor
-        · pexact tb
-        · pintro tj
-          papply rk
-          papply implies
-          papply lj
-          pexact tj
-      · pintro tz
-        phave test : assignment b n t ∧ (t ∈ j → t ∈ k)
-        · papply other[t]
-          pexact tz
-        pcases test with ⟨_, implies⟩
-        papply truth[s]
-        pconstructor
-        · pexact sa
-        · pintro su
-          papply rk
-          papply implies
-          papply lj
-          pexact su
-  · pcases all with ⟨p, m, u, code, next, child, truth⟩
-    phave prev : ∀ c g, membershipIsomorphism(g, a, c) →
-        ∃ v, formulaExtension c m p v ∧
-          ∀ s t, assignment a m s → assignment c m t → matchingAssignments(g, s, t) →
-            (s ∈ u ↔ t ∈ v)
-    · papply ih[m, p, u]
-      · pexact child
-      · papply allCode_child_mem[p, e]
-        pexact code
-    phave childEval : ∃ v, formulaExtension b m p v ∧
-        ∀ s t, assignment a m s → assignment b m t → matchingAssignments(f, s, t) →
-          (s ∈ u ↔ t ∈ v)
-    · papply prev[b, f]
-      pexact iso
-    pcases childEval with ⟨v, hv, compare⟩
-    phave eval : ∃ z, formulaExtension b n e z ∧
-        ∀ t, t ∈ z ↔ assignment b n t ∧ ∀ y w, y ∈ b → prependAssignment t y w →
-          assignment b m w → w ∈ v
-    · papply allOp[p, m, v]
-      · pexact code
-      · pexact next
       · pexact hv
-    pcases eval with ⟨z, hz, other⟩
-    pcases iso with ⟨fa, into, onto, _, _⟩
-    pexists z
-    pconstructor
-    · pexact hz
-    · pintro s t sa tb matchRow
+      · pintro s t sa tb matchRow
+        phave agree : equalEntries s i j ↔ equalEntries t i j
+        · papply matchingAssignments_equalEntries_iff[f, a, b, n, s, t, i, j]
+          · pexact iso
+          · pexact sa
+          · pexact tb
+          · pexact matchRow
+          · pexact hi
+          · pexact hj
+        pconstructor
+        · pintro sr
+          phave test : assignment a n s ∧ equalEntries s i j
+          · papply truth[s]
+            pexact sr
+          pcases test with ⟨_, holds⟩
+          papply other[t]
+          pconstructor
+          · pexact tb
+          · papply agree
+            pexact holds
+        · pintro tv
+          phave test : assignment b n t ∧ equalEntries t i j
+          · papply other[t]
+            pexact tv
+          pcases test with ⟨_, holds⟩
+          papply truth[s]
+          pconstructor
+          · pexact sa
+          · papply agree
+            pexact holds
+    · pcases member with ⟨i, j, code, hi, hj, truth⟩
+      phave eval : ∃ v, formulaExtension b n e v ∧
+          ∀ t, t ∈ v ↔ assignment b n t ∧ memberEntries t i j
+      · papply memOp[i, j]
+        · pexact code
+        · pexact hi
+        · pexact hj
+      pcases eval with ⟨v, hv, other⟩
+      pexists v
       pconstructor
-      · pintro sr
-        phave test : assignment a n s ∧ ∀ x w, x ∈ a → prependAssignment s x w →
-            assignment a m w → w ∈ u
-        · papply truth[s]
-          pexact sr
-        pcases test with ⟨_, allRows⟩
-        papply other[t]
+      · pexact hv
+      · pintro s t sa tb matchRow
+        phave agree : memberEntries s i j ↔ memberEntries t i j
+        · papply matchingAssignments_memberEntries_iff[f, a, b, n, s, t, i, j]
+          · pexact iso
+          · pexact sa
+          · pexact tb
+          · pexact matchRow
+          · pexact hi
+          · pexact hj
         pconstructor
-        · pexact tb
-        · pintro y w yb tc wb
-          phave preimage : ∃ x, x ∈ a ∧ valueAt f x y
-          · papply onto[y]
-            pexact yb
-          pcases preimage with ⟨x, xa, fxy⟩
-          phave ar : ∃ l, assignment a m l ∧ prependAssignment s x l
-          · papply prependAssignment_exists[a, n, m, s, x]
-            · pexact fn
-            · pexact next
-            · pexact sa
-            · pexact xa
-          pcases ar with ⟨l, la, sc⟩
-          phave equiv : l ∈ u ↔ w ∈ v
-          · papply compare[l, w]
-            · pexact la
-            · pexact wb
-            · papply matchingAssignments_prepend[f, s, t, x, y, l, w]
-              · pexact matchRow
-              · pexact fxy
-              · pexact sc
-              · pexact tc
-          papply equiv
-          papply allRows[x, l]
-          · pexact xa
-          · pexact sc
-          · pexact la
-      · pintro tz
-        phave test : assignment b n t ∧ ∀ y w, y ∈ b → prependAssignment t y w →
+        · pintro sr
+          phave test : assignment a n s ∧ memberEntries s i j
+          · papply truth[s]
+            pexact sr
+          pcases test with ⟨_, holds⟩
+          papply other[t]
+          pconstructor
+          · pexact tb
+          · papply agree
+            pexact holds
+        · pintro tv
+          phave test : assignment b n t ∧ memberEntries t i j
+          · papply other[t]
+            pexact tv
+          pcases test with ⟨_, holds⟩
+          papply truth[s]
+          pconstructor
+          · pexact sa
+          · papply agree
+            pexact holds
+    · pcases impl with ⟨p, q, u, v, code, left, right, truth⟩
+      phave smaller : p ∈ e ∧ q ∈ e
+      · papply impCode_children_mem[p, q, e]
+        pexact code
+      pcases smaller with ⟨pe, qe⟩
+      phave prevLeft : ∀ c g, membershipIsomorphism(g, a, c) →
+          ∃ j, formulaExtension c n p j ∧
+            ∀ s t, assignment a n s → assignment c n t → matchingAssignments(g, s, t) →
+              (s ∈ u ↔ t ∈ j)
+      · papply ih[n, p, u]
+        · pexact left
+        · pexact pe
+      phave prevRight : ∀ c g, membershipIsomorphism(g, a, c) →
+          ∃ k, formulaExtension c n q k ∧
+            ∀ s t, assignment a n s → assignment c n t → matchingAssignments(g, s, t) →
+              (s ∈ v ↔ t ∈ k)
+      · papply ih[n, q, v]
+        · pexact right
+        · pexact qe
+      phave leftEval : ∃ j, formulaExtension b n p j ∧
+          ∀ s t, assignment a n s → assignment b n t → matchingAssignments(f, s, t) →
+            (s ∈ u ↔ t ∈ j)
+      · papply prevLeft[b, f]
+        pexact iso
+      phave rightEval : ∃ k, formulaExtension b n q k ∧
+          ∀ s t, assignment a n s → assignment b n t → matchingAssignments(f, s, t) →
+            (s ∈ v ↔ t ∈ k)
+      · papply prevRight[b, f]
+        pexact iso
+      pcases leftEval with ⟨j, hj, compareLeft⟩
+      pcases rightEval with ⟨k, hk, compareRight⟩
+      phave eval : ∃ z, formulaExtension b n e z ∧
+          ∀ t, t ∈ z ↔ assignment b n t ∧ (t ∈ j → t ∈ k)
+      · papply impOp[p, q, j, k]
+        · pexact code
+        · pexact hj
+        · pexact hk
+      pcases eval with ⟨z, hz, other⟩
+      pexists z
+      pconstructor
+      · pexact hz
+      · pintro s t sa tb matchRow
+        phave lj : s ∈ u ↔ t ∈ j
+        · papply compareLeft[s, t]
+          · pexact sa
+          · pexact tb
+          · pexact matchRow
+        phave rk : s ∈ v ↔ t ∈ k
+        · papply compareRight[s, t]
+          · pexact sa
+          · pexact tb
+          · pexact matchRow
+        pconstructor
+        · pintro sr
+          phave test : assignment a n s ∧ (s ∈ u → s ∈ v)
+          · papply truth[s]
+            pexact sr
+          pcases test with ⟨_, implies⟩
+          papply other[t]
+          pconstructor
+          · pexact tb
+          · pintro tj
+            papply rk
+            papply implies
+            papply lj
+            pexact tj
+        · pintro tz
+          phave test : assignment b n t ∧ (t ∈ j → t ∈ k)
+          · papply other[t]
+            pexact tz
+          pcases test with ⟨_, implies⟩
+          papply truth[s]
+          pconstructor
+          · pexact sa
+          · pintro su
+            papply rk
+            papply implies
+            papply lj
+            pexact su
+    · pcases all with ⟨p, m, u, code, next, child, truth⟩
+      phave prev : ∀ c g, membershipIsomorphism(g, a, c) →
+          ∃ v, formulaExtension c m p v ∧
+            ∀ s t, assignment a m s → assignment c m t → matchingAssignments(g, s, t) →
+              (s ∈ u ↔ t ∈ v)
+      · papply ih[m, p, u]
+        · pexact child
+        · papply allCode_child_mem[p, e]
+          pexact code
+      phave childEval : ∃ v, formulaExtension b m p v ∧
+          ∀ s t, assignment a m s → assignment b m t → matchingAssignments(f, s, t) →
+            (s ∈ u ↔ t ∈ v)
+      · papply prev[b, f]
+        pexact iso
+      pcases childEval with ⟨v, hv, compare⟩
+      phave eval : ∃ z, formulaExtension b n e z ∧
+          ∀ t, t ∈ z ↔ assignment b n t ∧ ∀ y w, y ∈ b → prependAssignment t y w →
             assignment b m w → w ∈ v
-        · papply other[t]
-          pexact tz
-        pcases test with ⟨_, allRows⟩
-        papply truth[s]
+      · papply allOp[p, m, v]
+        · pexact code
+        · pexact next
+        · pexact hv
+      pcases eval with ⟨z, hz, other⟩
+      pcases iso with ⟨fa, into, onto, _, _⟩
+      pexists z
+      pconstructor
+      · pexact hz
+      · pintro s t sa tb matchRow
         pconstructor
-        · pexact sa
-        · pintro x l xa sc la
-          phave image : ∃ y, valueAt f x y ∧ ∀ z, valueAt f x z → z = y
-          · pcases fa with ⟨_, total⟩
-            papply total[x]
-            pexact xa
-          pcases image with ⟨y, fxy, _⟩
-          phave yb : y ∈ b
-          · papply into[x, y]
-            pexact fxy
-          phave br : ∃ w, assignment b m w ∧ prependAssignment t y w
-          · papply prependAssignment_exists[b, n, m, t, y]
-            · pexact fn
-            · pexact next
-            · pexact tb
-            · pexact yb
-          pcases br with ⟨w, wb, tc⟩
-          phave equiv : l ∈ u ↔ w ∈ v
-          · papply compare[l, w]
+        · pintro sr
+          phave test : assignment a n s ∧ ∀ x w, x ∈ a → prependAssignment s x w →
+              assignment a m w → w ∈ u
+          · papply truth[s]
+            pexact sr
+          pcases test with ⟨_, allRows⟩
+          papply other[t]
+          pconstructor
+          · pexact tb
+          · pintro y w yb tc wb
+            phave preimage : ∃ x, x ∈ a ∧ valueAt f x y
+            · papply onto[y]
+              pexact yb
+            pcases preimage with ⟨x, xa, fxy⟩
+            phave ar : ∃ l, assignment a m l ∧ prependAssignment s x l
+            · papply prependAssignment_exists[a, n, m, s, x]
+              · pexact fn
+              · pexact next
+              · pexact sa
+              · pexact xa
+            pcases ar with ⟨l, la, sc⟩
+            phave equiv : l ∈ u ↔ w ∈ v
+            · papply compare[l, w]
+              · pexact la
+              · pexact wb
+              · papply matchingAssignments_prepend[f, s, t, x, y, l, w]
+                · pexact matchRow
+                · pexact fxy
+                · pexact sc
+                · pexact tc
+            papply equiv
+            papply allRows[x, l]
+            · pexact xa
+            · pexact sc
             · pexact la
+        · pintro tz
+          phave test : assignment b n t ∧ ∀ y w, y ∈ b → prependAssignment t y w →
+              assignment b m w → w ∈ v
+          · papply other[t]
+            pexact tz
+          pcases test with ⟨_, allRows⟩
+          papply truth[s]
+          pconstructor
+          · pexact sa
+          · pintro x l xa sc la
+            phave image : ∃ y, valueAt f x y ∧ ∀ z, valueAt f x z → z = y
+            · pcases fa with ⟨_, total⟩
+              papply total[x]
+              pexact xa
+            pcases image with ⟨y, fxy, _⟩
+            phave yb : y ∈ b
+            · papply into[x, y]
+              pexact fxy
+            phave br : ∃ w, assignment b m w ∧ prependAssignment t y w
+            · papply prependAssignment_exists[b, n, m, t, y]
+              · pexact fn
+              · pexact next
+              · pexact tb
+              · pexact yb
+            pcases br with ⟨w, wb, tc⟩
+            phave equiv : l ∈ u ↔ w ∈ v
+            · papply compare[l, w]
+              · pexact la
+              · pexact wb
+              · papply matchingAssignments_prepend[f, s, t, x, y, l, w]
+                · pexact matchRow
+                · pexact fxy
+                · pexact sc
+                · pexact tc
+            papply equiv
+            papply allRows[y, w]
+            · pexact yb
+            · pexact tc
             · pexact wb
-            · papply matchingAssignments_prepend[f, s, t, x, y, l, w]
-              · pexact matchRow
-              · pexact fxy
-              · pexact sc
-              · pexact tc
-          papply equiv
-          papply allRows[y, w]
-          · pexact yb
-          · pexact tc
-          · pexact wb
+  · pexact evaluation
 
 /-- With matching parameters, a section and its image have the same membership test. -/
 fol_theorem section_iff_of_membershipIsomorphism : ZF ⊢

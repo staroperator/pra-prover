@@ -471,43 +471,68 @@ agree only once a definition is opened, and no opened goal is shown. Setting
 
 ### First-order induction (`pinduction`)
 
-`pinduction` applies the theorem of an induction axiom schema declared in the active theory or
-in one of its parent theories:
+`pinduction x₁ … xₖ using thm[t₁, …]` applies an induction theorem `thm` to the goal and leaves
+the premises of `thm` as goals. `thm` is the theorem of an induction axiom schema or any proved
+induction theorem.
 
 ```lean
 fol_theorem zero_add : AddTheory ⊢ ∀ x, add(zero, x) = x := by
   pintro x
-  pinduction x using AddTheory.induction (motive := fun n => add(zero, n) = n) with
-  | zero =>
-    prw [add_zero]
-  | succ k ih =>
+  pinduction x
+  · prw [add_zero]
+  · pintro k ih
     prw [add_succ, ih]
 ```
 
-For a strong induction schema of the form `(∀ x, H(x) → p(x)) → ∀ x, p(x)`, use a single
-`step` branch:
+Here `AddTheory.induction` states `p(zero) → (∀ x, p(x) → p(succ(x))) → ∀ x, p(x)`. Its two
+premises are the two goals: the base case `add(zero, zero) = zero`, and the step case
+`∀ x, add(zero, x) = x → add(zero, succ(x)) = succ(x)`, which starts with `pintro k ih`.
+
+A proved theorem is applied in the same way:
 
 ```lean
-pinduction x using AddTheory.strong_ind with
-| step k ih =>
-  ...
+fol_theorem finiteOrdinal_induction (P : formula of 1) : ZF ⊢
+    (∀ z, empty z → P(z)) →
+    (∀ j k, finiteOrdinal j → successor j k → P(j) → P(k)) →
+    ∀ n, finiteOrdinal n → P(n) := ...
+
+fol_theorem mem_of_finiteOrdinal_of_inductiveSet : ZF ⊢ ∀ a, inductiveSet a →
+    ∀ n, finiteOrdinal n → n ∈ a := by
+  pintro a ha n fn
+  pinduction n using finiteOrdinal_induction
+  · pintro z hz
+    ...
+  · pintro j k fj step ih
+    ...
+  · pexact fn
 ```
 
-- `x` must be an introduced object variable in the current goal.
-- `using thm` names the theorem of the schema and is optional when the theory has a single
-  induction schema.
-- `(assuming := h)` supplies a PRA proof of the schema's restriction for the motive. Without it,
-  the restriction is discharged like any PRA antecedent: from a local PRA hypothesis or by
-  calculation. A restriction on quantifier-freeness holds for a motive `${P}[x]` whenever
+- Each `xᵢ` must be an introduced object variable. Introduce the induction variable and its side
+  condition with `pintro` first, as `n` and `fn` above.
+- `using thm` names the induction theorem. It is optional when the axioms of the theory and its
+  parents contain a single induction schema, of the form `p(b) → (∀ x, p(x) → p(t)) → ∀ x, p(x)`
+  or of the strong form `(∀ x, H(x) → p(x)) → ∀ x, p(x)`; the tactic then applies that schema.
+- `thm` has one parameter, a formula with `k` places. The tactic fills it with the current goal,
+  read as a formula in `x₁, …, xₖ`, so the proof never writes that formula.
+- The universal quantifiers in front of the conclusion of `thm` are instantiated in order. The
+  last `k` take the induction variables. Each quantifier before them takes a term from the
+  brackets, and the brackets are left out when there is no such quantifier. For
+  `ordinal_induction : ∀ d, ordinal d → … → ∀ i, i ∈ d → P(i)`, write
+  `pinduction i using ordinal_induction[d]`.
+- Every first-order premise of `thm` becomes a goal, in the order of the statement: the cases of
+  the induction, and any side condition such as `finiteOrdinal n`. Each goal is the premise as
+  the theorem states it, so a case that introduces a variable and an induction hypothesis starts
+  with `pintro`.
+- Every term and every side condition is written in the proof. The tactic takes the terms from
+  the brackets and the variable list only, and each side condition is closed by its own bullet.
+- A restriction that a schema declares with `assuming` is a PRA antecedent of its theorem. It is
+  discharged like any PRA antecedent: from a local PRA hypothesis or by calculation. A restriction
+  on quantifier-freeness holds for a formula `${P}[x]` whenever
   `FOL.Formula.isQuantifierFree L P = 1` is a hypothesis, because substitution preserves
   quantifier-freeness.
-- `(motive := fun n => A)` is optional and checks that the written motive matches the current goal
-  with `x` replaced by `n`.
-- In the `succ k ih` (or `step k ih`) branch, `k` is introduced as the object variable and `ih` is
-  introduced as a local assumption in the sequent context.
-- Surrounding local assumptions remain fixed in the context across all branches. If an assumption
-  depends on the induction variable `x`, leave it as an implication in the goal before calling
-  `pinduction` so that it is included in the induction motive.
+- Surrounding local assumptions remain fixed in the context across all goals. If an assumption
+  depends on an induction variable, leave it as an implication in the goal before calling
+  `pinduction` so that it is part of the formula of the induction.
 
 ### Meta-level family induction (`sigma_induction`)
 

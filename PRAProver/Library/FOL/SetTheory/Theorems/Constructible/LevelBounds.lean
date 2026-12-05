@@ -225,9 +225,8 @@ fol_theorem level_injectsInto_of_product_bounds : ZFC ⊢ ∀ w k,
     (∀ i c, injectsInto(i, k) → cartesianProduct(i, k, c) → injectsInto(c, k)) →
     ∀ i, ordinal i → injectsInto(i, k) →
       ∀ a, constructibleLevel i a → injectsInto(a, k) := by
-  pintro w k numbers descriptions indexed
-  papply (ZF.ordinal_induction_cases (fun i => injectsInto(i, k) →
-    ∀ a, constructibleLevel i a → injectsInto(a, k)))
+  pintro w k numbers descriptions indexed i oi
+  pinduction i using ZF.ordinal_induction_cases
   · pintro e empty index a level
     phave same : a = e
     · papply ZF.constructibleLevel_zero_value[e, a]
@@ -295,6 +294,7 @@ fol_theorem level_injectsInto_of_product_bounds : ZFC ⊢ ∀ w k,
     · papply indexed[i, c]
       · pexact index
       · pexact product
+  · pexact oi
 
 /-- A set with a pairing injection bounds each level whose index injects into it. -/
 fol_theorem level_injectsInto_of_square : ZFC ⊢ ∀ w k q,

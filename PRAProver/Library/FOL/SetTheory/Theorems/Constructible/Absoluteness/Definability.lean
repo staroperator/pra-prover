@@ -281,139 +281,140 @@ fol_theorem evaluationCorrect_of_operations : ZF ⊢ evaluationOperationsInL →
   pintro operations
   phave byCode : ∀ a n e r, formulaExtension a n e r → L(a) →
       L(r) ∧ formulaExtensionInL a n e r
-  · papply (formulaExtension_induction
-      (fun a n e r => L(a) → L(r) ∧ (formulaExtensionInL a n e r)))
-    pintro a n e r h finite rule earlier la
-    phave le : L(e)
-    · papply extensionRule_code_constructible[a, h, n, e, r]
-      pexact rule
-    phave ln : L(n)
-    · papply ordinal_constructible[n]
-      pcases finite with ⟨ord, _⟩
-      pexact ord
-    phave rules : emptyEvaluationInL a n e ∧ equalEvaluationInL a n e ∧ (memberEvaluationInL a n
-        e) ∧ impEvaluationInL a n e ∧ allEvaluationInL a n e
-    · phave atDomain : ∀ a n e, L(a) → L(n) → L(e) → finiteOrdinal n →
-          emptyEvaluationInL a n e ∧ equalEvaluationInL a n e ∧ memberEvaluationInL a n e ∧
-              impEvaluationInL a n e ∧ allEvaluationInL a n e
-      · papply evaluationOperations_at
-        pexact operations
-      papply atDomain[a, n, e]
-      · pexact la
-      · pexact ln
-      · pexact le
-      · pexact finite
-    pcases rules with ⟨emptyOp, equalOp, memOp, impOp, allOp⟩
-    pcases rule with zero | equality | member | implies | universal
-    · pcases zero with ⟨empty, emptySet⟩
-      phave same : r = e
-      · papply eq_of_empty[r, e]
-        · pexact emptySet
-        · pexact empty
-      prw [same]
-      pconstructor
-      · pexact le
-      · papply emptyOp
-        papply empty_iff_in_L[e]
-        · pexact le
-        · pexact empty
-    · pcases equality with ⟨i, j, code, hi, hj, truth⟩
-      papply equalEvaluation_identifies_truth_set[a, n, e, r, i, j]
-      · pexact equalOp
-      · pexact la
-      · pexact finite
-      · pexact le
-      · papply transitive_L[n, i]
-        · pexact ln
-        · pexact hi
-      · papply transitive_L[n, j]
-        · pexact ln
-        · pexact hj
-      · pexact code
-      · pexact hi
-      · pexact hj
-      · pexact truth
-    · pcases member with ⟨i, j, code, hi, hj, truth⟩
-      papply memberEvaluation_identifies_truth_set[a, n, e, r, i, j]
-      · pexact memOp
-      · pexact la
-      · pexact finite
-      · pexact le
-      · papply transitive_L[n, i]
-        · pexact ln
-        · pexact hi
-      · papply transitive_L[n, j]
-        · pexact ln
-        · pexact hj
-      · pexact code
-      · pexact hi
-      · pexact hj
-      · pexact truth
-    · pcases implies with ⟨p, q, u, v, code, left, right, truth⟩
-      phave small : p ∈ e ∧ q ∈ e
-      · papply impCode_children_mem[p, q, e]
-        pexact code
-      pcases small with ⟨hp, hq⟩
-      phave childP : L(u) ∧ formulaExtensionInL a n p u
-      · papply earlier[n, p, u]
-        · pexact left
-        · pexact hp
-        · pexact la
-      pcases childP with ⟨lu, historyP⟩
-      phave childQ : L(v) ∧ formulaExtensionInL a n q v
-      · papply earlier[n, q, v]
-        · pexact right
-        · pexact hq
-        · pexact la
-      pcases childQ with ⟨lv, historyQ⟩
-      papply impEvaluation_identifies_truth_set[a, n, e, r, p, q, u, v]
-      · pexact impOp
-      · pexact la
-      · pexact finite
-      · pexact le
-      · papply transitive_L[e, p]
-        · pexact le
-        · pexact hp
-      · papply transitive_L[e, q]
-        · pexact le
-        · pexact hq
-      · pexact lu
-      · pexact lv
-      · pexact code
-      · pexact historyP
-      · pexact historyQ
-      · pexact truth
-    · pcases universal with ⟨p, m, u, code, next, child, truth⟩
-      phave small : p ∈ e
-      · papply allCode_child_mem[p, e]
-        pexact code
-      phave fm : finiteOrdinal m
-      · papply finiteOrdinal_successor[n, m]
-        · pexact finite
-        · pexact next
-      phave prior : L(u) ∧ formulaExtensionInL a m p u
-      · papply earlier[m, p, u]
-        · pexact child
-        · pexact small
-        · pexact la
-      pcases prior with ⟨lu, history⟩
-      papply allEvaluation_identifies_truth_set[a, n, e, r, p, m, u]
-      · pexact allOp
-      · pexact la
-      · pexact finite
-      · pexact le
-      · papply transitive_L[e, p]
-        · pexact le
-        · pexact small
-      · papply ordinal_constructible[m]
-        pcases fm with ⟨ord, _⟩
+  · pintro a n e r evaluation
+    pinduction a n e r using formulaExtension_induction
+    · pintro a n e r h finite rule earlier la
+      phave le : L(e)
+      · papply extensionRule_code_constructible[a, h, n, e, r]
+        pexact rule
+      phave ln : L(n)
+      · papply ordinal_constructible[n]
+        pcases finite with ⟨ord, _⟩
         pexact ord
-      · pexact lu
-      · pexact fm
-      · pexact code
-      · pexact next
-      · pexact history
-      · pexact truth
+      phave rules : emptyEvaluationInL a n e ∧ equalEvaluationInL a n e ∧ (memberEvaluationInL a n
+          e) ∧ impEvaluationInL a n e ∧ allEvaluationInL a n e
+      · phave atDomain : ∀ a n e, L(a) → L(n) → L(e) → finiteOrdinal n →
+            emptyEvaluationInL a n e ∧ equalEvaluationInL a n e ∧ memberEvaluationInL a n e ∧
+                impEvaluationInL a n e ∧ allEvaluationInL a n e
+        · papply evaluationOperations_at
+          pexact operations
+        papply atDomain[a, n, e]
+        · pexact la
+        · pexact ln
+        · pexact le
+        · pexact finite
+      pcases rules with ⟨emptyOp, equalOp, memOp, impOp, allOp⟩
+      pcases rule with zero | equality | member | implies | universal
+      · pcases zero with ⟨empty, emptySet⟩
+        phave same : r = e
+        · papply eq_of_empty[r, e]
+          · pexact emptySet
+          · pexact empty
+        prw [same]
+        pconstructor
+        · pexact le
+        · papply emptyOp
+          papply empty_iff_in_L[e]
+          · pexact le
+          · pexact empty
+      · pcases equality with ⟨i, j, code, hi, hj, truth⟩
+        papply equalEvaluation_identifies_truth_set[a, n, e, r, i, j]
+        · pexact equalOp
+        · pexact la
+        · pexact finite
+        · pexact le
+        · papply transitive_L[n, i]
+          · pexact ln
+          · pexact hi
+        · papply transitive_L[n, j]
+          · pexact ln
+          · pexact hj
+        · pexact code
+        · pexact hi
+        · pexact hj
+        · pexact truth
+      · pcases member with ⟨i, j, code, hi, hj, truth⟩
+        papply memberEvaluation_identifies_truth_set[a, n, e, r, i, j]
+        · pexact memOp
+        · pexact la
+        · pexact finite
+        · pexact le
+        · papply transitive_L[n, i]
+          · pexact ln
+          · pexact hi
+        · papply transitive_L[n, j]
+          · pexact ln
+          · pexact hj
+        · pexact code
+        · pexact hi
+        · pexact hj
+        · pexact truth
+      · pcases implies with ⟨p, q, u, v, code, left, right, truth⟩
+        phave small : p ∈ e ∧ q ∈ e
+        · papply impCode_children_mem[p, q, e]
+          pexact code
+        pcases small with ⟨hp, hq⟩
+        phave childP : L(u) ∧ formulaExtensionInL a n p u
+        · papply earlier[n, p, u]
+          · pexact left
+          · pexact hp
+          · pexact la
+        pcases childP with ⟨lu, historyP⟩
+        phave childQ : L(v) ∧ formulaExtensionInL a n q v
+        · papply earlier[n, q, v]
+          · pexact right
+          · pexact hq
+          · pexact la
+        pcases childQ with ⟨lv, historyQ⟩
+        papply impEvaluation_identifies_truth_set[a, n, e, r, p, q, u, v]
+        · pexact impOp
+        · pexact la
+        · pexact finite
+        · pexact le
+        · papply transitive_L[e, p]
+          · pexact le
+          · pexact hp
+        · papply transitive_L[e, q]
+          · pexact le
+          · pexact hq
+        · pexact lu
+        · pexact lv
+        · pexact code
+        · pexact historyP
+        · pexact historyQ
+        · pexact truth
+      · pcases universal with ⟨p, m, u, code, next, child, truth⟩
+        phave small : p ∈ e
+        · papply allCode_child_mem[p, e]
+          pexact code
+        phave fm : finiteOrdinal m
+        · papply finiteOrdinal_successor[n, m]
+          · pexact finite
+          · pexact next
+        phave prior : L(u) ∧ formulaExtensionInL a m p u
+        · papply earlier[m, p, u]
+          · pexact child
+          · pexact small
+          · pexact la
+        pcases prior with ⟨lu, history⟩
+        papply allEvaluation_identifies_truth_set[a, n, e, r, p, m, u]
+        · pexact allOp
+        · pexact la
+        · pexact finite
+        · pexact le
+        · papply transitive_L[e, p]
+          · pexact le
+          · pexact small
+        · papply ordinal_constructible[m]
+          pcases fm with ⟨ord, _⟩
+          pexact ord
+        · pexact lu
+        · pexact fm
+        · pexact code
+        · pexact next
+        · pexact history
+        · pexact truth
+    · pexact evaluation
   pintro a n e r la extension
   papply byCode[a, n, e, r]
   · pexact extension

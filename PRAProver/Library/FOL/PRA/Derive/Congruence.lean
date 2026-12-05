@@ -29,15 +29,14 @@ fol_theorem rec_congr (f g f' g' : Nat) : PRA ⊢ ∀ x y n,
   phave values : ∀ k, (eval (Primrec.Code.rec f g))(pair(x, k)) =
     (eval (Primrec.Code.rec f' g'))(pair(y, k))
   · pintro k
-    pinduction k with
-    | zero =>
-      ptrans (eval f)(x)
+    pinduction k
+    · ptrans (eval f)(x)
       · pexact (PRA.eval_rec_zero f g)[x]
       · ptrans (eval f')(y)
         · pexact base
         · psymm
           pexact (PRA.eval_rec_zero f' g')[y]
-    | succ i ih =>
+    · pintro i ih
       ptrans (eval g)(pair(x, pair(i, (eval (Primrec.Code.rec f g))(pair(x, i)))))
       · pexact (PRA.eval_rec_succ f g)[x, i]
       · ptrans (eval g')(pair(y, pair(i, (eval (Primrec.Code.rec f g))(pair(x, i)))))

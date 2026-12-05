@@ -119,7 +119,8 @@ fol_theorem DC_of_AC : ZF ⊢ AC → DC := by
     pexact hw
   pcases iteration with ⟨f, fGraph, initial, steps⟩
   phave inA : ∀ n, finiteOrdinal n → ∀ x, valueAt f n x → x ∈ a
-  · papply (finiteOrdinal_induction (fun n => ∀ x, valueAt f n x → x ∈ a))
+  · pintro n fn
+    pinduction n using finiteOrdinal_induction
     · pintro z hz x value
       phave same : x = start
       · papply valueAt_unique[f, w, z, x, start]
@@ -160,6 +161,7 @@ fol_theorem DC_of_AC : ZF ⊢ AC → DC := by
       · pexfalso
         papply outside
         pexact ua
+    · pexact fn
   phave valuesInA : ∀ n x, valueAt f n x → x ∈ a
   · pintro n x value
     phave atN : ∀ y, valueAt f n y → y ∈ a
@@ -585,8 +587,8 @@ fol_theorem CC_of_DC : ZF ⊢ DC → CC := by
     pexact total
   phave covered : ∀ n, finiteOrdinal n → ∃ k g, valueAt f k g ∧
       ∀ x j, x ∈ a → valueAt e x j → j ∈ n → ∃ y, valueAt g x y
-  · papply (finiteOrdinal_induction (fun n => ∃ k g, valueAt f k g ∧
-      ∀ x j, x ∈ a → valueAt e x j → j ∈ n → ∃ y, valueAt g x y))
+  · pintro n fn
+    pinduction n using finiteOrdinal_induction
     · pintro z hz
       phave entry : ∃ g, valueAt f z g ∧ ∀ t, valueAt f z t → t = g
       · papply fTotal[z]
@@ -634,6 +636,7 @@ fol_theorem CC_of_DC : ZF ⊢ DC → CC := by
           pexact on
         · pexact step
         · pexact below
+    · pexact fn
   papply choiceFunction_of_partialChoice_sequence[a, f, w]
   · pexact ow
   · pexact fGraph

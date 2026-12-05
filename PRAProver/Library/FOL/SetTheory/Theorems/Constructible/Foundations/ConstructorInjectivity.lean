@@ -95,9 +95,7 @@ fol_theorem natMul_next_le : ZF ⊢ ∀ k j, finiteOrdinal k → finiteOrdinal j
     ∀ i a b c, i ∈ j → natMul k i a → natAdd a k b → natMul k j c →
       b ∈ c ∨ b = c := by
   pintro k j fk fj
-  papply (finiteOrdinal_induction (fun j => ∀ i a b c,
-    i ∈ j → natMul k i a → natAdd a k b → natMul k j c →
-      b ∈ c ∨ b = c))[j]
+  pinduction j using finiteOrdinal_induction
   · pintro j empty i a b c less first step last
     pexfalso
     papply empty[i]
@@ -181,8 +179,7 @@ fol_theorem natAdd_associate : ZF ⊢ ∀ c, finiteOrdinal c →
     ∀ a b ab bc v, natAdd a b ab → natAdd b c bc → natAdd ab c v →
       natAdd a bc v := by
   pintro c fc
-  papply (finiteOrdinal_induction (fun c => ∀ a b ab bc v, (natAdd a b ab) →
-    (natAdd b c bc) → (natAdd ab c v) → (natAdd a bc v)))[c]
+  pinduction c using finiteOrdinal_induction
   · pintro c empty a b ab bc v hab hbc hv
     phave sameB : b = bc
     · papply natAdd_at_zero[b, c, bc]
@@ -242,8 +239,7 @@ fol_theorem natMul_six_of_three : ZF ⊢ ∀ three six p v, natNum 3 three →
   · pcases product with ⟨_, _, _, finite, _⟩
     pexact finite
   phave atIndex : ∀ v, natMul six p v → ∃ q, natMul three q v
-  · papply (finiteOrdinal_induction (fun p => ∀ v, (natMul six p v) →
-      ∃ q, (natMul three q v)))[p]
+  · pinduction p using finiteOrdinal_induction
     · pintro z empty v product
       phave same : v = z
       · papply natMul_unique[six, z, v, z]

@@ -174,14 +174,7 @@ syntax (name := pcongrTac) "pcongr" : praTactic
 syntax folRewriteRule := ("← ")? folRef
 syntax (name := prwTac) "prw" (" [" folRewriteRule,* "]")? (" at " ident)? : praTactic
 syntax (name := pexactTac) "pexact " folRef (noWs "[" folTerm,* "]")? : praTactic
-syntax (name := pinductionTac) "pinduction " ident (" using " ident)?
-  (atomic(" (" &"motive") " := " "fun " ident " => " folFormula ")")?
-  (atomic(" (" "assuming") " := " praExpr ")")? " with"
-  ppLine "| " &"zero" "=>" ppIndent(colGt praTacticSeq)
-  ppLine "| " &"succ" ident ident " =>" ppIndent(colGt praTacticSeq) : praTactic
-syntax (name := pstrongInductionTac) "pinduction " ident (" using " ident)?
-  (atomic(" (" &"motive") " := " "fun " ident " => " folFormula ")")?
-  (atomic(" (" "assuming") " := " praExpr ")")? " with"
-  ppLine "| " &"step" ident ident " =>" ppIndent(colGt praTacticSeq) : praTactic
+syntax (name := pinductionTac) "pinduction " (colGt ident)+
+  (" using " ident (noWs "[" folTerm,* "]")?)? : praTactic
 
 end PRAProver.Library.FOL.DSL

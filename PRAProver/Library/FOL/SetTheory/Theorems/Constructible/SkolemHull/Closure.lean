@@ -39,10 +39,8 @@ fol_theorem exists_finite_upper_bound (P : formula of 2) : ZF ⊢ ∀ w,
     ∀ n, finiteOrdinal n →
       (∀ i, i ∈ n → ∃ j, j ∈ w ∧ P(i, j)) →
       ∃ j, j ∈ w ∧ ∀ i, i ∈ n → P(i, j) := by
-  pintro w ow inhabited monotone
-  papply (finiteOrdinal_induction (fun n =>
-    (∀ i, i ∈ n → ∃ j, j ∈ w ∧ P(i, j)) →
-      ∃ j, j ∈ w ∧ ∀ i, i ∈ n → P(i, j)))
+  pintro w ow inhabited monotone n fn
+  pinduction n using finiteOrdinal_induction
   · pintro e empty bounds
     pcases inhabited with ⟨j, hj⟩
     pexists j
@@ -113,6 +111,7 @@ fol_theorem exists_finite_upper_bound (P : formula of 2) : ZF ⊢ ∀ w,
         · pexact hk
         · pexact kl
         · pexact last
+  · pexact fn
 
 /-- A finite assignment whose values lie in an increasing union already has all its values
 in one stage. -/
@@ -211,8 +210,8 @@ fol_theorem omega_iteration_monotone : ZF ⊢ ∀ w h, omega(w) → functionOn h
   pintro w h members graph next j hj
   phave induction : ∀ k, finiteOrdinal k →
       ∀ i u v, i ∈ k → valueAt h i u → valueAt h k v → subset u v
-  · papply (finiteOrdinal_induction (fun k =>
-      ∀ i u v, i ∈ k → valueAt h i u → valueAt h k v → subset u v))
+  · pintro k fk
+    pinduction k using finiteOrdinal_induction
     · pintro e empty i u v hi hiu hev x hx
       pexfalso
       papply empty[i]
@@ -251,6 +250,7 @@ fol_theorem omega_iteration_monotone : ZF ⊢ ∀ w h, omega(w) → functionOn h
         · prw [← last]
           pexact hiu
         · pexact hkv
+    · pexact fk
   papply induction[j]
   papply members[j]
   pexact hj
@@ -386,7 +386,8 @@ fol_theorem skolem_history_closed (W : formula of 2) : ZF ⊢ ∀ w a seed h b, 
   · pcases graph with ⟨_, unique⟩
     pexact unique
   phave included : ∀ i, finiteOrdinal i → ∀ u, valueAt h i u → subset u a
-  · papply (finiteOrdinal_induction (fun i => ∀ u, (valueAt h i u) → (subset u a)))
+  · pintro i fi
+    pinduction i using finiteOrdinal_induction
     · pintro e empty u value
       phave eq : u = seed
       · papply valueAt_unique[h, w, e, u, seed]
@@ -426,6 +427,7 @@ fol_theorem skolem_history_closed (W : formula of 2) : ZF ⊢ ∀ w a seed h b, 
           pexact old
       · pcases added with ⟨ha, _⟩
         pexact ha
+    · pexact fi
   pconstructor
   · pintro x hx
     pcases ZF.emptySet with ⟨e, empty⟩
@@ -774,8 +776,8 @@ fol_theorem exists_small_skolem_closed_of_stage_bound (W : formula of 2) : ZFC �
   · pcases graph with ⟨_, total⟩
     pexact total
   phave bounds : ∀ i, finiteOrdinal i → ∀ u, valueAt h i u → injectsInto(u, k)
-  · papply (ZF.finiteOrdinal_induction (fun i =>
-      ∀ u, valueAt h i u → injectsInto(u, k)))
+  · pintro i fi
+    pinduction i using ZF.finiteOrdinal_induction
     · pintro e empty u value
       phave eq : u = seed
       · papply ZF.valueAt_unique[h, w, e, u, seed]
@@ -804,6 +806,7 @@ fol_theorem exists_small_skolem_closed_of_stage_bound (W : formula of 2) : ZFC �
         · pexact succ
         · pexact hiu
         · pexact hjv
+    · pexact fi
   pexists b
   pconstructor
   · pexact seedIn

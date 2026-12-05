@@ -534,8 +534,8 @@ fol_theorem formulaExtension_induction (P : formula of 4) : ZF ⊢
   · papply successor_mem_self[e, d]
     pexact next
   phave conclusion : ∀ q, q ∈ d → ∀ m u, formulaExtension a m q u → P(a, m, q, u)
-  · papply (ordinal_induction
-      (fun q => ∀ m u, formulaExtension a m q u → P(a, m, q, u)))[d]
+  · pintro q hq
+    pinduction q using ordinal_induction[d]
     · pexact od
     · pintro q hq earlier m u extension
       phave case : finiteOrdinal m ∧ ∃ h, extensionRule a h m q u ∧
@@ -553,6 +553,7 @@ fol_theorem formulaExtension_induction (P : formula of 4) : ZF ⊢
         papply atP[j, v]
         papply childExtension[j, p, v]
         pexact child
+    · pexact hq
   phave atE : ∀ m u, formulaExtension a m e u → P(a, m, e, u)
   · papply conclusion[e]
     pexact member
@@ -822,34 +823,35 @@ fol_theorem formulaExtension_unique : ZF ⊢
     ∀ a n e r s, formulaExtension a n e r → formulaExtension a n e s → r = s := by
   phave unique : ∀ a n e r, formulaExtension a n e r →
       ∀ s, formulaExtension a n e s → r = s
-  · papply (formulaExtension_induction
-      (fun a n e r => ∀ s, (formulaExtension a n e s) → r = s))
-    pintro a n e r h finite rule earlier s other
-    phave view : finiteOrdinal n ∧ ∃ k, extensionRule a k n e s ∧
-        ∀ j f t, extensionEntry k j f t → formulaExtension a j f t
-    · papply formulaExtension_cases[a, n, e, s]
-      pexact other
-    pcases view with ⟨_, k, secondRule, childExtension⟩
-    pcases rule with bot | eq | mem | imp | all
-    · papply extensionRule_falsum_unique[a, n, e, r, s, k]
-      · pexact bot
-      · pexact secondRule
-    · papply extensionRule_equal_unique[a, n, e, r, s, k]
-      · pexact eq
-      · pexact secondRule
-    · papply extensionRule_mem_unique[a, n, e, r, s, k]
-      · pexact mem
-      · pexact secondRule
-    · papply extensionRule_imp_unique[a, n, e, r, s, h, k]
-      · pexact imp
-      · pexact secondRule
-      · pexact earlier
-      · pexact childExtension
-    · papply extensionRule_all_unique[a, n, e, r, s, h, k]
-      · pexact all
-      · pexact secondRule
-      · pexact earlier
-      · pexact childExtension
+  · pintro a n e r evaluation
+    pinduction a n e r using formulaExtension_induction
+    · pintro a n e r h finite rule earlier s other
+      phave view : finiteOrdinal n ∧ ∃ k, extensionRule a k n e s ∧
+          ∀ j f t, extensionEntry k j f t → formulaExtension a j f t
+      · papply formulaExtension_cases[a, n, e, s]
+        pexact other
+      pcases view with ⟨_, k, secondRule, childExtension⟩
+      pcases rule with bot | eq | mem | imp | all
+      · papply extensionRule_falsum_unique[a, n, e, r, s, k]
+        · pexact bot
+        · pexact secondRule
+      · papply extensionRule_equal_unique[a, n, e, r, s, k]
+        · pexact eq
+        · pexact secondRule
+      · papply extensionRule_mem_unique[a, n, e, r, s, k]
+        · pexact mem
+        · pexact secondRule
+      · papply extensionRule_imp_unique[a, n, e, r, s, h, k]
+        · pexact imp
+        · pexact secondRule
+        · pexact earlier
+        · pexact childExtension
+      · papply extensionRule_all_unique[a, n, e, r, s, h, k]
+        · pexact all
+        · pexact secondRule
+        · pexact earlier
+        · pexact childExtension
+    · pexact evaluation
   pintro a n e r s first second
   phave atR : ∀ s, formulaExtension a n e s → r = s
   · papply unique[a, n, e, r]

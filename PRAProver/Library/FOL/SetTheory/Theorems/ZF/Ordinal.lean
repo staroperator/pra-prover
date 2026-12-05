@@ -484,18 +484,19 @@ fol_theorem ordinal_of_mem : ZF ⊢ ∀ d i, ordinal d → i ∈ d → ordinal i
 /-- A property follows throughout d if it follows at each member of d from all earlier cases. -/
 fol_theorem ordinal_induction (P : formula of 1) : ZF ⊢ ∀ d, ordinal d →
     (∀ i, i ∈ d → (∀ j, j ∈ i → P(j)) → P(i)) → ∀ i, i ∈ d → P(i) := by
-  pintro d hd step
-  papply (mem_induction_on (fun i => P(i)))[d]
-  pintro i hi previous
-  papply step[i]
-  · pexact hi
-  · pintro j hj
-    papply previous[j]
-    · pexact hj
-    · papply mem_of_mem_of_ordinal[d, i, j]
-      · pexact hd
-      · pexact hi
+  pintro d hd step i hi
+  pinduction i using mem_induction_on[d]
+  · pintro i hi previous
+    papply step[i]
+    · pexact hi
+    · pintro j hj
+      papply previous[j]
       · pexact hj
+      · papply mem_of_mem_of_ordinal[d, i, j]
+        · pexact hd
+        · pexact hi
+        · pexact hj
+  · pexact hi
 
 end ZF
 
@@ -529,7 +530,8 @@ fol_theorem ordinal_induction_cases (P : formula of 1) : ZF ⊢
     · pexact oa
     · pexact succ
   phave through : ∀ i, i ∈ d → P(i)
-  · papply (ordinal_induction (fun i => P(i)))[d]
+  · pintro i hi
+    pinduction i using ordinal_induction[d]
     · pexact od
     · pintro i hi before
       phave oi : ordinal i
@@ -569,6 +571,7 @@ fol_theorem ordinal_induction_cases (P : formula of 1) : ZF ⊢
           · pexact inhabited
           · pexact noPred
       · pexact before
+    · pexact hi
   papply through[alpha]
   papply successor_mem_self[alpha, d]
   pexact succ
@@ -600,7 +603,8 @@ fol_theorem finiteOrdinal_induction (P : formula of 1) : ZF ⊢
     ∀ n, finiteOrdinal n → P(n) := by
   pintro base step n hn
   phave along : ∀ k, ordinal k → finiteOrdinal k → P(k)
-  · papply (ordinal_induction_cases (fun k => (finiteOrdinal k) → P(k)))
+  · pintro k ok
+    pinduction k using ordinal_induction_cases
     · pintro z hz unused
       papply base[z]
       pexact hz
@@ -629,6 +633,7 @@ fol_theorem finiteOrdinal_induction (P : formula of 1) : ZF ⊢
         pexact ht
       · papply noPred
         pexact pred
+    · pexact ok
   papply along[n]
   · pcases hn with ⟨ord, _⟩
     pexact ord
@@ -640,7 +645,8 @@ fol_theorem zero_mem_finite_successor : ZF ⊢ ∀ m n z, finiteOrdinal m →
     successor m n → empty z → z ∈ n := by
   pintro m n z finite succ empty
   phave below : ∀ k, finiteOrdinal k → z ∈ k ∨ z = k
-  · papply (finiteOrdinal_induction (fun k => z ∈ k ∨ z = k))
+  · pintro k fk
+    pinduction k using finiteOrdinal_induction
     · pintro k hk
       pright
       papply ZF.extensionality[z, k]
@@ -658,6 +664,7 @@ fol_theorem zero_mem_finite_successor : ZF ⊢ ∀ m n z, finiteOrdinal m →
       pleft
       papply next[z]
       pexact old
+    · pexact fk
   papply succ[z]
   papply below[m]
   pexact finite
@@ -666,7 +673,8 @@ fol_theorem successor_mem_finite_successor : ZF ⊢ ∀ m n j k, finiteOrdinal m
     successor m n → j ∈ m → successor j k → k ∈ n := by
   pintro m n j k finite succ hj next
   phave below : ∀ d, finiteOrdinal d → j ∈ d → k ∈ d ∨ k = d
-  · papply (finiteOrdinal_induction (fun d => j ∈ d → k ∈ d ∨ k = d))
+  · pintro d fd
+    pinduction d using finiteOrdinal_induction
     · pintro z empty h
       pexfalso
       papply empty[j]
@@ -685,6 +693,7 @@ fol_theorem successor_mem_finite_successor : ZF ⊢ ∀ m n j k, finiteOrdinal m
         · pexact next
         · psubst eq
           pexact step
+    · pexact fd
   papply succ[k]
   papply below[m]
   · pexact finite
@@ -712,11 +721,11 @@ fol_theorem ordinal_trichotomy : ZF ⊢ ∀ a b, ordinal a → ordinal b →
     · pexact ob
   pcases bound with ⟨d, od, ha, hb⟩
   phave compare : ∀ i, i ∈ d → ∀ j, j ∈ d → i ∈ j ∨ i = j ∨ j ∈ i
-  · papply (ordinal_induction
-      (fun i => ∀ j, j ∈ d → i ∈ j ∨ i = j ∨ j ∈ i))[d]
+  · pintro i hi
+    pinduction i using ordinal_induction[d]
     · pexact od
-    · pintro i hi beforeI
-      papply (ordinal_induction (fun j => i ∈ j ∨ i = j ∨ j ∈ i))[d]
+    · pintro i hi beforeI j hj
+      pinduction j using ordinal_induction[d]
       · pexact od
       · pintro j hj beforeJ
         phave oi : ordinal i
@@ -777,6 +786,8 @@ fol_theorem ordinal_trichotomy : ZF ⊢ ∀ a b, ordinal a → ordinal b →
               psubst eq
               pexact hx
             · pexact hxi
+      · pexact hj
+    · pexact hi
   phave compareA : ∀ j, j ∈ d → a ∈ j ∨ a = j ∨ j ∈ a
   · papply compare[a]
     pexact ha
@@ -1055,7 +1066,8 @@ fol_theorem mem_of_finiteOrdinal_of_inductiveSet : ZF ⊢ ∀ a, inductiveSet a 
   pintro a ha
   pcases ha with ⟨zero, next⟩
   pcases zero with ⟨e, he, empty⟩
-  papply (finiteOrdinal_induction (fun n => n ∈ a))
+  pintro n fn
+  pinduction n using finiteOrdinal_induction
   · pintro z hz
     phave eq : z = e
     · papply ZF.extensionality[z, e]
@@ -1082,6 +1094,7 @@ fol_theorem mem_of_finiteOrdinal_of_inductiveSet : ZF ⊢ ∀ a, inductiveSet a 
       · pexact stepS
     psubst eq
     pexact hs
+  · pexact fn
 
 fol_theorem inductiveSet_of_mem_iff_finiteOrdinal : ZF ⊢ ∀ w,
     (∀ n, n ∈ w ↔ finiteOrdinal n) → inductiveSet w := by

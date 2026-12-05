@@ -46,7 +46,8 @@ injection from `k` into `j`: it agrees with `f`, except that the input sent to `
 value of `f` at `k`. -/
 fol_theorem not_successor_injectsInto_of_finiteOrdinal : ZF ⊢ ∀ n, finiteOrdinal n →
     ∀ m, successor n m → ¬ injectsInto(m, n) := by
-  papply (finiteOrdinal_induction (fun n => ∀ m, successor n m → ¬ injectsInto(m, n)))
+  pintro n fn
+  pinduction n using finiteOrdinal_induction
   · pintro z hz m step injection
     pcases injection with ⟨f, graph, into, _⟩
     phave zm : z ∈ m
@@ -195,14 +196,15 @@ fol_theorem not_successor_injectsInto_of_finiteOrdinal : ZF ⊢ ∀ n, finiteOrd
             pexact zk
           · pexact xJ
           · pexact zJ
+  · pexact fn
 
 /-- Every finite ordinal injects into an infinite set. An injection from `j` into `a` is not
 onto, because `a` is infinite, and a point outside its range extends it to the successor of
 `j`. -/
 fol_theorem finiteOrdinal_injectsInto_of_infinite : ZF ⊢ ∀ a, infinite(a) →
     ∀ n, finiteOrdinal n → injectsInto(n, a) := by
-  pintro a unbounded
-  papply (finiteOrdinal_induction (fun n => injectsInto(n, a)))
+  pintro a unbounded n fn
+  pinduction n using finiteOrdinal_induction
   · pintro z hz
     papply injectsInto_of_subset[z, a]
     pintro t tz
@@ -328,6 +330,7 @@ fol_theorem finiteOrdinal_injectsInto_of_infinite : ZF ⊢ ∀ a, infinite(a) �
               · pexact lj
               · pexact gl
           · prw [iEq, lEq]
+  · pexact fn
 
 /-- A set is infinite when the set of finite ordinals injects into it. -/
 fol_theorem infinite_of_omega_injectsInto : ZF ⊢ ∀ w a, omega(w) → injectsInto(w, a) →

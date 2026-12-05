@@ -44,12 +44,10 @@ open Arithmetic
 fol_theorem bounded_induction (p : formula of 1) : PA ⊢
     ∀ l n, p(0) → (∀ k, k < l → p(k) → p(succ(k))) → n ≤ l → p(n) := by
   pintro l n
-  pinduction n with
-  | zero =>
-    pintro hzero hstep hbound
+  pinduction n
+  · pintro hzero hstep hbound
     passumption
-  | succ k ih =>
-    pintro hzero hstep hbound
+  · pintro k ih hzero hstep hbound
     papply hstep[k]
     · papply Q.succ_le_iff_lt[k, l]
       passumption
@@ -65,16 +63,14 @@ fol_theorem bounded_induction (p : formula of 1) : PA ⊢
 fol_theorem finite_witness_bound (p : formula of 2) : PA ⊢
     ∀ l, (∀ i, i < l → ∃ r, p(i, r)) → ∃ b, (boundedWitnesses p)(l, b) := by
   pintro l
-  pinduction l with
-  | zero =>
-    pintro h
+  pinduction l
+  · pintro h
     pexists 0
     pintro i hi
     pexfalso
     papply Q.not_lt_zero[i]
     passumption
-  | succ k ih =>
-    pintro h
+  · pintro k ih h
     phave hb : ∃ b, (boundedWitnesses p)(k, b)
     · papply ih
       pintro i hi
@@ -114,9 +110,8 @@ fol_theorem finite_witness_bound (p : formula of 2) : PA ⊢
 fol_theorem finite_common_multiple : PA ⊢
     ∀ l, ∃ a, 0 < a ∧ ∀ i, 0 < i → i ≤ l → divides i a := by
   pintro l
-  pinduction l with
-  | zero =>
-    pexists 1
+  pinduction l
+  · pexists 1
     pconstructor
     · pexact Q.zero_lt_succ[0]
     · pintro i hi hle
@@ -124,7 +119,7 @@ fol_theorem finite_common_multiple : PA ⊢
       papply not_lt_of_ge[0, i]
       · passumption
       · passumption
-  | succ k ih =>
+  · pintro k ih
     pcases ih with ⟨a, ha⟩
     pcases ha with ⟨hapos, hall⟩
     pexists a * succ(k)

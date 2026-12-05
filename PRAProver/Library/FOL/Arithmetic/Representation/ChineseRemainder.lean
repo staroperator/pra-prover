@@ -182,9 +182,8 @@ fol_theorem exists_divides_betaModulus_and_bezout : PA ⊢
     (betaModulus c j))) → ∃ d, (∀ i, i < n → divides (betaModulus c i) d) ∧
     ∀ j, n ≤ j → j < l → bezout d (betaModulus c j) := by
   pintro c l n
-  pinduction n with
-  | zero =>
-    pintro hpairs
+  pinduction n
+  · pintro hpairs
     pexists 1
     pconstructor
     · pintro i hi
@@ -193,8 +192,7 @@ fol_theorem exists_divides_betaModulus_and_bezout : PA ⊢
       passumption
     · pintro j hj hjl
       pexact bezout_one[betaModulus c j]
-  | succ k ih =>
-    pintro hpairs
+  · pintro k ih hpairs
     phave hex : ∃ d, (∀ i, i < k → divides (betaModulus c i) d) ∧
         ∀ j, k ≤ j → j < l → bezout d (betaModulus c j)
     · papply ih
@@ -263,7 +261,7 @@ fol_theorem remainderPrefix_total (p : formula of 2) : PA ⊢
     l → bezout (betaModulus c i) (betaModulus c j)) → n
     ≤ l → ∃ b, remainderPrefix p c n b := by
   pintro c l n hchoices hpairs hn
-  papply (PA.bounded_induction (fun k => ∃ b, (remainderPrefix p c k b)))[l, n]
+  pinduction n using PA.bounded_induction[l]
   · papply (PA.remainderPrefix_zero (fun i r => p(i, r)))[c]
   · pintro k hkl ih
     papply (PA.remainderPrefix_succ (fun i r => p(i, r)))[c, l, k]

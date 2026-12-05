@@ -75,14 +75,12 @@ fol_theorem remainder_self : PA ⊢ ∀ b m, b < m → remainder b b m := by
 /-- In `PA`, every dividend `b` has a remainder modulo any positive modulus `m`. -/
 fol_theorem remainder_total : PA ⊢ ∀ m b, 0 < m → ∃ r, remainder r b m := by
   pintro m b
-  pinduction b with
-  | zero =>
-    pintro hm
+  pinduction b
+  · pintro hm
     pexists 0
     papply remainder_self[0, m]
     passumption
-  | succ k ih =>
-    pintro hm
+  · pintro k ih hm
     phave hex : ∃ r, remainder r k m
     · papply ih
       passumption

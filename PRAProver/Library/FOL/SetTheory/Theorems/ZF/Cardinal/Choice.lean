@@ -689,8 +689,8 @@ fol_theorem infinite_cardinal_square_injectsInto : ZF ⊢ ∀ k q, AC →
     pexact numbers
   phave through : ∀ a, a ∈ d → cardinal(a) → infinite(a) →
       ∀ b, cartesianProduct(a, a, b) → injectsInto(b, a)
-  · papply (ordinal_induction (fun a => cardinal(a) → infinite(a) →
-        ∀ b, cartesianProduct(a, a, b) → injectsInto(b, a)))[d]
+  · pintro a ha
+    pinduction a using ordinal_induction[d]
     · papply ordinal_successor[k, d]
       · pexact ordinalK
       · pexact succ
@@ -819,6 +819,7 @@ fol_theorem infinite_cardinal_square_injectsInto : ZF ⊢ ∀ k q, AC →
         · pexact inf
         · papply numbers[a]
           pexact greater
+    · pexact ha
   phave within : k ∈ d
   · papply successor_mem_self[k, d]
     pexact succ

@@ -261,8 +261,8 @@ fol_theorem recursive_history_exists_unique (S : formula of 3) : ZF ⊢
   pcases successor_exists[d] with ⟨e, he⟩
   phave induction : ∀ t, t ∈ e →
       ∃ h, (recursiveHistory S)(t, h) ∧ ∀ k, (recursiveHistory S)(t, k) → k = h
-  · papply (ordinal_induction (fun t =>
-        ∃ h, (recursiveHistory S)(t, h) ∧ ∀ k, (recursiveHistory S)(t, k) → k = h))[e]
+  · pintro t ht
+    pinduction t using ordinal_induction[e]
     · papply ordinal_successor[d, e]
       · pexact hd
       · pexact he
@@ -304,6 +304,7 @@ fol_theorem recursive_history_exists_unique (S : formula of 3) : ZF ⊢
           prw [same] at hb
           papply uniqueValue[b]
           pexact hb
+    · pexact ht
   papply induction[d]
   papply successor_mem_self[d, e]
   pexact he
@@ -384,8 +385,8 @@ fol_theorem finiteIteration_unique (P : formula of 2) : ZF ⊢ ∀ e a n y z,
   pcases ordinalD with ⟨trans, _⟩
   phave agreement : ∀ j, finiteOrdinal j →
       ∀ u v, j ∈ d → valueAt h j u → valueAt g j v → u = v
-  · papply (finiteOrdinal_induction (fun j =>
-      ∀ u v, j ∈ d → valueAt h j u → valueAt g j v → u = v))
+  · pintro j fj
+    pinduction j using finiteOrdinal_induction
     · pintro j empty u v hj leftVal rightVal
       phave je : j = e
       · papply sameEmpty[j]
@@ -447,6 +448,7 @@ fol_theorem finiteIteration_unique (P : formula of 2) : ZF ⊢ ∀ e a n y z,
         · psubst same
           pexact hw
         · pexact rightVal
+    · pexact fj
   papply agreement[n, y, z]
   · pexact finite
   · papply successor_mem_self[n, d]
@@ -599,8 +601,8 @@ fol_theorem exists_omega_iteration (P : formula of 2) : ZF ⊢
     pexact wx
   phave histories : ∀ n, finiteOrdinal n →
       ∃ v, (finiteIteration (fun u w => P(u, w)))(e, a, n, v)
-  · papply (finiteOrdinal_induction (fun n =>
-      ∃ v, (finiteIteration (fun u w => P(u, w)))(e, a, n, v)))
+  · pintro n fn
+    pinduction n using finiteOrdinal_induction
     · pintro z hz
       phave ze : z = e
       · papply sameEmpty[z]
@@ -618,6 +620,7 @@ fol_theorem exists_omega_iteration (P : formula of 2) : ZF ⊢
       · pexact next
       · pexact history
       · pexact step
+    · pexact fn
   phave collected : ∃ h, functionOn h naturals ∧ ∀ n v, valueAt h n v ↔
       (finiteIteration (fun u w => P(u, w)))(e, a, n, v) ∧ n ∈ naturals
   · papply (functionGraph_exists

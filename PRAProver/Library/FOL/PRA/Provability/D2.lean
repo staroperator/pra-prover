@@ -698,9 +698,8 @@ fol_theorem provesEval_rec_of_rules (f g qf qg base step : Nat) : PRA ⊢
   phave atPair : ∀ x n, (equationProofOf (Primrec.Code.rec f g) pair(x, n)
       (eval (Primrec.Code.rec f g))(pair(x, n)) (eval (Primrec.Code.rec base step))(pair(x, n)))
   · pintro x n
-    pinduction n with
-    | zero =>
-      papply (equationProofOf_of_eq (Primrec.Code.rec f g))[pair(x, 0),
+    pinduction n
+    · papply (equationProofOf_of_eq (Primrec.Code.rec f g))[pair(x, 0),
         (eval (Primrec.Code.rec f g))(pair(x, 0)),
         (eval (Primrec.Code.rec base step))(pair(x, 0)),
         pair(x, 0), (eval f)(x), (eval base)(x)]
@@ -709,7 +708,7 @@ fol_theorem provesEval_rec_of_rules (f g qf qg base step : Nat) : PRA ⊢
       · pexact (PRA.eval_rec_zero base step)[x]
       · papply baseRule[x]
         pexact fProves[x]
-    | succ i prev =>
+    · pintro i prev
       papply (equationProofOf_of_eq (Primrec.Code.rec f g))[pair(x, succ(i)),
         (eval (Primrec.Code.rec f g))(pair(x, succ(i))),
         (eval (Primrec.Code.rec base step))(pair(x, succ(i))), pair(x, succ(i)),

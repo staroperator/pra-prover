@@ -447,8 +447,8 @@ fol_theorem assignmentSet_injectsInto_of_square : ZFC ⊢ ∀ a k q,
     ∀ n, finiteOrdinal n → ∀ b, assignmentSet(a, n, b) → injectsInto(b, k) := by
   pintro a k q inhabited aInto square qInto
   pcases inhabited with ⟨v, hv⟩
-  papply (ZF.finiteOrdinal_induction (fun n =>
-    ∀ b, assignmentSet(a, n, b) → injectsInto(b, k)))
+  pintro n fn
+  pinduction n using ZF.finiteOrdinal_induction
   · pintro e he b rows
     phave emptyRows : ∀ s, s ∈ b → s = e
     · pintro s hs
@@ -511,6 +511,7 @@ fol_theorem assignmentSet_injectsInto_of_square : ZFC ⊢ ∀ a k q,
           pexact earlier
         · pexact aInto
       · pexact qInto
+  · pexact fn
 
 /-- A pairing injection and an injection of ω bound all finite assignments together. -/
 fol_theorem finiteAssignmentSet_injectsInto_of_square : ZFC ⊢ ∀ a t w k q,

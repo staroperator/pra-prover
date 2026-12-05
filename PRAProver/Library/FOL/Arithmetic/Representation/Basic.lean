@@ -312,13 +312,12 @@ fol_theorem add_add_self : PA ⊢ ∀ x y, x + y + (x + y) = x + x + (y + y) := 
 
 fol_theorem triangular_exists : PA ⊢ ∀ n, ∃ t, n ≤ t ∧ t + t = n * succ(n) := by
   pintro n
-  pinduction n with
-  | zero =>
-    pexists 0
+  pinduction n
+  · pexists 0
     pconstructor
     · pexact Q.zero_le[0]
     · prw [Q.add_zero, zero_mul]
-  | succ k ih =>
+  · pintro k ih
     pcases ih with ⟨t, ht⟩
     pcases ht with ⟨hlo, he⟩
     pexists t + succ(k)
@@ -429,9 +428,8 @@ fol_theorem pairGraph_succ_right : PA ⊢ ∀ z x,
 /-- Every number is the code of a pair. -/
 fol_theorem pairGraph_surjective : PA ⊢ ∀ z, ∃ x y, pairGraph z x y := by
   pintro z
-  pinduction z with
-  | zero =>
-    pexists 0
+  pinduction z
+  · pexists 0
     pexists 0
     pconstructor
     · pexact Q.zero_le[0]
@@ -440,7 +438,7 @@ fol_theorem pairGraph_surjective : PA ⊢ ∀ z, ∃ x y, pairGraph z x y := by
       · pconstructor
         · pexact Q.zero_le[(0 + 0) * succ(0 + 0) + (0 + 0)]
         · prw [Q.add_zero, zero_mul]
-  | succ k ih =>
+  · pintro k ih
     pcases ih with ⟨x, hex⟩
     pcases hex with ⟨y, hxy⟩
     pcases Q.zero_or_succ[y] with hy | hex

@@ -82,10 +82,8 @@ fol_theorem bounded_of_finiteOrdinal (P : formula of 2) : ZF ⊢ ∀ w, ordinal 
     (∃ b, b ∈ w) → ∀ n, finiteOrdinal n →
     (∀ i, i ∈ n → ∃ b, b ∈ w ∧ ∀ y, P(i, y) → y ∈ b) →
     ∃ b, b ∈ w ∧ ∀ i y, i ∈ n → P(i, y) → y ∈ b := by
-  pintro w ow inhabited
-  papply (finiteOrdinal_induction (fun n =>
-    (∀ i, i ∈ n → ∃ b, b ∈ w ∧ ∀ y, P(i, y) → y ∈ b) →
-      ∃ b, b ∈ w ∧ ∀ i y, i ∈ n → P(i, y) → y ∈ b))
+  pintro w ow inhabited n fn
+  pinduction n using finiteOrdinal_induction
   · pintro e empty bounds
     pcases inhabited with ⟨b, hb⟩
     pexists b
@@ -134,6 +132,7 @@ fol_theorem bounded_of_finiteOrdinal (P : formula of 2) : ZF ⊢ ∀ w, ordinal 
           pexact eq
         psubst back
         pexact hy
+  · pexact fn
 
 /-- The ordinal ω is a cardinal because a function from a finite ordinal to ω has bounded range. -/
 fol_theorem cardinal_omega : ZF ⊢ ∀ w, omega(w) → cardinal(w) := by

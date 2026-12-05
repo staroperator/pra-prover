@@ -3,14 +3,23 @@ module
 public meta import PRAProver.Library.FOL.DSL.Tactic.Context
 
 /-!
-# Applying induction schemas in declared FOL theories
+# Induction in declared FOL theories
 
-`evalInductionTactic` applies the theorem of a declared induction schema with `zero`/`succ`
-branches or a single `step` branch. The schema supplies the terms and the induction hypothesis.
-Each branch is an ordinary PRA tactic proof of the required object derivation. When the schema
-has an `assuming` restriction, `(assuming := h)` supplies a PRA proof of it for the motive;
-without it, the restriction is discharged like any PRA antecedent of a theorem, from the local
-PRA hypotheses or by calculation.
+`pinduction x₁ … xₖ using thm[t₁, …]` applies an induction theorem `thm` to the goal:
+
+- The goal, read as a formula in the introduced variables `x₁, …, xₖ`, fills the formula
+  parameter of `thm`.
+- The terms in brackets fill the universal quantifiers of `thm` that stand before the induction
+  variables.
+- Every first-order premise of `thm` becomes a goal, in the order of the statement.
+
+`thm` is a proved theorem or the theorem of an induction axiom schema. Without `using`, the
+tactic takes the single induction schema among the axioms of the goal's theory and its parents.
+It recognizes a schema in one variable of the form `P(b) → (∀ x, P(x) → P(t)) → ∀ y, P(y)` or
+`(∀ x, H → P(x)) → ∀ y, P(y)`; any other induction theorem is named with `using`.
+A restriction of the schema, such as quantifier-freeness of the formula, is a PRA antecedent of
+its theorem. It is discharged like any PRA antecedent, from the local PRA hypotheses or by
+calculation.
 -/
 
 public meta section
@@ -22,123 +31,150 @@ open PRAProver.Surface PRAProver.Surface.Tactic
 open PRAProver.Library.Tactic.Construction
 open TacticSupport
 
-private structure InductionPattern where
-  base : Option TermView
-  binder : Name
-  hypothesis : FormulaView
-  next : TermView
-
-private def inductionPattern (info : AxiomInfo) : Option InductionPattern := do
-  unless info.parameters.size == 1 && info.parameters[0]!.arity == 1 &&
-      info.parameters[0]!.isFormula && !info.parameters[0]!.isNumeric do none
+/-- Whether an axiom schema states induction for its formula parameter `P`: either
+`P(b) → (∀ x, P(x) → P(t)) → ∀ y, P(y)` for a closed term `b` and a term `t` in `x`, or
+`(∀ x, H → P(x)) → ∀ y, P(y)` for an induction hypothesis `H`. -/
+private def isInduction (info : AxiomInfo) : Bool :=
+  info.parameters.size == 1 && info.parameters[0]!.arity == 1 &&
+    info.parameters[0]!.isFormula && !info.parameters[0]!.isNumeric &&
   match info.template with
   | .imp (.parameter 0 [base])
       (.imp (.all x (.imp (.parameter 0 [.var z]) (.parameter 0 [next])))
         (.all y (.parameter 0 [.var w]))) =>
-    if x == z && y == w && base.variables.isEmpty && next.variables.all (· == x) then
-      some ⟨some base, x, .parameter 0 [.var x], next⟩ else none
-  | .imp (.all x (.imp hypothesis (.parameter 0 [.var z])))
-      (.all y (.parameter 0 [.var w])) =>
-    if x == z && y == w then some ⟨none, x, hypothesis, .var x⟩ else none
-  | _ => none
+    x == z && y == w && base.variables.isEmpty && next.variables.all (· == x)
+  | .imp (.all x (.imp _ (.parameter 0 [.var z]))) (.all y (.parameter 0 [.var w])) =>
+    x == z && y == w
+  | _ => false
 
-/-- The theorems of induction shape among the axioms of the theory and its parents. -/
-private def inductionTheorems (T : TheoryInfo) :
-    CommandElabM (List (Name × InductionPattern)) := do
+/-- The theorems of the induction schemas among the axioms of the theory and its parents. -/
+private def inductionSchemas (T : TheoryInfo) : CommandElabM (List Name) := do
   let mut choices := []
   let mut theory := some T
   while let some current := theory do
     for info in current.axioms.toList.drop current.inherited do
-      if let some pattern := inductionPattern info then
-        choices := choices ++ [(current.name ++ info.name, pattern)]
+      if isInduction info then choices := choices ++ [current.name ++ info.name]
     theory ← current.parent.mapM findTheoryByName
   return choices
 
-private def selectInduction (T : TheoryInfo) (selected : Option Ident) :
-    TacticM (Name × InductionPattern) := do
-  let choices ← inductionTheorems T
+/-- The induction theorem that `pinduction` applies: the one named after `using`, or the single
+induction schema of the theory. -/
+private def selectInduction (T : TheoryInfo) (selected : Option Ident) : TacticM Name := do
   if let some selected := selected then
     let name := selected.getId.eraseMacroScopes
-    let some declaration ← resolveDeclaration? (← getGoal).environment name |
+    let some (.theoremE declaration) ← resolveDeclaration? (← getGoal).environment name |
       throwErrorAt selected "unknown induction theorem `{name}`"
-    let some choice := choices.find? (·.1 == declaration.name) |
-      throwErrorAt selected "the selected theorem has no supported induction shape"
-    return choice
-  match choices with
-  | [choice] => return choice
-  | [] => throwError "this theory has no induction theorem of a supported shape"
-  | _ => throwError "multiple induction theorems are available; select one with `using`"
+    return declaration.name
+  match ← inductionSchemas T with
+  | [name] => return name
+  | [] => throwError "this theory has no induction schema of a recognized shape; name an \
+      induction theorem with `using`"
+  | _ => throwError "this theory has several induction schemas of a recognized shape; select \
+      one with `using`"
 
-private def runBranch (goal : GoalId) (steps : TSyntax ``praTacticSeq) : TacticM Unit := do
-  set [goal]
-  evalTacticSeq steps
-  unless (← get).isEmpty do throwErrorAt steps "unfinished FOL induction branch"
+/-- The outline of a first-order statement: `true` for each universal quantifier and `false` for
+each premise that stands in front of its conclusion, in order. -/
+private partial def outline (code : Core.Term) : List Bool :=
+  match getAppFnArgs code with
+  | (.definition `FOL.Formula.all [], [body]) => true :: outline body
+  | (.definition `FOL.Formula.imp [], [_, rest]) => false :: outline rest
+  | _ => []
 
-private def inductionTactic (g : ProofGoal) (x : Ident) (selected binder : Option Ident)
-    (explicitMotive : Option (TSyntax `folFormula)) (guard : Option (TSyntax `praExpr))
-    (k ih : Ident) (base : Option (TSyntax ``praTacticSeq)) (step : TSyntax ``praTacticSeq) :
-    TacticM Unit := do
-  let (theoremName, pattern) ← selectInduction g.theory selected
-  unless pattern.base.isSome == base.isSome do throwError "induction branch shape mismatch"
-  let variableCode ← coreTerm (← `(praExpr| $x:ident))
-  let .var y ← readTerm g.theory.language [] g.free variableCode |
-    throwErrorAt x "induction requires an introduced FOL variable"
-  if let some binder := binder then
-    let some explicitMotive := explicitMotive | throwError "missing induction motive"
-    let specified ← formulaArgument g explicitMotive [binder.getId.eraseMacroScopes]
-    let expected := g.formula.replace y (.var binder.getId.eraseMacroScopes)
-    unless specified.equiv expected do
-      throwError "the induction motive does not match the goal"
-  let fresh ← liftCoreM (mkFreshUserName k.getId.eraseMacroScopes)
-  let motive := g.formula.replace y (.var fresh)
-  let actuals : Array Actual := #[.formula motive [fresh]]
-  let hypothesis := (instantiateSchema actuals pattern.hypothesis).replace
-    pattern.binder (.var fresh)
-  let next := pattern.next.replace pattern.binder (.var fresh)
-  let stepGoal := FormulaView.all fresh (.imp hypothesis (motive.replace fresh next))
-  let baseGoal := pattern.base.map (fun t => g.formula.replace y t)
+/-- The code of the first-order statement of a theorem, behind its PRA antecedents. As in
+`dischargeAntecedents`, an antecedent that is itself a provability statement ends the search. -/
+private partial def statementCode? (depth : Nat) (type : Predicate) : Option Core.Term :=
+  match provabilityParts? depth type with
+  | some (_, _, code, _) => some code
+  | none =>
+    match Core.betaReducePredicate depth type with
+    | .imp premise rest =>
+      if (provabilityParts? depth premise).isSome then none else statementCode? depth rest
+    | _ => none
+
+/-- Apply an induction theorem to the goal at the variables `targets`.
+
+The theorem has one parameter, a formula with as many places as there are targets. The goal,
+read as a formula in the targets, is supplied for it. The universal quantifiers in front of the
+conclusion of the theorem are instantiated in order: the last ones at the targets, and the ones
+before them at the terms `extras`. Every first-order premise of the theorem becomes a goal, in
+order: the cases of the induction and any side condition. -/
+private def inductionGoals (g : ProofGoal) (targets : Array Ident) (selected : Option Ident)
+    (extras : Array (TSyntax `folTerm)) : TacticM Unit := do
+  let ref : Syntax := match selected with
+    | some selected => selected.raw
+    | none => targets[0]!.raw
+  let name ← selectInduction g.theory selected
+  let some (.theoremE declaration) := (← getGoal).environment.lookup name |
+    throwErrorAt ref "unknown induction theorem `{name}`"
+  let kinds := (((theoremParameters.getState (← getEnv)).find?
+    (·.1 == declaration.name)).map (·.2)).getD #[]
+  unless declaration.parameters.length == 1 && kinds.size == 1 && kinds[0]!.isFormula do
+    throwErrorAt ref "an induction theorem has one parameter, a formula with places for \
+      the induction variables"
+  unless kinds[0]!.arity == targets.size do
+    throwErrorAt ref "the formula parameter of `{name}` takes {kinds[0]!.arity} variables, but \
+      {targets.size} induction variables are given"
+  let aliases := (← getGoal).names.termAliases
+  let variables ← targets.toList.mapM fun x => do
+    -- `pintro` and `free` mark the names of object variables.
+    let some (_, .letE `_folBoundVariable _ (.bvar 0)) :=
+        aliases.find? (·.1 == x.getId.eraseMacroScopes) |
+      throwErrorAt x "induction requires an introduced FOL variable"
+    let code ← coreTerm (← `(praExpr| $x:ident))
+    let .var y ← readTerm g.theory.language [] g.free code |
+      throwErrorAt x "induction requires an introduced FOL variable"
+    pure y
+  unless variables.eraseDups.length == variables.length do
+    throwError "the induction variables must be distinct"
+  -- The motive is the goal with fresh names in place of the induction variables.
+  let fresh ← variables.mapM fun y => liftCoreM (mkFreshUserName y.eraseMacroScopes)
+  let motive := g.formula.substitute (variables.zip (fresh.map TermView.var))
   let L := languageTerm g.theory.language
-  let motiveCode ← (Actual.formula motive [fresh]).encode L [] g.free
-  let some (.theoremE declaration) := (← getGoal).environment.lookup theoremName |
-    throwError "unknown induction theorem `{theoremName}`"
-  let proof := Core.Proof.theoremE theoremName [motiveCode] []
+  let motiveCode ← (Actual.formula motive fresh).encode L [] g.free
+  let proof := Core.Proof.theoremE declaration.name [motiveCode] []
   let type := declaration.type.instantiate [motiveCode] []
-  let (proof, type) ← match guard with
-    | some guard => supplyAntecedent x m!"{theoremName}" proof type (← coreProof guard)
-    | none => dischargeAntecedents x m!"{theoremName}" proof type
+  let (proof, type) ← dischargeAntecedents ref m!"{name}" proof type
+  -- The outline is read from the statement with its formula parameter left open, so that the
+  -- quantifiers and premises of the supplied formula are not counted.
+  let some code := statementCode? (← Surface.getMaxDepth) declaration.type |
+    throwErrorAt ref "the statement of `{name}` is not a provability statement behind PRA \
+      antecedents"
+  let shape := outline code
+  let quantifiers := (shape.filter id).length
+  let premiseCount := shape.length - quantifiers
+  unless targets.size ≤ quantifiers do
+    throwErrorAt ref "the statement of `{name}`, as it is written, has {quantifiers} universal \
+      quantifiers in front of its conclusion, fewer than the induction variables"
+  unless extras.size + targets.size == quantifiers do
+    throwErrorAt ref "`{name}` has {quantifiers - targets.size} universal quantifiers before \
+      the induction variables, but {extras.size} terms are given in brackets after its name"
+  let terms := (← extras.toList.mapM (termArgument g)) ++ variables.map TermView.var
   let (proof, type) ← normalizeProvable proof type
   let initial ← proofRule g proof type
-  let rest := (← get).drop 1
   refineDerivation g do
-    let p ← initial
-    return (baseGoal.toList ++ [stepGoal], fun inputs => do
-      let mut proof := p
-      for premise in inputs do proof ← mp proof premise
-      instantiate proof (.var y))
-  let goals := (← get).take (if base.isSome then 2 else 1)
-  if let some base := base then runBranch goals[0]! base
-  set [goals.getLast!]
-  introduceVariable k
-  introduceAssumption ih
-  evalTacticSeq step
-  unless (← get).isEmpty do throwErrorAt step "unfinished FOL induction branch"
-  set rest
+    let mut p ← initial
+    for t in terms do p ← instantiate p t
+    let mut statement ← conclusion p
+    let mut premises : List FormulaView := []
+    for _ in [:premiseCount] do
+      let .imp a b := statement | throwError "unexpected shape of the induction theorem"
+      premises := premises ++ [a]
+      statement := b
+    -- What remains is the goal, as the calculation states it. `refineDerivation` checks
+    -- that it is the goal's formula.
+    let step := p
+    return (premises, fun inputs => do
+      let mut q := step
+      for r in inputs do q ← mp q r
+      return q)
 
-/-- Apply ordinary or strong induction through the theory's declared schema. -/
-@[pra_tactic pinductionTac, pra_tactic pstrongInductionTac]
-def evalInductionTactic : Tactic := closedFirst fun stx => do
+/-- Apply induction by a theorem or an axiom schema. Its premises become the goals. -/
+@[pra_tactic pinductionTac]
+def evalInductionTactic : Tactic := fun stx => do
   match stx with
-  | `(praTactic| pinduction $x:ident $[using $selected:ident]?
-      $[(motive := fun $binder:ident => $motive:folFormula)]?
-      $[(assuming := $guard:praExpr)]? with
-      | zero => $base:praTacticSeq
-      | succ $k:ident $ih:ident => $step:praTacticSeq) =>
-    inductionTactic (← currentGoal) x selected binder motive guard k ih (some base) step
-  | `(praTactic| pinduction $x:ident $[using $selected:ident]?
-      $[(motive := fun $binder:ident => $motive:folFormula)]?
-      $[(assuming := $guard:praExpr)]? with
-      | step $k:ident $ih:ident => $step:praTacticSeq) =>
-    inductionTactic (← currentGoal) x selected binder motive guard k ih none step
+  | `(praTactic| pinduction $targets:ident*
+      $[using $selected:ident $[[$extras:folTerm,*]]?]?) =>
+    inductionGoals (← currentGoal) targets selected
+      (((extras.bind id).map (·.getElems)).getD #[])
   | _ => throwUnsupportedSyntax
 
 end PRAProver.Library.FOL.DSL

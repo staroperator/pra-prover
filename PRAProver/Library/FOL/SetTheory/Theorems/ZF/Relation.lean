@@ -113,8 +113,8 @@ fol_theorem ordinalEnumeration_index_unique (C : formula of 1) (R : formula of 2
   pcases second with ⟨domG, _, predG⟩
   pcases domF with ⟨_, totalF⟩
   pcases domG with ⟨_, totalG⟩
-  papply (ordinal_induction (fun i => ∀ j x, j ∈ e →
-    valueAt f i x → valueAt g j x → i = j))[d]
+  pintro i hi
+  pinduction i using ordinal_induction[d]
   · pexact od
   · pintro i hi ih j x hj fx gx
     papply ZF.extensionality[i, j]
@@ -199,6 +199,7 @@ fol_theorem ordinalEnumeration_index_unique (C : formula of 1) (R : formula of 2
         · pexact kt
       prw [← eq]
       pexact li
+  · pexact hi
 
 fol_theorem ordinalEnumeration_unique (C : formula of 1) (R : formula of 2) :
     ZF ⊢ ∀ d e f g, ordinal d → ordinal e → (ordinalEnumeration C R)(d, f) →

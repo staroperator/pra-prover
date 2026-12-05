@@ -578,7 +578,8 @@ fol_theorem ordinal_constructible : ZF ⊢ ∀ w, ordinal w → L(w) := by
     · pexact ow
     · pexact successorW
   phave induction : ∀ i, i ∈ s → L(i)
-  · papply (ordinal_induction (fun i => L(i)))[s]
+  · pintro i hi
+    pinduction i using ordinal_induction[s]
     · pexact os
     · pintro i hi earlier
       phave oi : ordinal i
@@ -639,6 +640,7 @@ fol_theorem ordinal_constructible : ZF ⊢ ∀ w, ordinal w → L(w) := by
       · papply transitive_L[d, i]
         · pexact constructible
         · pexact member
+    · pexact hi
   papply induction[w]
   papply successor_mem_self[w, s]
   pexact successorW
@@ -903,8 +905,8 @@ fol_theorem adjoin_constructible : ZF ⊢ ∀ h p g, L(h) → L(p) →
 /-- A function graph on a finite ordinal belongs to L when all its values belong to L. -/
 fol_theorem functionOn_constructible_of_finiteOrdinal : ZF ⊢ ∀ n, finiteOrdinal n →
     ∀ g, functionOn g n → (∀ i y, valueAt g i y → L(y)) → L(g) := by
-  papply (finiteOrdinal_induction (fun n =>
-    ∀ g, (functionOn g n) → (∀ i y, (valueAt g i y) → L(y)) → L(g)))
+  pintro n fn
+  pinduction n using finiteOrdinal_induction
   · pintro n empty g graph range
     pcases graph with ⟨edges, _⟩
     papply empty_constructible[g]
@@ -1016,6 +1018,7 @@ fol_theorem functionOn_constructible_of_finiteOrdinal : ZF ⊢ ∀ n, finiteOrdi
           pexact wg
         · psubst same
           pexact pg
+  · pexact fn
 
 /-- Every finite assignment into a constructible set belongs to L. -/
 fol_theorem assignment_constructible : ZF ⊢ ∀ a n s, L(a) → finiteOrdinal n →

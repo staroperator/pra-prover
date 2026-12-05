@@ -54,91 +54,92 @@ fol_theorem collapseRecursion_agree : ZF ⊢ ∀ h d e f g,
   pcases hg with ⟨eh, ge, ec, gye⟩
   phave agree : ∀ x, x ∈ h →
       ∀ a b, valueAt f x a → valueAt g x b → a = b
-  · papply (mem_induction_on (fun x =>
-      ∀ a b, (valueAt f x a) → (valueAt g x b) → a = b))[h]
-    pintro x xh ih a b fa gb
-    phave xd : x ∈ d
-    · papply mem_of_valueAt[f, d, x, a]
-      · pexact fd
-      · pexact fa
-    phave xe : x ∈ e
-    · papply mem_of_valueAt[g, e, x, b]
-      · pexact ge
-      · pexact gb
-    phave fmem : ∀ c, c ∈ a ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt f y c
-    · papply fe[x, a]
-      · pexact xd
-      · pexact fa
-    phave gmem : ∀ c, c ∈ b ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt g y c
-    · papply gye[x, b]
-      · pexact xe
-      · pexact gb
-    papply extensionality[a, b]
-    pintro c
-    pconstructor
-    · pintro ca
-      phave ex : ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt f y c
-      · papply fmem[c]
-        pexact ca
-      pcases ex with ⟨y, yh, yx, fy⟩
-      phave ye : y ∈ e
-      · papply ec[x, y]
-        · pexact xe
-        · pexact yh
-        · pexact yx
-      phave entry : ∃ v, valueAt g y v ∧ ∀ w, valueAt g y w → w = v
-      · pcases ge with ⟨_, total⟩
-        papply total[y]
-        pexact ye
-      pcases entry with ⟨v, gy, _⟩
-      phave prev : ∀ u w, valueAt f y u → valueAt g y w → u = w
-      · papply ih[y]
-        · pexact yx
-        · pexact yh
-      phave eq : c = v
-      · papply prev[c, v]
-        · pexact fy
-        · pexact gy
-      psubst eq
-      papply gmem[v]
-      pexists y
-      pconstructor
-      · pexact yh
-      · pconstructor
-        · pexact yx
-        · pexact gy
-    · pintro cb
-      phave ex : ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt g y c
-      · papply gmem[c]
-        pexact cb
-      pcases ex with ⟨y, yh, yx, gy⟩
-      phave yd : y ∈ d
-      · papply dc[x, y]
+  · pintro x hx
+    pinduction x using mem_induction_on[h]
+    · pintro x xh ih a b fa gb
+      phave xd : x ∈ d
+      · papply mem_of_valueAt[f, d, x, a]
+        · pexact fd
+        · pexact fa
+      phave xe : x ∈ e
+      · papply mem_of_valueAt[g, e, x, b]
+        · pexact ge
+        · pexact gb
+      phave fmem : ∀ c, c ∈ a ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt f y c
+      · papply fe[x, a]
         · pexact xd
-        · pexact yh
-        · pexact yx
-      phave entry : ∃ v, valueAt f y v ∧ ∀ w, valueAt f y w → w = v
-      · pcases fd with ⟨_, total⟩
-        papply total[y]
-        pexact yd
-      pcases entry with ⟨v, fy, _⟩
-      phave prev : ∀ u w, valueAt f y u → valueAt g y w → u = w
-      · papply ih[y]
-        · pexact yx
-        · pexact yh
-      phave eq : c = v
-      · psymm
-        papply prev[v, c]
-        · pexact fy
-        · pexact gy
-      psubst eq
-      papply fmem[v]
-      pexists y
+        · pexact fa
+      phave gmem : ∀ c, c ∈ b ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt g y c
+      · papply gye[x, b]
+        · pexact xe
+        · pexact gb
+      papply extensionality[a, b]
+      pintro c
       pconstructor
-      · pexact yh
-      · pconstructor
-        · pexact yx
-        · pexact fy
+      · pintro ca
+        phave ex : ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt f y c
+        · papply fmem[c]
+          pexact ca
+        pcases ex with ⟨y, yh, yx, fy⟩
+        phave ye : y ∈ e
+        · papply ec[x, y]
+          · pexact xe
+          · pexact yh
+          · pexact yx
+        phave entry : ∃ v, valueAt g y v ∧ ∀ w, valueAt g y w → w = v
+        · pcases ge with ⟨_, total⟩
+          papply total[y]
+          pexact ye
+        pcases entry with ⟨v, gy, _⟩
+        phave prev : ∀ u w, valueAt f y u → valueAt g y w → u = w
+        · papply ih[y]
+          · pexact yx
+          · pexact yh
+        phave eq : c = v
+        · papply prev[c, v]
+          · pexact fy
+          · pexact gy
+        psubst eq
+        papply gmem[v]
+        pexists y
+        pconstructor
+        · pexact yh
+        · pconstructor
+          · pexact yx
+          · pexact gy
+      · pintro cb
+        phave ex : ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt g y c
+        · papply gmem[c]
+          pexact cb
+        pcases ex with ⟨y, yh, yx, gy⟩
+        phave yd : y ∈ d
+        · papply dc[x, y]
+          · pexact xd
+          · pexact yh
+          · pexact yx
+        phave entry : ∃ v, valueAt f y v ∧ ∀ w, valueAt f y w → w = v
+        · pcases fd with ⟨_, total⟩
+          papply total[y]
+          pexact yd
+        pcases entry with ⟨v, fy, _⟩
+        phave prev : ∀ u w, valueAt f y u → valueAt g y w → u = w
+        · papply ih[y]
+          · pexact yx
+          · pexact yh
+        phave eq : c = v
+        · psymm
+          papply prev[v, c]
+          · pexact fy
+          · pexact gy
+        psubst eq
+        papply fmem[v]
+        pexists y
+        pconstructor
+        · pexact yh
+        · pconstructor
+          · pexact yx
+          · pexact fy
+    · pexact hx
   pintro x a b fa gb
   phave xh : x ∈ h
   · papply dh[x]
@@ -520,69 +521,71 @@ fol_theorem collapseRecursion_exists : ZF ⊢ ∀ h, ∃ f, collapseRecursion(h,
   · pexact hf
   pcases data with ⟨dh, fd, _, _⟩
   phave complete : subset h d
-  · papply (mem_induction_on (fun x => x ∈ d))[h]
-    pintro x xh prev
-    pcontradiction
-    pintro missing
-    phave domain : ∃ e, ∀ y, y ∈ e ↔ y ∈ h ∧ y ∈ x
-    · papply (separate (fun h y => y ∈ x))[h]
-    pcases domain with ⟨e, he⟩
-    phave ed : subset e d
-    · pintro y ye
-      phave hy : y ∈ h ∧ y ∈ x
-      · papply he[y]
-        pexact ye
-      pcases hy with ⟨yh, yx⟩
-      papply prev[y]
-      · pexact yx
-      · pexact yh
-    phave range : ∃ a, ∀ b, b ∈ a ↔ ∃ y, y ∈ e ∧ valueAt f y b
-    · papply function_range_exists_of_subset[f, d, e]
-      · pexact fd
-      · pexact ed
-    pcases range with ⟨a, ha⟩
-    phave witness : collapseValue(h, x, a)
-    · papply collapseRecursion_extend[h, d, f, x, a]
-      · pexact hf
-      · pexact xh
-      · pexact missing
-      · pintro y yh yx
+  · pintro x hx
+    pinduction x using mem_induction_on[h]
+    · pintro x xh prev
+      pcontradiction
+      pintro missing
+      phave domain : ∃ e, ∀ y, y ∈ e ↔ y ∈ h ∧ y ∈ x
+      · papply (separate (fun h y => y ∈ x))[h]
+      pcases domain with ⟨e, he⟩
+      phave ed : subset e d
+      · pintro y ye
+        phave hy : y ∈ h ∧ y ∈ x
+        · papply he[y]
+          pexact ye
+        pcases hy with ⟨yh, yx⟩
         papply prev[y]
         · pexact yx
         · pexact yh
-      · pintro b
-        pconstructor
-        · pintro ba
-          phave ex : ∃ y, y ∈ e ∧ valueAt f y b
-          · papply ha[b]
-            pexact ba
-          pcases ex with ⟨y, ye, fb⟩
-          phave hy : y ∈ h ∧ y ∈ x
-          · papply he[y]
-            pexact ye
-          pcases hy with ⟨yh, yx⟩
-          pexists y
-          pconstructor
+      phave range : ∃ a, ∀ b, b ∈ a ↔ ∃ y, y ∈ e ∧ valueAt f y b
+      · papply function_range_exists_of_subset[f, d, e]
+        · pexact fd
+        · pexact ed
+      pcases range with ⟨a, ha⟩
+      phave witness : collapseValue(h, x, a)
+      · papply collapseRecursion_extend[h, d, f, x, a]
+        · pexact hf
+        · pexact xh
+        · pexact missing
+        · pintro y yh yx
+          papply prev[y]
+          · pexact yx
           · pexact yh
-          · pconstructor
-            · pexact yx
-            · pexact fb
-        · pintro ex
-          pcases ex with ⟨y, yh, yx, fb⟩
-          papply ha[b]
-          pexists y
+        · pintro b
           pconstructor
-          · papply he[y]
+          · pintro ba
+            phave ex : ∃ y, y ∈ e ∧ valueAt f y b
+            · papply ha[b]
+              pexact ba
+            pcases ex with ⟨y, ye, fb⟩
+            phave hy : y ∈ h ∧ y ∈ x
+            · papply he[y]
+              pexact ye
+            pcases hy with ⟨yh, yx⟩
+            pexists y
             pconstructor
             · pexact yh
-            · pexact yx
-          · pexact fb
-    papply missing
-    papply hd[x]
-    pconstructor
-    · pexact xh
-    · pexists a
-      pexact witness
+            · pconstructor
+              · pexact yx
+              · pexact fb
+          · pintro ex
+            pcases ex with ⟨y, yh, yx, fb⟩
+            papply ha[b]
+            pexists y
+            pconstructor
+            · papply he[y]
+              pconstructor
+              · pexact yh
+              · pexact yx
+            · pexact fb
+      papply missing
+      papply hd[x]
+      pconstructor
+      · pexact xh
+      · pexists a
+        pexact witness
+    · pexact hx
   phave eq : h = d
   · papply extensionality[h, d]
     pintro x
@@ -599,76 +602,77 @@ fol_theorem collapseRecursion_injective : ZF ⊢ ∀ h f, collapseRecursion(h, h
     ∀ x, x ∈ h → ∀ y a, y ∈ h → valueAt f x a → valueAt f y a → x = y := by
   pintro h f hf ext
   pcases hf with ⟨_, graph, _, rec⟩
-  papply (mem_induction_on (fun x =>
-    ∀ y a, y ∈ h → valueAt f x a → valueAt f y a → x = y))[h]
-  pintro x xh ih y a yh fx fy
-  phave xMembers : ∀ b, b ∈ a ↔ ∃ z, z ∈ h ∧ z ∈ x ∧ valueAt f z b
-  · papply rec[x, a]
+  pintro x hx
+  pinduction x using mem_induction_on[h]
+  · pintro x xh ih y a yh fx fy
+    phave xMembers : ∀ b, b ∈ a ↔ ∃ z, z ∈ h ∧ z ∈ x ∧ valueAt f z b
+    · papply rec[x, a]
+      · pexact xh
+      · pexact fx
+    phave yMembers : ∀ b, b ∈ a ↔ ∃ z, z ∈ h ∧ z ∈ y ∧ valueAt f z b
+    · papply rec[y, a]
+      · pexact yh
+      · pexact fy
+    papply ext[x, y]
     · pexact xh
-    · pexact fx
-  phave yMembers : ∀ b, b ∈ a ↔ ∃ z, z ∈ h ∧ z ∈ y ∧ valueAt f z b
-  · papply rec[y, a]
     · pexact yh
-    · pexact fy
-  papply ext[x, y]
-  · pexact xh
-  · pexact yh
-  · pintro z zh
-    phave entry : ∃ b, valueAt f z b ∧ ∀ c, valueAt f z c → c = b
-    · pcases graph with ⟨_, total⟩
-      papply total[z]
-      pexact zh
-    pcases entry with ⟨b, fz, _⟩
-    pconstructor
-    · pintro zx
-      phave atA : b ∈ a
-      · papply xMembers[b]
-        pexists z
-        pconstructor
-        · pexact zh
-        · pconstructor
+    · pintro z zh
+      phave entry : ∃ b, valueAt f z b ∧ ∀ c, valueAt f z c → c = b
+      · pcases graph with ⟨_, total⟩
+        papply total[z]
+        pexact zh
+      pcases entry with ⟨b, fz, _⟩
+      pconstructor
+      · pintro zx
+        phave atA : b ∈ a
+        · papply xMembers[b]
+          pexists z
+          pconstructor
+          · pexact zh
+          · pconstructor
+            · pexact zx
+            · pexact fz
+        phave preds : ∃ t, t ∈ h ∧ t ∈ y ∧ valueAt f t b
+        · papply yMembers[b]
+          pexact atA
+        pcases preds with ⟨t, th, ty, ft⟩
+        phave prev : ∀ u c, u ∈ h → valueAt f z c → valueAt f u c → z = u
+        · papply ih[z]
           · pexact zx
+          · pexact zh
+        phave eq : z = t
+        · papply prev[t, b]
+          · pexact th
           · pexact fz
-      phave preds : ∃ t, t ∈ h ∧ t ∈ y ∧ valueAt f t b
-      · papply yMembers[b]
-        pexact atA
-      pcases preds with ⟨t, th, ty, ft⟩
-      phave prev : ∀ u c, u ∈ h → valueAt f z c → valueAt f u c → z = u
-      · papply ih[z]
-        · pexact zx
-        · pexact zh
-      phave eq : z = t
-      · papply prev[t, b]
-        · pexact th
-        · pexact fz
-        · pexact ft
-      psubst eq
-      pexact ty
-    · pintro zy
-      phave atA : b ∈ a
-      · papply yMembers[b]
-        pexists z
-        pconstructor
-        · pexact zh
-        · pconstructor
-          · pexact zy
+          · pexact ft
+        psubst eq
+        pexact ty
+      · pintro zy
+        phave atA : b ∈ a
+        · papply yMembers[b]
+          pexists z
+          pconstructor
+          · pexact zh
+          · pconstructor
+            · pexact zy
+            · pexact fz
+        phave preds : ∃ t, t ∈ h ∧ t ∈ x ∧ valueAt f t b
+        · papply xMembers[b]
+          pexact atA
+        pcases preds with ⟨t, th, tx, ft⟩
+        phave prev : ∀ u c, u ∈ h → valueAt f t c → valueAt f u c → t = u
+        · papply ih[t]
+          · pexact tx
+          · pexact th
+        phave eq : z = t
+        · psymm
+          papply prev[z, b]
+          · pexact zh
+          · pexact ft
           · pexact fz
-      phave preds : ∃ t, t ∈ h ∧ t ∈ x ∧ valueAt f t b
-      · papply xMembers[b]
-        pexact atA
-      pcases preds with ⟨t, th, tx, ft⟩
-      phave prev : ∀ u c, u ∈ h → valueAt f t c → valueAt f u c → t = u
-      · papply ih[t]
-        · pexact tx
-        · pexact th
-      phave eq : z = t
-      · psymm
-        papply prev[z, b]
-        · pexact zh
-        · pexact ft
-        · pexact fz
-      psubst eq
-      pexact tx
+        psubst eq
+        pexact tx
+  · pexact hx
 
 /-- An extensional membership structure and its collapse have the same membership pairs
 under the collapse map. -/
@@ -1021,64 +1025,66 @@ fol_theorem collapseRecursion_fixes_transitive_subset : ZF ⊢ ∀ h f t,
     ∀ x, x ∈ t → ∀ a, valueAt f x a → a = x := by
   pintro h f t hf tt th
   pcases hf with ⟨_, graph, _, rec⟩
-  papply (mem_induction_on (fun x => ∀ a, (valueAt f x a) → a = x))[t]
-  pintro x xt ih a fa
-  phave xh : x ∈ h
-  · papply th[x]
-    pexact xt
-  phave members : ∀ b, b ∈ a ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt f y b
-  · papply rec[x, a]
-    · pexact xh
-    · pexact fa
-  papply extensionality[a, x]
-  pintro b
-  pconstructor
-  · pintro ba
-    phave ex : ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt f y b
-    · papply members[b]
-      pexact ba
-    pcases ex with ⟨y, _, yx, fy⟩
-    phave yt : y ∈ t
-    · papply tt[x, y]
-      · pexact xt
-      · pexact yx
-    phave prev : ∀ c, valueAt f y c → c = y
-    · papply ih[y]
-      · pexact yx
-      · pexact yt
-    phave eq : b = y
-    · papply prev[b]
-      pexact fy
-    psubst eq
-    pexact yx
-  · pintro bx
-    phave bt : b ∈ t
-    · papply tt[x, b]
-      · pexact xt
-      · pexact bx
-    phave bh : b ∈ h
-    · papply th[b]
-      pexact bt
-    phave entry : ∃ c, valueAt f b c ∧ ∀ v, valueAt f b v → v = c
-    · pcases graph with ⟨_, total⟩
-      papply total[b]
-      pexact bh
-    pcases entry with ⟨c, fb, _⟩
-    phave prev : ∀ v, valueAt f b v → v = b
-    · papply ih[b]
-      · pexact bx
-      · pexact bt
-    phave eq : c = b
-    · papply prev[c]
-      pexact fb
-    papply members[b]
-    pexists b
+  pintro x hx
+  pinduction x using mem_induction_on[t]
+  · pintro x xt ih a fa
+    phave xh : x ∈ h
+    · papply th[x]
+      pexact xt
+    phave members : ∀ b, b ∈ a ↔ ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt f y b
+    · papply rec[x, a]
+      · pexact xh
+      · pexact fa
+    papply extensionality[a, x]
+    pintro b
     pconstructor
-    · pexact bh
-    · pconstructor
-      · pexact bx
-      · prw [eq] at fb
+    · pintro ba
+      phave ex : ∃ y, y ∈ h ∧ y ∈ x ∧ valueAt f y b
+      · papply members[b]
+        pexact ba
+      pcases ex with ⟨y, _, yx, fy⟩
+      phave yt : y ∈ t
+      · papply tt[x, y]
+        · pexact xt
+        · pexact yx
+      phave prev : ∀ c, valueAt f y c → c = y
+      · papply ih[y]
+        · pexact yx
+        · pexact yt
+      phave eq : b = y
+      · papply prev[b]
+        pexact fy
+      psubst eq
+      pexact yx
+    · pintro bx
+      phave bt : b ∈ t
+      · papply tt[x, b]
+        · pexact xt
+        · pexact bx
+      phave bh : b ∈ h
+      · papply th[b]
+        pexact bt
+      phave entry : ∃ c, valueAt f b c ∧ ∀ v, valueAt f b v → v = c
+      · pcases graph with ⟨_, total⟩
+        papply total[b]
+        pexact bh
+      pcases entry with ⟨c, fb, _⟩
+      phave prev : ∀ v, valueAt f b v → v = b
+      · papply ih[b]
+        · pexact bx
+        · pexact bt
+      phave eq : c = b
+      · papply prev[c]
         pexact fb
+      papply members[b]
+      pexists b
+      pconstructor
+      · pexact bh
+      · pconstructor
+        · pexact bx
+        · prw [eq] at fb
+          pexact fb
+  · pexact hx
 
 /-- A recursive collapse fixes any member of its domain whose elements lie
 in a transitive subset of the domain. -/

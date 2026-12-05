@@ -565,9 +565,8 @@ fol_theorem levelSequence_value_eq_of_agree_below : ZF ⊢ ∀ h k d f i a b,
 fol_theorem levelSequence_agree : ZF ⊢ ∀ h k d f, ordinal d → ordinal f →
     levelSequence h d → levelSequence k f →
     ∀ i, i ∈ d → i ∈ f → ∀ a b, valueAt h i a → valueAt k i b → a = b := by
-  pintro h k d f hd hf seqH seqK
-  papply (ordinal_induction (fun i =>
-    i ∈ f → ∀ a b, valueAt h i a → valueAt k i b → a = b))[d]
+  pintro h k d f hd hf seqH seqK i hi
+  pinduction i using ordinal_induction[d]
   · pexact hd
   · pintro i idom previous ifdom a b ha hb
     phave below : ∀ j, j ∈ i → j ∈ d ∧ j ∈ f
@@ -604,6 +603,7 @@ fol_theorem levelSequence_agree : ZF ⊢ ∀ h k d f, ordinal d → ordinal f �
       · pexact hv
     · pexact ha
     · pexact hb
+  · pexact hi
 
 fol_theorem levelSequence_subset : ZF ⊢ ∀ h k d f, ordinal d → ordinal f →
     levelSequence h d → levelSequence k f → (∀ i, i ∈ d → i ∈ f) →
@@ -1275,7 +1275,8 @@ fol_theorem exists_level_limit : ZF ⊢ ∀ d, limitOrdinal d →
     · pexact values
 
 fol_theorem exists_level : ZF ⊢ ∀ i, ordinal i → ∃ a, constructibleLevel i a := by
-  papply (ordinal_induction_cases (fun i => ∃ a, (constructibleLevel i a)))
+  pintro i oi
+  pinduction i using ordinal_induction_cases
   · pintro e empty
     pexists e
     papply constructibleLevel_empty[e]
@@ -1290,6 +1291,7 @@ fol_theorem exists_level : ZF ⊢ ∀ i, ordinal i → ∃ a, constructibleLevel
     pexists b
     pexact hb
   · pexact exists_level_limit
+  · pexact oi
 
 /-- ZF proves that for each ordinal exactly one set satisfies the constructible level formula. -/
 fol_theorem exists_unique_level : ZF ⊢ ∀ alpha, ordinal alpha →
@@ -1455,8 +1457,8 @@ fol_theorem transitive_L : ZF ⊢ ∀ a x, L(a) → x ∈ a → L(x) := by
     · pexact oa
     · pexact succ
   phave closed : ∀ i, i ∈ d → ∀ b a x, valueAt h i b → a ∈ b → x ∈ a → L(x)
-  · papply (ordinal_induction (fun i =>
-      ∀ b a x, valueAt h i b → a ∈ b → x ∈ a → L(x)))[d]
+  · pintro i hi
+    pinduction i using ordinal_induction[d]
     · pexact od
     · pintro i hi previous c u v hc huc hvu
       phave rules : (empty i → empty c) ∧
@@ -1536,6 +1538,7 @@ fol_theorem transitive_L : ZF ⊢ ∀ a x, L(a) → x ∈ a → L(x) := by
       · pexact hs
       · pexact hus
       · pexact hvu
+    · pexact hi
   · phave closedAtAlpha : ∀ b a x, valueAt h alpha b → a ∈ b → x ∈ a → L(x)
     · papply closed[alpha]
       papply successor_mem_self[alpha, d]
@@ -1569,8 +1572,8 @@ fol_theorem transitive_definablePowerset : ZF ⊢ ∀ a b, transitive a →
 fol_theorem constructibleLevel_transitive_mono : ZF ⊢ ∀ i, ordinal i →
     ∀ b, constructibleLevel i b → transitive b ∧
       ∀ j a, j ∈ i → constructibleLevel j a → ∀ x, x ∈ a → x ∈ b := by
-  papply (ordinal_induction_cases (fun i => ∀ b, constructibleLevel i b →
-    transitive b ∧ ∀ j a, j ∈ i → constructibleLevel j a → ∀ x, x ∈ a → x ∈ b))
+  pintro i oi
+  pinduction i using ordinal_induction_cases
   · pintro e empty b level
     phave eq : b = e
     · papply constructibleLevel_zero_value[e, b]
@@ -1663,6 +1666,7 @@ fol_theorem constructibleLevel_transitive_mono : ZF ⊢ ∀ i, ordinal i →
       · pconstructor
         · pexact ha
         · pexact hx
+  · pexact oi
 
 fol_theorem level_transitive_and_contains_earlier : ZF ⊢ ∀ i b, constructibleLevel i b →
     transitive b ∧ ∀ j a, j ∈ i → constructibleLevel j a → ∀ x, x ∈ a → x ∈ b := by
