@@ -8,6 +8,7 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Relation
 
 - `exists_hartogs` constructs the ordinal of all ordinals that inject into a given set.
 - `not_injectsInto_hartogs_domain` proves that this ordinal cannot itself inject into the set.
+- `cardinal_of_hartogs` proves that this ordinal is an initial ordinal.
 - `hartogs_injectsInto_iterated_powerset` codes smaller ordinals by their sets of orderings.
 - `successorCardinal_of_hartogs` and `hartogs_of_successorCardinal` show that the Hartogs
   ordinal of an initial ordinal `k` is the successor cardinal of `k`.
@@ -78,6 +79,18 @@ fol_theorem hartogs_unique : ZF ⊢ ∀ a h k, hartogs(a, h) → hartogs(a, k) �
 fol_theorem not_injectsInto_hartogs_domain : ZF ⊢ ∀ a h, hartogs(a, h) → ¬ injectsInto(h, a) := by
   pintro a h ⟨oh, members⟩ ha
   pexact not_mem_self(h)[and_right[members(h), ⟨oh, ha⟩]]
+
+/-- The Hartogs ordinal `h` of a set `a` is an initial ordinal: a member of `h` equinumerous
+with `h` would let `h` inject into `a`. -/
+fol_theorem cardinal_of_hartogs : ZF ⊢ ∀ a h, hartogs(a, h) → cardinal(h) := by
+  pintro a h hh
+  pconstructor
+  · pexact and_left[hh]
+  · pintro j hj same
+    papply not_injectsInto_hartogs_domain(a, h)[hh]
+    pexact injectsInto_trans(h, j, a)[
+        injectsInto_of_equinumerous(h, j)[equinumerous_symm(j, h)[same]],
+        and_right[and_left[and_right[hh](j), hj]]]
 
 /-- Each smaller ordinal maps to the set of all relations of that order type on subsets of a. -/
 fol_theorem hartogs_injectsInto_iterated_powerset : ZF ⊢ ∀ a h c p q, hartogs(a, h) →

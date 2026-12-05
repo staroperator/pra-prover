@@ -95,6 +95,20 @@ theorem ZF.CC_of_DC : ZF ⊢ DC → CC
 theorem ZF.PP_of_AC : ZF ⊢ AC → PP
 ```
 
+The partition principle gives dependent choice. The proof passes through `ACWO`, the axiom of
+choice for well-ordered families: every family of nonempty sets that injects into an ordinal
+has a choice function
+([`ZF/Choice/WellOrderedFamily.lean`](ZF/Choice/WellOrderedFamily.lean)):
+
+```lean
+theorem ZF.ACWO_of_PP : ZF ⊢ PP → ACWO
+theorem ZF.DC_of_ACWO : ZF ⊢ ACWO → DC
+theorem ZF.DC_of_PP : ZF ⊢ PP → DC
+```
+
+Under `ACWO`, the successor of an infinite cardinal is already a regular cardinal
+(`ZF.regularCardinal_of_successorCardinal` in the same file).
+
 Countable choice already gives three familiar facts, proved in `ZF` with `CC` as a hypothesis
 in the same file: the union of a countable family of countable sets is countable
 (`ZF.countable_sUnion`), every infinite set contains a copy of ω

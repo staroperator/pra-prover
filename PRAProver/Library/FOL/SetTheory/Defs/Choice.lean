@@ -10,9 +10,10 @@ This module formulates the axiom of choice, statements equivalent to it, and wea
 principles in the membership language, and defines `ZFC`.
 
 `SetTheory.choiceFunction(a, f)` says that `f` is a function with domain `a` whose value at each
-member `x` of `a` belongs to `x`. The axiom of choice, `SetTheory.AC`, asserts that every family
-of nonempty sets has a choice function, allowing an empty family or overlapping members. The
-related formula `SetTheory.subsetChoiceFunction(a, f)` says that `f` assigns to every nonempty
+member `x` of `a` belongs to `x`, and `SetTheory.nonemptyMembers(a)` says that every member of
+`a` is nonempty. The axiom of choice, `SetTheory.AC`, asserts that every family of nonempty
+sets has a choice function, allowing an empty family or overlapping members. The related
+formula `SetTheory.subsetChoiceFunction(a, f)` says that `f` assigns to every nonempty
 subset `b` of `a` a unique element belonging to `b`.
 
 The two sections define the equivalent statements, such as the well-ordering theorem and Zorn's
@@ -32,10 +33,14 @@ member `x` of `a` belongs to `x`. -/
 fol_def choiceFunction over SetTheory : formula of 2 := fun a f =>
   functionOn f a ∧ ∀ x, x ∈ a → ∃ y, valueAt f x y ∧ y ∈ x
 
+/-- Every member of the family `a` is nonempty. -/
+fol_def nonemptyMembers over SetTheory : formula of 1 := fun a =>
+  ∀ x, x ∈ a → nonempty(x)
+
 /-- The axiom of choice: every family `a` of nonempty sets has a choice function, even when `a`
 is empty or its members overlap. -/
 fol_def AC over SetTheory : formula :=
-  ∀ a, (∀ x, x ∈ a → ∃ u, u ∈ x) → ∃ f, choiceFunction(a, f)
+  ∀ a, nonemptyMembers(a) → ∃ f, choiceFunction(a, f)
 
 /-- A graph `f` selects a unique member from every nonempty subset `b` of `a`. -/
 fol_def subsetChoiceFunction over SetTheory : formula of 2 := fun a f =>
@@ -94,13 +99,26 @@ fol_def productNonempty over SetTheory : formula :=
 
 /-! ## Weak choice principles
 
-`ZF` proves `AC → DC`, `DC → CC`, and `AC → PP`.
+`ZF` proves `AC → PP`, `PP → ACWO`, `ACWO → DC`, and `DC → CC`.
+- `PP`, the partition principle, asserts that a set injects into every set that maps onto it.
+- `ACWO`, the axiom of choice for well-ordered families, asserts that every family of nonempty
+  sets that injects into an ordinal has a choice function.
 - `DC`, the principle of dependent choice, asserts that a relation in which every member of a
   nonempty set has a successor admits an infinite sequence of successive members.
 - `CC`, the axiom of countable choice, asserts that every countable family of nonempty sets has
   a choice function.
-- `PP`, the partition principle, asserts that a set injects into every set that maps onto it.
 -/
+
+/-- The partition principle: if some function `f` maps `a` onto `b`, then `b` injects into
+`a`. Whether `ZF` proves that this principle gives the axiom of choice is an open problem. -/
+fol_def PP over SetTheory : formula :=
+  ∀ f a b, surjectiveGraph(f, a, b) → injectsInto(b, a)
+
+/-- The axiom of choice for well-ordered families: every family `a` of nonempty sets that
+injects into an ordinal has a choice function. The families that inject into an ordinal are
+the ones that can be well-ordered. -/
+fol_def ACWO over SetTheory : formula :=
+  ∀ a, (∃ k, ordinal k ∧ injectsInto(a, k)) → nonemptyMembers(a) → ∃ f, choiceFunction(a, f)
 
 /-- The principle of dependent choice: if every member `x` of a nonempty set `a` has a member
 `y` of `a` with `valueAt r x y`, then some sequence `f`, indexed by the set `w` of finite
@@ -113,12 +131,7 @@ fol_def DC over SetTheory : formula :=
 /-- The axiom of countable choice: every countable family `a` of nonempty sets has a choice
 function. -/
 fol_def CC over SetTheory : formula :=
-  ∀ a, countable(a) → (∀ x, x ∈ a → ∃ u, u ∈ x) → ∃ f, choiceFunction(a, f)
-
-/-- The partition principle: if some function `f` maps `a` onto `b`, then `b` injects into
-`a`. Whether `ZF` proves that this principle gives the axiom of choice is an open problem. -/
-fol_def PP over SetTheory : formula :=
-  ∀ f a b, surjectiveGraph(f, a, b) → injectsInto(b, a)
+  ∀ a, countable(a) → nonemptyMembers(a) → ∃ f, choiceFunction(a, f)
 
 end SetTheory
 

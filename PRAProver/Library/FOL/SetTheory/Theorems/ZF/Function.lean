@@ -124,6 +124,18 @@ fol_theorem valueAt_unique : ZF ⊢ ∀ h d i a b, functionOn h d → i ∈ d �
   · pexact unique(a)[ha]
   · pexact eq_symm[unique(b)[hb]]
 
+fol_theorem functionOn_unique : ZF ⊢ ∀ f a b, functionOn f a → functionOn f b → a = b := by
+  pintro f a b fa fb
+  papply ZF.extensionality(a, b)
+  pintro x
+  pconstructor
+  · pintro xa
+    pcases and_right[fa](x)[xa] with ⟨y, fy, _⟩
+    pexact mem_of_valueAt(f, b, x, y)[fb, fy]
+  · pintro xb
+    pcases and_right[fb](x)[xb] with ⟨y, fy, _⟩
+    pexact mem_of_valueAt(f, a, x, y)[fa, fy]
+
 fol_theorem valueAt_unorderedPair_cases : ZF ⊢
     ∀ h a b x y p q i z, unorderedPair p q h → orderedPair a x p →
       orderedPair b y q → valueAt h i z →

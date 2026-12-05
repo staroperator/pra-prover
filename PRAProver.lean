@@ -144,6 +144,7 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Cardinal
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Function
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Weak
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.WellOrder
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.WellOrderedFamily
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Zorn
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Enumeration
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Function

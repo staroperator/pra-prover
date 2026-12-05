@@ -1,8 +1,8 @@
 module
 
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Cardinal
-public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Weak
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.WellOrder
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.WellOrderedFamily
 
 /-!
 # Choice functions, Zermelo well-ordering, and cardinal representatives in ZFC
@@ -11,8 +11,8 @@ Each theorem follows from its counterpart in `ZF`, which takes the axiom of choi
 consequences as a hypothesis. The theorems supply subset selectors and uniform choice graphs,
 well-order every set, assign every set an initial-ordinal cardinal representative, and state
 the sentences that `ZF` proves equivalent to the axiom of choice and the weaker principles of
-dependent choice, countable choice and partition, with two consequences of countable choice for
-countable and infinite sets.
+choice for well-ordered families, dependent choice, countable choice and partition, with two
+consequences of countable choice for countable and infinite sets.
 -/
 
 pra
@@ -104,10 +104,15 @@ fol_theorem productNonempty : ZFC ⊢ SetTheory.productNonempty := by
 /-!
 ## Weak choice principles
 `ZF` proves that the axiom of choice gives each sentence below, so `ZFC` proves the sentence.
+- `ZFC.ACWO`: the axiom of choice for well-ordered families.
 - `ZFC.DC`: the principle of dependent choice.
 - `ZFC.CC`: the axiom of countable choice.
 - `ZFC.PP`: the partition principle.
 -/
+
+/-- The axiom of choice for well-ordered families. -/
+fol_theorem ACWO : ZFC ⊢ SetTheory.ACWO := by
+  pexact ZF.ACWO_of_AC[ZFC.AC]
 
 /-- The principle of dependent choice. -/
 fol_theorem DC : ZFC ⊢ SetTheory.DC := by

@@ -40,15 +40,19 @@ open SetTheory
 
 /-! ## Dependent choice from the axiom of choice
 
-`DC_of_AC` iterates a choice graph of the relation along the finite ordinals.
+- `exists_sequence_of_choice_graph` iterates a function that sends each member of a set to a
+  member related to it, along the finite ordinals.
+- `DC_of_AC` applies this to a choice graph of the relation.
 -/
 
-/-- The axiom of choice gives dependent choice. A choice graph `g` selects for each member of
-`a` a member related to it, and iterating `g` from any member of `a` gives the sequence. -/
-fol_theorem DC_of_AC : ZF ⊢ AC → DC := by
-  pintro choice a r w hw ⟨start, startA⟩ entire
-  pcases (exists_choice_graph (fun x y => valueAt r x y))(a, a)[choice, entire]
-    with ⟨g, graph, values⟩
+/-- Let `g` be a function on a nonempty set `a` whose value at each member `x` is a member of
+`a` related to `x` by `r`. Iterating `g` from any member of `a` gives a sequence `f` on the set
+`w` of finite ordinals with values in `a`, each related to the next one by `r`. -/
+fol_theorem exists_sequence_of_choice_graph : ZF ⊢ ∀ a r w g, omega(w) → nonempty(a) →
+    functionOn g a → (∀ x y, x ∈ a → valueAt g x y → y ∈ a ∧ valueAt r x y) →
+    ∃ f, functionOn f w ∧ (∀ n x, valueAt f n x → x ∈ a) ∧
+      ∀ n m x y, successor n m → valueAt f n x → valueAt f m y → valueAt r x y := by
+  pintro a r w g hw ⟨start, startA⟩ graph values
   phave iterations : ∀ b naturals, (∀ n, n ∈ naturals ↔ finiteOrdinal n) →
       ∃ f, functionOn f naturals ∧ (∀ z, empty z → valueAt f z b) ∧
         ∀ n m u v, n ∈ naturals → successor n m →
@@ -105,6 +109,14 @@ fol_theorem DC_of_AC : ZF ⊢ AC → DC := by
     with gy | ⟨outside, _⟩
   · pexact and_right[values(x, y)[xa, gy]]
   · pexact false_elim[outside[xa]]
+
+/-- The axiom of choice gives dependent choice. A choice graph `g` selects for each member of
+`a` a member related to it, and iterating `g` from any member of `a` gives the sequence. -/
+fol_theorem DC_of_AC : ZF ⊢ AC → DC := by
+  pintro choice a r w hw inhabited entire
+  pcases (exists_choice_graph (fun x y => valueAt r x y))(a, a)[choice, entire]
+    with ⟨g, graph, values⟩
+  pexact exists_sequence_of_choice_graph(a, r, w, g)[hw, inhabited, graph, values]
 
 /-! ## Countable choice from dependent choice
 
