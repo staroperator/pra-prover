@@ -137,12 +137,14 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Arithmetic
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Choice
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Cofinality
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Countable
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.DedekindInfinite
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Diagonal
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Square
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Cardinal
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Function
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Weak
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.WellFounded
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.WellOrder
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.WellOrderedFamily
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Zorn

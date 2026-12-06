@@ -1,6 +1,7 @@
 module
 
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.Cofinality
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Cardinal.DedekindInfinite
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Function
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Zorn
 
@@ -11,7 +12,8 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Zorn
 (`DC_of_AC`), that dependent choice gives the axiom of countable choice `CC` (`CC_of_DC`), and
 that the axiom of choice gives the partition principle `PP` (`PP_of_AC`). The last section
 derives consequences of countable choice, among them `countable_sUnion`: the union of a
-countable family of countable sets is countable, and `regularCardinal_aleph_one`: `ℵ_1` is a
+countable family of countable sets is countable, `infinite_iff_dedekindInfinite`: a set is
+infinite exactly when it is Dedekind-infinite, and `regularCardinal_aleph_one`: `ℵ_1` is a
 regular cardinal. These consequences are proved in `ZF` with `CC` as a hypothesis, placed after
 the universal quantifiers of the statement.
 -/
@@ -352,6 +354,8 @@ fol_theorem PP_of_AC : ZF ⊢ AC → PP := by
 - `omega_injectsInto_of_infinite` injects the set of finite ordinals into every infinite set.
 - `infinite_iff_omega_injectsInto` states that a set is infinite exactly when the set of finite
   ordinals injects into it.
+- `dedekindInfinite_of_infinite` and `infinite_iff_dedekindInfinite` show that the infinite
+  sets are the Dedekind-infinite sets.
 - `regularCardinal_of_successorCardinal_omega` and `regularCardinal_aleph_one` show that the
   successor cardinal of ω, which is `ℵ_1`, is a regular cardinal.
 -/
@@ -549,6 +553,24 @@ fol_theorem infinite_iff_omega_injectsInto : ZF ⊢ ∀ a w, CC → omega(w) →
   pconstructor
   · pexact omega_injectsInto_of_infinite(a, w)[choice, hw]
   · pexact infinite_of_omega_injectsInto(w, a)[hw]
+
+/-- Under countable choice, every infinite set is Dedekind-infinite, because the set of finite
+ordinals injects into it. -/
+fol_theorem dedekindInfinite_of_infinite : ZF ⊢ ∀ a, CC → infinite(a) →
+    dedekindInfinite(a) := by
+  pintro a choice inf
+  pcases exists_omega with ⟨w, hw⟩
+  pexact dedekindInfinite_of_omega_injectsInto(w, a)[hw,
+      omega_injectsInto_of_infinite(a, w)[choice, hw, inf]]
+
+/-- Under countable choice, a set is infinite exactly when it is Dedekind-infinite. The
+direction from Dedekind-infinite to infinite does not use choice. -/
+fol_theorem infinite_iff_dedekindInfinite : ZF ⊢ ∀ a, CC →
+    (infinite(a) ↔ dedekindInfinite(a)) := by
+  pintro a choice
+  pconstructor
+  · pexact dedekindInfinite_of_infinite(a)[choice]
+  · pexact infinite_of_dedekindInfinite(a)
 
 /-- Under countable choice, the successor cardinal `s` of ω is regular. A cofinal map from a
 member `c` of `s` would present `s` as the union of its values. The set of these values is

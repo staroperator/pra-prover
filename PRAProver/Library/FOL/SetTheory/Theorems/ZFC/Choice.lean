@@ -1,6 +1,7 @@
 module
 
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.Cardinal
+public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.WellFounded
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.WellOrder
 public import PRAProver.Library.FOL.SetTheory.Theorems.ZF.Choice.WellOrderedFamily
 
@@ -11,8 +12,9 @@ Each theorem follows from its counterpart in `ZF`, which takes the axiom of choi
 consequences as a hypothesis. The theorems supply subset selectors and uniform choice graphs,
 well-order every set, assign every set an initial-ordinal cardinal representative, and state
 the sentences that `ZF` proves equivalent to the axiom of choice and the weaker principles of
-choice for well-ordered families, dependent choice, countable choice and partition, with two
-consequences of countable choice for countable and infinite sets.
+choice for well-ordered families, dependent choice, countable choice and partition, with
+consequences of countable choice for countable and infinite sets and of dependent choice for
+well-founded relations.
 -/
 
 pra
@@ -135,6 +137,7 @@ a hypothesis.
   set.
 - `ZFC.infinite_iff_omega_injectsInto`: a set is infinite exactly when the set of finite
   ordinals injects into it.
+- `ZFC.infinite_iff_dedekindInfinite`: a set is infinite exactly when it is Dedekind-infinite.
 -/
 
 /-- The union of a countable family of countable sets is countable. -/
@@ -154,6 +157,24 @@ fol_theorem infinite_iff_omega_injectsInto : ZFC ⊢ ∀ a w, omega(w) →
     (infinite(a) ↔ injectsInto(w, a)) := by
   pintro a w hw
   pexact ZF.infinite_iff_omega_injectsInto(a, w)[ZFC.CC, hw]
+
+/-- A set is infinite exactly when it is Dedekind-infinite. -/
+fol_theorem infinite_iff_dedekindInfinite : ZFC ⊢ ∀ a,
+    infinite(a) ↔ dedekindInfinite(a) := by
+  pintro a
+  pexact ZF.infinite_iff_dedekindInfinite(a)[ZFC.CC]
+
+/-!
+## Well-founded relations
+`ZFC.wellFounded_iff_not_exists_descendingSequence` follows from its counterpart in `ZF`, which
+takes the principle of dependent choice as a hypothesis.
+-/
+
+/-- A relation is well-founded exactly when it has no infinite descending sequence. -/
+fol_theorem wellFounded_iff_not_exists_descendingSequence : ZFC ⊢ ∀ r a w, omega(w) →
+    (wellFounded(r, a) ↔ ¬ ∃ f, descendingSequence(r, a, w, f)) := by
+  pintro r a w hw
+  pexact ZF.wellFounded_iff_not_exists_descendingSequence(r, a, w)[ZFC.DC, hw]
 
 end ZFC
 

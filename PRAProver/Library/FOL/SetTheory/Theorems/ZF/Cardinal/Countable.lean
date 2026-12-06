@@ -28,6 +28,7 @@ open SetTheory
 ## Finite ordinals
 - `not_successor_injectsInto_of_finiteOrdinal` is the pigeonhole principle: the successor of a
   finite ordinal does not inject into it.
+- `finiteOrdinal_eq_of_equinumerous` shows that equinumerous finite ordinals are equal.
 - `finiteOrdinal_injectsInto_of_infinite` injects every finite ordinal into an infinite set.
 - `infinite_of_omega_injectsInto` shows that a set is infinite when the set of finite ordinals
   injects into it.
@@ -96,6 +97,28 @@ fol_theorem not_successor_injectsInto_of_finiteOrdinal : ZF ⊢ ∀ n, finiteOrd
       · pexact false_elim[distinct(z, y)[zk, fz, fk]]
       · pexact injective(x, z, j)[lift(x)[xk], lift(z)[zk], xJ, zJ]
   · pexact fn
+
+/-- Equinumerous finite ordinals are equal. If `i` were a member of `j`, the successor of `i`
+would be included in `j` and so inject into `i`. -/
+fol_theorem finiteOrdinal_eq_of_equinumerous : ZF ⊢ ∀ n m, finiteOrdinal n →
+    finiteOrdinal m → equinumerous(n, m) → n = m := by
+  pintro n m fn fm same
+  phave below : ∀ i j, finiteOrdinal i → finiteOrdinal j → i ∈ j → ¬ equinumerous(i, j)
+  · pintro i j fi fj ij bij
+    pcases successor_exists(i) with ⟨k, succ⟩
+    papply not_successor_injectsInto_of_finiteOrdinal(i)[fi](k)[succ]
+    papply injectsInto_trans(k, j, i)
+    · papply injectsInto_of_subset(k, j)
+      pintro x xk
+      pcases and_left[succ(x), xk] with lt | eq
+      · pexact mem_of_mem_of_ordinal(j, i, x)[and_left[fj], ij, lt]
+      · prw [eq]
+        pexact ij
+    · pexact injectsInto_of_equinumerous(j, i)[equinumerous_symm(i, j)[bij]]
+  pcases ordinal_trichotomy(n, m)[and_left[fn], and_left[fm]] with lt | eq | gt
+  · pexact false_elim[below(n, m)[fn, fm, lt, same]]
+  · pexact eq
+  · pexact false_elim[below(m, n)[fm, fn, gt, equinumerous_symm(n, m)[same]]]
 
 /-- Every finite ordinal injects into an infinite set. An injection from `j` into `a` is not
 onto, because `a` is infinite, and a point outside its range extends it to the successor of

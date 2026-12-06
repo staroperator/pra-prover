@@ -15,6 +15,7 @@ public import PRAProver.Library.FOL.SetTheory.Defs.Ordinal
 - `aleph(i, k)` says that `k` is the infinite initial ordinal with index `i`, written `ℵ_i`.
 - `infinite(a)` says that no finite ordinal is equinumerous with `a`.
 - `countable(a)` says that `a` injects into the set of finite ordinals.
+- `dedekindInfinite(a)` says that `a` is equinumerous with a proper subset of itself.
 -/
 
 pra
@@ -62,6 +63,11 @@ fol_def regularCardinal over SetTheory : formula of 1 := fun k =>
 sense. -/
 fol_def countable over SetTheory : formula of 1 := fun a =>
   ∃ w, omega(w) ∧ injectsInto(a, w)
+
+/-- The set `a` is Dedekind-infinite: it is equinumerous with a subset `b` of itself other than
+`a`. -/
+fol_def dedekindInfinite over SetTheory : formula of 1 := fun a =>
+  ∃ b, subset b a ∧ ¬ b = a ∧ equinumerous(a, b)
 
 /-- The members of the Hartogs ordinal of `a` are the ordinals that inject into `a`. -/
 fol_def hartogs over SetTheory : formula of 2 := fun a h =>

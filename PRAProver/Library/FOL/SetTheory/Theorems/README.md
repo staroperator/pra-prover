@@ -21,6 +21,8 @@ well-known results; the many lemmas behind them are in the files it links to.
 | Cantor–Schröder–Bernstein theorem: two sets that inject into each other are equinumerous | `ZF.equinumerous_of_injectsInto` | [`ZF/Cardinal.lean`](ZF/Cardinal.lean) |
 | Hartogs' theorem: for every set there is a least ordinal that does not inject into it | `ZF.exists_hartogs` | [`ZF/Hartogs.lean`](ZF/Hartogs.lean) |
 | The Hartogs ordinal of a cardinal is its successor cardinal, so every cardinal has a successor cardinal | `ZF.successorCardinal_of_hartogs`, `ZF.hartogs_of_successorCardinal`, `ZF.exists_successorCardinal` | [`ZF/Hartogs.lean`](ZF/Hartogs.lean) |
+| A set is Dedekind-infinite exactly when ω injects into it; a Dedekind-infinite set is infinite, and the converse holds for sets that inject into an ordinal | `ZF.dedekindInfinite_iff_omega_injectsInto`, `ZF.infinite_of_dedekindInfinite`, `ZF.dedekindInfinite_of_injectsInto_ordinal` | [`ZF/Cardinal/DedekindInfinite.lean`](ZF/Cardinal/DedekindInfinite.lean) |
+| The double power set of an infinite set is Dedekind-infinite | `ZF.dedekindInfinite_powerset_powerset` | [`ZF/Cardinal/DedekindInfinite.lean`](ZF/Cardinal/DedekindInfinite.lean) |
 | Hessenberg's theorem: the square of an infinite cardinal injects into the cardinal | `ZF.infinite_cardinal_square_injectsInto` | [`ZF/Cardinal/Square.lean`](ZF/Cardinal/Square.lean) |
 | The cofinality of a limit ordinal is a regular cardinal | `ZF.regularCardinal_of_cofinality` | [`ZF/Cardinal/Cofinality.lean`](ZF/Cardinal/Cofinality.lean) |
 | The alephs are the infinite cardinals: every ordinal `i` has an `ℵ_i`, and every infinite cardinal is some `ℵ_i` | `ZF.exists_aleph`, `ZF.exists_aleph_of_infinite_cardinal` | [`ZF/Cardinal/Aleph.lean`](ZF/Cardinal/Aleph.lean) |
@@ -109,11 +111,21 @@ theorem ZF.DC_of_PP : ZF ⊢ PP → DC
 Under `ACWO`, the successor of an infinite cardinal is already a regular cardinal
 (`ZF.regularCardinal_of_successorCardinal` in the same file).
 
-Countable choice already gives three familiar facts, proved in `ZF` with `CC` as a hypothesis
-in the same file: the union of a countable family of countable sets is countable
-(`ZF.countable_sUnion`), every infinite set contains a copy of ω
-(`ZF.omega_injectsInto_of_infinite`), and `ℵ_1` is a regular cardinal
+Countable choice already gives four familiar facts, proved in `ZF` with `CC` as a hypothesis
+in [`ZF/Choice/Weak.lean`](ZF/Choice/Weak.lean): the union of a countable family of countable
+sets is countable (`ZF.countable_sUnion`), every infinite set contains a copy of ω
+(`ZF.omega_injectsInto_of_infinite`), a set is infinite exactly when it is Dedekind-infinite
+(`ZF.infinite_iff_dedekindInfinite`), and `ℵ_1` is a regular cardinal
 (`ZF.regularCardinal_aleph_one`).
+
+Dependent choice is equivalent to a statement about well-founded relations
+([`ZF/Choice/WellFounded.lean`](ZF/Choice/WellFounded.lean)). A relation is well-founded when
+every nonempty subset has a minimal member, one with no other member of the subset below it.
+The well-orders are the well-founded total orders
+(`ZF.wellOrder_iff_totalOrder_and_wellFounded`). A well-founded relation has no infinite
+descending sequence (`ZF.not_exists_descendingSequence_of_wellFounded`), and
+`DC` holds exactly when every relation without an infinite descending sequence is well-founded
+(`ZF.DC_iff_wellFounded_of_not_exists_descendingSequence`).
 
 In `ZFC`, every set is equinumerous with a cardinal (`ZFC.exists_cardinal_equinumerous` in
 [`ZFC/Choice.lean`](ZFC/Choice.lean)), and the successor of an infinite cardinal is a regular
