@@ -120,20 +120,10 @@ otherwise. -/
 def proofCheck (axioms : Nat → Nat) (A p : Nat) : Nat :=
   band (eqb (isProof language axioms p) 1) (eqb (Proof.conclusion p) A)
 
-theorem proofCheck_iff (axioms : Nat → Nat) :
-    ∀ A p, ¬ proofCheck axioms A p = 0 ↔ IsProofOf language axioms A p := by
-  intro A p
-  let a := eqb (isProof language axioms p) 1
-  let b := eqb (Proof.conclusion p) A
-  constructor
-  · intro h
-    have hb : band a b = 1 := and_right (bool_eq_one (band a b) (band_bool a b)) h
-    rcases and_left (band_eq_one a b) hb with ⟨ha, hb⟩
-    exact ⟨and_left (eqb_ne_zero _ _) ha, and_left (eqb_ne_zero _ _) hb⟩
-  · rintro ⟨ha, hb⟩
-    apply and_left (bool_eq_one (band a b) (band_bool a b))
-    apply and_right (band_eq_one a b)
-    exact ⟨and_right (eqb_ne_zero _ _) ha, and_right (eqb_ne_zero _ _) hb⟩
+theorem decidedBy_proofCheck (axioms : Nat → Nat) :
+    ∀ A p, DecidedBy (IsProofOf language axioms A p) (proofCheck axioms A p) :=
+  fun A p => DecidedBy.and (decidedBy_eqb (isProof language axioms p) 1)
+    (decidedBy_eqb (Proof.conclusion p) A)
 
 end Arithmetic
 
@@ -183,17 +173,18 @@ a valid computation tree. -/
 def computationCheck (sentence : Nat → Nat) : Nat → Nat → Nat := fun t proof =>
   ite (eqb (Primrec.Computation.isValid t) 1) (proofCheck isAxiom (sentence t) proof) 1
 
-theorem computationCheck_iff (sentence : Nat → Nat) :
-    ∀ t proof, ¬ computationCheck sentence t proof = 0 ↔
-    (Primrec.Computation.isValid t = 1 → IsProofOf language isAxiom (sentence t) proof) := by
+theorem decidedBy_computationCheck (sentence : Nat → Nat) :
+    ∀ t proof, DecidedBy
+      (Primrec.Computation.isValid t = 1 → IsProofOf language isAxiom (sentence t) proof)
+      (computationCheck sentence t proof) := by
   intro t proof
   by_cases ht : Primrec.Computation.isValid t = 1
   · rw [computationCheck, and_right (eqb_eq_one (Primrec.Computation.isValid t) 1) ht]
     constructor
     · intro h hv
-      exact and_left (proofCheck_iff isAxiom _ proof) h
+      exact and_left (decidedBy_proofCheck isAxiom _ proof) h
     · intro h
-      exact and_right (proofCheck_iff isAxiom _ proof) (h ht)
+      exact and_right (decidedBy_proofCheck isAxiom _ proof) (h ht)
   · rw [computationCheck, and_right (eqb_eq_zero (Primrec.Computation.isValid t) 1) ht]
     constructor
     · intro h hv
@@ -377,7 +368,7 @@ theorem representationProof_isProofOf :
           (Primrec.Computation.input t) (Primrec.Computation.output t)) proof)
     (computationCheck (fun t => representsAt (rep (Primrec.Computation.program t))
       (Primrec.Computation.input t) (Primrec.Computation.output t))) representationProofStep
-    (computationCheck_iff (fun t => representsAt (rep (Primrec.Computation.program t))
+    (decidedBy_computationCheck (fun t => representsAt (rep (Primrec.Computation.program t))
       (Primrec.Computation.input t) (Primrec.Computation.output t)))
     representationProofStep_isProofOf
 
@@ -591,7 +582,7 @@ theorem totalProof_isProofOf :
   exact covrec_induction
     (fun n p => IsProofOf language isAxiom (isTotal (rep n)) p)
     (fun n p => proofCheck isAxiom (isTotal (rep n)) p) totalProofStep
-    (fun n p => proofCheck_iff isAxiom (isTotal (rep n)) p) totalProofStep_isProofOf
+    (fun n p => decidedBy_proofCheck isAxiom (isTotal (rep n)) p) totalProofStep_isProofOf
 
 theorem uniqueProofStep_isProofOf :
     ∀ n xs, Sequence.length xs = n →
@@ -632,7 +623,7 @@ theorem uniqueProof_isProofOf :
   exact covrec_induction
     (fun n p => IsProofOf language isAxiom (isUnique (rep n)) p)
     (fun n p => proofCheck isAxiom (isUnique (rep n)) p) uniqueProofStep
-    (fun n p => proofCheck_iff isAxiom (isUnique (rep n)) p) uniqueProofStep_isProofOf
+    (fun n p => decidedBy_proofCheck isAxiom (isUnique (rep n)) p) uniqueProofStep_isProofOf
 
 /-- PA proves totality of the graph constructed from any primitive-recursive program code. -/
 theorem rep_total (e : Nat) : (PA ⊢ ∀ x, ∃ y, ${rep e}(x, y)) := by

@@ -1,6 +1,6 @@
 module
 
-public import PRAProver.Library.Nat.Boolean
+public import PRAProver.Library.Nat.Decide
 
 /-!
 # Bounded numerical reasoning in PRA
@@ -12,6 +12,8 @@ indices `0` through `n - 1`, and a numerical test `f : Nat → Nat` counts as tr
 - `allBelow f n` returns `1` when `¬ f i = 0` for all `i < n`, and `0` otherwise.
 - `anyBelow f n` returns `1` when `¬ f i = 0` for some `i < n`, and `0` otherwise.
 - `findBelow f n` returns the least `i < n` with `¬ f i = 0`, or `n` when `f i = 0` for all `i < n`.
+- `PredDecidedBy.forall_lt` and `PredDecidedBy.exists_lt` state that `allBelow f n` and
+  `anyBelow f n` decide the bounded quantifiers over a predicate decided by `f`.
 - `agreeBelow f g n` states as a quantifier-free formula that `f i = g i` for all `i < n`.
 - `factorial n` is the product of the numbers from one through `n`.
 - `product f n` multiplies the first `n` values of `f`.
@@ -100,10 +102,9 @@ theorem strong_induction (f : Nat → Nat) :
     · exact and_right (allBelow_succ_iff f j) ⟨ih, step j ih⟩
   exact step n (checkedPrefix n)
 
-/-- Strong induction for a predicate `P : Nat → Prop` represented by a numerical test `f` with
-`∀ n, ¬ f n = 0 ↔ P n`. -/
+/-- Strong induction for a predicate `P : Nat → Prop` decided by a numerical test `f`. -/
 theorem strong_induction_of_bool (P : Nat → Prop) (f : Nat → Nat) :
-    (∀ n, ¬ f n = 0 ↔ P n) →
+    PredDecidedBy P f →
     (∀ n, (∀ i, i < n → P i) → P n) → ∀ n, P n := by
   intro spec step n
   apply and_left (spec n)
@@ -118,13 +119,7 @@ theorem strong_induction_of_bool (P : Nat → Prop) (f : Nat → Nat) :
 theorem strong_induction_eq (f g : Nat → Nat) :
     (∀ n, (∀ i, i < n → f i = g i) → f n = g n) → ∀ n, f n = g n := by
   apply strong_induction_of_bool (fun n => f n = g n) (fun n => eqb (f n) (g n))
-  intro n
-  constructor
-  · intro h
-    by_contra hn
-    exact h (and_right (eqb_eq_zero (f n) (g n)) hn)
-  · intro h hn
-    exact and_left (eqb_eq_zero (f n) (g n)) hn h
+  exact fun n => decidedBy_eqb (f n) (g n)
 
 /-- Test whether at least one index strictly below the bound satisfies the predicate. -/
 def anyBelow (f : Nat → Nat) : Nat → Nat :=
@@ -267,12 +262,11 @@ theorem anyBelow_eq_one (f : Nat → Nat) :
   intro n
   constructor
   · intro h
-    by_contra hn
-    apply and_left (bool_eq_one _ (anyBelow_bool f n)) h
-    apply and_right (anyBelow_eq_zero f n)
-    intro i hi
-    by_contra hf
-    exact hn ⟨i, hi, hf⟩
+    rcases lt_or_eq_of_le (findBelow f n) n (findBelow_le f n) with hlt | heq
+    · exact ⟨findBelow f n, hlt, findBelow_spec f n hlt⟩
+    · have hz := and_right (anyBelow_eq_zero f n) (and_left (findBelow_eq_bound f n) heq)
+      rw [hz] at h
+      exact false_elim (zero_ne_succ 0 h)
   · rintro ⟨i, hi, hf⟩
     apply and_right (bool_eq_one _ (anyBelow_bool f n))
     intro h
@@ -283,15 +277,49 @@ theorem allBelow_eq_zero (f : Nat → Nat) :
   intro n
   constructor
   · intro h
-    by_contra hn
-    apply and_left (bool_eq_zero _ (allBelow_bool f n)) h
-    apply allBelow_intro f n
-    intro i hi hf
-    exact hn ⟨i, hi, hf⟩
+    let g : Nat → Nat := fun j => bnot (f j)
+    rcases lt_or_eq_of_le (findBelow g n) n (findBelow_le g n) with hlt | heq
+    · exists findBelow g n
+      constructor
+      · exact hlt
+      · apply and_left (bnot_eq_one _)
+        apply and_right (bool_eq_one _ (bnot_bool _))
+        exact findBelow_spec g n hlt
+    · have hall : allBelow f n = 1 := by
+        apply allBelow_intro f n
+        intro i hi
+        exact and_left (bnot_eq_zero (f i)) (and_left (findBelow_eq_bound g n) heq i hi)
+      rw [h] at hall
+      exact false_elim (zero_ne_succ 0 hall)
   · rintro ⟨i, hi, hf⟩
     apply and_right (bool_eq_zero _ (allBelow_bool f n))
     intro h
     exact allBelow_elim f i n h hi hf
+
+/-- `allBelow f n` decides the bounded universal statement over a predicate decided by `f`. -/
+theorem PredDecidedBy.forall_lt {P : Nat → Prop} {f : Nat → Nat} :
+    PredDecidedBy P f → ∀ n, DecidedBy (∀ i, i < n → P i) (allBelow f n) := by
+  intro d n
+  apply DecidedBy.of_eq_one (allBelow_bool f n)
+  constructor
+  · intro h i hi
+    exact and_left (d i) (allBelow_elim f i n h hi)
+  · intro h
+    apply allBelow_intro f n
+    intro i hi
+    exact and_right (d i) (h i hi)
+
+/-- `anyBelow f n` decides the bounded existential statement over a predicate decided by `f`. -/
+theorem PredDecidedBy.exists_lt {P : Nat → Prop} {f : Nat → Nat} :
+    PredDecidedBy P f → ∀ n, DecidedBy (∃ i, i < n ∧ P i) (anyBelow f n) := by
+  intro d n
+  apply DecidedBy.of_eq_one (anyBelow_bool f n)
+  constructor
+  · intro h
+    rcases and_left (anyBelow_eq_one f n) h with ⟨i, hi, hf⟩
+    exact ⟨i, hi, and_left (d i) hf⟩
+  · rintro ⟨i, hi, hp⟩
+    exact and_right (anyBelow_eq_one f n) ⟨i, hi, and_right (d i) hp⟩
 
 theorem findBelow_bnot_spec_of_allBelow_eq_zero (f : Nat → Nat) :
     ∀ n, allBelow f n = 0 → findBelow (fun i => bnot (f i)) n < n ∧
@@ -329,22 +357,6 @@ theorem allBelow_congr (f g : Nat → Nat) : ∀ n,
         ih (le_trans j (S j) n (le_succ_self j) hj), h j hj]
   exact checked n (le_refl n)
 
-theorem eqb_ne_zero : ∀ x y, ¬ eqb x y = 0 ↔ x = y := by
-  intro x y
-  constructor
-  · intro h
-    exact and_left (eqb_eq_one x y) (and_right (bool_eq_one _ (eqb_bool x y)) h)
-  · intro h
-    exact and_left (bool_eq_one _ (eqb_bool x y)) (and_right (eqb_eq_one x y) h)
-
-theorem ltb_ne_zero : ∀ x y, ¬ ltb x y = 0 ↔ x < y := by
-  intro x y
-  constructor
-  · intro h
-    exact and_left (ltb_eq_one x y) (and_right (bool_eq_one _ (ltb_bool x y)) h)
-  · intro h
-    exact and_left (bool_eq_one _ (ltb_bool x y)) (and_right (ltb_eq_one x y) h)
-
 /-- Quantifier-free formula stating that `f i = g i` for every `i < n`. -/
 def agreeBelow (f g : Nat → Nat) : Nat → QFProp :=
   fun n => allBelow (fun i => eqb (f i) (g i)) n = 1
@@ -354,12 +366,12 @@ theorem agreeBelow_iff (f g : Nat → Nat) :
   intro n
   constructor
   · intro h i hi
-    exact and_left (eqb_ne_zero (f i) (g i))
+    exact and_left (decidedBy_eqb (f i) (g i))
       (allBelow_elim (fun j => eqb (f j) (g j)) i n h hi)
   · intro h
     apply allBelow_intro (fun i => eqb (f i) (g i)) n
     intro i hi
-    exact and_right (eqb_ne_zero (f i) (g i)) (h i hi)
+    exact and_right (decidedBy_eqb (f i) (g i)) (h i hi)
 
 theorem findBelow_congr (f g : Nat → Nat) : ∀ n,
     (∀ i, i < n → f i = g i) → findBelow f n = findBelow g n := by

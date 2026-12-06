@@ -142,11 +142,11 @@ def length : Nat → Nat :=
 theorem length_le_code : ∀ xs, length xs ≤ xs := by
   intro xs
   exact findBelow_le_of_witness (fun n => eqb (drop xs n) nil) xs (S xs)
-    (and_right (eqb_ne_zero _ _) (drop_self xs))
+    (and_right (decidedBy_eqb _ _) (drop_self xs))
 
 theorem drop_length : ∀ xs, drop xs (length xs) = nil := by
   intro xs
-  apply and_left (eqb_ne_zero _ _)
+  apply and_left (decidedBy_eqb _ _)
   exact findBelow_spec (fun n => eqb (drop xs n) nil) (S xs)
     (and_right (lt_succ (length xs) xs) (length_le_code xs))
 
@@ -158,7 +158,7 @@ theorem drop_ne_nil : ∀ xs n, n < length xs → ¬ drop xs n = nil := by
 theorem length_le_of_drop : ∀ xs n, drop xs n = nil → length xs ≤ n := by
   intro xs n h
   exact findBelow_le_of_witness (fun i => eqb (drop xs i) nil) n (S xs)
-    (and_right (eqb_ne_zero _ _) h)
+    (and_right (decidedBy_eqb _ _) h)
 
 theorem drop_eq_nil : ∀ xs n, drop xs n = nil ↔ length xs ≤ n := by
   intro xs n
@@ -331,7 +331,7 @@ theorem get_append_left : ∀ xs ys i, i < length xs → get (append xs ys) i = 
     (length xs + length ys)) i = get xs i
   rw [get_tabulate _ _ i
     (lt_of_lt_of_le i (length xs) _ hi (le_add_right (length xs) (length ys)))]
-  exact ite_of_ne_zero _ _ _ (and_right (ltb_ne_zero _ _) hi)
+  exact ite_of_ne_zero _ _ _ (and_right (decidedBy_ltb _ _) hi)
 
 theorem get_append_right : ∀ xs ys i, i < length ys →
     get (append xs ys) (length xs + i) = get ys i := by
@@ -681,11 +681,11 @@ theorem covrec_correct (check : Nat → Nat → Nat) (step : Nat → Nat → Nat
     (fun i hi => eq_congr (fun v => check i v) (Sequence.rget_generate step i k hi))
   rw [he]; exact earlier
 
-/-- Prove `P n (covrec step n)` for a relation `P : Nat → Nat → Prop` represented by a numerical
-test `check` with `∀ i v, ¬ check i v = 0 ↔ P i v`. -/
+/-- Prove `P n (covrec step n)` for a relation `P : Nat → Nat → Prop` decided by a numerical
+test `check`. -/
 theorem covrec_induction (P : Nat → Nat → Prop) (check : Nat → Nat → Nat)
     (step : Nat → Nat → Nat) :
-    (∀ i v, ¬ check i v = 0 ↔ P i v) →
+    (∀ i, PredDecidedBy (P i) (check i)) →
     (∀ n xs, Sequence.length xs = n →
       (∀ i, i < n → P i (Sequence.rget xs i)) → P n (step n xs)) →
     ∀ n, P n (covrec step n) := by

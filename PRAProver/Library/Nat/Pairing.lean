@@ -55,7 +55,7 @@ def diagonal : Nat → Nat :=
 theorem diagonal_lt : ∀ z, diagonal z < S z := by
   intro z
   have h : ¬ ltb z (triangular (S z)) = 0 :=
-    and_right (ltb_ne_zero _ _)
+    and_right (decidedBy_ltb _ _)
       (lt_of_lt_of_le z (S z) _ (lt_succ_self z) (le_triangular (S z)))
   exact lt_of_le_of_lt _ z (S z)
     (findBelow_le_of_witness (fun n => ltb z (triangular (S n))) z (S z) h)
@@ -73,7 +73,7 @@ theorem diagonal_bounds : ∀ z,
         (pred (diagonal z)) (S z) hp
       rw [← hs] at hf
       exact le_of_not_lt _ z (and_left (ltb_eq_zero _ _) hf)
-  · exact and_left (ltb_ne_zero _ _)
+  · exact and_left (decidedBy_ltb _ _)
       (findBelow_spec (fun n => ltb z (triangular (S n))) (S z) (diagonal_lt z))
 
 theorem diagonal_unique : ∀ z n,
@@ -81,7 +81,7 @@ theorem diagonal_unique : ∀ z n,
   intro z n hlo hhi
   apply findBelow_eq (fun k => ltb z (triangular (S k))) n (S z)
   · exact and_right (lt_succ n z) (le_trans n (triangular n) z (le_triangular n) hlo)
-  · exact and_right (ltb_ne_zero _ _) hhi
+  · exact and_right (decidedBy_ltb _ _) hhi
   · intro k hk
     apply and_right (ltb_eq_zero _ _)
     intro h

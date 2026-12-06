@@ -816,7 +816,7 @@ theorem isProofOf_axiom_ZFL : ∀ p, IsProofOf SetTheory.language ZFL.isAxiom Se
       intro noChoice
       rw [recognition, parent, noChoice] at h
       exact zero_ne_succ 0 h
-    have equal := and_left (eqb_ne_zero A SetTheory.AC) recognizesChoice
+    have equal := and_left (decidedBy_eqb A SetTheory.AC) recognizesChoice
     exact eq_subst (fun B => IsProofOf SetTheory.language ZFL.isAxiom B p)
       (eq_symm equal) hp
   · rw [ite_of_ne_zero _ _ _ parent]

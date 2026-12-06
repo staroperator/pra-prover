@@ -176,7 +176,7 @@ theorem subst_agree_below (f g : Nat → Nat) : ∀ k,
       · rw [and_right (leb_eq_one (Formula.bound language A) (k + d)) h, ite_succ]
         constructor
         · intro hEq _
-          exact and_left (eqb_ne_zero _ _) hEq
+          exact and_left (decidedBy_eqb _ _) hEq
         · intro hEq hn
           exact and_left (eqb_eq_zero _ _) hn (hEq h)
       · rw [and_right (leb_eq_zero (Formula.bound language A) (k + d)) h, ite_zero]

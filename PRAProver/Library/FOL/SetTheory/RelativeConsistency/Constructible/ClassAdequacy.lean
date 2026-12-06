@@ -355,13 +355,7 @@ theorem bound_inL_formulaDescription : ∀ A,
     bound language (inL (formulaDescription A)) ≤ 1 := by
   let B := fun A => bound language (inL (formulaDescription A))
   apply Formula.induction_of_bool (fun A => B A ≤ 1) (fun A => leb (B A) 1) language
-  · intro A
-    constructor
-    · intro positive
-      by_contra absent
-      exact positive (and_right (leb_eq_zero (B A) 1) absent)
-    · intro yes no
-      exact and_left (leb_eq_zero (B A) 1) no yes
+  · exact fun A => decidedBy_leb (B A) 1
   · rw [formulaDescription_falsum, inL_atomDescription, bound_falsum language]
     exact zero_le 1
   · intro t u
@@ -1327,9 +1321,9 @@ theorem classAdequacyRec_correct (zeroProof : Nat) (eqProof memProof : Nat → N
   · intro A
     constructor
     · intro h
-      exact pair_injective _ _ _ _ (and_left (eqb_ne_zero (left A) (right A)) h)
+      exact pair_injective _ _ _ _ (and_left (decidedBy_eqb (left A) (right A)) h)
     · intro h
-      exact and_right (eqb_ne_zero (left A) (right A))
+      exact and_right (decidedBy_eqb (left A) (right A))
         (eq_congr₂ pair (and_left h) (and_right h))
   · rw [classAdequacyRec, Formula.rec_falsum _ _ _ _ language _, unpairRight_pair]
     exact zeroCorrect

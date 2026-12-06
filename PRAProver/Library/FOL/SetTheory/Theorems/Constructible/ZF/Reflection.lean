@@ -1476,9 +1476,9 @@ theorem reflectFormula_valid (atomProof : Nat → Nat)
   · intro A
     constructor
     · intro h
-      exact pair_injective _ _ _ _ (and_left (eqb_ne_zero (left A) (right A)) h)
+      exact pair_injective _ _ _ _ (and_left (decidedBy_eqb (left A) (right A)) h)
     · intro h
-      exact and_right (eqb_ne_zero (left A) (right A))
+      exact and_right (decidedBy_eqb (left A) (right A))
         (eq_congr₂ pair (and_left h) (and_right h))
   · rw [reflectFormula, Formula.rec_falsum (equality atomProof) (membership atomProof)
       (implication impProof) (universal allProof)]

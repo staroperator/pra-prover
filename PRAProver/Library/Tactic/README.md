@@ -15,8 +15,9 @@ Import `PRAProver.Library.Tactic` for the general proof tactics. For existential
 | --- | --- |
 | `Combinators` | Sequencing, goal focusing, multi-goal application, and backtracking. |
 | `Logic` | Introductions, destructuring patterns, logical connectives, and rule application. |
+| `Decide` | Case splits and proofs by contradiction on propositions that a number decides. |
 | `Rewrite` | Numerical equality rewriting and definition unfolding in goals and hypotheses. |
-| `Induction` | Quantifier-free induction, excluded-middle case splits, local bindings, and target conversion. |
+| `Induction` | Quantifier-free induction, local bindings, and target conversion. |
 | `SigmaInduction` | Induction for existential goals with quantifier-free bodies via witness compilation. |
 | `Witness.Compiler` | Shared compilation of constructive proofs into numerical programs and checked specifications. |
 | `Witness.Extract` | `extract_witness` for a program whose inputs come from the source statement. |
@@ -67,7 +68,6 @@ predicate argument position is inferred from elaboration constraints.
 | `left`, `right` | Reduce a disjunction goal `A ∨ B` to `A` or `B`. |
 | `exists t₁, t₂, ...` | Provide one or more existential witnesses in order, leaving the instantiated body as the new goal. |
 | `exfalso` | Replace the current goal target with `False`. |
-| `by_contra h` | Apply double-negation elimination (`dne`) to a goal `P`, introducing `h : ¬ P` with target `False`. Bare `by_contra` chooses a fresh name. |
 
 ```lean
 theorem succ_pred : ∀ n, ¬ n = 0 → S (pred n) = n := by
@@ -95,6 +95,32 @@ reused in the pattern. Ignored components and intermediate tuple proofs are remo
 Patterns can nest arbitrarily, such as `rintro n (⟨hp, hq⟩ | hr)` or `rcases h with ⟨x, hx | hy⟩`.
 When `rintro` has patterns after a disjunction split, those remaining patterns are introduced in
 each resulting branch in depth-first, left-to-right order.
+
+## Case splits and proofs by contradiction
+
+The `Decide` module provides two tactics for a proposition that a number decides:
+
+| Tactic | Action |
+| --- | --- |
+| `by_cases h : P` | Split the goal into two branches, binding `h : P` in the first branch and `h : ¬ P` in the second. |
+| `by_contra h` | Replace a goal `P` by `False` under the hypothesis `h : ¬ P`. Bare `by_contra` chooses a fresh name. |
+| `by_cases (classical := true) h : P`, `by_contra (classical := true) h` | Do the same for every proposition `P`, using the excluded-middle rule `lem P`. |
+
+Both tactics build a number that decides `P` and a proof of `DecidedBy P b` from the shape of `P`,
+and split on whether that number is zero, so the proof uses no excluded-middle step:
+
+- `True`, `False`, and `t = u` are decided by `1`, `0`, and `eqb t u`.
+- `¬ A`, `A ∧ B`, `A ∨ B`, `A → B`, and `A ↔ B` combine the deciders of their parts with `bnot`,
+  `band`, `bor`, and `bimp`.
+- `x ≤ y` and `x < y` are decided by `leb x y` and `ltb x y`.
+- `∀ i, i < n → A i` and `∃ i, i < n ∧ A i` are decided by `allBelow` and `anyBelow` applied to the
+  decider of `A i`. The bound `n` must not mention `i`.
+- A hypothesis `DecidedBy P b` or `PredDecidedBy P f` in the context decides `P` or `P x`.
+- Any other defined predicate is replaced by its definition.
+
+A proposition that reduces to `t = 0` is split by `eq_zero_or_ne_zero t` without a decider, which
+makes both tactics available before `DecidedBy` is defined. They fail on other quantified formulas
+and on predicate parameters without such a hypothesis.
 
 ## Equality rewriting and unfolding
 
@@ -132,14 +158,13 @@ an equality theorem (for example, `rw [← add_succ]`).
 
 ## Induction and local bindings
 
-The induction module provides tactics for quantifier-free induction, classical case splits, local
-definitions, and definitional target changes:
+The induction module provides tactics for quantifier-free induction, local definitions, and
+definitional target changes:
 
 | Tactic | Action |
 | --- | --- |
 | `induction n with k ih` | Refine the goal by induction on `n`, producing a base goal for `0` and a step goal with predecessor `k` and induction hypothesis `ih`. |
 | `induction n with \| zero => s₁ \| succ k ih => s₂` | Run `s₁` on the base goal and `s₂` on the step goal, requiring both branches to finish. |
-| `by_cases h : P` | Split the goal into two branches using `lem P`, binding `h : P` in the first branch and `h : ¬ P` in the second. |
 | `have h : P := e`, `have h := e` | Add a proved local hypothesis `h` to the context for the remainder of the goal. |
 | `let x : T := v`, `let x := v` | Define a local number, function, predicate, or proof `x` in the context. Replace `x` with `_` for an anonymous check. |
 | `change P` | Replace the goal target with `P`, checking that `P` is definitionally equal to the current target. |

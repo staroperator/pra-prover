@@ -171,6 +171,7 @@ public import PRAProver.Library.Logic
 public import PRAProver.Library.Nat.Beta
 public import PRAProver.Library.Nat.Boolean
 public import PRAProver.Library.Nat.Bounded
+public import PRAProver.Library.Nat.Decide
 public import PRAProver.Library.Nat.Defs
 public import PRAProver.Library.Nat.DivMod
 public import PRAProver.Library.Nat.Pairing
@@ -179,6 +180,7 @@ public import PRAProver.Library.Nat.Tuple
 public import PRAProver.Library.Tactic
 public import PRAProver.Library.Tactic.Combinators
 public import PRAProver.Library.Tactic.Construction
+public import PRAProver.Library.Tactic.Decide
 public import PRAProver.Library.Tactic.Induction
 public import PRAProver.Library.Tactic.Logic
 public import PRAProver.Library.Tactic.Marker

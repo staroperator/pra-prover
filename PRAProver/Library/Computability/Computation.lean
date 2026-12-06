@@ -449,27 +449,27 @@ theorem output_zero_of_evaluates : ∀ x y t, Evaluates Code.zero x y t → y = 
   intro x y t h
   have checked := checkNode_of_evaluates Code.zero x y t h
   have components := and_left (band_eq_one _ _) checked
-  exact and_left (eqb_ne_zero y (0)) (and_right components)
+  exact and_left (decidedBy_eqb y (0)) (and_right components)
 
 theorem output_succ_of_evaluates : ∀ x y t, Evaluates Code.succ x y t → y = S x := by
   intro x y t h
   have checked := checkNode_of_evaluates Code.succ x y t h
   have components := and_left (band_eq_one _ _) checked
-  exact and_left (eqb_ne_zero y (S x)) (and_right components)
+  exact and_left (decidedBy_eqb y (S x)) (and_right components)
 
 theorem output_left_of_evaluates : ∀ x y t,
     Evaluates Code.left x y t → y = _root_.unpairLeft x := by
   intro x y t h
   have checked := checkNode_of_evaluates Code.left x y t h
   have components := and_left (band_eq_one _ _) checked
-  exact and_left (eqb_ne_zero y (_root_.unpairLeft x)) (and_right components)
+  exact and_left (decidedBy_eqb y (_root_.unpairLeft x)) (and_right components)
 
 theorem output_right_of_evaluates : ∀ x y t,
     Evaluates Code.right x y t → y = _root_.unpairRight x := by
   intro x y t h
   have checked := checkNode_of_evaluates Code.right x y t h
   have components := and_left (band_eq_one _ _) checked
-  exact and_left (eqb_ne_zero y (_root_.unpairRight x)) (and_right components)
+  exact and_left (decidedBy_eqb y (_root_.unpairRight x)) (and_right components)
 
 theorem band_ne_zero : ∀ a b, ¬ band a b = 0 → ¬ a = 0 ∧ ¬ b = 0 := by
   intro a b h
@@ -505,10 +505,10 @@ theorem evaluates_pair_elim : ∀ f g x y t, Evaluates (Code.pair f g) x y t →
   rcases band_ne_zero _ _ rest with ⟨hqe, rest⟩
   rcases band_ne_zero _ _ rest with ⟨hqx, hy⟩
   exact ⟨⟨and_right (bool_eq_one _ (isValid_bool _)) hp,
-    and_left (eqb_ne_zero _ _) hpe, and_left (eqb_ne_zero _ _) hpx, rfl⟩,
+    and_left (decidedBy_eqb _ _) hpe, and_left (decidedBy_eqb _ _) hpx, rfl⟩,
     ⟨and_right (bool_eq_one _ (isValid_bool _)) hq,
-    and_left (eqb_ne_zero _ _) hqe, and_left (eqb_ne_zero _ _) hqx, rfl⟩,
-    and_left (eqb_ne_zero _ _) hy⟩
+    and_left (decidedBy_eqb _ _) hqe, and_left (decidedBy_eqb _ _) hqx, rfl⟩,
+    and_left (decidedBy_eqb _ _) hy⟩
 
 theorem checkNode_comp : ∀ f g x y p q hp hq,
     checkNode (Code.comp f g) x y p q hp hq =
@@ -538,10 +538,10 @@ theorem evaluates_comp_elim : ∀ f g x y t, Evaluates (Code.comp f g) x y t →
   rcases band_ne_zero _ _ rest with ⟨hpe, rest⟩
   rcases band_ne_zero _ _ rest with ⟨hqe, hqx⟩
   exact ⟨⟨and_right (bool_eq_one _ (isValid_bool _)) hp,
-    and_left (eqb_ne_zero _ _) hpe, and_left (eqb_ne_zero _ _) hpx, rfl⟩,
+    and_left (decidedBy_eqb _ _) hpe, and_left (decidedBy_eqb _ _) hpx, rfl⟩,
     ⟨and_right (bool_eq_one _ (isValid_bool _)) hq,
-    and_left (eqb_ne_zero _ _) hqe, and_left (eqb_ne_zero _ _) hqx,
-    and_left (eqb_ne_zero _ _) hqy⟩⟩
+    and_left (decidedBy_eqb _ _) hqe, and_left (decidedBy_eqb _ _) hqx,
+    and_left (decidedBy_eqb _ _) hqy⟩⟩
 
 theorem checkNode_rec_zero : ∀ f g x y p q hp hq,
     checkNode (Code.rec f g) (_root_.pair x 0) y p q hp hq =
@@ -563,8 +563,8 @@ theorem evaluates_rec_zero_elim : ∀ f g x y t, Evaluates (Code.rec f g) (_root
   rcases band_ne_zero _ _ rest with ⟨hpe, rest⟩
   rcases band_ne_zero _ _ rest with ⟨hpx, hpy⟩
   exact ⟨and_right (bool_eq_one _ (isValid_bool _)) hp,
-    and_left (eqb_ne_zero _ _) hpe, and_left (eqb_ne_zero _ _) hpx,
-    and_left (eqb_ne_zero _ _) hpy⟩
+    and_left (decidedBy_eqb _ _) hpe, and_left (decidedBy_eqb _ _) hpx,
+    and_left (decidedBy_eqb _ _) hpy⟩
 
 theorem checkNode_rec_succ : ∀ f g x n y p q hp hq,
     checkNode (Code.rec f g) (_root_.pair x (S n)) y p q hp hq =
@@ -592,10 +592,10 @@ theorem evaluates_rec_succ_elim : ∀ f g x n y t,
   rcases band_ne_zero _ _ rest with ⟨hqe, rest⟩
   rcases band_ne_zero _ _ rest with ⟨hpx, hqx⟩
   exact ⟨⟨and_right (bool_eq_one _ (isValid_bool _)) hp,
-    and_left (eqb_ne_zero _ _) hpe, and_left (eqb_ne_zero _ _) hpx, rfl⟩,
+    and_left (decidedBy_eqb _ _) hpe, and_left (decidedBy_eqb _ _) hpx, rfl⟩,
     ⟨and_right (bool_eq_one _ (isValid_bool _)) hq,
-    and_left (eqb_ne_zero _ _) hqe, and_left (eqb_ne_zero _ _) hqx,
-    and_left (eqb_ne_zero _ _) hqy⟩⟩
+    and_left (decidedBy_eqb _ _) hqe, and_left (decidedBy_eqb _ _) hqx,
+    and_left (decidedBy_eqb _ _) hqy⟩⟩
 
 /-! ## Recursion histories
 
@@ -805,8 +805,8 @@ theorem evaluates_unique : ∀ e x y z t u, Evaluates e x y t → Evaluates e x 
       ⟨and_right (bool_eq_one _ (isValid_bool _)) vt, rfl, rfl, rfl⟩
     have hu : Evaluates (program (unpairLeft k)) (input (unpairLeft k))
         (output (unpairRight k)) (unpairRight k) :=
-      ⟨and_right (bool_eq_one _ (isValid_bool _)) vu, eq_symm (and_left (eqb_ne_zero _ _) hp),
-        eq_symm (and_left (eqb_ne_zero _ _) hi), rfl⟩
+      ⟨and_right (bool_eq_one _ (isValid_bool _)) vu, eq_symm (and_left (decidedBy_eqb _ _) hp),
+        eq_symm (and_left (decidedBy_eqb _ _) hi), rfl⟩
     have bound : ∀ e' x' y' z' t' u', pair t' u' < pair (unpairLeft k) (unpairRight k) →
         Evaluates e' x' y' t' → Evaluates e' x' z' u' → y' = z' := by
       rw [pair_unpair]

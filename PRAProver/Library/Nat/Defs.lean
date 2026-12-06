@@ -89,6 +89,12 @@ theorem zero_or_succ_pred : ∀ n, n = 0 ∨ n = S (pred n) := by
   · left; rfl
   · right; rfl
 
+theorem eq_zero_or_ne_zero : ∀ n, n = 0 ∨ ¬ n = 0 := by
+  intro n
+  induction n with k ih
+  · left; rfl
+  · right; exact succ_ne_zero k
+
 theorem succ_pred : ∀ n, ¬ n = 0 → S (pred n) = n := by
   intro n hn
   rcases zero_or_succ_pred n with hz | hs

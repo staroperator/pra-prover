@@ -211,7 +211,7 @@ theorem cases : ∀ e,
 /-- Induction over the seven program constructors. The numerical test decides the induction
 predicate in the typed PRA language. Each binary case receives the hypotheses for its children. -/
 theorem induction_of_bool (P : Nat → Prop) (test : Nat → Nat) :
-    (∀ e, ¬ test e = 0 ↔ P e) →
+    PredDecidedBy P test →
     P zero → P succ → P left → P right →
     (∀ f g, P f → P g → P (pair f g)) →
     (∀ f g, P f → P g → P (comp f g)) →
@@ -304,7 +304,7 @@ theorem fold_rec (z s l r : Nat) (onPair onComp onRec : Nat → Nat → Nat → 
 results satisfy it and the three binary branches preserve it. -/
 theorem fold_induction (P : Nat → Nat → Prop) (check : Nat → Nat → Nat)
     (z s l r : Nat) (onPair onComp onRec : Nat → Nat → Nat → Nat → Nat) :
-    (∀ e a, ¬ check e a = 0 ↔ P e a) →
+    (∀ e, PredDecidedBy (P e) (check e)) →
     P zero z → P succ s → P left l → P right r →
     (∀ f g a b, P f a → P g b → P (pair f g) (onPair f g a b)) →
     (∀ f g a b, P f a → P g b → P (comp f g) (onComp f g a b)) →

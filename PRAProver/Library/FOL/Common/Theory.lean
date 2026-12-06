@@ -44,18 +44,8 @@ theorem isProof_mono (L : Nat) (T U : Nat → Nat) :
     (fun p => isProof L T p = 1 → isProof L U p = 1)
     (fun p => bimp (isProof L T p) (isProof L U p))
   · intro p
-    constructor
-    · intro h ht
-      have implication := and_left (bimp_eq_one _ _)
-        (and_right (bool_eq_one _ (bimp_bool _ _)) h)
-      exact and_right (bool_eq_one _ (isProof_bool L U p))
-        (implication (and_left (bool_eq_one _ (isProof_bool L T p)) ht))
-    · intro h
-      apply and_left (bool_eq_one _ (bimp_bool _ _))
-      apply and_right (bimp_eq_one _ _)
-      intro ht
-      exact and_left (bool_eq_one _ (isProof_bool L U p))
-        (h (and_right (bool_eq_one _ (isProof_bool L T p)) ht))
+    exact DecidedBy.imp (DecidedBy.of_eq_one (isProof_bool L T p) iff_refl)
+      (DecidedBy.of_eq_one (isProof_bool L U p) iff_refl)
   · intro p earlier hp
     by_cases hz : p = 0
     · rw [hz, isProof_zero L T] at hp

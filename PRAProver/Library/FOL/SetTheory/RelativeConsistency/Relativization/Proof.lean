@@ -152,8 +152,7 @@ theorem relativize_subst_of_bound_le_one (f : Nat → Nat) : ∀ C,
       · rw [and_right (leb_eq_one (Formula.bound language B) d) h, ite_succ]
         constructor
         · intro hEq _
-          by_contra hn
-          exact hEq (and_right (eqb_eq_zero _ _) hn)
+          exact and_left (decidedBy_eqb _ _) hEq
         · intro hEq hn
           exact and_left (eqb_eq_zero _ _) hn (hEq h)
       · rw [and_right (leb_eq_zero (Formula.bound language B) d) h, ite_zero]
@@ -1353,7 +1352,7 @@ theorem guardedLogicalAxiom_correct (T : Nat → Nat) : ∀ C n F, bound languag
         ⟨j, hj, fun hz => zero_ne_succ 0 (eq_trans (eq_symm hz) e)⟩
       have matchAt : F = imp (all (instantiationBody F))
           (instantiate language (instantiationBody F) (Term.var language i)) :=
-        and_left (eqb_ne_zero _ _) (findBelow_spec f n hiLt)
+        and_left (decidedBy_eqb _ _) (findBelow_spec f n hiLt)
       have proofAt := guardedInstantiationAt_correct T C n (instantiationBody F) i hC hiLt
       rw [← matchAt] at proofAt
       exact proofAt
@@ -1488,7 +1487,7 @@ theorem isProofOf_rec_map (L M : Nat) (T U map onAxiom onHypothesis : Nat → Na
       exact ⟨eq_trans (eq_symm reconstruct) form,
         and_right (bool_eq_one _ (isProof_bool L T q)) (and_left both),
         and_right (bool_eq_one _ (isProof_bool L T r)) (and_right both),
-        and_left (eqb_ne_zero _ _) (and_right parts)⟩
+        and_left (decidedBy_eqb _ _) (and_right parts)⟩
     rw [and_right (eqb_eq_zero (Proof.rule p) 2) h2, ite_zero] at hp
     by_cases h3 : Proof.rule p = 3
     · rw [and_right (eqb_eq_one (Proof.rule p) 3) h3, ite_succ] at hp
@@ -1496,7 +1495,7 @@ theorem isProofOf_rec_map (L M : Nat) (T U map onAxiom onHypothesis : Nat → Na
       have hp : band (isProof L T q)
           (eqb (Proof.conclusion p) (Formula.all (Proof.conclusion q))) = 1 := hp
       have parts := and_left (band_eq_one _ _) hp
-      have he := and_left (eqb_ne_zero _ _) (and_right parts)
+      have he := and_left (decidedBy_eqb _ _) (and_right parts)
       right
       right
       right

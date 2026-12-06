@@ -306,13 +306,7 @@ theorem bound_atLevel_formulaDescription : ∀ A,
     bound language (atLevel (formulaDescription A)) ≤ 2 := by
   let B := fun A => bound language (atLevel (formulaDescription A))
   apply Formula.induction_of_bool (fun A => B A ≤ 2) (fun A => leb (B A) 2) language
-  · intro A
-    constructor
-    · intro positive
-      by_contra absent
-      exact positive (and_right (leb_eq_zero (B A) 2) absent)
-    · intro yes no
-      exact and_left (leb_eq_zero (B A) 2) no yes
+  · exact fun A => decidedBy_leb (B A) 2
   · rw [formulaDescription_falsum, atLevel_atomDescription]
     apply bound_atomLevel falsum
     rw [bound_falsum language]
@@ -632,9 +626,9 @@ theorem compile_valid (f : Nat → Nat) (e m : Nat → Nat → Nat → Nat)
       let rhs := pair 1 (rowTruth k Q)
       constructor
       · intro yes
-        exact pair_injective _ _ _ _ (and_left (eqb_ne_zero lhs rhs) yes)
+        exact pair_injective _ _ _ _ (and_left (decidedBy_eqb lhs rhs) yes)
       · intro yes
-        exact and_right (eqb_ne_zero lhs rhs) (eq_congr₂ pair (and_left yes) (and_right yes))
+        exact and_right (decidedBy_eqb lhs rhs) (eq_congr₂ pair (and_left yes) (and_right yes))
     have hBand := band_eq_one (eqb P Q) (bimp b c)
     have bImp := bimp_eq_one b c
     have impBool := bool_eq_one (bimp b c) (bimp_bool b c)
@@ -645,7 +639,7 @@ theorem compile_valid (f : Nat → Nat) (e m : Nat → Nat → Nat → Nat)
     · intro yes
       have both := and_left hBand (and_right bandBool yes)
       constructor
-      · exact and_left (eqb_ne_zero P Q) (and_left both)
+      · exact and_left (decidedBy_eqb P Q) (and_left both)
       · intro permitted
         exact and_left hc (and_left bImp (and_right impBool (and_right both))
           (and_right hb permitted))
@@ -653,7 +647,7 @@ theorem compile_valid (f : Nat → Nat) (e m : Nat → Nat → Nat → Nat)
       apply and_left bandBool
       apply and_right hBand
       constructor
-      · exact and_right (eqb_ne_zero P Q) (and_left valid)
+      · exact and_right (decidedBy_eqb P Q) (and_left valid)
       · apply and_left impBool
         apply and_right bImp
         intro permitted

@@ -15,8 +15,6 @@ public import PRAProver.Library.Logic
   `⟨hp, hq⟩ | hr` and `⟨n, hp | hq⟩`. A local source hypothesis is removed from each branch.
 - `constructor`, `left`, `right`, and `exists` build logical introductions.
 - `assumption`, `rfl`, and `exfalso` use hypotheses, equality reflexivity, and falsity elimination.
-- `by_contra h` applies `dne` to the goal `P`, introducing `h : ¬ P` with goal `False`.
-  Bare `by_contra` chooses a fresh hypothesis name.
 - `apply` supplies proof and numerical holes until a theorem matches the goal.
 
 The implementations construct PRA proof expressions and use the shared refinement interface.
@@ -49,7 +47,6 @@ syntax (name := existsTac) "exists" praExpr,+ : praTactic
 syntax (name := assumptionTac) "assumption" : praTactic
 syntax (name := rflTac) "rfl" : praTactic
 syntax (name := exfalsoTac) "exfalso" : praTactic
-syntax (name := byContraTac) "by_contra" (ppSpace colGt ident)? : praTactic
 syntax (name := applyTac) "apply" praExpr : praTactic
 
 macro "rfl" : praExpr => `(praExpr| $(mkIdent `rfl):ident)
@@ -142,7 +139,7 @@ private partial def patternSplits (used : List Name) (splits : List PatternSplit
 @[pra_tactic exactTac, pra_tactic refineTac, pra_tactic introTac, pra_tactic rintroTac,
   pra_tactic rcasesTac, pra_tactic constructorTac, pra_tactic leftTac, pra_tactic rightTac,
   pra_tactic existsTac, pra_tactic assumptionTac, pra_tactic rflTac, pra_tactic exfalsoTac,
-  pra_tactic byContraTac, pra_tactic applyTac]
+  pra_tactic applyTac]
 def evalLogical : Tactic := fun stx => do
   match stx with
   | `(praTactic| exact $p:praExpr) => exactProof p
@@ -201,14 +198,6 @@ def evalLogical : Tactic := fun stx => do
     let .equal lhs _ ← headPredicate goal goal.target | throwError "rfl expects an equality goal"
     Tactic.close (.forallElim .eqRefl lhs)
   | `(praTactic| exfalso) => Tactic.refine (← `(praExpr| false_elim ?_))
-  | `(praTactic| by_contra $[$name:ident]?) =>
-    let goal ← getGoal
-    let name := name.getD (mkIdent (goal.names.freshName "h" `h))
-    let binder ← `(praFunBinder| $name:ident)
-    let binder : TSyntax `praFunBinder := ⟨binder.raw.setInfo name.raw.getHeadInfo⟩
-    Tactic.applyProof (.theoremE `dne [] [goal.target])
-      [.imp (.imp goal.target .false) .false]
-    Tactic.refine (← `(praExpr| fun $binder:praFunBinder => ?_))
   | `(praTactic| apply $p:praExpr) =>
     let goal ← getGoal
     let restore ← saveState

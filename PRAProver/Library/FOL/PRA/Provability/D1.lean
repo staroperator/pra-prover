@@ -152,8 +152,8 @@ def isTreeProofOf (t p : Nat) : Nat :=
       (Formula.equal language fol_term[PRA | (eval (program t))(${num (input t)})]
         (num (output t)))))
 
-theorem isTreeProofOf_iff : ∀ t p,
-    ¬ isTreeProofOf t p = 0 ↔ TreeProofOf t p := by
+theorem decidedBy_isTreeProofOf : ∀ t p,
+    DecidedBy (TreeProofOf t p) (isTreeProofOf t p) := by
   intro t p
   let v := eqb (isValid t) 1
   let a := eqb (FOL.isProof language isAxiom p) 1
@@ -163,8 +163,8 @@ theorem isTreeProofOf_iff : ∀ t p,
   have checked : ¬ band a b = 0 ↔ EvaluationProofOf (program t) (input t) (output t) p := by
     apply iff_trans (and_symm (bool_eq_one (band a b) (band_bool a b)))
     apply iff_trans (band_eq_one a b)
-    exact and_congr (eqb_ne_zero _ _) (eqb_ne_zero _ _)
-  have valid := eqb_ne_zero (isValid t) 1
+    exact and_congr (decidedBy_eqb _ _) (decidedBy_eqb _ _)
+  have valid := decidedBy_eqb (isValid t) 1
   apply iff_trans (and_symm (bool_eq_one c (bimp_bool v (band a b))))
   apply iff_trans (bimp_eq_one v (band a b))
   exact ⟨fun test ht => and_left checked (test (and_right valid ht)),
@@ -258,7 +258,7 @@ theorem eval_num_of_evaluates : ∀ e x y t, Primrec.Computation.Evaluates e x y
   let proof := covrec evaluationProofStep
   have valid : ∀ u, TreeProofOf u (proof u) :=
     covrec_induction (fun u p => TreeProofOf u p)
-      (fun u p => isTreeProofOf u p) evaluationProofStep isTreeProofOf_iff
+      (fun u p => isTreeProofOf u p) evaluationProofStep decidedBy_isTreeProofOf
       (fun u history _ earlier => evaluationProofStep_correct u history earlier)
   exact ⟨proof t, evaluationProofOf_of_evaluates e x y t (proof t) h (valid t)⟩
 

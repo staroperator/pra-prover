@@ -332,10 +332,10 @@ theorem cases (P : Nat → Prop) : ∀ L,
         right
         exact hC
 
-/-- Structural induction on term codes for a predicate represented by the numerical test `f`.
+/-- Structural induction on term codes for a predicate decided by the numerical test `f`.
 The application case assumes the predicate for each component of its argument tuple. -/
 theorem induction_of_bool (P : Nat → Prop) (f : Nat → Nat) : ∀ L,
-    (∀ t, ¬ f t = 0 ↔ P t) →
+    PredDecidedBy P f →
     (∀ j, IsConstant L j → P (const L j)) →
     (∀ i, P (var L i)) →
     (∀ j args, IsFunction L j →
@@ -363,7 +363,7 @@ theorem induction_eq (f g : Nat → Nat) : ∀ L,
       f (app L j args) = g (app L j args)) → ∀ t, f t = g t := by
   intro L
   exact induction_of_bool (fun t => f t = g t) (fun t => eqb (f t) (g t)) L
-    (fun t => eqb_ne_zero (f t) (g t))
+    (fun t => decidedBy_eqb (f t) (g t))
 
 end Term
 
@@ -837,12 +837,12 @@ theorem binder_rank_lt : ∀ A d, pair A (S d) < pair (all A) d := by
   rw [add_succ, ← succ_add]
   exact add_lt_add_right (S A) (all A) d h
 
-/-- Structural induction with a binder depth for a predicate represented by the numerical test
+/-- Structural induction with a binder depth for a predicate decided by the numerical test
 `f`. At depth `d`, implication cases may use either child at depths at most `d`; the quantified
 case may use its body at depths at most `S d`. Atomic cases receive their term codes directly.
 This allows comparisons between a traversal at its current depth and at a smaller depth. -/
 theorem inductionWithDepth_of_bool (P : Nat → Nat → Prop) (f : Nat → Nat → Nat) : ∀ L,
-    (∀ A d, ¬ f A d = 0 ↔ P A d) →
+    (∀ A, PredDecidedBy (P A) (f A)) →
     (∀ d, P falsum d) →
     (∀ t u d, P (equal L t u) d) →
     (∀ j xs d, IsRelation L j → P (rel L j xs) d) →
@@ -880,11 +880,11 @@ theorem inductionWithDepth_of_bool (P : Nat → Nat → Prop) (f : Nat → Nat �
   rw [unpairLeft_pair, unpairRight_pair] at h
   exact h
 
-/-- Structural induction on formula codes for a predicate represented by the numerical test `f`.
+/-- Structural induction on formula codes for a predicate decided by the numerical test `f`.
 Implication has one hypothesis for each child, and quantification has one for its body.
 Equality and relation cases receive term codes; use term induction when reasoning about them. -/
 theorem induction_of_bool (P : Nat → Prop) (f : Nat → Nat) : ∀ L,
-    (∀ A, ¬ f A = 0 ↔ P A) → P falsum →
+    PredDecidedBy P f → P falsum →
     (∀ t u, P (equal L t u)) →
     (∀ j xs, IsRelation L j → P (rel L j xs)) →
     (∀ A B, P A → P B → P (imp A B)) →
@@ -908,7 +908,7 @@ theorem induction_eq (f g : Nat → Nat → Nat) : ∀ L,
   intro L hf he hr hi ha
   apply inductionWithDepth_of_bool (fun A d => f A d = g A d)
     (fun A d => eqb (f A d) (g A d)) L
-  · exact fun A d => eqb_ne_zero (f A d) (g A d)
+  · exact fun A d => decidedBy_eqb (f A d) (g A d)
   · exact hf
   · exact he
   · exact hr
@@ -1012,7 +1012,7 @@ theorem recWithDepth_eq_zero_depth (equal rel imp : Nat → Nat → Nat) (all : 
     (fun _ x y => imp x y) (fun _ x => all x) L
   apply inductionWithDepth_of_bool (fun A d => R A d = R A 0)
     (fun A d => eqb (R A d) (R A 0)) L
-  · exact fun A d => eqb_ne_zero (R A d) (R A 0)
+  · exact fun A d => decidedBy_eqb (R A d) (R A 0)
   · intro d
     exact eq_trans
       (recWithDepth_falsum (fun _ => falsum) (fun _ t s => equal t s) (fun _ j xs => rel j xs)

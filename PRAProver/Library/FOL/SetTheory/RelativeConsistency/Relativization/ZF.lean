@@ -253,7 +253,7 @@ theorem schemaAll_eq_all : ∀ A, schemaAll A = 1 → all (arg language A) = A :
   exact all_arg_of_head_eq_two language A
     (and_left (isPos_eq_one A)
       (and_right (bool_eq_one (isPos A) (isPos_bool A)) (and_left parts)))
-    (and_left (eqb_ne_zero _ _) (and_right parts))
+    (and_left (decidedBy_eqb _ _) (and_right parts))
 
 /-- Accept an exact axiom instance or a universal closure of one. -/
 def schemaClosure (test : Nat → Nat) : Nat → Nat :=
@@ -713,7 +713,7 @@ theorem translateSingleAxiom_correct_in (T view : Nat → Nat) :
   have lookup : ∀ B p, ¬ eqb A B = 0 → IsProofOf language T (view B) p →
       IsProofOf language T (view A) p := by
     intro B p nonzero proof
-    have equal := and_left (eqb_ne_zero A B) nonzero
+    have equal := and_left (decidedBy_eqb A B) nonzero
     rw [equal]
     exact proof
   by_cases h₁ : eqb A extensionality.formula = 0

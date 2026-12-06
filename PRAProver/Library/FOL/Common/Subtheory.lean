@@ -93,7 +93,7 @@ theorem isProof_cases (L : Nat) (T : Nat → Nat) : ∀ p, isProof L T p = 1 →
     exact ⟨eq_trans (eq_symm reconstruct) form,
       and_right (bool_eq_one _ (isProof_bool L T q)) (and_left both),
       and_right (bool_eq_one _ (isProof_bool L T r)) (and_right both),
-      and_left (eqb_ne_zero _ _) (and_right parts)⟩
+      and_left (decidedBy_eqb _ _) (and_right parts)⟩
   rw [and_right (eqb_eq_zero (Proof.rule p) 2) h2] at hp
   by_cases h3 : Proof.rule p = 3
   · rw [h3] at hp
@@ -101,7 +101,7 @@ theorem isProof_cases (L : Nat) (T : Nat → Nat) : ∀ p, isProof L T p = 1 →
     have hp : band (isProof L T q)
         (eqb (Proof.conclusion p) (Formula.all (Proof.conclusion q))) = 1 := hp
     have parts := and_left (band_eq_one _ _) hp
-    have he := and_left (eqb_ne_zero _ _) (and_right parts)
+    have he := and_left (decidedBy_eqb _ _) (and_right parts)
     right
     right
     right
