@@ -724,22 +724,6 @@ theorem pr_evalEquationNum_of_pair (e c : Nat) : EquationProofPair e c →
   exact Provable.mp language isAxiom _ _ (pr_evalEquationNum_of_provesEval e (unpairLeft c))
     ⟨unpairRight c, h⟩
 
-def isEquationProofPair : Nat → Nat → Nat := fun e c =>
-  let a := provesEval e (unpairLeft c);
-  let p := unpairRight c;
-  band (eqb (FOL.isProof language isAxiom p) 1) (eqb (Proof.conclusion p) a)
-
-theorem decidedBy_isEquationProofPair : ∀ e c,
-    DecidedBy (EquationProofPair e c) (isEquationProofPair e c) := by
-  intro e c
-  let a := provesEval e (unpairLeft c)
-  let p := unpairRight c
-  let k := eqb (FOL.isProof language isAxiom p) 1
-  let v := eqb (Proof.conclusion p) a
-  change ¬ band k v = 0 ↔ EquationProofPair e c
-  rw [← bool_eq_one (band k v) (band_bool k v), band_eq_one]
-  exact and_congr (decidedBy_eqb _ _) (decidedBy_eqb _ _)
-
 fol_theorem constant_value (n : Nat) : PRA ⊢ ∀ x, (eval (Primrec.Code.const n))(x) = ${num n} := by
   repeat rw [Substitution.shift_num]
   exact FOL.Provable.gen language isAxiom
@@ -5382,8 +5366,8 @@ theorem equationProofPair_exists (f : Nat) : ∃ c, EquationProofPair f c := by
     onComp, composition from comp_pair_exists
     onRec, recursion from rec_pair_exists
   let witness := Primrec.Code.fold z s l r onPair onComp onRec
-  have valid := Primrec.Code.fold_induction EquationProofPair isEquationProofPair z s l r
-    onPair onComp onRec decidedBy_isEquationProofPair hz hs hl hr pairing composition recursion
+  have valid := Primrec.Code.fold_induction EquationProofPair _ z s l r
+    onPair onComp onRec (by decide) hz hs hl hr pairing composition recursion
   exact ⟨witness f, valid f⟩
 
 end EquationCompleteness

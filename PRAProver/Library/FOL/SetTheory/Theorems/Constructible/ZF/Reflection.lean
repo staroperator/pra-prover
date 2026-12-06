@@ -876,10 +876,9 @@ end PackedCoordinates
 /-- An indexed coordinate formula uses only the environment and the value slots. -/
 theorem bound_packedCoordinate : ∀ i, Formula.bound language (packedCoordinate i) ≤ 2 := by
   intro i
-  induction i with
-  | zero => exact PackedCoordinates.bound_packedHead
-  | succ i ih =>
-    rw [packedCoordinate_succ i]
+  induction i with i ih
+  · exact PackedCoordinates.bound_packedHead
+  · rw [packedCoordinate_succ i]
     exact PackedCoordinates.bound_packedTail (packedCoordinate i) ih
 
 theorem subst_consSubst_two (f g : Nat → Nat) : ∀ A t x, Formula.bound language A ≤ 2 →
@@ -1467,18 +1466,8 @@ theorem reflectFormula_valid (atomProof : Nat → Nat)
     ∀ A, Valid (reflectFormula atomProof impProof allProof A) := by
   intro atoms implications quantifiers
   let run := reflectFormula atomProof impProof allProof
-  let left := fun A => pair (isProof language ZF.isAxiom (unpairRight (run A)))
-    (Proof.conclusion (unpairRight (run A)))
-  let right := fun A => pair 1 (claim (unpairLeft (run A)))
-  apply Formula.induction_of_bool (fun A => Valid (run A)) (fun A => eqb (left A) (right A))
-    language
-  · intro A
-    constructor
-    · intro h
-      exact pair_injective _ _ _ _ (and_left (decidedBy_eqb (left A) (right A)) h)
-    · intro h
-      exact and_right (decidedBy_eqb (left A) (right A))
-        (eq_congr₂ pair (and_left h) (and_right h))
+  intro A
+  induction A using Formula.induction_of_bool _ language (by decide)
   · rw [reflectFormula, Formula.rec_falsum (equality atomProof) (membership atomProof)
       (implication impProof) (universal allProof)]
     exact atoms falsum

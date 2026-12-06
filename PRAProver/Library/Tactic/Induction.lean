@@ -7,16 +7,23 @@ public meta import PRAProver.Library.Tactic.Logic
 
 Tactics for induction, local definitions, and goal conversion in the PRA language:
 
-- `induction n with k ih` refines the goal by induction on `n`, producing the base goal for `0`
-  and the step goal with variable `k` and induction hypothesis `ih`.
+- `induction x₁ … xₖ (using e)? (with …)?` proves the goal by induction on `x₁ … xₖ`, with the
+  built-in rule or with the induction theorem `e`.
 - `have h : P := proof` and `have h := proof` bind a local proof `h` for the remaining goal.
 - `let x := value` and `let x : T := value` define a local number, function, predicate, or proof.
   `let _ := value` and `let _ : T := value` check the value with an anonymous binder.
 - `change P` replaces the goal target with a definitionally equal formula `P`.
 
-`induction` elaborates through the built-in `induction` proof form, which requires the inferred
-motive to be quantifier-free (`QFProp`). Leave any hypothesis that depends on `n` in the goal
-target before calling `induction` so that the motive includes it.
+`induction n` proves a goal about the number `n` with the built-in induction rule. It leaves two
+goals, one for `0` and one for a successor, and the goal must be quantifier-free (`QFProp`). Any
+other kind of induction is a theorem that proves `∀ y₁ … yₖ, P y₁ … yₖ` for every predicate `P`,
+and `induction x₁ … xₖ using e` applies such a theorem with the current goal as `P`. Here `e` is
+the theorem followed by its other arguments, as in
+`induction A d using inductionWithDepth_of_bool _ L (by decide)`, and every premise that `e`
+leaves out becomes a goal. In both forms, `with x y …` names the variables and hypotheses that
+the new goals introduce, in order: `induction n with k ih` names the predecessor `k` and the
+induction hypothesis `ih` of the successor goal. A hypothesis that mentions an induction variable
+has to be part of the goal when `induction` is called, so introduce it afterwards.
 -/
 
 public meta section
@@ -25,10 +32,8 @@ namespace PRAProver.Library.Tactic
 
 open Lean Elab PRAProver.Surface PRAProver.Surface.Tactic
 
-syntax (name := inductionTac) "induction " praExpr " with " ident ident : praTactic
-syntax (name := structuredInductionTac) "induction " ident " with"
-  ppLine "| " &"zero" "=>" ppIndent(colGt praTacticSeq)
-  ppLine "| " &"succ" ident ident " =>" ppIndent(colGt praTacticSeq) : praTactic
+syntax (name := inductionTac) "induction" (ppSpace colGt praExpr:max)+ (" using " praExpr)?
+  (" with" (ppSpace colGt ident)+)? : praTactic
 syntax (name := haveTypedTac) "have " ident " : " praExpr " := " praExpr : praTactic
 syntax (name := haveTac) "have " ident " := " praExpr : praTactic
 syntax (name := letTypedTac) "let " ident " : " praExpr " := " praExpr : praTactic
@@ -37,14 +42,12 @@ syntax (name := letAnonymousTypedTac) "let " "_" " : " praExpr " := " praExpr : 
 syntax (name := letAnonymousTac) "let " "_" " := " praExpr : praTactic
 syntax (name := changeTac) "change " praExpr : praTactic
 
-/-- Elaborate induction, local bindings, and conversion into PRA proof refinements. -/
-@[pra_tactic inductionTac, pra_tactic haveTypedTac,
+/-- Elaborate local bindings and conversion into PRA proof refinements. -/
+@[pra_tactic haveTypedTac,
   pra_tactic haveTac, pra_tactic letTypedTac, pra_tactic letTac,
   pra_tactic letAnonymousTypedTac, pra_tactic letAnonymousTac, pra_tactic changeTac]
-def evalInduction : Tactic := fun stx => do
+def evalLocal : Tactic := fun stx => do
   match stx with
-  | `(praTactic| induction $n:praExpr with $k:ident $ih:ident) =>
-    Tactic.refine (← `(praExpr| _root_.induction ?_ (fun $k:ident $ih:ident => ?_) $n))
   | `(praTactic| have $h:ident : $p:praExpr := $proof:praExpr) =>
     Tactic.refine (← `(praExpr| let $h:ident : $p := $proof; ?_))
   | `(praTactic| have $h:ident := $proof:praExpr) =>
@@ -63,19 +66,182 @@ def evalInduction : Tactic := fun stx => do
     Tactic.refine (← `(praExpr| (?_ : $p)))
   | _ => throwUnsupportedSyntax
 
-/-- Elaborate named branches through the existing quantifier-free induction rule. -/
-@[pra_tactic structuredInductionTac]
-def evalStructuredInduction : Tactic := fun stx => do
-  let `(praTactic| induction $n:ident with
-    | zero => $base:praTacticSeq
-    | succ $k:ident $ih:ident => $step:praTacticSeq) := stx | throwUnsupportedSyntax
+private partial def applicationSpine (stx : TSyntax `praExpr) :
+    TSyntax `praExpr × List (TSyntax `praExpr) :=
+  match stx with
+  | `(praExpr| $f:praExpr $a:praExpr) =>
+    let (head, arguments) := applicationSpine f
+    (head, arguments ++ [a])
+  | _ => (stx, [])
+
+/-- Read the statement of an induction theorem: the binders in front of the conclusion, the
+index of the predicate parameter that the conclusion applies, and the number of variables it is
+applied to. A binder is `none` for a quantified number and `some n` for a premise, where `n` is
+the number of variables and hypotheses that the premise introduces when it is a case of the
+induction, and `0` for any other premise. The conclusion must apply the predicate to exactly the
+last quantified variables, in order. -/
+private def inductionStatement (type : Core.Predicate) : Option (List (Option Nat) × Nat × Nat) :=
+  let rec binders : Core.Predicate → List (Option Core.Predicate) × Core.Predicate
+    | .all (.lam _ body) => let (rest, conclusion) := binders body; (none :: rest, conclusion)
+    | .imp domain result =>
+      let (rest, conclusion) := binders result; (some domain :: rest, conclusion)
+    | conclusion => ([], conclusion)
+  let rec spine : Core.Predicate → Option (Nat × List Core.Term)
+    | .parameter i => some (i, [])
+    | .app p a => (spine p).map fun (i, arguments) => (i, arguments ++ [a])
+    | _ => none
+  let (prefixes, conclusion) := binders type
+  match spine conclusion with
+  | some (index, arguments) =>
+    let k := arguments.length
+    if k ≤ prefixes.length && (prefixes.drop (prefixes.length - k)).all (·.isNone) &&
+        arguments == (List.range k).reverse.map Core.Term.bvar then
+      let introduced (premise : Core.Predicate) : Nat :=
+        let (inner, result) := binders premise
+        if (spine result).any (·.1 == index) then inner.length else 0
+      some ((prefixes.take (prefixes.length - k)).map (·.map introduced), index, k)
+    else none
+  | none => none
+
+open Metavariable in
+/-- Whether `p` mentions one of the context variables `indices`. -/
+private def mentionsVariable (indices : List Nat) (p : Predicate) : Bool :=
+  let marker := (predicateMetas p).1.foldl max 0 + 1
+  let marked := p.transform
+    (fun depth i => if depth ≤ i && indices.contains (i - depth) then .mvar marker else .bvar i)
+    (fun _ i => .parameter i) (fun _ i => .parameter i)
+  (predicateMetas marked).1.contains marker
+
+open Metavariable in
+/-- Apply the induction theorem at the head of `rule` to the goal, read as a predicate of the
+variables `xs`. The other declaration parameters and the leading quantified numbers and premises
+of the theorem take the arguments of `rule` in order; the premises left over become the new
+goals. The result lists, for each new goal, the number of variables and hypotheses that it
+introduces as a case of the induction. -/
+private def inductionUsing (xs : Array (TSyntax `praExpr)) (rule : TSyntax `praExpr) :
+    TacticM (List Nat) := do
+  let goal ← getGoal
+  let (head, arguments) := applicationSpine rule
+  let `(praExpr| $name:ident) := head
+    | throwErrorAt head "induction expects the name of a theorem after `using`"
+  let some (.theoremE declaration) ← resolveDeclaration? goal.environment name.getId
+    | throwErrorAt name "unknown PRA theorem `{name.getId}`"
+  let some (binders, motiveIndex, count) := inductionStatement declaration.type
+    | throwErrorAt name "the statement of `{declaration.name}` must end in \
+        `∀ y₁ … yₖ, P y₁ … yₖ` for a predicate parameter `P`"
+  unless count == xs.size do
+    throwError "`{declaration.name}` is an induction on {count} variable(s); {xs.size} given"
+  let mut indices : List Nat := []
+  for x in xs do
+    let .bvar i ← Tactic.elaborateTerm x
+      | throwErrorAt x "induction with `using` expects introduced variables"
+    if indices.contains i then throwErrorAt x "induction variables must be distinct"
+    indices := indices ++ [i]
+  for (type, h) in goal.context.proofs.zip goal.names.proofs do
+    if mentionsVariable indices type then
+      throwError "the hypothesis `{h}` mentions an induction variable; introduce it after \
+        `induction`, so that it is part of the goal"
+  -- The goal as a predicate of the variables: the last variable is the innermost binder.
+  let target := Bridge.betaReducePredicate goal.projection goal.maxDepth goal.target
+  let body := target.transform (fun depth i =>
+      if i < depth then .bvar i
+      else match indices.idxOf? (i - depth) with
+        | some position => .bvar (depth + (count - 1 - position))
+        | none => .bvar (i + count))
+    (fun _ i => .parameter i) (fun _ i => .parameter i)
+  let binderName (x : TSyntax `praExpr) : Name :=
+    if x.raw.isIdent then x.raw.getId.eraseMacroScopes else .anonymous
+  let motive := xs.foldr (fun x p => Predicate.lam (binderName x) p) body
+  -- Declaration parameters, then the binders of the statement, take the arguments in order.
+  let mut arguments := arguments
+  let mut functions : List Metavariable.Term := []
+  let mut predicateIndex := 0
+  for parameter in declaration.parameters do
+    match parameter with
+    | .function binder arity =>
+      let value ← if binder.isImplicit then Tactic.elaborateTerm (← `(praExpr| _)) arity
+        else match arguments with
+          | argument :: rest => arguments := rest; Tactic.elaborateTerm argument arity
+          | [] => throwError "`{declaration.name}` needs a value for `{binder.name}`"
+      functions := functions ++ [value]
+    | .predicate binder _ =>
+      unless predicateIndex == motiveIndex do
+        throwError "`{declaration.name}` has a second predicate parameter `{binder.name}`; \
+          apply the theorem with `apply`"
+      predicateIndex := predicateIndex + 1
+  let reduce := Bridge.betaReducePredicate goal.projection goal.maxDepth
+  let mut type := reduce ((Predicate.ofCore declaration.type).instantiate functions [motive])
+  let mut proof : Proof := .theoremE declaration.name functions [motive]
+  let mut premises : List Predicate := []
+  let mut cases : List Nat := []
+  for premise in binders do
+    match premise, type with
+    | none, .all predicate =>
+      let argument :: rest := arguments
+        | throwError "`{declaration.name}` needs a value for a quantified number before its \
+            remaining premises"
+      arguments := rest
+      let value ← Tactic.elaborateTerm argument
+      proof := .forallElim proof value
+      type := reduce (.app predicate value)
+    | some introduced, .imp domain result =>
+      match arguments with
+      | argument :: rest =>
+        arguments := rest
+        -- The premise is the goal of the argument, so a tactic block or a lambda can prove it.
+        proof := .impElim proof (← Tactic.prove domain argument (Tactic.refine argument))
+      | [] =>
+        premises := premises ++ [domain]
+        cases := cases ++ [introduced]
+      type := result
+    | _, _ => throwError "induction could not read the statement of `{declaration.name}`"
+  if let argument :: _ := arguments then
+    throwErrorAt argument "`{declaration.name}` takes no further argument"
+  -- Inside the binders of the new goals, premise `m` of `n` is the hypothesis `n - 1 - m`.
+  let n := premises.length
+  let mut step := proof.shift 0 n
+  for m in [:n] do step := .impElim step (.hyp (n - 1 - m))
+  for i in indices do step := .forallElim step (.bvar i)
+  let rule := premises.foldr (fun premise p => Proof.impIntro `h premise p) step
+  Tactic.applyProof rule premises
+  return cases
+
+/-- Apply the built-in rule `induction` to the number `n`. The case for `0` introduces nothing;
+the successor case introduces its variable and the induction hypothesis. -/
+private def builtinInduction (targets : Array (TSyntax `praExpr)) : TacticM (List Nat) := do
+  let #[n] := targets
+    | throwError "induction without `using` takes one number"
+  Tactic.refine (← `(praExpr| _root_.induction ?_ ?_ $n))
+  return [0, 2]
+
+/-- Introduce `names` in the first goal, attaching editor information to each name. -/
+private def introduceNames (names : Array Syntax) : TacticM Unit := do
+  if names.isEmpty then return
+  let binders ← names.mapM fun x => do
+    let binder ← `(praFunBinder| $(⟨x⟩):ident)
+    pure (⟨binder.raw.setInfo x.getHeadInfo⟩ : TSyntax `praFunBinder)
+  Tactic.refine (← `(praExpr| fun $binders:praFunBinder* => ?_))
+
+/-- Elaborate `induction x₁ … xₖ (using e)? (with …)?`. The principle is applied first and leaves
+its cases as goals; the names after `with` then go, in order, to what the cases introduce. -/
+@[pra_tactic inductionTac]
+def evalInduction : Tactic := fun stx => do
+  let targets : Array (TSyntax `praExpr) := stx[1].getArgs.map (⟨·⟩)
   let rest := (← get).drop 1
-  Tactic.refine (← `(praExpr| _root_.induction ?_ (fun $k:ident $ih:ident => ?_) $n:ident))
-  let goals := (← get).take 2
-  for (goal, branch) in goals.zip [base, step] do
+  set [← mainGoal]
+  let cases ← if stx[2].isNone then builtinInduction targets
+    else inductionUsing targets ⟨stx[2][1]⟩
+  let goals ← get
+  unless goals.length == cases.length do throwError "induction lost a case"
+  let mut names := stx[3][1].getArgs.toList
+  let mut result := []
+  for (goal, introduced) in goals.zip cases do
     set [goal]
-    Tactic.evalTacticSeq branch
-    unless (← get).isEmpty do throwErrorAt branch "unfinished PRA induction branch"
-  set rest
+    introduceNames (names.take introduced).toArray
+    names := names.drop introduced
+    result := result ++ (← get)
+  if let name :: _ := names then
+    throwErrorAt name "the cases of this induction introduce no further name"
+  set (result ++ rest)
 
 end PRAProver.Library.Tactic

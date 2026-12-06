@@ -146,29 +146,6 @@ def evaluationProofStep : Nat → Nat → Nat := fun t history =>
 def TreeProofOf (t p : Nat) : QFProp :=
   isValid t = 1 → EvaluationProofOf (program t) (input t) (output t) p
 
-def isTreeProofOf (t p : Nat) : Nat :=
-  bimp (eqb (isValid t) 1) (band (eqb (FOL.isProof language isAxiom p) 1)
-    (eqb (FOL.Proof.conclusion p)
-      (Formula.equal language fol_term[PRA | (eval (program t))(${num (input t)})]
-        (num (output t)))))
-
-theorem decidedBy_isTreeProofOf : ∀ t p,
-    DecidedBy (TreeProofOf t p) (isTreeProofOf t p) := by
-  intro t p
-  let v := eqb (isValid t) 1
-  let a := eqb (FOL.isProof language isAxiom p) 1
-  let b := eqb (FOL.Proof.conclusion p)
-    (Formula.equal language fol_term[PRA | (eval (program t))(${num (input t)})] (num (output t)))
-  let c := bimp v (band a b)
-  have checked : ¬ band a b = 0 ↔ EvaluationProofOf (program t) (input t) (output t) p := by
-    rw [← bool_eq_one (band a b) (band_bool a b), band_eq_one]
-    exact and_congr (decidedBy_eqb _ _) (decidedBy_eqb _ _)
-  have valid := decidedBy_eqb (isValid t) 1
-  apply iff_trans (and_symm (bool_eq_one c (bimp_bool v (band a b))))
-  apply iff_trans (bimp_eq_one v (band a b))
-  exact ⟨fun test ht => and_left checked (test (and_right valid ht)),
-    fun proof hv => and_right checked (proof (and_left valid hv))⟩
-
 theorem evaluationProofOf_of_evaluates (e x y t p : Nat) :
     Evaluates e x y t → TreeProofOf t p → EvaluationProofOf e x y p := by
   rintro ⟨hv, he, hx, hy⟩ h
@@ -256,8 +233,7 @@ theorem eval_num_of_evaluates : ∀ e x y t, Primrec.Computation.Evaluates e x y
   intro e x y t h
   let proof := covrec evaluationProofStep
   have valid : ∀ u, TreeProofOf u (proof u) :=
-    covrec_induction (fun u p => TreeProofOf u p)
-      (fun u p => isTreeProofOf u p) evaluationProofStep decidedBy_isTreeProofOf
+    covrec_induction (fun u p => TreeProofOf u p) _ evaluationProofStep (by decide)
       (fun u history _ earlier => evaluationProofStep_correct u history earlier)
   exact ⟨proof t, evaluationProofOf_of_evaluates e x y t (proof t) h (valid t)⟩
 

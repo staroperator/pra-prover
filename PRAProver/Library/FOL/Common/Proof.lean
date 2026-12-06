@@ -462,14 +462,8 @@ namespace Term
 theorem instantiateAt_dichotomy : ∀ L t d s,
     t ≤ subst (instantiateAt L 0 t d) L s ∨
       subst (instantiateAt L 0 t d) L s = subst (instantiateAt L 0 0 d) L s := by
-  intro L t d
-  apply induction_of_bool
-    (fun s => t ≤ subst (instantiateAt L 0 t d) L s ∨
-      subst (instantiateAt L 0 t d) L s = subst (instantiateAt L 0 0 d) L s)
-    (fun s => bor (leb t (subst (instantiateAt L 0 t d) L s))
-      (eqb (subst (instantiateAt L 0 t d) L s) (subst (instantiateAt L 0 0 d) L s))) L
-  · intro s
-    exact DecidedBy.or (decidedBy_leb _ _) (decidedBy_eqb _ _)
+  intro L t d s
+  induction s using induction_of_bool _ L (by decide)
   · intro j hj
     right
     rw [subst_const (instantiateAt L 0 t d) L j hj, subst_const (instantiateAt L 0 0 d) L j hj]
@@ -513,16 +507,8 @@ theorem instantiate_dichotomy : ∀ L t A d,
     (t ≤ substWithDepth (Term.instantiateAt L 0 t) L A d ∨
       substWithDepth (Term.instantiateAt L 0 t) L A d =
         substWithDepth (Term.instantiateAt L 0 0) L A d) := by
-  intro L t
-  apply inductionWithDepth_of_bool
-    (fun A d => t ≤ substWithDepth (Term.instantiateAt L 0 t) L A d ∨
-      substWithDepth (Term.instantiateAt L 0 t) L A d =
-        substWithDepth (Term.instantiateAt L 0 0) L A d)
-    (fun A d => bor (leb t (substWithDepth (Term.instantiateAt L 0 t) L A d))
-      (eqb (substWithDepth (Term.instantiateAt L 0 t) L A d)
-        (substWithDepth (Term.instantiateAt L 0 0) L A d))) L
-  · intro A d
-    exact DecidedBy.or (decidedBy_leb _ _) (decidedBy_eqb _ _)
+  intro L t A d
+  induction A d using inductionWithDepth_of_bool _ L (by decide)
   · intro d
     right
     rw [substWithDepth_falsum (Term.instantiateAt L 0 t) L d,

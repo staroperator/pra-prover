@@ -5,17 +5,20 @@ public meta import PRAProver.Library.Tactic.Logic
 /-!
 # Case splits and proofs by contradiction in PRA
 
-`by_cases` and `by_contra` work on a proposition that a number decides. They build the number and
-a proof of `DecidedBy P b` from the shape of `P` and split on whether the number is zero, so the
-resulting proof has no excluded-middle step.
+`by_cases`, `by_contra`, and `decide` work on a proposition that a number decides. They build the
+number and a proof of `DecidedBy P b` from the shape of `P`. `by_cases` and `by_contra` split on
+whether the number is zero, so the resulting proof has no excluded-middle step.
 
 - `by_cases h : P` splits the goal into the cases `h : P` and `h : ¬ P`.
 - `by_contra h` replaces the goal `P` by `False` under the hypothesis `h : ¬ P`. Bare `by_contra`
   chooses a fresh hypothesis name.
 - `by_cases (classical := true) h : P` and `by_contra (classical := true) h` accept every
   proposition `P` and use the excluded-middle rule `lem P`.
+- `decide` proves a goal `DecidedBy P b`, also behind `∀` and `PredDecidedBy`. When `b` is left
+  for the elaborator to infer, as in `strong_induction_of_bool P _ (by decide)`, it becomes the
+  number that the rules build.
 
-The rules that build a decider are listed at `findDecider`. Both tactics fail when no rule applies.
+The rules that build a decider are listed at `findDecider`. The tactics fail when no rule applies.
 -/
 
 public meta section
@@ -30,6 +33,7 @@ syntax (name := byCasesClassicalTac) "by_cases " "(" &"classical" " := " (&"true
 syntax (name := byContraTac) "by_contra" (ppSpace colGt ident)? : praTactic
 syntax (name := byContraClassicalTac) "by_contra " "(" &"classical" " := "
   (&"true" <|> &"false") ")" (ppSpace colGt ident)? : praTactic
+syntax (name := decideTac) "decide" : praTactic
 
 open Metavariable in
 /-- Apply the theorem `name` to schema arguments, numbers, and premise proofs, in this order. -/
@@ -57,8 +61,11 @@ selects one rule, and the rule is applied to the deciders of the parts:
 - `x ≤ y` and `x < y` use `leb x y` and `ltb x y`;
 - `∀ i, i < n → A i` and `∃ i, i < n ∧ A i` use `allBelow` and `anyBelow` on the decider of `A i`;
 - a hypothesis `DecidedBy p b` or `PredDecidedBy P f` in the context supplies its own number;
-- any other defined predicate is replaced by its definition.
+- any other defined predicate is opened by one definition, and the rules are tried again.
 
+Opening one definition at a time lets a rule apply to a proposition inside a definition in the
+form in which it is written there: `x ≤ y` inside a defined predicate is decided by `leb x y`,
+and a predicate with a decider in the context is found before its own definition is opened.
 Other quantified formulas and predicate parameters without such a hypothesis have no rule. -/
 private partial def findDecider (tactic : String) (goal : Goal) (p : Predicate) :
     TacticM (Metavariable.Term × Metavariable.Proof) := do
@@ -97,8 +104,9 @@ where
   noDecider : TacticM (Metavariable.Term × Metavariable.Proof) := do
     let shown ← delabPredicate goal.names
       (Core.betaReducePredicate goal.maxDepth (goal.projection.encodePredicate p))
+    let classical := if tactic == "decide" then "" else s!", or use `{tactic} (classical := true)`"
     throwError "{tactic} found no number that decides `{← formatSyntax `praExpr shown}`; \
-      supply a hypothesis of `DecidedBy`, or use `{tactic} (classical := true)`"
+      supply a hypothesis of `DecidedBy`{classical}"
   /-- Decide a quantifier whose variable is bounded by `bound`, which must be `i < n` for the
   bound variable `i` and a number `n` that does not mention `i`. -/
   belowBound (name : Core.BinderInfo) (bound body : Predicate) (rule function : Name) :
@@ -124,7 +132,9 @@ where
     | (.definition `LT [] [], [x, y]) =>
       return (applyFunction `ltb [x, y], applyRule `decidedBy_ltb [] [x, y])
     | _ =>
-      let opened ← headPredicate goal p
+      let .ok opened := Bridge.exposePredicate goal.projection goal.maxDepth goal.environment p
+        | noDecider
+      let opened := Bridge.betaReducePredicate goal.projection goal.maxDepth opened
       if opened == p then noDecider else findDecider tactic goal opened
 
 open Metavariable in
@@ -183,11 +193,41 @@ private def byContra (classical : Bool) (name : Option Ident) : TacticM Unit := 
       (.impElim (.impElim (.impElim (.orElim p notP (.imp refuted p)) cases) holds) fails) [refuted]
   introHypothesis h
 
-/-- Elaborate case splits and proofs by contradiction. -/
+open Metavariable in
+/-- Prove a goal `DecidedBy p b` with the number and the proof that `findDecider` builds for `p`.
+Leading `∀` variables are introduced and `PredDecidedBy` is opened first. A number `b` that the
+elaborator has yet to infer becomes the built number; a written `b` must agree with it up to
+definitional equality. -/
+private partial def decide : TacticM Unit := do
+  let goal ← getGoal
+  match Bridge.betaReducePredicate goal.projection goal.maxDepth goal.target with
+  | .definition `DecidedBy [b] [p] =>
+    let p := Bridge.betaReducePredicate goal.projection goal.maxDepth p
+    let (built, proof) ← findDecider "decide" goal p
+    try
+      Tactic.close proof
+    catch ex =>
+      if ex.isInterrupt || !b.isComplete then throw ex
+      let shown (t : Metavariable.Term) : TacticM Format := do
+        formatSyntax `praExpr (← delabTerm goal.names (goal.projection.encodeTerm t))
+      throwError "decide builds the number `{← shown built}` for this proposition, and the goal \
+        states `{← shown b}`; the two numbers are not equal by definition"
+  | target@(.definition `PredDecidedBy _ _) =>
+    let .ok opened := Bridge.exposePredicate goal.projection goal.maxDepth goal.environment target
+      | throwError "decide could not open `PredDecidedBy`"
+    Tactic.change opened
+    decide
+  | .all (.lam name _) =>
+    introHypothesis (mkIdent (goal.names.freshName "x" name.name))
+    decide
+  | _ => throwError "decide expects a goal of the form `DecidedBy P b`"
+
+/-- Elaborate case splits, proofs by contradiction, and proofs of `DecidedBy`. -/
 @[pra_tactic byCasesTac, pra_tactic byCasesClassicalTac, pra_tactic byContraTac,
-  pra_tactic byContraClassicalTac]
+  pra_tactic byContraClassicalTac, pra_tactic decideTac]
 def evalDecide : Tactic := fun stx => do
   match stx with
+  | `(praTactic| decide) => decide
   | `(praTactic| by_cases $h:ident : $p:praExpr) => byCases false h p
   | `(praTactic| by_cases (classical := true) $h:ident : $p:praExpr) => byCases true h p
   | `(praTactic| by_cases (classical := false) $h:ident : $p:praExpr) => byCases false h p

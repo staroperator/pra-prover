@@ -112,8 +112,7 @@ theorem strong_induction_of_bool (P : Nat → Prop) (f : Nat → Nat) :
 /-- Prove pointwise equality of numerical functions by assuming equality at every smaller index. -/
 theorem strong_induction_eq (f g : Nat → Nat) :
     (∀ n, (∀ i, i < n → f i = g i) → f n = g n) → ∀ n, f n = g n := by
-  apply strong_induction_of_bool (fun n => f n = g n) (fun n => eqb (f n) (g n))
-  exact fun n => decidedBy_eqb (f n) (g n)
+  exact strong_induction_of_bool (fun n => f n = g n) _ (by decide)
 
 /-- Test whether at least one index strictly below the bound satisfies the predicate. -/
 def anyBelow (f : Nat → Nat) : Nat → Nat :=

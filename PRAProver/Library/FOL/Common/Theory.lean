@@ -39,13 +39,8 @@ theorem Subtheory.trans (L : Nat) (T U V : Nat → Nat) :
 /-- Inclusion of axiom sets preserves acceptance of each numerical proof tree. -/
 theorem isProof_mono (L : Nat) (T U : Nat → Nat) :
     (∀ A, T A = 1 → U A = 1) → ∀ p, isProof L T p = 1 → isProof L U p = 1 := by
-  intro inclusion
-  apply strong_induction_of_bool
-    (fun p => isProof L T p = 1 → isProof L U p = 1)
-    (fun p => bimp (isProof L T p) (isProof L U p))
-  · intro p
-    exact DecidedBy.imp (DecidedBy.of_eq_one (isProof_bool L T p) iff_refl)
-      (DecidedBy.of_eq_one (isProof_bool L U p) iff_refl)
+  intro inclusion p
+  induction p using strong_induction_of_bool _ (by decide)
   · intro p earlier hp
     by_cases hz : p = 0
     · rw [hz, isProof_zero L T] at hp

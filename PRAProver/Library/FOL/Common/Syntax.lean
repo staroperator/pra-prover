@@ -362,8 +362,7 @@ theorem induction_eq (f g : Nat → Nat) : ∀ L,
           g (Tuple.get (Language.functionSymbolArity L j) args i)) →
       f (app L j args) = g (app L j args)) → ∀ t, f t = g t := by
   intro L
-  exact induction_of_bool (fun t => f t = g t) (fun t => eqb (f t) (g t)) L
-    (fun t => decidedBy_eqb (f t) (g t))
+  exact induction_of_bool (fun t => f t = g t) _ L (by decide)
 
 end Term
 
@@ -905,10 +904,8 @@ theorem induction_eq (f g : Nat → Nat → Nat) : ∀ L,
     (∀ A B d, f A d = g A d → f B d = g B d → f (imp A B) d = g (imp A B) d) →
     (∀ A d, f A (S d) = g A (S d) → f (all A) d = g (all A) d) →
     ∀ A d, f A d = g A d := by
-  intro L hf he hr hi ha
-  apply inductionWithDepth_of_bool (fun A d => f A d = g A d)
-    (fun A d => eqb (f A d) (g A d)) L
-  · exact fun A d => decidedBy_eqb (f A d) (g A d)
+  intro L hf he hr hi ha A d
+  induction A d using inductionWithDepth_of_bool _ L (by decide)
   · exact hf
   · exact he
   · exact hr
@@ -1010,9 +1007,8 @@ theorem recWithDepth_eq_zero_depth (equal rel imp : Nat → Nat → Nat) (all : 
   intro L falsum
   let R := recWithDepth (fun _ => falsum) (fun _ t s => equal t s) (fun _ j xs => rel j xs)
     (fun _ x y => imp x y) (fun _ x => all x) L
-  apply inductionWithDepth_of_bool (fun A d => R A d = R A 0)
-    (fun A d => eqb (R A d) (R A 0)) L
-  · exact fun A d => decidedBy_eqb (R A d) (R A 0)
+  intro A d
+  induction A d using inductionWithDepth_of_bool _ L (by decide)
   · intro d
     exact eq_trans
       (recWithDepth_falsum (fun _ => falsum) (fun _ t s => equal t s) (fun _ j xs => rel j xs)

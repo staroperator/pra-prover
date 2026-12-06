@@ -94,13 +94,8 @@ theorem bound_subst_var_zero_le : ∀ A,
       exact false_elim (not_isFunction j hj)
   have formulaBound : ∀ A d, Formula.bound language
       (Formula.substWithDepth g language A d) ≤ 1 + d := by
-    apply Formula.inductionWithDepth_of_bool
-      (fun A d => Formula.bound language (Formula.substWithDepth g language A d) ≤ 1 + d)
-      (fun A d => leb (Formula.bound language (Formula.substWithDepth g language A d)) (1 + d))
-      language
-    · intro A d
-      rw [DecidedBy, ← bool_eq_one _ (leb_bool _ _), leb_eq_one]
-      exact iff_refl
+    intro A d
+    induction A d using Formula.inductionWithDepth_of_bool _ language (by decide)
     · intro d
       rw [Formula.substWithDepth_falsum g, Formula.bound_falsum language]
       exact zero_le (1 + d)
@@ -158,29 +153,8 @@ theorem subst_agree_below (f g : Nat → Nat) : ∀ k,
       exact false_elim (not_isFunction j hj)
   have formulaAgree : ∀ A d, Formula.bound language A ≤ k + d →
       Formula.substWithDepth F language A d = Formula.substWithDepth G language A d := by
-    let test := fun A d => ite (leb (Formula.bound language A) (k + d))
-      (eqb (Formula.substWithDepth F language A d) (Formula.substWithDepth G language A d)) 1
-    apply Formula.inductionWithDepth_of_bool (fun A d => Formula.bound language A ≤ k + d →
-      Formula.substWithDepth F language A d = Formula.substWithDepth G language A d) test language
-    · intro A d
-      change (¬ ite (leb (Formula.bound language A) (k + d))
-        (eqb (Formula.substWithDepth F language A d)
-          (Formula.substWithDepth G language A d)) 1 = 0) ↔
-        (Formula.bound language A ≤ k + d →
-          Formula.substWithDepth F language A d = Formula.substWithDepth G language A d)
-      by_cases h : Formula.bound language A ≤ k + d
-      · rw [and_right (leb_eq_one (Formula.bound language A) (k + d)) h, ite_succ]
-        constructor
-        · intro hEq _
-          exact and_left (decidedBy_eqb _ _) hEq
-        · intro hEq hn
-          exact and_left (eqb_eq_zero _ _) hn (hEq h)
-      · rw [and_right (leb_eq_zero (Formula.bound language A) (k + d)) h, ite_zero]
-        constructor
-        · intro _ hb
-          exact false_elim (h hb)
-        · intro _
-          exact succ_ne_zero 0
+    intro A d
+    induction A d using Formula.inductionWithDepth_of_bool _ language (by decide)
     · intro d _
       rw [Formula.substWithDepth_falsum F, Formula.substWithDepth_falsum G]
     · intro t u d h

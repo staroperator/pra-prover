@@ -132,11 +132,8 @@ theorem shift_var : ∀ L d i, shift L d (var L i) = var L (i + d) :=
 /-- A substitution that sends each variable to a code at least as large does not make a term
 code smaller. -/
 theorem le_subst (h : Nat → Nat) : ∀ L, (∀ n, var L n ≤ h n) → ∀ s, s ≤ subst h L s := by
-  intro L hv
-  apply induction_of_bool (fun s => s ≤ subst h L s) (fun s => leb s (subst h L s)) L
-  · intro s
-    rw [DecidedBy, ← bool_eq_one _ (leb_bool _ _), leb_eq_one]
-    exact iff_refl
+  intro L hv s
+  induction s using induction_of_bool _ L (by decide)
   · intro j hj
     rw [subst_const h L j hj]
     exact le_refl (const L j)

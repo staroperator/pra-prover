@@ -15,7 +15,7 @@ Import `PRAProver.Library.Tactic` for the general proof tactics. For existential
 | --- | --- |
 | `Combinators` | Sequencing, goal focusing, multi-goal application, and backtracking. |
 | `Logic` | Introductions, destructuring patterns, logical connectives, and rule application. |
-| `Decide` | Case splits and proofs by contradiction on propositions that a number decides. |
+| `Decide` | Case splits, proofs by contradiction, and proofs of `DecidedBy` for propositions that a number decides. |
 | `Rewrite` | Rewriting with numerical equalities and equivalences, and definition unfolding, in goals and hypotheses. |
 | `Induction` | Quantifier-free induction, local bindings, and target conversion. |
 | `SigmaInduction` | Induction for existential goals with quantifier-free bodies via witness compilation. |
@@ -98,16 +98,18 @@ each resulting branch in depth-first, left-to-right order.
 
 ## Case splits and proofs by contradiction
 
-The `Decide` module provides two tactics for a proposition that a number decides:
+The `Decide` module provides three tactics for a proposition that a number decides:
 
 | Tactic | Action |
 | --- | --- |
 | `by_cases h : P` | Split the goal into two branches, binding `h : P` in the first branch and `h : ¬ P` in the second. |
 | `by_contra h` | Replace a goal `P` by `False` under the hypothesis `h : ¬ P`. Bare `by_contra` chooses a fresh name. |
 | `by_cases (classical := true) h : P`, `by_contra (classical := true) h` | Do the same for every proposition `P`, using the excluded-middle rule `lem P`. |
+| `decide` | Prove a goal `DecidedBy P b`, also behind `∀` and `PredDecidedBy`. A number `b` left as `_` becomes the number that the rules below build for `P`. |
 
-Both tactics build a number that decides `P` and a proof of `DecidedBy P b` from the shape of `P`,
-and split on whether that number is zero, so the proof uses no excluded-middle step:
+The tactics build a number that decides `P` and a proof of `DecidedBy P b` from the shape of `P`.
+`by_cases` and `by_contra` split on whether that number is zero, so the proof uses no
+excluded-middle step. The rules are:
 
 - `True`, `False`, and `t = u` are decided by `1`, `0`, and `eqb t u`.
 - `¬ A`, `A ∧ B`, `A ∨ B`, `A → B`, and `A ↔ B` combine the deciders of their parts with `bnot`,
@@ -116,11 +118,26 @@ and split on whether that number is zero, so the proof uses no excluded-middle s
 - `∀ i, i < n → A i` and `∃ i, i < n ∧ A i` are decided by `allBelow` and `anyBelow` applied to the
   decider of `A i`. The bound `n` must not mention `i`.
 - A hypothesis `DecidedBy P b` or `PredDecidedBy P f` in the context decides `P` or `P x`.
-- Any other defined predicate is replaced by its definition.
+- Any other defined predicate is opened by one definition, and the rules are tried again. A
+  proposition inside a definition is therefore decided in the form in which it is written there:
+  `x ≤ y` by `leb x y`, and a predicate that has a decider among the hypotheses by that decider.
 
 A proposition that reduces to `t = 0` is split by `eq_zero_or_ne_zero t` without a decider, which
-makes both tactics available before `DecidedBy` is defined. They fail on other quantified formulas
-and on predicate parameters without such a hypothesis.
+makes `by_cases` and `by_contra` available before `DecidedBy` is defined. The three tactics fail on
+other quantified formulas and on predicate parameters without such a hypothesis.
+
+`decide` supplies the premise of an induction theorem that asks for a test. The test is written
+`_`, and the proof of the premise fixes it:
+
+```lean
+theorem strong_induction_eq (f g : Nat → Nat) :
+    (∀ n, (∀ i, i < n → f i = g i) → f n = g n) → ∀ n, f n = g n := by
+  exact strong_induction_of_bool (fun n => f n = g n) _ (by decide)
+```
+
+With `induction … using`, described below, the predicate is read from the goal as well.
+
+When the test is written, `decide` closes the goal if the built number equals it by definition.
 
 ## Rewriting and unfolding
 
@@ -191,7 +208,7 @@ definitional target changes:
 | Tactic | Action |
 | --- | --- |
 | `induction n with k ih` | Refine the goal by induction on `n`, producing a base goal for `0` and a step goal with predecessor `k` and induction hypothesis `ih`. |
-| `induction n with \| zero => s₁ \| succ k ih => s₂` | Run `s₁` on the base goal and `s₂` on the step goal, requiring both branches to finish. |
+| `induction x₁ … xₖ using e` | Apply an induction theorem to the goal, read as a predicate of the variables `x₁ … xₖ`, and leave its remaining premises as goals. `with x y …` names what the cases introduce. |
 | `have h : P := e`, `have h := e` | Add a proved local hypothesis `h` to the context for the remainder of the goal. |
 | `let x : T := v`, `let x := v` | Define a local number, function, predicate, or proof `x` in the context. Replace `x` with `_` for an anonymous check. |
 | `change P` | Replace the goal target with `P`, checking that `P` is definitionally equal to the current target. |
@@ -204,10 +221,31 @@ theorem sub_self : ∀ x, x - x = 0 := by
   · rw [succ_sub_succ, ih]
 ```
 
-Both `induction` forms elaborate to the primitive `induction` proof constructor, which requires the
-inferred motive `fun n => Goal(n)` to be quantifier-free (`QFProp`). If a local hypothesis depends
-on the induction variable `n`, leave that hypothesis as an implication in the goal target until
-after calling `induction` so that it becomes part of the induction motive.
+`induction` has one form, `induction x₁ … xₖ (using e)? (with …)?`.
+
+- Without `using`, the principle is the built-in rule. It takes one number, its goals are the
+  case for `0` and the case for a successor, and the goal must be quantifier-free.
+- With `using e`, the principle is a theorem whose statement ends in `∀ y₁ … yₖ, P y₁ … yₖ` for a
+  predicate parameter `P`. The tactic fills `P` with the goal. `e` is the theorem with the
+  arguments it takes before its remaining premises, in the order of the statement and without the
+  predicate. Each `xᵢ` is an introduced variable. A hypothesis that mentions one of them must
+  still be in the goal, so that it is part of the predicate.
+- `with x y …` gives names, in order, to the variables and hypotheses that the cases introduce.
+  For the built-in rule the case for `0` introduces none, and the successor case introduces its
+  variable and the induction hypothesis. When the names run out, the rest stays in the goal for
+  `intro`.
+- The cases are separate goals, usually proved with bullets.
+
+```lean
+theorem le_subst (h : Nat → Nat) : ∀ L, (∀ n, var L n ≤ h n) → ∀ s, s ≤ subst h L s := by
+  intro L hv s
+  induction s using induction_of_bool _ L (by decide)
+  · intro j hj
+    ...
+```
+
+Here `induction_of_bool` asks for a test that decides the predicate. The test is written `_`, and
+`(by decide)` proves that it decides the predicate, which fixes the test.
 
 ## Existential induction and witness compilation
 

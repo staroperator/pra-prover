@@ -57,12 +57,8 @@ namespace Term
 /-- If every replacement term uses at most `n` positions, so does the substituted term. -/
 theorem bound_subst_le (f : Nat → Nat) : ∀ L n, (∀ i, bound L (f i) ≤ n) →
     ∀ t, bound L (subst f L t) ≤ n := by
-  intro L n hf
-  apply induction_of_bool (fun t => bound L (subst f L t) ≤ n)
-    (fun t => leb (bound L (subst f L t)) n) L
-  · intro t
-    rw [DecidedBy, ← bool_eq_one _ (leb_bool _ _), leb_eq_one]
-    exact iff_refl
+  intro L n hf t
+  induction t using induction_of_bool _ L (by decide)
   · intro j hj
     rw [subst_const f L j hj, bound_const L j hj]
     exact zero_le n
@@ -85,15 +81,8 @@ from depth `d` produces a formula using at most `n + d` positions. -/
 theorem bound_substWithDepth_le (f : Nat → Nat → Nat) : ∀ L n,
     (∀ d i, Term.bound L (f d i) ≤ n + d) →
     ∀ A d, bound L (substWithDepth f L A d) ≤ n + d := by
-  intro L n hf
-  apply inductionWithDepth_of_bool (fun A d => bound L (substWithDepth f L A d) ≤ n + d)
-    (fun A d => leb (bound L (substWithDepth f L A d)) (n + d)) L
-  · intro A d
-    constructor
-    · intro h
-      exact and_left (leb_eq_one _ _) (and_right (bool_eq_one _ (leb_bool _ _)) h)
-    · intro h
-      exact and_left (bool_eq_one _ (leb_bool _ _)) (and_right (leb_eq_one _ _) h)
+  intro L n hf A d
+  induction A d using inductionWithDepth_of_bool _ L (by decide)
   · intro d
     rw [substWithDepth_falsum f L d, bound_falsum L]
     exact zero_le (n + d)

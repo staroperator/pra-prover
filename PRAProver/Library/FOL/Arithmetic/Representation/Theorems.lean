@@ -115,16 +115,6 @@ fol_def isTotal over Arithmetic (p : formula of 2) : formula := ∀ x, ∃ y, p(
 fol_def isUnique over Arithmetic (p : formula of 2) : formula :=
   ∀ x y z, p(x, y) → p(x, z) → y = z
 
-/-- `proofCheck axioms A p` returns `1` when `p` is a valid proof of `A` from `axioms`, and `0`
-otherwise. -/
-def proofCheck (axioms : Nat → Nat) (A p : Nat) : Nat :=
-  band (eqb (isProof language axioms p) 1) (eqb (Proof.conclusion p) A)
-
-theorem decidedBy_proofCheck (axioms : Nat → Nat) :
-    ∀ A p, DecidedBy (IsProofOf language axioms A p) (proofCheck axioms A p) :=
-  fun A p => DecidedBy.and (decidedBy_eqb (isProof language axioms p) 1)
-    (decidedBy_eqb (Proof.conclusion p) A)
-
 end Arithmetic
 
 /-! ## Numeralwise representation in Q
@@ -167,30 +157,6 @@ theorem representsAt_rep_right (x y t : Nat) :
 
 extract_witness representsAt_rep_zero representsAt_rep_succ representsAt_rep_left
   representsAt_rep_right
-
-/-- `computationCheck sentence t proof` checks that `proof` proves `sentence t` in Q whenever `t` is
-a valid computation tree. -/
-def computationCheck (sentence : Nat → Nat) : Nat → Nat → Nat := fun t proof =>
-  ite (eqb (Primrec.Computation.isValid t) 1) (proofCheck isAxiom (sentence t) proof) 1
-
-theorem decidedBy_computationCheck (sentence : Nat → Nat) :
-    ∀ t proof, DecidedBy
-      (Primrec.Computation.isValid t = 1 → IsProofOf language isAxiom (sentence t) proof)
-      (computationCheck sentence t proof) := by
-  intro t proof
-  by_cases ht : Primrec.Computation.isValid t = 1
-  · rw [computationCheck, and_right (eqb_eq_one (Primrec.Computation.isValid t) 1) ht]
-    constructor
-    · intro h hv
-      exact and_left (decidedBy_proofCheck isAxiom _ proof) h
-    · intro h
-      exact and_right (decidedBy_proofCheck isAxiom _ proof) (h ht)
-  · rw [computationCheck, and_right (eqb_eq_zero (Primrec.Computation.isValid t) 1) ht]
-    constructor
-    · intro h hv
-      exact false_elim (ht hv)
-    · intro h
-      exact _root_.succ_ne_zero 0
 
 theorem representsAt_rep_pair_of_isProofOf (f g x u v y a b : Nat) :
     y = pair u v → IsProofOf language isAxiom (representsAt (rep f) x u) a → IsProofOf language
@@ -366,11 +332,7 @@ theorem representationProof_isProofOf :
     (fun t proof => Primrec.Computation.isValid t = 1 → IsProofOf language isAxiom
         (representsAt (rep (Primrec.Computation.program t))
           (Primrec.Computation.input t) (Primrec.Computation.output t)) proof)
-    (computationCheck (fun t => representsAt (rep (Primrec.Computation.program t))
-      (Primrec.Computation.input t) (Primrec.Computation.output t))) representationProofStep
-    (decidedBy_computationCheck (fun t => representsAt (rep (Primrec.Computation.program t))
-      (Primrec.Computation.input t) (Primrec.Computation.output t)))
-    representationProofStep_isProofOf
+    _ representationProofStep (by decide) representationProofStep_isProofOf
 
 /-- At each numeral input, Q identifies every output of the program's graph with the
 numeral produced by a checked computation of that program. -/
@@ -580,9 +542,8 @@ theorem totalProofStep_isProofOf :
 theorem totalProof_isProofOf :
     ∀ e, IsProofOf language isAxiom (isTotal (rep e)) (totalProof e) := by
   exact covrec_induction
-    (fun n p => IsProofOf language isAxiom (isTotal (rep n)) p)
-    (fun n p => proofCheck isAxiom (isTotal (rep n)) p) totalProofStep
-    (fun n p => decidedBy_proofCheck isAxiom (isTotal (rep n)) p) totalProofStep_isProofOf
+    (fun n p => IsProofOf language isAxiom (isTotal (rep n)) p) _ totalProofStep (by decide)
+    totalProofStep_isProofOf
 
 theorem uniqueProofStep_isProofOf :
     ∀ n xs, Sequence.length xs = n →
@@ -621,9 +582,8 @@ theorem uniqueProofStep_isProofOf :
 theorem uniqueProof_isProofOf :
     ∀ e, IsProofOf language isAxiom (isUnique (rep e)) (uniqueProof e) := by
   exact covrec_induction
-    (fun n p => IsProofOf language isAxiom (isUnique (rep n)) p)
-    (fun n p => proofCheck isAxiom (isUnique (rep n)) p) uniqueProofStep
-    (fun n p => decidedBy_proofCheck isAxiom (isUnique (rep n)) p) uniqueProofStep_isProofOf
+    (fun n p => IsProofOf language isAxiom (isUnique (rep n)) p) _ uniqueProofStep (by decide)
+    uniqueProofStep_isProofOf
 
 /-- PA proves totality of the graph constructed from any primitive-recursive program code. -/
 theorem rep_total (e : Nat) : (PA ⊢ ∀ x, ∃ y, ${rep e}(x, y)) := by

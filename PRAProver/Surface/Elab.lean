@@ -93,6 +93,8 @@ private structure Scope where
   localIds : List Nat := []
   reason : String := "proof type"
   inTactic : Bool := false
+  -- The `refine` step of a tactic that elaborates this expression, counted from `1`.
+  refinement : Nat := 0
 
 private structure Origin where
   site : DraftSite
@@ -144,6 +146,7 @@ private structure ObjectState where
   blocking : Option Blocking := none
   tacticGoals : Array (Nat × Scope) := #[]
   collectingTacticGoals : Bool := false
+  refinements : Nat := 0
 
 private abbrev ObjectElabM := ReaderT Scope (StateRefT ObjectState CommandElabM)
 
@@ -1291,7 +1294,12 @@ private partial def proofBy (seq : TSyntax ``praTacticSeq) (type : Predicate) :
           projection := (← projection)
           maxDepth := (← getMaxDepth) }
     refine := fun id stx => do
-      run (← goalScope id) do
+      -- A hole belongs to the `refine` step whose expression contains it. A step can run a
+      -- pending argument of an enclosing step, and the holes of that argument stay with the
+      -- enclosing step.
+      let step := (← stateRef.get).refinements + 1
+      stateRef.modify fun s => { s with refinements := step }
+      run { (← goalScope id) with refinement := step } do
         let type ← goalType id
         let start := (← get).tacticGoals.size
         let initial := (← get).unification
@@ -1302,8 +1310,9 @@ private partial def proofBy (seq : TSyntax ``praTacticSeq) (type : Predicate) :
           checkProgress
           runSolver (Metavariable.Frontend.assignProof (← getMaxDepth) id p.value)
           let state ← get
-          let goals := (state.tacticGoals.toList.drop start).filterMap fun (id, _) =>
-            if (state.unification.proofs[id]?).any (·.value.isNone) then some id else none
+          let goals := (state.tacticGoals.toList.drop start).filterMap fun (id, scope) =>
+            if scope.refinement == step && (state.unification.proofs[id]?).any (·.value.isNone)
+            then some id else none
           if goals.isEmpty then
             unless (state.unification.terms.toList.drop initial.terms.size).all (·.value.isSome) &&
                 (state.unification.predicates.toList.drop initial.predicates.size).all

@@ -363,16 +363,14 @@ open Formula OrdinalNumerals PackedCoordinates
 /-- A numeral formula has only its argument free. -/
 theorem bound_finiteOrdinalNumeral : ∀ k, bound language (finiteOrdinalNumeral k) ≤ 1 := by
   intro k
-  induction k with
-  | zero =>
-    rw [finiteOrdinalNumeral_zero, empty, Term.shift_var language 1 0]
+  induction k with k ih
+  · rw [finiteOrdinalNumeral_zero, empty, Term.shift_var language 1 0]
     change bound language (all (neg (memberVar 0 1))) ≤ 1
     rw [bound_all language, bound_neg]
     change pred (bound language (memberVar 0 1)) - 1 = 0
     rw [← pred_sub, ← sub_succ]
     exact bound_memberVar 0 1 2 rfl rfl
-  | succ k ih =>
-    rw [finiteOrdinalNumeral_succ k, finiteOrdinalNumeralStep, Term.shift_var language 1 0]
+  · rw [finiteOrdinalNumeral_succ k, finiteOrdinalNumeralStep, Term.shift_var language 1 0]
     rw [subst_consSubst_var_zero (shiftSubst language 1) (finiteOrdinalNumeral k) ih]
     apply bound_ex_le
     apply bound_conj_le
@@ -476,12 +474,10 @@ end RowBounds
 /-- A matching-row formula has only its graph and tuple arguments free. -/
 theorem bound_rowTuple : ∀ k, bound language (rowTuple k) ≤ 2 := by
   intro k
-  induction k with
-  | zero =>
-    rw [rowTuple_zero]
+  induction k with k ih
+  · rw [rowTuple_zero]
     exact RowBounds.bound_emptyRowTuple
-  | succ k ih =>
-    rw [rowTuple_succ k]
+  · rw [rowTuple_succ k]
     exact RowBounds.bound_extendedRowTuple (rowTuple k) ih
 
 end FOL.SetTheory
@@ -623,12 +619,10 @@ theorem finiteOrdinalNumeral_exists : ∀ k,
   have checked : ∀ k, IsProofOf language isAxiom
       (existsClaim (finiteOrdinalNumeral k)) (proof k) := by
     intro k
-    induction k with
-    | zero =>
-      rw [existsClaim_zero]
+    induction k with k ih
+    · rw [existsClaim_zero]
       exact checkedBase
-    | succ k ih =>
-      have step := checkedRule (finiteOrdinalNumeral k)
+    · have step := checkedRule (finiteOrdinalNumeral k)
       rw [stepRule_eq k] at step
       exact IsProofOf.mp language isAxiom (existsClaim (finiteOrdinalNumeral k))
         (existsClaim (finiteOrdinalNumeral (S k))) _ _ step ih
@@ -646,12 +640,10 @@ theorem finiteOrdinalNumeral_finite : ∀ k,
   have checked : ∀ k, IsProofOf language isAxiom
       (finiteClaim (finiteOrdinalNumeral k)) (proof k) := by
     intro k
-    induction k with
-    | zero =>
-      rw [finiteClaim, finiteOrdinalNumeral_zero]
+    induction k with k ih
+    · rw [finiteClaim, finiteOrdinalNumeral_zero]
       exact checkedBase
-    | succ k ih =>
-      have step := checkedRule (finiteOrdinalNumeral k)
+    · have step := checkedRule (finiteOrdinalNumeral k)
       rw [finiteStepRule_eq k] at step
       exact IsProofOf.mp language isAxiom (finiteClaim (finiteOrdinalNumeral k))
         (finiteClaim (finiteOrdinalNumeral (S k))) _ _ step ih
@@ -800,14 +792,12 @@ theorem rowTuple_lookup : ∀ k i, i < k → Provable language isAxiom (rowLooku
         (step (rowTuple k) (packedCoordinate i) (finiteOrdinalNumeral i)) p)
     have checked : ∀ i, IsProofOf language isAxiom (rowLookup (S (d + i)) i) (proof i) := by
       intro i
-      induction i with
-      | zero =>
-        rw [add_zero d]
+      induction i with i ih
+      · rw [add_zero d]
         have result := checkedBase (rowTuple d)
         rw [baseRule_eq d] at result
         exact result
-      | succ i ih =>
-        let k := S (d + i)
+      · let k := S (d + i)
         have rule := checkedStep (rowTuple k) (packedCoordinate i) (finiteOrdinalNumeral i)
         rw [stepRule_eq k i] at rule
         rw [add_succ d i]
@@ -980,17 +970,15 @@ theorem finiteOrdinalNumeral_mem : ∀ k i,
       Proof.mp A (Proof.mp (imp (numeralMem i k) A) rule (finite k)) p)
     have checked : ∀ i, IsProofOf language isAxiom (numeralMem i (S (d + i))) (proof i) := by
       intro i
-      induction i with
-      | zero =>
-        rw [add_zero d]
+      induction i with i ih
+      · rw [add_zero d]
         have rule := checkedBase (finiteOrdinalNumeral d)
         rw [numeralMemBaseRule,
           unarySlot_eq 1 (finiteOrdinalNumeral d) (bound_finiteOrdinalNumeral d),
           baseConclusion_eq d] at rule
         exact IsProofOf.mp language isAxiom (finiteClaim (finiteOrdinalNumeral d))
           (numeralMem 0 (S d)) _ _ rule (checkedFinite d)
-      | succ i ih =>
-        let k := S (d + i)
+      · let k := S (d + i)
         let A := numeralMem (S i) (S k)
         have rule := checkedStep (finiteOrdinalNumeral i) (finiteOrdinalNumeral k)
         rw [numeralMemStepRule,
@@ -1420,12 +1408,10 @@ theorem rowTuple_exists_succ : ∀ k, Provable language isAxiom (rowExistence k)
       rule (finite (S k))) p)
   have checked : ∀ k, IsProofOf language isAxiom (rowExistence k) (proof k) := by
     intro k
-    induction k with
-    | zero =>
-      rw [← baseOne_eq]
+    induction k with k ih
+    · rw [← baseOne_eq]
       exact checkedBase
-    | succ k ih =>
-      let N := finiteOrdinalNumeral (S k)
+    · let N := finiteOrdinalNumeral (S k)
       have rule := checkedStep (rowTuple (S k)) (packedCoordinate k) N
       rw [stepCode_eq k] at rule
       have next := IsProofOf.mp language isAxiom (finiteClaim N)

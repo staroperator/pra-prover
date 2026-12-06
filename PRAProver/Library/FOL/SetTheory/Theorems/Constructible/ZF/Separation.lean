@@ -305,8 +305,8 @@ theorem bound_allAtLevel : ∀ P, bound language P ≤ 2 →
 theorem bound_atLevel_formulaDescription : ∀ A,
     bound language (atLevel (formulaDescription A)) ≤ 2 := by
   let B := fun A => bound language (atLevel (formulaDescription A))
-  apply Formula.induction_of_bool (fun A => B A ≤ 2) (fun A => leb (B A) 2) language
-  · exact fun A => decidedBy_leb (B A) 2
+  intro A
+  induction A using Formula.induction_of_bool _ language (by decide)
   · rw [formulaDescription_falsum, atLevel_atomDescription]
     apply bound_atomLevel falsum
     rw [bound_falsum language]
@@ -600,53 +600,8 @@ theorem compile_valid (f : Nat → Nat) (e m : Nat → Nat → Nat → Nat)
   intro fOk eOk mOk pOk aOk
   let run := compile f e m p a
   let level := fun A => atLevel (formulaDescription A)
-  let checked := fun A k =>
-    let proof := unpairRight (run A k);
-    eqb (pair (isProof language ZF.isAxiom proof) (Proof.conclusion proof))
-      (pair 1 (rowTruth k (level A)))
-  let accepts := fun A k => band (eqb (unpairLeft (run A k)) (level A))
-    (bimp (leb (bound language A) k) (checked A k))
-  apply Formula.inductionWithDepth_of_bool (fun A k => Valid A k (run A k)) accepts language
-  · intro A k
-    let P := unpairLeft (run A k)
-    let Q := level A
-    let b := leb (bound language A) k
-    let c := checked A k
-    let x := unpairRight (run A k)
-    have hb : ¬ b = 0 ↔ bound language A ≤ k := by
-      rw [← bool_eq_one b (leb_bool (bound language A) k)]
-      exact leb_eq_one (bound language A) k
-    have hc : ¬ c = 0 ↔ IsProofOf language ZF.isAxiom (rowTruth k Q) x := by
-      let lhs := pair (isProof language ZF.isAxiom x) (Proof.conclusion x)
-      let rhs := pair 1 (rowTruth k Q)
-      constructor
-      · intro yes
-        exact pair_injective _ _ _ _ (and_left (decidedBy_eqb lhs rhs) yes)
-      · intro yes
-        exact and_right (decidedBy_eqb lhs rhs) (eq_congr₂ pair (and_left yes) (and_right yes))
-    have hBand := band_eq_one (eqb P Q) (bimp b c)
-    have bImp := bimp_eq_one b c
-    have impBool := bool_eq_one (bimp b c) (bimp_bool b c)
-    have bandBool := bool_eq_one (accepts A k) (band_bool (eqb P Q) (bimp b c))
-    change ¬ accepts A k = 0 ↔ (P = Q ∧
-      (bound language A ≤ k → IsProofOf language ZF.isAxiom (rowTruth k Q) x))
-    constructor
-    · intro yes
-      have both := and_left hBand (and_right bandBool yes)
-      constructor
-      · exact and_left (decidedBy_eqb P Q) (and_left both)
-      · intro permitted
-        exact and_left hc (and_left bImp (and_right impBool (and_right both))
-          (and_right hb permitted))
-    · intro valid
-      apply and_left bandBool
-      apply and_right hBand
-      constructor
-      · exact and_right (decidedBy_eqb P Q) (and_left valid)
-      · apply and_left impBool
-        apply and_right bImp
-        intro permitted
-        exact and_right hc (and_right valid (and_left hb permitted))
+  intro A k
+  induction A k using Formula.inductionWithDepth_of_bool _ language (by decide)
   · intro k
     rw [compile, recWithDepth_falsum _ _ _ _ _ language k]
     apply valid_pair falsum k (atomLevel falsum) (f k)

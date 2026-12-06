@@ -184,12 +184,10 @@ theorem subst_coordinateGuardAt (f values : Nat → Nat) : ∀ t n,
       coordinateGuardAt (Term.subst f language t) (fun i => Term.subst f language (values i)) n
     := by
   intro t n
-  induction n with
-  | zero =>
-    change subst f language (imp falsum falsum) = imp falsum falsum
+  induction n with i ih
+  · change subst f language (imp falsum falsum) = imp falsum falsum
     rw [subst_imp f language falsum falsum, subst_falsum f language]
-  | succ i ih =>
-    let old := coordinateGuardAt t values i
+  · let old := coordinateGuardAt t values i
     let test := coordinateValue i t (values i)
     change subst f language (conj test old) =
       conj (coordinateValue i (Term.subst f language t) (Term.subst f language (values i)))
@@ -209,10 +207,9 @@ theorem subst_coordinateValue_var (f : Nat → Nat) : ∀ i t x,
 theorem coordinateGuardAt_congr (f g : Nat → Nat) : ∀ t,
     (∀ i, f i = g i) → ∀ n, coordinateGuardAt t f n = coordinateGuardAt t g n := by
   intro t same n
-  induction n with
-  | zero => rfl
-  | succ i ih =>
-    exact eq_congr₂ conj (eq_congr (fun x => coordinateValue i t x) (same i)) ih
+  induction n with i ih
+  · rfl
+  · exact eq_congr₂ conj (eq_congr (fun x => coordinateValue i t x) (same i)) ih
 
 theorem subst_iffCode (f : Nat → Nat) : ∀ A B,
     subst f language (ZF.separation.iffCode A B) =
@@ -354,8 +351,8 @@ theorem bound_allInL : ∀ P, bound language P ≤ 1 → bound language (allInL 
 theorem bound_inL_formulaDescription : ∀ A,
     bound language (inL (formulaDescription A)) ≤ 1 := by
   let B := fun A => bound language (inL (formulaDescription A))
-  apply Formula.induction_of_bool (fun A => B A ≤ 1) (fun A => leb (B A) 1) language
-  · exact fun A => decidedBy_leb (B A) 1
+  intro A
+  induction A using Formula.induction_of_bool _ language (by decide)
   · rw [formulaDescription_falsum, inL_atomDescription, bound_falsum language]
     exact zero_le 1
   · intro t u
@@ -770,9 +767,8 @@ theorem prependGuardProof_correct (tailProof : Nat → Nat) (headProof : Nat) :
   let v := Term.var language
   let head := coordinateValue 0 (v 0) (v 1)
   let old := coordinateGuardAt (v 2) prependOldValues
-  induction n with
-  | zero =>
-    have rule := ZF.prepend_guard_base.witness_correct P head
+  induction n with i ih
+  · have rule := ZF.prepend_guard_base.witness_correct P head
     have base : prependGuard 0 = conj P (imp falsum falsum) := rfl
     have exactRule : IsProofOf language T
         (imp (imp P head) (imp (prependGuard 0) (prependConclusion 0)))
@@ -781,8 +777,7 @@ theorem prependGuardProof_correct (tailProof : Nat → Nat) (headProof : Nat) :
       exact rule
     exact IsProofOf.mp language T (imp P head) (imp (prependGuard 0) (prependConclusion 0))
       (ZF.prepend_guard_base.witness P head) headProof exactRule headCorrect
-  | succ i ih =>
-    let A := coordinateValue i (v 2) (prependOldValues i)
+  · let A := coordinateValue i (v 2) (prependOldValues i)
     let B := coordinateValue (S i) (v 0) (prependOldValues i)
     let R := imp (prependGuard (S i)) (prependConclusion (S i))
     let I := imp (prependGuard i) (prependConclusion i)
@@ -977,18 +972,16 @@ def tailClassGuards : Nat → Nat → Nat → Nat := fun C n A =>
 theorem guardOpen_succ_eq_tailClassGuards : ∀ C A n,
     guardOpen C (S n) A = tailClassGuards C n (imp (classAt C 0) A) := by
   intro C A n
-  induction n with
-  | zero => rfl
-  | succ i ih =>
-    exact eq_congr (imp (classAt C (S i))) ih
+  induction n with i ih
+  · rfl
+  · exact eq_congr (imp (classAt C (S i))) ih
 
 theorem shift_guardOpen_eq_tailClassGuards : ∀ C A, bound language C ≤ 1 → ∀ n,
     shift language (guardOpen C n A) = tailClassGuards C n (shift language A) := by
   intro C A h n
-  induction n with
-  | zero => rfl
-  | succ i ih =>
-    rw [guardOpen_succ C i A, shift_imp, shift_classAt C i h, ih]
+  induction n with i ih
+  · rfl
+  · rw [guardOpen_succ C i A, shift_imp, shift_classAt C i h, ih]
     rfl
 
 def tailClassDistribution (C n A B : Nat) : Nat :=
@@ -1005,10 +998,9 @@ theorem tailClassDistributionProof_correct (T : Nat → Nat) : ∀ C n A B,
     IsProofOf language T (tailClassDistribution C n A B)
       (tailClassDistributionProof T C n A B) := by
   intro C n A B
-  induction n with
-  | zero => exact Provable.imp_refl.witness_correct language T (imp A B)
-  | succ i ih =>
-    let U := tailClassGuards C i (imp A B)
+  induction n with i ih
+  · exact Provable.imp_refl.witness_correct language T (imp A B)
+  · let U := tailClassGuards C i (imp A B)
     let V := tailClassGuards C i A
     let W := tailClassGuards C i B
     let X := classAt C (S i)
@@ -1027,10 +1019,9 @@ theorem tailClassLift_correct (T : Nat → Nat) : ∀ C A p,
     IsProofOf language T A p → ∀ n,
     IsProofOf language T (tailClassGuards C n A) (tailClassLift T C n A p) := by
   intro C A p hp n
-  induction n with
-  | zero => exact hp
-  | succ i ih =>
-    let B := tailClassGuards C i A
+  induction n with i ih
+  · exact hp
+  · let B := tailClassGuards C i A
     let X := classAt C (S i)
     let D := imp X B
     exact IsProofOf.mp language T B D (Provable.implication.witness language T B X)
@@ -1063,10 +1054,9 @@ theorem tuplePackingProof_correct (stepProof : Nat → Nat) (emptyProof : Nat) :
     ∀ k, IsProofOf language ZF.isAxiom (tuplePacking k) (tuplePackingProof stepProof emptyProof k)
     := by
   intro base steps k
-  induction k with
-  | zero => exact base
-  | succ i ih =>
-    let T := ZF.isAxiom
+  induction k with i ih
+  · exact base
+  · let T := ZF.isAxiom
     let C := L
     let A := shift language (tupleExists i)
     let B := imp C (tupleExists (S i))
@@ -1311,20 +1301,9 @@ theorem classAdequacyRec_correct (zeroProof : Nat) (eqProof memProof : Nat → N
   intro zeroCorrect eqCorrect memCorrect impCorrect allCorrect
   let rec := classAdequacyRec zeroProof eqProof memProof impProof allProof
   let T := ZF.isAxiom
-  let left := fun A => pair (isProof language T (unpairRight (rec A)))
-    (Proof.conclusion (unpairRight (rec A)))
-  let right := fun A => pair 1 (classAdequacy A)
-  let ok := fun A => eqb (left A) (right A)
   have code := classAdequacyRec_source zeroProof eqProof memProof impProof allProof
-  apply Formula.induction_of_bool
-    (fun A => IsProofOf language T (classAdequacy A) (unpairRight (rec A))) ok language
-  · intro A
-    constructor
-    · intro h
-      exact pair_injective _ _ _ _ (and_left (decidedBy_eqb (left A) (right A)) h)
-    · intro h
-      exact and_right (decidedBy_eqb (left A) (right A))
-        (eq_congr₂ pair (and_left h) (and_right h))
+  intro A
+  induction A using Formula.induction_of_bool _ language (by decide)
   · rw [classAdequacyRec, Formula.rec_falsum _ _ _ _ language _, unpairRight_pair]
     exact zeroCorrect
   · intro t s

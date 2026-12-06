@@ -140,27 +140,8 @@ theorem relativize_subst_of_bound_le_one (f : Nat → Nat) : ∀ C,
       exact false_elim (not_isFunction j hj)
   have fixed : ∀ B d, Formula.bound language B ≤ d →
       Formula.substWithDepth g language B d = B := by
-    let test := fun B d => ite (leb (Formula.bound language B) d)
-      (eqb (Formula.substWithDepth g language B d) B) 1
-    apply Formula.inductionWithDepth_of_bool (fun B d => Formula.bound language B ≤ d →
-      Formula.substWithDepth g language B d = B) test language
-    · intro B d
-      change (¬ ite (leb (Formula.bound language B) d)
-        (eqb (Formula.substWithDepth g language B d) B) 1 = 0) ↔
-        (Formula.bound language B ≤ d → Formula.substWithDepth g language B d = B)
-      by_cases h : Formula.bound language B ≤ d
-      · rw [and_right (leb_eq_one (Formula.bound language B) d) h, ite_succ]
-        constructor
-        · intro hEq _
-          exact and_left (decidedBy_eqb _ _) hEq
-        · intro hEq hn
-          exact and_left (eqb_eq_zero _ _) hn (hEq h)
-      · rw [and_right (leb_eq_zero (Formula.bound language B) d) h, ite_zero]
-        constructor
-        · intro _ hb
-          exact false_elim (h hb)
-        · intro _
-          exact succ_ne_zero 0
+    intro B d
+    induction B d using Formula.inductionWithDepth_of_bool _ language (by decide)
     · intro d _
       exact Formula.substWithDepth_falsum g language d
     · intro t u d h
@@ -372,9 +353,9 @@ theorem generalize_correct (T : Nat → Nat) : ∀ A p,
     IsProofOf language T A p → ∀ n,
     IsProofOf language T (allN n A) (generalize n A p) := by
   intro A p hp n
-  induction n with
-  | zero => exact hp
-  | succ i ih => exact IsProofOf.gen language T (allN i A) (generalize i A p) ih
+  induction n with i ih
+  · exact hp
+  · exact IsProofOf.gen language T (allN i A) (generalize i A p) ih
 
 def instantiateOne : Nat → Nat → Nat → Nat := fun A t p =>
   let B := instantiate language A t;
@@ -402,14 +383,12 @@ theorem applyArguments_correct (T : Nat → Nat) : ∀ m A p,
     IsProofOf language T (subst (substitution m n) language (allN (S m - n) A))
       (applyArguments m A p n) := by
   intro m A p hp n
-  induction n with
-  | zero =>
-    intro _
+  induction n with i ih
+  · intro _
     rw [sub_zero,
       subst_congr (substitution m 0) (Term.var language) language (substitution_zero m), subst_id]
     exact hp
-  | succ i ih =>
-    intro hi
+  · intro hi
     let B := allN (S m - S i) A
     let D := subst (liftSubst (substitution m i) language 1) language B
     let pᵢ := applyArguments m A p i
@@ -513,10 +492,9 @@ theorem guardOpenExtend_correct (T : Nat → Nat) : ∀ C m k A p,
     IsProofOf language T (guardOpen C m A) p →
     IsProofOf language T (guardOpen C (m + k) A) (guardOpenExtend C m k A p) := by
   intro C m k A p proof
-  induction k with
-  | zero => exact proof
-  | succ j ih =>
-    let i := m + j
+  induction k with j ih
+  · exact proof
+  · let i := m + j
     let B := guardOpen C i A
     let D := imp (classAt C i) B
     have ax : IsProofOf language T (imp B D) (Proof.axiom (imp B D)) :=
@@ -564,10 +542,9 @@ theorem guardOpenDistributionProof_correct (T : Nat → Nat) : ∀ C n A B,
     IsProofOf language T (guardOpenDistribution C n A B)
       (guardOpenDistributionProof T C n A B) := by
   intro C n A B
-  induction n with
-  | zero => exact Provable.imp_refl.witness_correct language T (imp A B)
-  | succ i ih =>
-    let U := guardOpen C i (imp A B)
+  induction n with i ih
+  · exact Provable.imp_refl.witness_correct language T (imp A B)
+  · let U := guardOpen C i (imp A B)
     let V := guardOpen C i A
     let W := guardOpen C i B
     let X := classAt C i
@@ -624,15 +601,13 @@ theorem guardAllProof_correct (T : Nat → Nat) : ∀ C A, classAt C 0 = C →
     ∀ n, IsProofOf language T (imp (all (guarded C (S n) A)) (guarded C n (all A)))
       (guardAllProof T C n A) := by
   intro C A zero next n
-  induction n with
-  | zero =>
-    have body : guarded C 1 A = imp C (relativize C A) := by
+  induction n with i ih
+  · have body : guarded C 1 A = imp C (relativize C A) := by
       change guardOpen C 1 (relativize C A) = imp C (relativize C A)
       rw [guardOpen_succ, zero, guardOpen_zero]
     rw [body, guarded_zero, ← relativize_all C A]
     exact Provable.imp_refl.witness_correct language T (relativize C (all A))
-  | succ i ih =>
-    let G := classAt C i
+  · let G := classAt C i
     let body := guarded C (S i) A
     let U := all (guarded C (S (S i)) A)
     let B := guarded C i (all A)
@@ -712,12 +687,10 @@ theorem guardOpenAllProof_correct (T : Nat → Nat) : ∀ C A, classAt C 0 = C �
       (imp (all (guardOpen C (S n) A)) (guardOpen C n (all (imp C A))))
       (guardOpenAllProof T C n A) := by
   intro C A atZero next n
-  induction n with
-  | zero =>
-    rw [guardOpen_succ C 0 A, atZero, guardOpen_zero C A, guardOpen_zero C (all (imp C A))]
+  induction n with i ih
+  · rw [guardOpen_succ C 0 A, atZero, guardOpen_zero C A, guardOpen_zero C (all (imp C A))]
     exact Provable.imp_refl.witness_correct language T (all (imp C A))
-  | succ i ih =>
-    let G := classAt C i
+  · let G := classAt C i
     let B := guardOpen C (S i) A
     let U := all (guardOpen C (S (S i)) A)
     let D := guardOpen C i (all (imp C A))
@@ -813,12 +786,10 @@ theorem subst_guardOpen_shift (f : Nat → Nat) : ∀ C m A,
       exact agrees i hi
     have h := subst_agree_below f (shiftSubst language 1) m agreesShift A hA
     exact eq_trans h (eq_symm (shift_eq_subst language A))
-  induction n with
-  | zero =>
-    intro _
+  induction n with i ih
+  · intro _
     exact base
-  | succ i ih =>
-    intro hi
+  · intro hi
     have hlt : i < m := hi
     rw [guardOpen_succ C, subst_imp f, shift_imp,
       subst_classAt_var f C i (S i) hC (agrees i hlt), shift_classAt C i hC,
@@ -881,12 +852,10 @@ theorem contractSteps_correct (T : Nat → Nat) : ∀ C m k A inhabited p,
     IsProofOf language T (guardOpen C (m + (k - count)) A)
       (contractSteps T C m k A inhabited p count) := by
   intro C m k A inhabited p hC hA hInhabited hp count
-  induction count with
-  | zero =>
-    intro _
+  induction count with i ih
+  · intro _
     exact hp
-  | succ i ih =>
-    intro hi
+  · intro hi
     let j := m + (k - S i)
     have hlt : i < k := hi
     have old := ih (le_of_lt i k hlt)
@@ -971,14 +940,12 @@ theorem applyArguments_correct (T terms : Nat → Nat) : ∀ m A p,
     IsProofOf language T (subst (substitution terms n) language (allN (m - n) A))
       (applyArguments terms m A p n) := by
   intro m A p hp n
-  induction n with
-  | zero =>
-    intro _
+  induction n with i ih
+  · intro _
     rw [sub_zero, subst_congr (substitution terms 0) (Term.var language) language
       (substitution_zero terms), subst_id]
     exact hp
-  | succ i ih =>
-    intro hi
+  · intro hi
     let B := allN (m - S i) A
     let D := subst (liftSubst (substitution terms i) language 1) language B
     let pᵢ := applyArguments terms m A p i
@@ -1150,10 +1117,9 @@ def guardUnderPremises (T : Nat → Nat) : Nat → Nat → Nat → Nat := fun C 
 theorem guardUnderPremises_correct (T : Nat → Nat) : ∀ C A n,
     IsProofOf language T (imp A (guardOpen C n A)) (guardUnderPremises T C A n) := by
   intro C A n
-  induction n with
-  | zero => exact Provable.imp_refl.witness_correct language T A
-  | succ i ih =>
-    let B := guardOpen C i A
+  induction n with i ih
+  · exact Provable.imp_refl.witness_correct language T A
+  · let B := guardOpen C i A
     let D := imp A (guardOpen C (S i) A)
     let p := Provable.imp_imp_right.witness language T A B (classAt C i)
     exact IsProofOf.mp language T (imp A B) D p (guardUnderPremises T C A i)
