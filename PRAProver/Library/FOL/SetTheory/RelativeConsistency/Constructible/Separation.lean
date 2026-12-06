@@ -33,22 +33,12 @@ open SetTheory Formula
 
 /-- The guarded schema in L agrees with the conclusion of the coded-section theorem. -/
 theorem formulaInClass_eq_separationInL : ∀ q,
-    formulaInClass L q = separationInL q := by
-  intro q
-  let C := L
-  let result := fun p => all (imp C (imp (all (imp C (imp p (member 0 1))))
-    (existsInClass C (all (imp C (iffCode (member 0 1) (subst outputSubst language q)))))))
-  change result q = result (subst identitySubst language q)
-  exact eq_symm (eq_congr result (subst_identitySubst q))
+    formulaInClass L q = separationInL q := fun q => rfl
 
 /-- A ZF derivation of the coded-section implication, with the predicate in its original slots. -/
 theorem sectionImplication_provable : ∀ q, Provable language ZF.isAxiom
-    (imp (separationSection q) (separationInL q)) := by
-  intro q
-  let result := fun p => imp (separationSection p) (separationInL p)
-  have proof : Provable language ZF.isAxiom (result (subst identitySubst language q)) :=
-    ZF.separation_in_L_of_section q
-  exact eq_subst (fun p => Provable language ZF.isAxiom (result p)) (subst_identitySubst q) proof
+    (imp (separationSection q) (separationInL q)) :=
+  fun q => ZF.separation_in_L_of_section q
 
 extract_scoped_witness sectionImplication_provable
 
@@ -141,10 +131,11 @@ open SetTheory Formula SetTheory.Reflection
 
 /-- The inner section assertion for the reflection of a Separation predicate. -/
 def rowSectionFormula (p : Nat) : Nat :=
-  let a := conj (member 0 1) p;
+  let a := fol_formula[SetTheory | #0 ∈ #1 ∧ ${p}];
   let n := bound language (ZF.separation.formula p);
-  let c := L;
-  sectionRowsTarget (atLevel (formulaDescription a)) (relativize c p) (ex (packedCoordinate n))
+  fol_formula[SetTheory |
+    sectionRowsTarget ${atLevel (formulaDescription a)} ${relativize L p}
+      (fun t => ∃ x, (packedCoordinate n)(t, x))]
 
 /-- The formula has a ZF derivation at the enlarged row length for each predicate code. -/
 theorem rowSection_provable : ∀ p, Provable language ZF.isAxiom (rowSectionFormula p) := by
@@ -281,16 +272,12 @@ theorem sectionTest_eq : ∀ n A P,
             (all (all (imp prependPair (ZF.separation.iffCode (inL (formulaDescription A))
               (conj (ZF.separation.member 1 3) (subst testSubst language P))))))))) := by
   intro n A P
-  let G := coordinateGuard 0 (S n)
   let D := ex (packedCoordinate n)
   let H := inL (formulaDescription A)
   have hD : bound language D ≤ 1 :=
     PackedCoordinates.bound_ex_le (packedCoordinate n) 1 (bound_packedCoordinate n)
   have hH := bound_inL_formulaDescription A
-  let v := Term.var language
-  have sameG : subst (consSubst (v 0) (consSubst (v 1) (shiftSubst language 2))) language G = G :=
-    ZF.separation.subst_identitySubst G
-  rw [sectionTest, sameG,
+  rw [sectionTest,
     OrdinalNumerals.subst_consSubst_var_zero (shiftSubst language 2) D hD,
     OrdinalNumerals.subst_consSubst_var_zero (shiftSubst language 4) H hH]
   rfl
@@ -301,11 +288,11 @@ open SectionTest
 
 /-- The class test for a Separation predicate on the tail of a packed tuple. -/
 def sectionTestFormula (p : Nat) : Nat :=
-  let a := conj (ZF.separation.member 0 1) p;
+  let a := fol_formula[SetTheory | #0 ∈ #1 ∧ ${p}];
   let n := bound language (ZF.separation.formula p);
-  let c := L;
-  sectionTest (coordinateGuard 0 (S n)) (inL (formulaDescription a)) (ex (packedCoordinate n))
-    (relativize c p)
+  fol_formula[SetTheory |
+    sectionTest ${coordinateGuard 0 (S n)} ${inL (formulaDescription a)}
+      (fun t => ∃ x, (packedCoordinate n)(t, x)) ${relativize L p}]
 
 /-- Prepend agreement at the needed length and class adequacy give the packed test. -/
 theorem sectionTest_of_prepend_at : ∀ p,
@@ -356,7 +343,9 @@ theorem sectionTest_of_prepend_at : ∀ p,
     provable_all_under G (all evaluation)
       (provable_all_under (shift language G) evaluation (Provable.imp_swap language T curried))
   have joined := Provable.conj_intro_under language T deepest lifted
-  rw [sectionTestFormula, sectionTest_eq n A P]
+  change Provable language T (sectionTest (coordinateGuard 0 (S n)) (inL (formulaDescription A))
+    (ex (packedCoordinate n)) P)
+  rw [sectionTest_eq n A P]
   exact Provable.gen language T _ (Provable.gen language T _ joined)
 
 /-- The prepend and class adequacy proof codes give a proof of the packed section test. -/
@@ -453,17 +442,19 @@ theorem subst_swapPackingSlots_new : ∀ A,
   exact eq_trans (subst_comp f g language A)
     (subst_congr (fun i => Term.subst f language (g i)) h language same A)
 
-def packTupleRule (P Q : Nat) : Nat :=
-  let v := Term.var language;
-  let C := L;
-  let pair := orderedPair (Term.shift language 2 (v 0)) (v 1) (v 0);
-  let left := subst (consSubst (v 1) (shiftSubst language 2)) language P;
-  let right := underOne 1 Q;
-  imp (all (all (imp pair (imp left right))))
-    (imp (ex (conj C (underOne 0 P))) (imp C (ex (conj C (underOne 0 Q)))))
+fol_def packTupleRule over SetTheory (P Q : formula of 1) : formula :=
+  (∀ e t, orderedPair #0 e t → P(e) → Q(t)) →
+    (∃ e, L(e) ∧ P(e)) → ${L} → ∃ t, L(t) ∧ Q(t)
 
-theorem packTupleRule_provable : ∀ P Q, Provable language ZF.isAxiom (packTupleRule P Q) :=
-  fun P Q => ZF.packTuple_of_prepend P Q
+theorem packTupleRule_provable : ∀ P Q, Provable language ZF.isAxiom (packTupleRule P Q) := by
+  intro P Q
+  let v := Term.var language
+  let left := subst (consSubst (v 1) (shiftSubst language 2)) language P
+  let right := subst (consSubst (v 0) (shiftSubst language 2)) language Q
+  let target := imp (ex (conj L P)) (imp L (ex (conj L Q)))
+  let rule := fun x => imp (all (all (imp (orderedPair x (v 1) (v 0)) (imp left right)))) target
+  exact eq_subst (fun x => Provable language ZF.isAxiom (rule x)) (Term.shift_var language 2 0)
+    (ZF.packTuple_of_prepend P Q)
 
 extract_scoped_witness packTupleRule_provable ZF.packTuple_empty ZF.coordinateValue_zero_under_pair
 
@@ -537,21 +528,9 @@ theorem tuplePackingStepProof_correct (tailProof : Nat → Nat) (ruleProof : Nat
   have available : IsProofOf language T premise proof :=
     IsProofOf.gen language T (all curried) (Proof.gen curried reduced)
       (IsProofOf.gen language T curried reduced hReduced)
-  let goal := imp (ex (conj C (underOne 0 P))) (imp C (ex (conj C (underOne 0 Q))))
-  let shiftedPair := orderedPair (Term.shift language 2 (v 0)) (v 1) (v 0)
-  let antecedent := fun pair => all (all (imp pair (imp left right)))
-  have pairEq : shiftedPair = pair :=
-    eq_congr (fun x => orderedPair x (v 1) (v 0)) (Term.shift_var language 2 0)
   let target := imp (ex (conj C P)) (imp C (tupleExists (S k)))
-  have goalEq : goal = target :=
-    eq_congr₂ (fun A B => imp (ex (conj C A)) (imp C (ex (conj C B))))
-      (underOne_zero P) (underOne_zero Q)
-  have same : packTupleRule P Q = imp premise target :=
-    eq_congr₂ imp (eq_congr antecedent pairEq) goalEq
-  have normalized : IsProofOf language T (imp premise target) (ruleProof P Q) :=
-    eq_subst (fun A => IsProofOf language T A (ruleProof P Q)) same (ruleCorrect P Q)
-  have uses : IsProofOf language T target (tuplePackingStepProof tailProof ruleProof headProof k)
-    := IsProofOf.mp language T premise target (ruleProof P Q) proof normalized available
+  have uses : IsProofOf language T target (tuplePackingStepProof tailProof ruleProof headProof k) :=
+    IsProofOf.mp language T premise target (ruleProof P Q) proof (ruleCorrect P Q) available
   have old : shift language (tupleExists k) = ex (conj C P) := by
     let s := shiftSubst language 1
     let F := liftSubst s language 1
@@ -591,7 +570,6 @@ theorem sectionPackingProof_correct (tailProof : Nat → Nat) (ruleProof : Nat �
   intro headCorrect baseCorrect tailCorrect ruleCorrect n
   let T := ZF.isAxiom
   let C := L
-  let G := coordinateGuard 0 (S n)
   let A := tupleExists (S n)
   let source := tuplePacking (S n)
   let target := guardOpen C n (all (imp C A))
@@ -603,15 +581,8 @@ theorem sectionPackingProof_correct (tailProof : Nat → Nat) (ruleProof : Nat �
     tuplePackingProof_correct step baseProof baseCorrect stepCorrect (S n)
   have moved := guardOpenAllProof_correct T C A (classAt_zero C bound_L)
     (fun i => eq_symm (shift_classAt C i bound_L)) n
-  have output : IsProofOf language T target
-      (sectionPackingProof tailProof ruleProof headProof baseProof n) :=
-    IsProofOf.mp language T (all source) target (guardOpenAllProof T C n A)
-      (Proof.gen source packed) moved (IsProofOf.gen language T source packed accepted)
-  let close := fun P => all (imp C (ex (conj C P)))
-  have same : sectionPacking G = close G :=
-    eq_congr close (underTwo_zero G)
-  exact eq_subst (fun B => IsProofOf language T (guardOpen C n B)
-    (sectionPackingProof tailProof ruleProof headProof baseProof n)) (eq_symm same) output
+  exact IsProofOf.mp language T (all source) target (guardOpenAllProof T C n A)
+    (Proof.gen source packed) moved (IsProofOf.gen language T source packed accepted)
 
 /-- The domain and any constructible parameters have a constructible tuple with those
 coordinates. -/
@@ -669,27 +640,13 @@ fol_theorem separationSection_of_reflecting_rows (H D : formula of 1) (Q P : for
 open Formula SetTheory.Reflection
 
 theorem sectionPacking_rule : ∀ G H D P, Provable language ZF.isAxiom
-    (imp (sectionTest G H D P) (imp (sectionPacking G) (sectionParameterWitness H D P))) := by
-  intro G H D P
-  let result := fun g h d p => imp (sectionTest g h d p)
-    (imp (sectionPacking g) (sectionParameterWitness h d p))
-  have rule : Provable language ZF.isAxiom
-      (result (underTwo 0 G) (underOne 0 H) (underOne 0 D) (underTwo 0 P)) :=
-    sectionParameterWitness_of_packing G H D P
-  rw [underTwo_zero G, underOne_zero H, underOne_zero D, underTwo_zero P] at rule
-  exact rule
+    (imp (sectionTest G H D P) (imp (sectionPacking G) (sectionParameterWitness H D P))) :=
+  fun G H D P => sectionParameterWitness_of_packing G H D P
 
 theorem reflectingSection_rule : ∀ H D Q P, Provable language ZF.isAxiom
     (imp (reflectingLevels H Q) (imp (sectionRowsTarget Q P D)
-      (imp (sectionParameterWitness H D P) (separationSection P)))) := by
-  intro H D Q P
-  let result := fun h d q p => imp (reflectingLevels h q) (imp (sectionRowsTarget q p d)
-    (imp (sectionParameterWitness h d p) (separationSection p)))
-  have rule : Provable language ZF.isAxiom
-      (result (underOne 0 H) (underOne 0 D) (underTwo 0 Q) (underTwo 0 P)) :=
-    separationSection_of_reflecting_rows H D Q P
-  rw [underOne_zero H, underOne_zero D, underTwo_zero Q, underTwo_zero P] at rule
-  exact rule
+      (imp (sectionParameterWitness H D P) (separationSection P)))) :=
+  fun H D Q P => separationSection_of_reflecting_rows H D Q P
 
 end FOL.ZF
 

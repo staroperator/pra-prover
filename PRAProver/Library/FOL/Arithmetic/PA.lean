@@ -27,23 +27,18 @@ namespace Arithmetic
 
 /-- `belowAll p` states that the formula code `p` holds at all `y` below the variable `x` at
 position `0`, defined as `∀ y, y < x → p(y)`. -/
-fol_def belowAll over Arithmetic (p : Nat) : formula :=
-  ${FOL.Formula.all (FOL.Formula.imp
-    (lt (FOL.Term.var language 0) (FOL.Term.var language 1))
-    (FOL.Formula.subst
-      (FOL.consSubst (FOL.Term.var language 0) (FOL.shiftSubst language 2)) language p))}
+fol_def belowAll over Arithmetic (p : formula of 1) : formula of 1 := fun x =>
+  ∀ y, y < x → p(y)
 
 /-- `strongInduction p` encodes the strong-induction schema for the unary formula code `p`,
 defined as `(∀ x, (∀ y, y < x → p(y)) → p(x)) → ∀ x, p(x)`. -/
-fol_def strongInduction over Arithmetic (p : Nat) : formula :=
-  ${FOL.Formula.imp
-    (FOL.Formula.all (FOL.Formula.imp (belowAll p) p)) (FOL.Formula.all p)}
+fol_def strongInduction over Arithmetic (p : formula of 1) : formula :=
+  (∀ x, (∀ y, y < x → p(y)) → p(x)) → ∀ x, p(x)
 
 /-- `leastNumber p` encodes the least-number principle for `p`: if `p` has a witness, it has one
 with no smaller witness, defined as `(∃ x, p(x)) → ∃ x, p(x) ∧ ∀ y, y < x → ¬ p(y)`. -/
-fol_def leastNumber over Arithmetic (p : Nat) : formula :=
-  ${FOL.Formula.imp (FOL.Formula.ex p)
-    (FOL.Formula.ex (FOL.Formula.conj p (belowAll (FOL.Formula.neg p))))}
+fol_def leastNumber over Arithmetic (p : formula of 1) : formula :=
+  (∃ x, p(x)) → ∃ x, p(x) ∧ ∀ y, y < x → ¬ p(y)
 
 end Arithmetic
 
@@ -526,9 +521,8 @@ fol_theorem mul_eq_one_iff : PA ⊢ ∀ x y, x * y = 1 ↔ x = 1 ∧ y = 1 := by
   · pintro ⟨hx, hy⟩
     prw [hx, hy, mul_one]
 
-fol_theorem strong_ind_bounded (p : Nat) : PA ⊢
-    ${FOL.Formula.all (FOL.Formula.imp (belowAll p) p)} →
-    ${FOL.Formula.all (belowAll p)} := by
+fol_theorem strong_ind_bounded (p : formula of 1) : PA ⊢
+    (∀ x, (∀ y, y < x → p(y)) → p(x)) → ∀ x y, y < x → p(y) := by
   pintro hs x
   pinduction x
   · pintro y hy
@@ -540,9 +534,9 @@ fol_theorem strong_ind_bounded (p : Nat) : PA ⊢
 
 /-- Strong induction in `PA` for any formula code `p`, with position `0` as the induction variable
 and later positions as surrounding parameters. -/
-fol_theorem strong_ind (p : Nat) : PA ⊢ strongInduction p := by
+fol_theorem strong_ind (p : formula of 1) : PA ⊢ strongInduction p := by
   pintro hs
-  phave hb : ${FOL.Formula.all (belowAll p)} := (strong_ind_bounded p)[hs]
+  phave hb : ∀ x y, y < x → p(y) := (strong_ind_bounded p)[hs]
   pintro x
   pexact hb(succ(x), x)[lt_succ_self(x)]
 
@@ -551,8 +545,8 @@ fol_theorem exists_min (p : formula of 1) : PA ⊢ leastNumber p := by
   pintro hex
   pcontradiction
   pintro hnone
-  phave noElements : ${FOL.Formula.all (FOL.Formula.neg p)}
-  · papply strong_ind (FOL.Formula.neg p)
+  phave noElements : ∀ x, ¬ p(x)
+  · papply strong_ind (fun x => ¬ p(x))
     pintro x ih hp
     papply hnone
     pexact ⟨x, hp, ih⟩

@@ -16,7 +16,7 @@ namespace FOL.PRA
 
 /-- The numeral for `n` consists of `n` successors of zero. -/
 fol_def num over PRA : Nat → term := fun n =>
-  ${primrec (Term.const language language.zero) (fun _ t => Term.app language language.succ t) n}
+  ${primrec (fol_term[PRA | 0]) (fun _ t => fol_term[PRA | succ(${t})]) n}
 
 derive_primrec num
 

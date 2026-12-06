@@ -293,6 +293,22 @@ partial def termExpression (L : LanguageInfo) (bound : List Name) (s : Syntax)
     shiftExpression L bound.length (← `(praExpr| $n:ident))
   | _ => throwError "unsupported FOL term"
 
+/-- Apply a syntax parameter in its current context. When the arguments name all the bound
+variables in order, each slot and each captured free variable keeps its index. -/
+private partial def parameterApplication (L : LanguageInfo) (bound : List Name)
+    (p : SyntaxParameter) (args : Array (TSyntax `folTerm)) (parameters : Array SyntaxParameter)
+    (ambient : Nat) :
+    CommandElabM (TSyntax `praExpr) := do
+  let value ← `(praExpr| $(mkIdent p.name):ident)
+  if ambient == 0 && args.size == bound.length then
+    let identity := args.toList.reverse.zipIdx.all fun (arg, i) =>
+      match arg with
+      | `(folTerm| $x:ident) => bound.idxOf? x.getId.eraseMacroScopes == some i
+      | _ => false
+    if identity then return value
+  let values ← args.toList.mapM (fun t => termExpression L bound t.raw parameters ambient)
+  applySyntax L p.isFormula value values (bound.length + ambient)
+
 private partial def functionApplication (L : LanguageInfo) (bound : List Name) (name : Name)
     (args : Array (TSyntax `folTerm)) (actuals : Array (TSyntax `folArg))
     (parameters : Array SyntaxParameter) (ambient : Nat) :
@@ -302,9 +318,7 @@ private partial def functionApplication (L : LanguageInfo) (bound : List Name) (
       throwError "term parameter `{name}` takes its arguments in parentheses"
     unless !p.isFormula && p.arity == args.size do
       throwError "term parameter `{name}` expects {p.arity} arguments"
-    let values ← args.toList.mapM (fun t => termExpression L bound t.raw parameters ambient)
-    return ← applySyntax L false (← `(praExpr| $(mkIdent name):ident)) values
-      (bound.length + ambient)
+    return ← parameterApplication L bound p args parameters ambient
   -- A name that the language declares denotes its symbol. Other names are looked up as
   -- first-order definitions in the PRA scope.
   if L.hasTermSymbol name then
@@ -514,9 +528,7 @@ private partial def relationApplication (L : LanguageInfo) (bound : List Name) (
       throwError "formula parameter `{name}` takes its arguments in parentheses"
     unless p.isFormula && p.arity == args.size do
       throwError "formula parameter `{name}` expects {p.arity} arguments"
-    let values ← args.toList.mapM (fun t => termExpression L bound t.raw parameters ambient)
-    return ← applySyntax L true (← `(praExpr| $(mkIdent name):ident)) values
-      (bound.length + ambient)
+    return ← parameterApplication L bound p args parameters ambient
   -- A name that the language declares denotes its symbol. Other names are looked up as
   -- first-order definitions in the PRA scope.
   if L.hasRelationSymbol name then

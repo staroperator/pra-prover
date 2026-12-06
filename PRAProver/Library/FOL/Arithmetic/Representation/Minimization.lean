@@ -53,7 +53,7 @@ fol_theorem leastWitness_of_finiteDisj (p n : Nat) : Q ⊢
     phave earlier : ¬ finiteDisj k ${p}
     · pintro he
       pexact hn[ih[he]]
-    phave forbidden : ¬ boundedAny k p
+    phave forbidden : ¬ boundedAny k ${p}
     · pintro hb
       pexact earlier[and_left[bounded, hb]]
     pcases h with he | hp
@@ -66,9 +66,9 @@ fol_theorem leastWitness_of_finiteDisj (p n : Nat) : Q ⊢
         pexact forbidden[⟨u, hu, hpu⟩]
 
 fol_theorem leastWitness_of_boundedAny (p n : Nat) : Q ⊢
-    boundedAny n p → leastWitness ${p} := by
+    boundedAny n ${p} → leastWitness ${p} := by
   pintro h
-  pexact (leastWitness_of_finiteDisj p n)[and_left[(boundedAny_iff_finiteDisj n p), h]]
+  pexact (leastWitness_of_finiteDisj p n)[and_left[(boundedAny_iff_finiteDisj n ${p}), h]]
 
 fol_theorem eq_num_of_minGraph_of_le (p : formula of 3) (a b w : Nat) : Q ⊢
     p(${num w}, ${num a}, ${num b}) → (∀ t y, t ≤ ${num w} → p(t, ${num a}, y) → y = ${num b})

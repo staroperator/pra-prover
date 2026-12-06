@@ -61,10 +61,10 @@ namespace Arithmetic
 /-- `unaryFormula graph` builds a unary graph formula with output at position zero and input at
 position one. -/
 fol_def unaryFormula over Arithmetic (graph : Nat → Nat → Nat) : formula of 2 :=
-  ${graph (Term.var language 0) (Term.var language 1)}
+  ${graph (fol_term[Arithmetic | #0]) (fol_term[Arithmetic | #1])}
 
 /-- `constGraph n y x` is the graph formula for the constant function with value `n`. -/
-fol_def constGraph over Arithmetic (n : Nat) : term → term → formula := fun y x => y = ${num n}
+fol_def constGraph over Arithmetic (n : Nat) : term → term → formula := fun y x => y = num n
 
 /-- `idGraph y x` is the graph formula for the identity function. -/
 fol_def idGraph over Arithmetic : term → term → formula := fun y x => y = x
@@ -165,6 +165,7 @@ theorem finiteConjProof_isProofOf (p n : Nat) (proof : Nat → Nat) :
       exact Provable.imp_refl.witness_correct language isAxiom Formula.falsum
     · intro hbound
       have hk : k ≤ n := le_trans k (S k) n (le_succ_self k) hbound
+      rw [finiteConj_succ]
       change IsProofOf language isAxiom
         (Formula.conj (finiteConj k p) (Formula.instantiate language p (num k)))
         (appendProof (finiteConj k p) (Formula.instantiate language p (num k))
@@ -181,10 +182,10 @@ theorem finiteConj_of_isProofOf (p n : Nat) (proof : Nat → Nat) :
 /-- Explicit numeral proof codes establish a numeral-bounded universal statement in Q. -/
 theorem boundedAll_of_isProofOf (p n : Nat) (proof : Nat → Nat) :
     (∀ i, i < n → IsProofOf language isAxiom (Formula.instantiate language p (num i)) (proof i)) →
-    (Q ⊢ boundedAll n p) := by
+    (Q ⊢ boundedAll n ${p}) := by
   intro supplied
   have all := finiteConj_of_isProofOf p n proof supplied
-  pexact and_right[(boundedAll_iff_finiteConj n p), all]
+  pexact and_right[(boundedAll_iff_finiteConj n ${p}), all]
 
 /-- The Cantor-pair formula holds at the numerals for a pair and its two components. -/
 fol_theorem pairGraph_num (a b : Nat) : Q ⊢ pairGraph ${num (pair a b)} ${num a} ${num b} := by

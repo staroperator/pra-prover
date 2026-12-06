@@ -42,26 +42,16 @@ fol_def rep over Arithmetic (e : Nat) : formula of 2 :=
   ${covrec (fun e history =>
       let k := Primrec.Code.tag e;
       let args := Primrec.Code.args e;
-      let p := Sequence.rget history (unpairLeft args);
-      let q := Sequence.rget history (unpairRight args);
-      let y := Term.var language 0;
-      let x := Term.var language 1;
-      ite (eqb k 0) (constGraph 0 y x)
-        (ite (eqb k 1) (succGraph y x)
-          (ite (eqb k 2) (leftGraph y x)
-            (ite (eqb k 3) (rightGraph y x)
-              (ite (eqb k 4) (pairCompGraph (FOL.Formula.subst (FOL.liftSubst (FOL.shiftSubst
-                  language 2) language 2) language p)
-                  (FOL.Formula.subst (FOL.liftSubst (FOL.shiftSubst language 2)
-                  language 2) language q) y x)
-                (ite (eqb k 5) (compGraph (FOL.Formula.subst (FOL.liftSubst (FOL.shiftSubst
-                    language 2) language 2) language p)
-                    (FOL.Formula.subst (FOL.liftSubst (FOL.shiftSubst language 2)
-                    language 2) language q) y x)
-                  (leastRecursionGraph
-                    (Formula.subst (liftSubst (shiftSubst language 2) language 2) language p)
-                    (Formula.subst (liftSubst (shiftSubst language 2) language 2) language q)
-                    y x))))))) e}
+      let underInputs := liftSubst (shiftSubst language 2) language 2;
+      let p := Formula.subst underInputs language (Sequence.rget history (unpairLeft args));
+      let q := Formula.subst underInputs language (Sequence.rget history (unpairRight args));
+      ite (eqb k 0) (fol_formula[Arithmetic | constGraph 0 #0 #1])
+        (ite (eqb k 1) (fol_formula[Arithmetic | succGraph #0 #1])
+          (ite (eqb k 2) (fol_formula[Arithmetic | leftGraph #0 #1])
+            (ite (eqb k 3) (fol_formula[Arithmetic | rightGraph #0 #1])
+              (ite (eqb k 4) (fol_formula[Arithmetic | pairCompGraph ${p} ${q} #0 #1])
+                (ite (eqb k 5) (fol_formula[Arithmetic | compGraph ${p} ${q} #0 #1])
+                  (fol_formula[Arithmetic | leastRecursionGraph ${p} ${q} #0 #1]))))))) e}
 
 theorem rep_zero : rep Primrec.Code.zero =
     constGraph 0 (Term.var language 0) (Term.var language 1) := rfl
@@ -466,7 +456,7 @@ extract_witness isTotal_rep_zero isUnique_rep_zero isTotal_rep_succ isUnique_rep
   isUnique_rep_comp_of_isProofOf isTotal_rep_rec_of_isProofOf isUnique_rep_rec_of_isProofOf
 
 /-- PA proves totality of the graph constructed from any primitive-recursive program code. -/
-theorem rep_total (e : Nat) : (PA ⊢ ∀ x, ∃ y, ${rep e}(x, y)) := by
+theorem rep_total (e : Nat) : (PA ⊢ isTotal (rep e)) := by
   sigma_induction e using Primrec.Code.fold_induction _ (by decide)
   · exact isTotal_rep_zero
   · exact isTotal_rep_succ

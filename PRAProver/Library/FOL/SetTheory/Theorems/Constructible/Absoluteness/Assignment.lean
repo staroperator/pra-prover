@@ -34,12 +34,20 @@ namespace OrdinalRelativization
 
 open Formula
 
-def membership : Nat → Nat → Nat := fun i j =>
-  rel language language.mem (pair (Term.var language i) (Term.var language j))
+fol_def membership over SetTheory : Nat → Nat → formula := fun i j =>
+  ${Term.var language i} ∈ ${Term.var language j}
 
-def transitiveFormula (C : Nat) : Nat → Nat := fun n =>
-  all (imp C (all (imp C (imp (membership 1 (n + 2))
-    (imp (membership 0 1) (membership 0 (n + 2)))))))
+/-- Transitivity at free position `n`, with both quantifiers restricted to the class `C`. -/
+fol_def transitiveFormula over SetTheory (C : Nat) : Nat → formula :=
+  fun n => ∀ x, (classPredicate C)(x) → ∀ y, (classPredicate C)(y) →
+    x ∈ ${Term.var language n} → y ∈ x → y ∈ ${Term.var language n}
+
+theorem transitiveFormula_eq (C : Nat) : ∀ n, transitiveFormula C n =
+    all (imp C (all (imp C (imp (membership 1 (n + 2))
+      (imp (membership 0 1) (membership 0 (n + 2))))))) := by
+  intro n
+  rw [transitiveFormula, Term.shift_var language 2 n]
+  rfl
 
 theorem relativize_membership (C : Nat) : ∀ i j,
     relativize C (membership i j) = membership i j := by
@@ -67,8 +75,8 @@ theorem relativize_transitive_at_var (C : Nat) : ∀ n,
       all (imp C (imp A (imp B D))) := by
     rw [relativize_all C (imp A (imp B D)), memberships]
   have twoBinders : relativize C (all (all (imp A (imp B D)))) = transitiveFormula C n := by
-    rw [relativize_all C (all (imp A (imp B D))), oneBinder]
-    rfl
+    rw [relativize_all C (all (imp A (imp B D))), oneBinder,
+      transitiveFormula_eq C n]
   exact eq_trans (eq_congr (relativize C) code) twoBinders
 
 end OrdinalRelativization
@@ -142,7 +150,7 @@ theorem ordinal_iff_relativize :
   have guardedCode : ordinalInL (Term.var language 0) =
       conj (transitiveFormula C 0) (all (imp C (imp M (transitiveFormula C 0)))) := by
     rw [ordinalInL, Term.shift_var language 2 0, Term.shift_var language 1 0, zero_add 2,
-      zero_add 1]
+      zero_add 1, transitiveFormula_eq C 0, zero_add 2]
     rfl
   let inClass := fun f => Provable language isAxiom (imp C (conj (imp A f) (imp f A)))
   exact eq_subst inClass (eq_trans guardedCode (eq_symm translated)) ordinal_iff_in_L
@@ -798,7 +806,8 @@ theorem relativize_ordinal : ∀ i, relativize L
     rfl
   have restricted : ordinalInL (v i) =
       conj (transitiveFormula C i) (all (imp C (imp M (transitiveFormula C 0)))) := by
-    rw [ordinalInL, Term.shift_var language 2 i, Term.shift_var language 1 i]
+    rw [ordinalInL, Term.shift_var language 2 i, Term.shift_var language 1 i,
+      transitiveFormula_eq C i, transitiveFormula_eq C 0]
     rfl
   rw [shape, restricted, relativize_conj C, relativize_all C, relativize_imp C,
     relativize_membership C, relativize_transitive_at_var C i, relativize_transitive_at_var C 0]

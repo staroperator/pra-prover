@@ -276,8 +276,8 @@ fol_def finiteOrdinalNumeralStep over SetTheory (P : formula of 1) : term → fo
 
 /-- The unary formula for the finite von Neumann ordinal at the given numerical index. -/
 fol_def finiteOrdinalNumeral over SetTheory (k : Nat) : formula of 1 :=
-  ${primrec (empty (Term.var language 0))
-    (fun _ P => finiteOrdinalNumeralStep P (Term.var language 0)) k}
+  ${primrec (fol_formula[SetTheory | empty #0])
+    (fun _ P => fol_formula[SetTheory | finiteOrdinalNumeralStep ${P} #0]) k}
 
 theorem finiteOrdinalNumeral_zero :
     finiteOrdinalNumeral 0 = empty (Term.var language 0) := rfl
@@ -293,8 +293,8 @@ fol_def emptyRowTuple over SetTheory : term → term → formula := fun s t => e
 
 /-- A graph and a tuple formed by the same sequence of extensions. -/
 fol_def rowTuple over SetTheory (k : Nat) : formula of 2 :=
-  ${primrec (emptyRowTuple (Term.var language 1) (Term.var language 0))
-    (fun _ M => extendedRowTuple M (Term.var language 1) (Term.var language 0)) k}
+  ${primrec (fol_formula[SetTheory | emptyRowTuple #1 #0])
+    (fun _ M => fol_formula[SetTheory | extendedRowTuple ${M} #1 #0]) k}
 
 theorem rowTuple_zero :
     rowTuple 0 = emptyRowTuple (Term.var language 1) (Term.var language 0) := rfl
@@ -308,8 +308,8 @@ namespace OrdinalNumerals
 
 open Formula PackedCoordinates
 
-def memberVar (i j : Nat) : Nat := rel language language.mem (pair (Term.var language i)
-  (Term.var language j))
+fol_def memberVar over SetTheory (i j : Nat) : formula :=
+  ${Term.var language i} ∈ ${Term.var language j}
 
 theorem bound_memberVar : ∀ i j k, i < k → j < k → bound language (memberVar i j) ≤ k := by
   intro i j k hi hj
@@ -371,7 +371,6 @@ theorem bound_finiteOrdinalNumeral : ∀ k, bound language (finiteOrdinalNumeral
     rw [← pred_sub, ← sub_succ]
     exact bound_memberVar 0 1 2 rfl rfl
   · rw [finiteOrdinalNumeral_succ k, finiteOrdinalNumeralStep, Term.shift_var language 1 0]
-    rw [subst_consSubst_var_zero (shiftSubst language 1) (finiteOrdinalNumeral k) ih]
     apply bound_ex_le
     apply bound_conj_le
     · exact le_trans _ _ _ ih (le_succ_self 1)
@@ -557,25 +556,27 @@ namespace OrdinalNumerals
 
 open Formula SetTheory.OrdinalNumerals
 
-def existsClaim (P : Nat) : Nat := ex (conj P (finiteOrdinal (Term.var language 0)))
+fol_def existsClaim over SetTheory (P : formula of 1) : formula :=
+  ∃ n, P(n) ∧ finiteOrdinal n
 
 def stepRule (P : Nat) : Nat :=
   let v := Term.var language;
-  let left := subst (consSubst (v 0) (shiftSubst language 1)) language P;
   let pred := subst (consSubst (v 0) (shiftSubst language 2)) language P;
-  imp (existsClaim left) (existsClaim (finiteOrdinalNumeralStep pred (v 0)))
+  fol_formula[SetTheory | ${existsClaim P} →
+    ${existsClaim (finiteOrdinalNumeralStep pred (v 0))}]
 
 theorem stepRule_provable : ∀ P, Provable language isAxiom (stepRule P) := by
   intro P
   exact finiteOrdinalNumeralStep_exists P
 
-def finiteClaim (P : Nat) : Nat := all (imp P (finiteOrdinal (Term.var language 0)))
+fol_def finiteClaim over SetTheory (P : formula of 1) : formula :=
+  ∀ n, P(n) → finiteOrdinal n
 
 def finiteStepRule (P : Nat) : Nat :=
   let v := Term.var language;
-  let left := subst (consSubst (v 0) (shiftSubst language 1)) language P;
   let pred := subst (consSubst (v 0) (shiftSubst language 2)) language P;
-  imp (finiteClaim left) (finiteClaim (finiteOrdinalNumeralStep pred (v 0)))
+  fol_formula[SetTheory | ${finiteClaim P} →
+    ${finiteClaim (finiteOrdinalNumeralStep pred (v 0))}]
 
 theorem finiteStepRule_provable : ∀ P, Provable language isAxiom (finiteStepRule P) := by
   intro P
@@ -586,8 +587,8 @@ theorem finiteStepRule_eq : ∀ k, finiteStepRule (finiteOrdinalNumeral k) =
   intro k
   let P := finiteOrdinalNumeral k
   have bound := bound_finiteOrdinalNumeral k
-  rw [finiteStepRule, subst_consSubst_var_zero (shiftSubst language 1) P bound,
-    subst_consSubst_var_zero (shiftSubst language 2) P bound, finiteOrdinalNumeral_succ k]
+  rw [finiteStepRule, subst_consSubst_var_zero (shiftSubst language 2) P bound,
+    finiteOrdinalNumeral_succ k]
 
 extract_scoped_witness stepRule_provable finiteOrdinalNumeral_zero_exists
   finiteStepRule_provable finiteOrdinal_empty
@@ -597,8 +598,8 @@ theorem stepRule_eq : ∀ k, stepRule (finiteOrdinalNumeral k) =
   intro k
   let P := finiteOrdinalNumeral k
   have bound := bound_finiteOrdinalNumeral k
-  rw [stepRule, subst_consSubst_var_zero (shiftSubst language 1) P bound,
-    subst_consSubst_var_zero (shiftSubst language 2) P bound, finiteOrdinalNumeral_succ k]
+  rw [stepRule, subst_consSubst_var_zero (shiftSubst language 2) P bound,
+    finiteOrdinalNumeral_succ k]
 
 theorem existsClaim_zero : existsClaim (finiteOrdinalNumeral 0) =
     ex (conj (empty (Term.var language 0)) (finiteOrdinal (Term.var language 0))) := by
@@ -676,10 +677,8 @@ def binarySlots (d i j P : Nat) : Nat :=
   subst (consSubst (Term.var language j)
     (consSubst (Term.var language i) (shiftSubst language d))) language P
 
-def lookupAgreement (M N P : Nat) : Nat :=
-  let v := Term.var language;
-  let V := valueAt (v 3) (v 1) (v 0);
-  all (all (all (imp M (imp N (all (conj (imp P V) (imp V P)))))))
+fol_def lookupAgreement over SetTheory (M N : formula of 3) (P : formula of 4) : formula :=
+  ∀ s t j, M(s, t, j) → N(s, t, j) → ∀ y, P(s, t, j, y) ↔ valueAt s j y
 
 def baseRule (M : Nat) : Nat :=
   let v := Term.var language;
@@ -692,7 +691,7 @@ def stepRule (M P N : Nat) : Nat :=
   let new := lookupAgreement (extendedRowTuple (binarySlots 5 1 0 M) (v 2) (v 1))
     (finiteOrdinalNumeralStep (unarySlot 4 N) (v 0))
     (packedTail (binarySlots 6 1 0 P) (v 2) (v 0));
-  imp old new
+  fol_formula[SetTheory | ${old} → ${new}]
 
 theorem subst_liftSlots (f : Nat → Nat) : ∀ n P, bound language P ≤ n →
     subst (liftSubst f language n) language P = P := by
@@ -833,8 +832,8 @@ open Formula IndexedRows OrdinalNumerals
 def firstSlot (d P : Nat) : Nat :=
   subst (consSubst (Term.var language 1) (shiftSubst language d)) language P
 
-def membershipClaim (A B : Nat) : Nat :=
-  all (all (imp A (imp B (memberVar 1 0))))
+fol_def membershipClaim over SetTheory (A B : formula of 2) : formula :=
+  ∀ j n, A(j, n) → B(j, n) → j ∈ n
 
 def baseConclusion (P : Nat) : Nat :=
   let v := Term.var language;
@@ -935,11 +934,11 @@ fol_theorem numeralMem_step (P N : formula of 1) : ZF ⊢
   papply stepK(j)
   pexact successor_mem_or_eq_of_mem(i, k, j)[ok, stepI, below(i, k)[hi, hk]]
 
-def numeralMemBaseRule (N : Nat) : Nat :=
-  imp (finiteClaim (unarySlot 1 N)) (baseConclusion N)
+fol_def numeralMemBaseRule over SetTheory (N : formula of 1) : formula :=
+  finiteClaim N → ${baseConclusion N}
 
-def numeralMemStepRule (P N : Nat) : Nat :=
-  imp (finiteClaim (unarySlot 1 N)) (imp (stepAntecedent P N) (stepConclusion P N))
+fol_def numeralMemStepRule over SetTheory (P N : formula of 1) : formula :=
+  finiteClaim N → ${stepAntecedent P N} → ${stepConclusion P N}
 
 theorem numeralMemBaseRule_provable : ∀ N, Provable language isAxiom (numeralMemBaseRule N) := by
   intro N
@@ -974,7 +973,6 @@ theorem finiteOrdinalNumeral_mem : ∀ k i,
       · rw [add_zero d]
         have rule := checkedBase (finiteOrdinalNumeral d)
         rw [numeralMemBaseRule,
-          unarySlot_eq 1 (finiteOrdinalNumeral d) (bound_finiteOrdinalNumeral d),
           baseConclusion_eq d] at rule
         exact IsProofOf.mp language isAxiom (finiteClaim (finiteOrdinalNumeral d))
           (numeralMem 0 (S d)) _ _ rule (checkedFinite d)
@@ -982,7 +980,6 @@ theorem finiteOrdinalNumeral_mem : ∀ k i,
         let A := numeralMem (S i) (S k)
         have rule := checkedStep (finiteOrdinalNumeral i) (finiteOrdinalNumeral k)
         rw [numeralMemStepRule,
-          unarySlot_eq 1 (finiteOrdinalNumeral k) (bound_finiteOrdinalNumeral k),
           stepAntecedent_eq i k, stepConclusion_eq i k] at rule
         have middle := IsProofOf.mp language isAxiom (finiteClaim (finiteOrdinalNumeral k))
           (imp (numeralMem i k) A) _ _ rule (checkedFinite k)
@@ -1011,9 +1008,11 @@ namespace FOL.SetTheory
 
 open Formula
 
-/-- The truth-set assertion at the length specified by the numeral formula N. -/
-def indexedRowsClaim (M Q N : Nat) : Nat :=
-  all (all (imp N (codedTupleRelation M Q (Term.var language 1) (Term.var language 0))))
+/-- The truth-set assertion at the length specified by `N`. The first two arguments of `M`
+and `Q` are the domain and length, followed by the two arguments of each relation. -/
+fol_def indexedRowsClaim over SetTheory (M Q : formula of 4) (N : formula of 2) : formula :=
+  ∀ a n, N(a, n) →
+    codedTupleRelation (fun s t => M(a, n, s, t)) (fun x t => Q(a, n, x, t)) a n
 
 namespace AtomicRows
 
@@ -1034,16 +1033,13 @@ def packedTest (T : Nat → Nat → Nat) (U V : Nat) : Nat :=
   packedAtomLevel (T (binarySlots 7 1 0 U) (binarySlots 7 1 0 V))
     (Term.var language 1) (Term.var language 0)
 
-def indexedAtomRule (T : Nat → Nat → Nat) (M U V N I J : Nat) : Nat :=
-  imp (ZF.OrdinalNumerals.finiteClaim (unarySlot 1 N))
-    (imp (ZF.OrdinalNumerals.existsClaim (unarySlot 1 I))
-      (imp (ZF.OrdinalNumerals.existsClaim (unarySlot 1 J))
-        (imp (stepAntecedent I N)
-          (imp (stepAntecedent J N)
-            (imp (lookupPremise M I U)
-              (imp (lookupPremise M J V)
-                (indexedRowsClaim (binarySlots 4 1 0 M) (packedTest T U V)
-                  (unarySlot 2 N))))))))
+fol_def indexedAtomRule over SetTheory (T : Nat → Nat → Nat) (M U V : formula of 2)
+    (N I J : formula of 1) : formula :=
+  ZF.OrdinalNumerals.finiteClaim N → ZF.OrdinalNumerals.existsClaim I →
+    ZF.OrdinalNumerals.existsClaim J →
+    ${stepAntecedent I N} → ${stepAntecedent J N} → ${lookupPremise M I U} →
+    ${lookupPremise M J V} →
+    ${indexedRowsClaim (binarySlots 4 1 0 M) (packedTest T U V) (unarySlot 2 N)}
 
 def equalTest : Nat → Nat → Nat := fun U V =>
   equalPackedCoordinates U V (Term.var language 0)
@@ -1121,9 +1117,8 @@ def indexedAtomPremises (T : Nat → Nat → Nat) (k i j : Nat) : Nat :=
   let I := finiteOrdinalNumeral i;
   let J := finiteOrdinalNumeral j;
   let Q := packedAtomLevel (T U V) (Term.var language 1) (Term.var language 0);
-  imp (finiteClaim N) (imp (existsClaim I) (imp (existsClaim J)
-    (imp (numeralMem i k) (imp (numeralMem j k)
-      (imp (rowLookup k i) (imp (rowLookup k j) (indexedRowsClaim M Q N)))))))
+  fol_formula[SetTheory | ${finiteClaim N} → ${existsClaim I} → ${existsClaim J} →
+    numeralMem i k → numeralMem j k → rowLookup k i → rowLookup k j → ${indexedRowsClaim M Q N}]
 
 theorem indexedAtomRule_eq (T : Nat → Nat → Nat) : ∀ k i j,
     indexedAtomRule T (rowTuple k) (packedCoordinate i) (packedCoordinate j)
@@ -1136,9 +1131,7 @@ theorem indexedAtomRule_eq (T : Nat → Nat → Nat) : ∀ k i j,
   let N := finiteOrdinalNumeral k
   let I := finiteOrdinalNumeral i
   let J := finiteOrdinalNumeral j
-  rw [indexedAtomRule, unarySlot_eq 1 N (bound_finiteOrdinalNumeral k),
-    unarySlot_eq 1 I (bound_finiteOrdinalNumeral i),
-    unarySlot_eq 1 J (bound_finiteOrdinalNumeral j), stepAntecedent_eq i k,
+  rw [indexedAtomRule, stepAntecedent_eq i k,
     stepAntecedent_eq j k, lookupPremise_eq k i, lookupPremise_eq k j,
     binarySlots_id 4 M (bound_rowTuple k), packedTest,
     binarySlots_id 7 U (bound_packedCoordinate i), binarySlots_id 7 V (bound_packedCoordinate j),
@@ -1177,7 +1170,7 @@ theorem indexedAtomRule_apply (T : Nat → Nat → Nat) : ∀ k i j, i < k → j
   exact Provable.mp language isAxiom L2 result p6 (rowTuple_lookup k j hj)
 
 theorem indexedFalseRule : ∀ M N, Provable language isAxiom
-    (imp (finiteClaim (unarySlot 1 N))
+    (imp (finiteClaim N)
       (indexedRowsClaim (binarySlots 4 1 0 M) falsum (unarySlot 2 N))) := by
   intro M N
   exact indexedRows_false_rule M N
@@ -1191,7 +1184,7 @@ theorem indexedRows_false : ∀ k, Provable language isAxiom (indexedRowsClaim (
   let N := finiteOrdinalNumeral k
   have rule := indexedFalseRule M N
   have finite := bound_finiteOrdinalNumeral k
-  rw [unarySlot_eq 1 N finite, unarySlot_eq 2 N finite, binarySlots_id 4 M (bound_rowTuple k)]
+  rw [unarySlot_eq 2 N finite, binarySlots_id 4 M (bound_rowTuple k)]
     at rule
   rw [packedAtomLevel, subst_falsum (consSubst (Term.var language 0) (shiftSubst language 0))]
   exact Provable.mp language isAxiom (finiteClaim N) (indexedRowsClaim M falsum N)
@@ -1244,18 +1237,16 @@ namespace RowExistence
 
 open Formula IndexedRows NumeralOrder OrdinalNumerals
 
-def assignmentResult (M : Nat) : Nat :=
-  let v := Term.var language;
-  ex (conj (assignment (v 3) (v 2) (v 0)) M)
+fol_def assignmentResult over SetTheory (M : formula of 4) : formula of 3 :=
+  fun a n t => ∃ r, assignment a n r ∧ M(a, n, t, r)
 
-def existsCode (M N P : Nat) : Nat :=
-  let v := Term.var language;
-  all (all (all (imp (transitive (v 2)) (imp (memberVar 0 2)
-    (imp N (imp (ex P) (assignmentResult M)))))))
+fol_def existsCode over SetTheory (M : formula of 4) (N : formula of 3)
+    (P : formula of 4) : formula :=
+  ∀ a n t, transitive a → t ∈ a → N(a, n, t) → (∃ x, P(a, n, t, x)) →
+    ∃ r, assignment a n r ∧ M(a, n, t, r)
 
-def baseZero : Nat :=
-  let v := Term.var language;
-  all (all (all (imp (empty (v 1)) (assignmentResult (emptyRowTuple (v 0) (v 1))))))
+fol_def baseZero over SetTheory : formula :=
+  ∀ a n t, empty n → ∃ r, assignment a n r ∧ emptyRowTuple r t
 
 def baseOne : Nat :=
   let v := Term.var language;
@@ -1268,7 +1259,8 @@ def stepCode (M P N : Nat) : Nat :=
   let next := existsCode (extendedRowTuple (binarySlots 6 1 0 M) (v 0) (v 1))
     (finiteOrdinalNumeralStep (unarySlot 4 N) (v 1))
     (packedTail (binarySlots 6 1 0 P) (v 1) (v 0));
-  imp (ZF.OrdinalNumerals.finiteClaim (unarySlot 1 N)) (imp previous next)
+  fol_formula[SetTheory | ${ZF.OrdinalNumerals.finiteClaim N} →
+    ${previous} → ${next}]
 
 theorem rowTuple_reversed_zero : binarySlots 0 0 1 (rowTuple 0) =
     emptyRowTuple (Term.var language 0) (Term.var language 1) := by
@@ -1299,6 +1291,7 @@ theorem rowExistenceZero_eq : rowExistenceZero = baseZero := by
   change all (all (all (imp (firstSlot 0 (finiteOrdinalNumeral 0))
     (assignmentResult (binarySlots 0 0 1 (rowTuple 0)))))) = baseZero
   rw [firstSlot_zero, rowTuple_reversed_zero, baseZero]
+  rfl
 
 theorem rowExistence_eq : ∀ k, rowExistence k =
     existsCode (binarySlots 0 0 1 (rowTuple (S k))) (firstSlot 0 (finiteOrdinalNumeral (S k)))
@@ -1322,7 +1315,7 @@ theorem stepCode_eq : ∀ k,
   have hp := bound_packedCoordinate k
   have hn := bound_finiteOrdinalNumeral (S k)
   rw [stepCode, rowExistence_eq k, rowExistence_eq (S k),
-    unarySlot_eq 1 N hn, unarySlot_eq 4 N hn,
+    unarySlot_eq 4 N hn,
     firstSlot_eq 3 0 N hn, firstSlot_succ (S k),
     binarySlots_eq 4 0 0 1 M hm, binarySlots_id 4 P hp,
     binarySlots_id 6 M hm, binarySlots_id 6 P hp,

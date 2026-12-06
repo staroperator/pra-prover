@@ -28,8 +28,8 @@ namespace Arithmetic
 /-- `num n` is the arithmetic term code for the natural number `n`, formed by applying `succ`
 `n` times to `zero`. -/
 fol_def num over Arithmetic (n : Nat) : term :=
-  ${primrec (FOL.Term.const language language.zero)
-    (fun _ t => FOL.Term.app language language.succ t) n}
+  ${primrec (fol_term[Arithmetic | 0])
+    (fun _ t => fol_term[Arithmetic | succ(${t})]) n}
 
 theorem num_zero : num 0 = FOL.Term.const language language.zero := rfl
 

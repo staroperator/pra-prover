@@ -386,18 +386,18 @@ def impRule (M P Q N : Nat) : Nat :=
   let C := scopedPredicate M;
   let D := unarySlot 2 N;
   let R := packedLevelImp (deeperPredicate P) (deeperPredicate Q) (v 1) (v 0);
-  imp (finiteClaim (unarySlot 1 N))
-    (imp (indexedRowsClaim C (scopedPredicate P) D)
-      (imp (indexedRowsClaim C (scopedPredicate Q) D) (indexedRowsClaim C R D)))
+  fol_formula[SetTheory | ${finiteClaim N} →
+    ${indexedRowsClaim C (scopedPredicate P) D} → ${indexedRowsClaim C (scopedPredicate Q) D} →
+    ${indexedRowsClaim C R D}]
 
 def allRule (M P N : Nat) : Nat :=
   let v := Term.var language;
   let C := extendedRowTuple (deeperPredicate M) (v 1) (v 0);
   let D := finiteOrdinalNumeralStep (unarySlot 3 N) (v 0);
   let R := allPackedLevel (deeperPredicate P) (v 1) (v 0);
-  imp (finiteClaim (unarySlot 1 N))
-    (imp (indexedRowsClaim C (scopedPredicate P) D)
-      (indexedRowsClaim (scopedPredicate M) R (unarySlot 2 N)))
+  fol_formula[SetTheory | ${finiteClaim N} →
+    ${indexedRowsClaim C (scopedPredicate P) D} →
+    ${indexedRowsClaim (scopedPredicate M) R (unarySlot 2 N)}]
 
 theorem impRule_provable : ∀ M P Q N, Provable language isAxiom (impRule M P Q N) := by
   intro M P Q N
@@ -426,7 +426,7 @@ theorem impRule_eq : ∀ k P Q, bound language P ≤ 2 → bound language Q ≤ 
   let N := finiteOrdinalNumeral k
   have hm := bound_rowTuple k
   have hn := bound_finiteOrdinalNumeral k
-  rw [impRule, unarySlot_eq 1 N hn, unarySlot_eq 2 N hn,
+  rw [impRule, unarySlot_eq 2 N hn,
     scopedPredicate_eq M hm, scopedPredicate_eq P hp, scopedPredicate_eq Q hq,
     deeperPredicate_eq P hp, deeperPredicate_eq Q hq, impAtLevel_of_bound P Q hp hq]
 
@@ -440,7 +440,7 @@ theorem allRule_eq : ∀ k P, bound language P ≤ 2 →
   let N := finiteOrdinalNumeral k
   have hm := bound_rowTuple k
   have hn := bound_finiteOrdinalNumeral k
-  rw [allRule, unarySlot_eq 1 N hn, unarySlot_eq 2 N hn, unarySlot_eq 3 N hn,
+  rw [allRule, unarySlot_eq 2 N hn, unarySlot_eq 3 N hn,
     scopedPredicate_eq M hm, scopedPredicate_eq P hp,
     deeperPredicate_eq M hm, deeperPredicate_eq P hp,
     rowTuple_succ k, finiteOrdinalNumeral_succ k, allAtLevel_of_bound P hp]
@@ -707,7 +707,7 @@ def proveAll (k P rule finite p : Nat) : Nat :=
 
 theorem proveFalse_valid : ∀ k rule finite,
     IsProofOf language isAxiom
-      (imp (finiteClaim (unarySlot 1 (finiteOrdinalNumeral k)))
+      (imp (finiteClaim (finiteOrdinalNumeral k))
         (indexedRowsClaim (binarySlots 4 1 0 (rowTuple k)) falsum
           (unarySlot 2 (finiteOrdinalNumeral k)))) rule →
     IsProofOf language isAxiom (finiteClaim (finiteOrdinalNumeral k)) finite →
@@ -723,7 +723,7 @@ theorem proveFalse_valid : ∀ k rule finite,
   have code : rowTruth k (atomLevel falsum) = indexedRowsClaim M falsum N := by
     rw [rowTruth, atomLevel_of_bound falsum empty, packedAtomLevel,
       subst_falsum (consSubst (v 0) (shiftSubst language 0))]
-  rw [unarySlot_eq 1 N hb, unarySlot_eq 2 N hb, binarySlots_id 4 M (bound_rowTuple k),
+  rw [unarySlot_eq 2 N hb, binarySlots_id 4 M (bound_rowTuple k),
     ← code] at hRule
   exact IsProofOf.mp language isAxiom (finiteClaim N) (rowTruth k (atomLevel falsum))
     rule finite hRule hFinite
@@ -896,10 +896,9 @@ namespace SectionRows
 
 open Formula IndexedRows NumeralOrder RowExistence
 
-def matchingCode (M N D : Nat) : Nat :=
-  let v := Term.var language;
-  all (all (all (imp (transitive (v 2)) (imp (OrdinalNumerals.memberVar 0 2)
-    (imp N (imp D (assignmentResult M)))))))
+fol_def matchingCode over SetTheory (M : formula of 4) (N D : formula of 3) : formula :=
+  ∀ a n t, transitive a → t ∈ a → N(a, n, t) → D(a, n, t) →
+    ∃ r, assignment a n r ∧ M(a, n, t, r)
 
 def matchingAssumption (M N D : Nat) : Nat :=
   matchingCode (binarySlots 4 0 1 M) (firstSlot 3 N) (unarySlot 3 D)
@@ -909,9 +908,9 @@ def truthAssumption (M Q N : Nat) : Nat :=
   indexedRowsClaim (extendedRowTuple (binarySlots 6 1 0 M) (v 1) (v 0))
     (binarySlots 4 1 0 Q) (finiteOrdinalNumeralStep (unarySlot 3 N) (v 0))
 
-def sectionRule (M Q P N D : Nat) : Nat :=
-  imp (ZF.OrdinalNumerals.existsClaim (unarySlot 1 N))
-    (imp (matchingAssumption M N D) (imp (truthAssumption M Q N) (sectionRowsTarget Q P D)))
+fol_def sectionRule over SetTheory (M Q P : formula of 2) (N D : formula of 1) : formula :=
+  ZF.OrdinalNumerals.existsClaim N →
+    ${matchingAssumption M N D} → ${truthAssumption M Q N} → sectionRowsTarget Q P D
 
 theorem truthAssumption_eq : ∀ k Q, bound language Q ≤ 2 →
     truthAssumption (rowTuple k) Q (finiteOrdinalNumeral k) = Reflection.rowTruth (S k) Q := by
@@ -999,8 +998,7 @@ theorem sectionRows_of_rowTruth_succ : ∀ k Q P, bound language Q ≤ 2 →
   let D := ex (packedCoordinate k)
   let C := sectionRowsTarget Q P D
   have proof := sectionRule_provable M Q P N D
-  rw [sectionRule, unarySlot_eq 1 N (bound_finiteOrdinalNumeral n),
-    matchingAssumption_succ k, truthAssumption_eq n Q hQ] at proof
+  rw [sectionRule, matchingAssumption_succ k, truthAssumption_eq n Q hQ] at proof
   have next := Provable.mp language isAxiom (existsClaim N) _ proof (finiteOrdinalNumeral_exists n)
   have last := Provable.mp language isAxiom (rowExistence k) (imp (rowTruth (S n) Q) C)
     next (rowTuple_exists_succ k)
@@ -1016,8 +1014,7 @@ theorem sectionRows_of_rowTruth_zero : ∀ Q P, bound language Q ≤ 2 →
   let D := neg falsum
   let C := sectionRowsTarget Q P D
   have proof := sectionRule_provable M Q P N D
-  rw [sectionRule, unarySlot_eq 1 N (bound_finiteOrdinalNumeral 0),
-    matchingAssumption_zero, truthAssumption_eq 0 Q hQ] at proof
+  rw [sectionRule, matchingAssumption_zero, truthAssumption_eq 0 Q hQ] at proof
   have next := Provable.mp language isAxiom (existsClaim N) _ proof (finiteOrdinalNumeral_exists 0)
   let v := Term.var language
   let R := matchingCode (emptyRowTuple (v 0) (v 1)) (empty (v 1)) D

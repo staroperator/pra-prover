@@ -17,13 +17,13 @@ pra
 namespace FOL.PRA
 
 fol_def diagonalStep over PRA (p : formula of 1) : Nat → formula :=
-  fun e => p((eval e)(${num e}))
+  fun e => p((eval e)(num e))
 
 derive_primrec diagonalStep
 
 /-- The fixed point of the one-variable formula `p`. -/
 fol_def diagonal over PRA : formula of 1 → formula := fun p =>
-  ${diagonalStep p (diagonalStep.code p)}
+  diagonalStep p (diagonalStep.code p)
 
 /-- PRA proves that the fixed point is equivalent to `p` applied to its code. -/
 fol_theorem diagonal_lemma (p : formula of 1) : PRA ⊢

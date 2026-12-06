@@ -110,13 +110,8 @@ fol_def recStepGraph over Arithmetic (q : formula of 2) : term → term → term
 
 /-- `recStepFormula q` is the step formula for `q` with positions `(output, index, accumulator,
 parameter)`. -/
-fol_def recStepFormula over Arithmetic (q : formula of 2) : formula of 4 :=
-  ${recStepGraph
-    (FOL.Formula.subst
-      (FOL.liftSubst (FOL.shiftSubst language 4) language 2)
-      language q)
-    (Term.var language 0) (Term.var language 1)
-    (Term.var language 2) (Term.var language 3)}
+fol_def recStepFormula over Arithmetic (q : formula of 2) : formula of 4 := fun x u i v =>
+  recStepGraph ${q} v i u x
 
 theorem recStepFormula_eq (q : Nat) :
     recStepFormula q = recStepGraph
@@ -136,16 +131,8 @@ fol_def recWitness over Arithmetic (p q : formula of 2) : term → term → term
 
 /-- `recWitnessFormula p q` is the recursion witness formula for `p` and `q` with positions
 `(output, input, witness)`. -/
-fol_def recWitnessFormula over Arithmetic (p q : formula of 2) : formula of 3 :=
-  ${recWitness
-    (FOL.Formula.subst
-      (FOL.liftSubst (FOL.shiftSubst language 3) language 2)
-      language p)
-    (FOL.Formula.subst
-      (FOL.liftSubst (FOL.shiftSubst language 3) language 2)
-      language q)
-    (Term.var language 0) (Term.var language 1)
-    (Term.var language 2)}
+fol_def recWitnessFormula over Arithmetic (p q : formula of 2) : formula of 3 := fun t z y =>
+  recWitness ${p} ${q} y z t
 
 theorem recWitnessFormula_eq (p q : Nat) :
     recWitnessFormula p q = recWitness

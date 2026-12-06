@@ -171,7 +171,14 @@ le(x, y)          -- Formula.subst (consSubst y (consSubst x (shiftSubst L 0))) 
 When a definition without syntax parameters has its places filled by the variables `0` to
 `n - 1` in order, the use is the code itself. So `∀ x y, le(x, y)` is
 `Formula.all (Formula.all le)`, and `le` alone is the value passed to a `formula of 2`
-parameter. The parameters of a definition are read in the context around its places. First-order
+parameter.
+
+A syntax parameter applied to all the surrounding binders in order likewise uses its original
+code. For example, if `p : formula of 2`, then `∀ x y, p(x, y)` adds two universal quantifiers
+to `p`. The free variables of `p` beyond its two places keep their indices. In
+`∀ x y, p(y, x)` the application swaps the two places.
+
+The parameters of a definition are read in the context around its places. First-order
 application binds tighter than PRA application: `D(…)` follows
 the name without a space. The application form without a slot list may drop its parentheses
 where the position accepts a term or formula of any precedence, as in `isTotal p ∧ q` or
@@ -197,8 +204,7 @@ fol_def equation over Arith : formula of 2 := fun x y => x = y
 fol_def equationAlias over Arith : formula of 2 := equation
 
 fol_def numeral over Arith (n : Nat) : term :=
-  ${primrec (FOL.Term.const Arith.language 0)
-    (fun _ t => FOL.Term.app Arith.language 0 t) n}
+  ${primrec (fol_term[Arith | zero]) (fun _ t => fol_term[Arith | succ(${t})]) n}
 ```
 
 Without the lambda, the body is a value of the result type: another definition, a partial
@@ -227,8 +233,7 @@ the code of a definition, by applying it to term codes or by unfolding it, use t
 
 ```lean
 fol_def numeralFunction over Arith : Nat → term := fun n =>
-  ${primrec (FOL.Term.const Arith.language 0)
-    (fun _ t => FOL.Term.app Arith.language 0 t) n}
+  ${primrec (fol_term[Arith | zero]) (fun _ t => fol_term[Arith | succ(${t})]) n}
 
 derive_primrec numeralFunction
 

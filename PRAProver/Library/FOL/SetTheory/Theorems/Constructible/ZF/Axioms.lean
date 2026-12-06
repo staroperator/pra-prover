@@ -13,7 +13,35 @@ constructibility sentence `(V = L)^L` to agreement between internal and ambient 
 Each relativized axiom has its own section: `ZF.relativize_extensionality`,
 `ZF.relativize_foundation`, `ZF.relativize_emptySet`, `ZF.relativize_pairing`,
 `ZF.relativize_unionSet`, `ZF.relativize_infinity`, and `ZF.relativize_powerSet`.
+
+- `∀ᴸ` and `∃ᴸ` restrict quantifiers to `L`.
+- `SetTheory.constructibleLevelInL` is the level formula interpreted in `L`.
+- `SetTheory.levelWitnessInL` expresses membership in a level of that hierarchy.
 -/
+
+/-! ## Quantifiers over L -/
+
+namespace FOL.SetTheory
+public meta section
+open PRAProver.Library.FOL.DSL
+
+syntax:lead "∀ᴸ " ident+ ", " folFormula : folFormula
+syntax:lead "∃ᴸ " ident+ ", " folFormula : folFormula
+
+macro_rules
+  | `(folFormula| ∀ᴸ $xs:ident* , $p:folFormula) => do
+    let mut body := p
+    for x in xs.reverse do
+      body ← `(folFormula| ∀ $x:ident, L($x:ident) → $body)
+    return body
+  | `(folFormula| ∃ᴸ $xs:ident* , $p:folFormula) => do
+    let mut body := p
+    for x in xs.reverse do
+      body ← `(folFormula| ¬ ∀ $x:ident, L($x:ident) → ¬ ($body))
+    return body
+
+end
+end FOL.SetTheory
 
 pra
 
@@ -114,13 +142,13 @@ theorem relativize_vEqualsL :
         L)) :=
   relativize_all L L
 
-/-- A constructible ordinal and level witness membership of variable zero in the interpreted
-hierarchy. In the innermost body, the level is variable zero and its index is variable one. -/
-def levelWitnessInL : Nat :=
-  let C := L;
-  existsInClass C (existsInClass C
-    (conj (relativize C (constructibleLevel (Term.var language 1) (Term.var language 0)))
-      (rel language language.mem (pair (Term.var language 2) (Term.var language 0)))))
+/-- The level formula interpreted in `L`, with the level in slot 0 and its index in slot 1. -/
+fol_def constructibleLevelInL over SetTheory : formula of 2 :=
+  ${relativize L (fol_formula[SetTheory | constructibleLevel #1 #0])}
+
+/-- A constructible ordinal and level witness that `x` belongs to the interpreted hierarchy. -/
+fol_def levelWitnessInL over SetTheory : formula of 1 := fun x =>
+  ∃ᴸ i a, constructibleLevelInL(i, a) ∧ x ∈ a
 
 theorem relativize_L :
     relativize L L = levelWitnessInL := by

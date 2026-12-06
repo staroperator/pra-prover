@@ -34,16 +34,17 @@ open Formula
 
 /-- The formula saying that coordinate `i` is the value of slot `i + 1`, with the tuple in
 slot `t`. Slot zero is available for the tuple when the other slots name the free variables. -/
-def coordinateAt (t i : Nat) : Nat :=
-  coordinateValue i (Term.var language t) (Term.var language (S i))
+fol_def coordinateAt over SetTheory (t i : Nat) : formula :=
+  coordinateValue i ${Term.var language t} ${Term.var language (S i)}
 
 /-- Successive conjuncts fix the first `n` entries of a tuple to the given terms. -/
-def coordinateGuardAt (t : Nat) (values : Nat → Nat) : Nat → Nat :=
-  primrec (imp falsum falsum) (fun i g => conj (coordinateValue i t (values i)) g)
+fol_def coordinateGuardAt over SetTheory (t : term) (values : Nat → Nat) : Nat → formula :=
+  fun n => ${primrec (fol_formula[SetTheory | ⊥ → ⊥])
+    (fun i g => fol_formula[SetTheory | coordinateValue i ${t} ${values i} ∧ ${g}]) n}
 
 /-- The guard with position `i + 1` for the value at coordinate `i`. -/
-def coordinateGuard (t n : Nat) : Nat :=
-  coordinateGuardAt (Term.var language t) (fun i => Term.var language (S i)) n
+fol_def coordinateGuard over SetTheory (t n : Nat) : formula :=
+  coordinateGuardAt ${Term.var language t} (fun i => Term.var language (S i)) n
 
 theorem coordinateGuard_zero : ∀ t, coordinateGuard t 0 = imp falsum falsum :=
   fun t => rfl
@@ -82,10 +83,9 @@ theorem coordinateAt_of_lt : ∀ t i n, i < n → Provable language ZF.isAxiom
 
 /-- Under agreement of the coordinates, the two formulas have the same truth value. The
 relativized formula's free slots are shifted one place to make room for the tuple. -/
-def classAdequacy (A : Nat) : Nat :=
-  imp (coordinateGuard 0 (bound language A))
-    (ZF.separation.iffCode (inL (formulaDescription A))
-      (shift language (relativize L A)))
+fol_def classAdequacy over SetTheory (A : Nat) : formula :=
+  coordinateGuard 0 (bound language A) →
+    (${inL (formulaDescription A)} ↔ ${shift language (relativize L A)})
 
 end FOL.SetTheory.Reflection
 
@@ -425,11 +425,8 @@ theorem subst_consSubst_coordinateTestCode (f : Nat → Nat) : ∀ i j R,
     eq_trans (Term.subst_var f language 2) atTwo
   exact eq_trans (subst_comp f g language P) (subst_coordinateTestCode_to_zero F i j R atZero hR)
 
-def coordinateRule (i j P R : Nat) : Nat :=
-  let v := Term.var language;
-  let packed := subst (consSubst (v 2) (shiftSubst language 0)) language P;
-  imp (coordinateValue i (v 2) (v 1))
-    (imp (coordinateValue j (v 2) (v 0)) (ZF.separation.iffCode packed R))
+fol_def coordinateRule over SetTheory (i j : Nat) (P : formula of 1) (R : formula) : formula :=
+  coordinateValue i #2 #1 → coordinateValue j #2 #0 → (P(#2) ↔ R)
 
 theorem coordinateValue_var_eq : ∀ i t x,
     coordinateValue i (Term.var language t) (Term.var language x) =
@@ -617,17 +614,16 @@ open Formula
 
 /-- Inside the quantifier proof, slots zero, one and two name the new tuple, the bound
 value and the old tuple. The old free values start at slot three. -/
-def prependPair : Nat :=
-  let v := Term.var language;
-  orderedPair (v 1) (v 2) (v 0)
+fol_def prependPair over SetTheory : formula of 3 := fun old x new =>
+  orderedPair x old new
 
 def prependOldValues : Nat → Nat := fun i => Term.var language (S (S (S i)))
 
 def prependNewValues : Nat → Nat :=
   primrec (Term.var language 1) (fun i _ => prependOldValues i)
 
-def prependGuard (n : Nat) : Nat :=
-  conj prependPair (coordinateGuardAt (Term.var language 2) prependOldValues n)
+fol_def prependGuard over SetTheory (n : Nat) : formula :=
+  ${prependPair} ∧ coordinateGuardAt #2 prependOldValues n
 
 def prependConclusion (n : Nat) : Nat :=
   coordinateGuardAt (Term.var language 0) prependNewValues (S n)
@@ -647,10 +643,9 @@ theorem prependConclusion_zero :
     prependConclusion 0 = conj (coordinateValue 0 (Term.var language 0) (Term.var language 1))
       (imp falsum falsum) := rfl
 
-def prependCoordinateRule (i : Nat) : Nat :=
-  let v := Term.var language;
-  imp prependPair (imp (coordinateValue i (v 2) (prependOldValues i))
-    (coordinateValue (S i) (v 0) (prependOldValues i)))
+fol_def prependCoordinateRule over SetTheory (i : Nat) : formula :=
+  ${prependPair} → coordinateValue i #2 ${prependOldValues i} →
+    coordinateValue (S i) #0 ${prependOldValues i}
 
 /-- Make room for the old tuple while keeping the new tuple and the bound value in place. -/
 def insertAtTwo : Nat → Nat :=
@@ -960,12 +955,12 @@ namespace FOL.SetTheory.Reflection
 
 open Formula
 
-def tupleExists (k : Nat) : Nat :=
-  ex (conj L (coordinateGuard 0 k))
+fol_def tupleExists over SetTheory (k : Nat) : formula :=
+  ∃ t, L(t) ∧ coordinateGuard 0 k
 
 /-- Start the class premises at position one, leaving position zero for the prepended value. -/
-def tailClassGuards : Nat → Nat → Nat → Nat := fun C n A =>
-  primrec A (fun i r => imp (classAt C (S i)) r) n
+fol_def tailClassGuards over SetTheory : Nat → Nat → formula → formula := fun C n A =>
+  ${primrec A (fun i r => fol_formula[SetTheory | ${classAt C (S i)} → ${r}]) n}
 
 theorem guardOpen_succ_eq_tailClassGuards : ∀ C A n,
     guardOpen C (S n) A = tailClassGuards C n (imp (classAt C 0) A) := by
@@ -982,8 +977,8 @@ theorem shift_guardOpen_eq_tailClassGuards : ∀ C A, bound language C ≤ 1 →
   · rw [guardOpen_succ C i A, shift_imp, shift_classAt C i h, ih]
     rfl
 
-def tailClassDistribution (C n A B : Nat) : Nat :=
-  imp (tailClassGuards C n (imp A B)) (imp (tailClassGuards C n A) (tailClassGuards C n B))
+fol_def tailClassDistribution over SetTheory (C n : Nat) (A B : formula) : formula :=
+  tailClassGuards C n (A → B) → tailClassGuards C n A → tailClassGuards C n B
 
 def tailClassDistributionProof (T : Nat → Nat) : Nat → Nat → Nat → Nat → Nat :=
   fun C n A B =>
@@ -1028,8 +1023,8 @@ theorem tailClassLift_correct (T : Nat → Nat) : ∀ C A p,
 def tuplePacking (k : Nat) : Nat :=
   guardOpen L k (tupleExists k)
 
-def tuplePackingStep (k : Nat) : Nat :=
-  imp (shift language (tupleExists k)) (imp L (tupleExists (S k)))
+fol_def tuplePackingStep over SetTheory (k : Nat) : formula :=
+  ${shift language (tupleExists k)} → ${L} → tupleExists (S k)
 
 /-- Build tuples by repeatedly inserting one more class assumption and one more coordinate. -/
 def tuplePackingProof (stepProof : Nat → Nat) (emptyProof : Nat) : Nat → Nat :=
@@ -1090,12 +1085,6 @@ theorem sectionPacking_of_tuplePacking : ∀ n,
       (sectionPacking (coordinateGuard 0 (S n)))) := by
   intro n packed
   let C := L
-  let G := coordinateGuard 0 (S n)
-  let finish := fun A => all (imp C (ex (conj C A)))
-  have same : sectionPacking G = finish G := by
-    change finish (underTwo 0 G) = finish G
-    exact eq_congr finish (underTwo_zero G)
-  rw [same]
   exact provable_guardOpenAll ZF.isAxiom C (tupleExists (S n)) (classAt_zero C bound_L)
     (fun i => eq_symm (shift_classAt C i bound_L)) n packed
 
@@ -1194,8 +1183,8 @@ theorem classAdequacy_all (tailProof : Nat → Nat) :
     provable_all_under G (all pointwise)
       (provable_all_under (shift language G) pointwise under)
   let rawBody := ZF.separation.iffCode (underOne 1 P) (subst g language Q)
-  let packedAll := allPackedL (underOne 0 P) (v 0)
-  let result := imp G (ZF.separation.iffCode packedAll (all (imp C (underOne 0 Q))))
+  let packedAll := allPackedL P (v 0)
+  let result := imp G (ZF.separation.iffCode packedAll (all (imp C Q)))
   let template := fun pair => imp (imp G (all (all (imp (Formula.subst (consSubst (v 1) (shiftSubst language 0)) language L) (imp pair rawBody))))) result
   let shiftedPair := orderedPair (v 1) (Term.shift language 2 (v 0)) (v 0)
   have ruleRaw : Provable language T (template shiftedPair) := ZF.packed_all_iff G P Q
@@ -1210,12 +1199,9 @@ theorem classAdequacy_all (tailProof : Nat → Nat) :
   have hypothesisEq : imp G (all (all (imp (Formula.subst (consSubst (v 1) (shiftSubst language 0)) language L) (imp prependPair rawBody)))) = premise :=
     eq_congr (fun p => imp G (all (all (imp (Formula.subst (consSubst (v 1) (shiftSubst language 0)) language L) (imp prependPair
       (ZF.separation.iffCode p (subst g language Q))))))) sameP
-  have packedAllEq : packedAll = allInL P :=
-    eq_trans (eq_congr (fun p => allPackedL p (v 0)) (underOne_zero P))
-      (eq_symm (allInL_of_bound P hp))
   have resultEq : result = conclusion :=
-    eq_congr₂ (fun p q => imp G (ZF.separation.iffCode p (all (imp C q))))
-      packedAllEq (underOne_zero Q)
+    eq_congr (fun p => imp G (ZF.separation.iffCode p (all (imp C Q))))
+      (eq_symm (allInL_of_bound P hp))
   have normalized : Provable language T (imp premise conclusion) :=
     eq_subst (fun X => Provable language T X) (eq_congr₂ imp hypothesisEq resultEq) rule
   have quantified : Provable language T conclusion := Provable.mp language T _ _ normalized lifted

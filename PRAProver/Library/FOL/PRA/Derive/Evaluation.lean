@@ -169,8 +169,7 @@ extract_witness pair_num_zero pair_num_zero_succ pair_num_succ
 `num i`. -/
 def PairNumProofOf : Nat → Nat → QFProp := fun i p =>
   IsProofOf language isAxiom
-    (Formula.equal language
-      fol_term[PRA | pair(${num (unpairLeft i)}, ${num (unpairRight i)})] (num i)) p
+    fol_formula[PRA | pair(num (unpairLeft i), num (unpairRight i)) = num i] p
 
 /-- Extend the pairing proof at index `i` by advancing one step or starting the next diagonal. -/
 def pairNumProofStep : Nat → Nat → Nat := fun i p =>

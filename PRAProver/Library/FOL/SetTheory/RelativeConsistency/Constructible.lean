@@ -69,15 +69,11 @@ namespace FOL.SetTheory.Reflection
 
 open Formula
 
-def levelRule (w p q : Nat) : Nat := imp (reflectsPacked w p q) (reflectingLevels p q)
+fol_def levelRule over SetTheory : formula of 2 → formula of 1 → formula of 2 → formula :=
+  fun w p q => reflectsPacked w p q → reflectingLevels p q
 
-theorem levelRule_provable : ∀ w p q, Provable language ZF.isAxiom (levelRule w p q) := by
-  intro w p q
-  have rule : Provable language ZF.isAxiom
-      (levelRule (underTwo 0 w) (underOne 0 p) (underTwo 0 q)) :=
-    ZF.exists_level_of_reflectsPacked w p q
-  rw [underTwo_zero w, underOne_zero p, underTwo_zero q] at rule
-  exact rule
+theorem levelRule_provable : ∀ w p q, Provable language ZF.isAxiom (levelRule w p q) :=
+  fun w p q => ZF.exists_level_of_reflectsPacked w p q
 
 extract_scoped_witness levelRule_provable
 
@@ -404,15 +400,8 @@ theorem ZF.internalLevelCorrect_provable :
   exact eq_subst (fun A => Provable language T A) (eq_symm internalLevelCorrect_eq) levels
 
 theorem ZF.internalLevel_rule : ∀ P, Provable language ZF.isAxiom
-    (imp (internalLevelExistence P) (imp (internalLevelCorrect P) (levelAgreement P))) := by
-  intro P
-  let result := fun q => imp (internalLevelExistence q)
-    (imp (internalLevelCorrect q) (levelAgreement q))
-  have rule : Provable language ZF.isAxiom
-      (result (subst ZF.separation.identitySubst language P)) :=
-    ZF.levelAgreement_of_internal_levels P
-  exact eq_subst (fun q => Provable language ZF.isAxiom (result q))
-    (ZF.separation.subst_identitySubst P) rule
+    (imp (internalLevelExistence P) (imp (internalLevelCorrect P) (levelAgreement P))) :=
+  fun P => ZF.levelAgreement_of_internal_levels P
 
 /-- ZF proves that every ambient constructible level is also an internal constructible level. -/
 theorem ZF.constructibleLevelAgreement_provable :

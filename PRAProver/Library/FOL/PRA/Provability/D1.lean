@@ -22,8 +22,7 @@ open FOL
 open Primrec.Computation
 
 def EvaluationProofOf (e x y p : Nat) : QFProp :=
-  IsProofOf language isAxiom
-    (Formula.equal language fol_term[PRA | (eval e)(${num x})] (num y)) p
+  IsProofOf language isAxiom fol_formula[PRA | (eval e)(num x) = num y] p
 
 theorem eval_zero_num (x : Nat) :
     (PRA ⊢ (eval Primrec.Code.zero)(${num x}) = ${num 0}) := by

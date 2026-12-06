@@ -34,8 +34,8 @@ namespace Arithmetic
 /-- `eqNumDisj n t` is the finite disjunction `⊥ ∨ t = num 0 ∨ … ∨ t = num (n - 1)` for a
 numerical bound `n` and an arithmetic term `t`. -/
 fol_def eqNumDisj over Arithmetic (n : Nat) : term → formula := fun t =>
-  ${primrec FOL.Formula.falsum
-    (fun i A => FOL.Formula.disj A (FOL.Formula.equal language t (num i))) n}
+  ${primrec (fol_formula[Arithmetic | ⊥])
+    (fun i A => fol_formula[Arithmetic | ${A} ∨ ${t} = ${num i}]) n}
 
 theorem eqNumDisj_zero : ∀ t, eqNumDisj 0 t = FOL.Formula.falsum := fun t => rfl
 
@@ -59,49 +59,53 @@ theorem substWithDepth_eqNumDisj (f : Nat → Nat → Nat) (t d : Nat) :
 /-- `finiteConj n p` is the finite conjunction `⊤ ∧ p(num 0) ∧ … ∧ p(num (n - 1))` of the
 instances of `p` at numerals below `n`. -/
 fol_def finiteConj over Arithmetic (n : Nat) (p : formula of 1) : formula :=
-  ${primrec (FOL.Formula.neg FOL.Formula.falsum)
-    (fun i A => FOL.Formula.conj A (FOL.Formula.instantiate language p (num i))) n}
+  ${primrec (fol_formula[Arithmetic | ¬ ⊥])
+    (fun i A => fol_formula[Arithmetic | ${A} ∧ ${p}(num i)]) n}
 
 /-- `finiteDisj n p` is the finite disjunction `⊥ ∨ p(num 0) ∨ … ∨ p(num (n - 1))` of the
 instances of `p` at numerals below `n`. -/
 fol_def finiteDisj over Arithmetic (n : Nat) (p : formula of 1) : formula :=
-  ${primrec FOL.Formula.falsum
-    (fun i A => FOL.Formula.disj A (FOL.Formula.instantiate language p (num i))) n}
+  ${primrec (fol_formula[Arithmetic | ⊥])
+    (fun i A => fol_formula[Arithmetic | ${A} ∨ ${p}(num i)]) n}
 
 theorem finiteConj_zero : ∀ p, finiteConj 0 p = FOL.Formula.neg FOL.Formula.falsum :=
   fun p => rfl
 
 theorem finiteConj_succ :
     ∀ n p, finiteConj (S n) p = FOL.Formula.conj (finiteConj n p)
-    (FOL.Formula.instantiate language p (num n)) :=
-  fun n p => rfl
+    (FOL.Formula.instantiate language p (num n)) := by
+  intro n p
+  rw [FOL.Formula.instantiate_eq_subst]
+  rfl
 
 theorem finiteDisj_zero : ∀ p, finiteDisj 0 p = FOL.Formula.falsum := fun p => rfl
 
 theorem finiteDisj_succ :
     ∀ n p, finiteDisj (S n) p = FOL.Formula.disj (finiteDisj n p)
-    (FOL.Formula.instantiate language p (num n)) :=
-  fun n p => rfl
+    (FOL.Formula.instantiate language p (num n)) := by
+  intro n p
+  rw [FOL.Formula.instantiate_eq_subst]
+  rfl
 
 /-- `allEqNumDisj n p` is universal quantification guarded by the finite numeral disjunction,
 defined as `∀ x, eqNumDisj n x → p(x)`. -/
-fol_def allEqNumDisj over Arithmetic (n p : Nat) : formula :=
-  ${FOL.Formula.all (FOL.Formula.imp (eqNumDisj n (FOL.Term.var language 0)) p)}
+fol_def allEqNumDisj over Arithmetic (n : Nat) (p : formula of 1) : formula :=
+  ∀ x, eqNumDisj n x → p(x)
 
 /-- `anyEqNumDisj n p` is existential quantification guarded by the finite numeral disjunction,
 defined as `∃ x, eqNumDisj n x ∧ p(x)`. -/
-fol_def anyEqNumDisj over Arithmetic (n p : Nat) : formula :=
-  ${FOL.Formula.ex (FOL.Formula.conj (eqNumDisj n (FOL.Term.var language 0)) p)}
+fol_def anyEqNumDisj over Arithmetic (n : Nat) (p : formula of 1) : formula :=
+  ∃ x, eqNumDisj n x ∧ p(x)
 
 /-- `boundedAll n p` states that every number below `num n` satisfies `p`, defined as
 `∀ x, x < num n → p(x)`. -/
-fol_def boundedAll over Arithmetic (n p : Nat) : formula :=
-  ${FOL.Formula.all (FOL.Formula.imp (lt (FOL.Term.var language 0) (num n)) p)}
+fol_def boundedAll over Arithmetic (n : Nat) (p : formula of 1) : formula :=
+  ∀ x, x < num n → p(x)
 
 /-- `boundedAny n p` states that some number below `num n` satisfies `p`, defined as
 `∃ x, x < num n ∧ p(x)`. -/
-fol_def boundedAny over Arithmetic (n p : Nat) : formula :=
-  ${FOL.Formula.ex (FOL.Formula.conj (lt (FOL.Term.var language 0) (num n)) p)}
+fol_def boundedAny over Arithmetic (n : Nat) (p : formula of 1) : formula :=
+  ∃ x, x < num n ∧ p(x)
 
 end Arithmetic
 
@@ -515,8 +519,8 @@ fol_theorem ne_num_iff (n : Nat) : Q ⊢ free x | x ≠ ${num n} ↔ x < ${num n
       pexists a
       prw [he, ha]
 
-fol_theorem allEqNumDisj_iff (n p : Nat) : Q ⊢
-    allEqNumDisj n p ↔ finiteConj n ${p} := by
+fol_theorem allEqNumDisj_iff (n : Nat) (p : formula of 1) : Q ⊢
+    allEqNumDisj n p ↔ finiteConj n p := by
   sigma_induction n with k ih
   · pconstructor
     · pintro h hf
@@ -535,8 +539,8 @@ fol_theorem allEqNumDisj_iff (n p : Nat) : Q ⊢
       · pexact backward[previous](x)[old]
       · pexact and_right[(Equality.replace language Q.isAxiom x (num k) p)[he], last]
 
-fol_theorem anyEqNumDisj_iff (n p : Nat) : Q ⊢
-    anyEqNumDisj n p ↔ finiteDisj n ${p} := by
+fol_theorem anyEqNumDisj_iff (n : Nat) (p : formula of 1) : Q ⊢
+    anyEqNumDisj n p ↔ finiteDisj n p := by
   sigma_induction n with k ih
   · pconstructor
     · pintro ⟨x, hf, hp⟩
@@ -554,8 +558,8 @@ fol_theorem anyEqNumDisj_iff (n p : Nat) : Q ⊢
       · pexact ⟨${num k}, or_right[rfl], last⟩
 
 /-- A numeral-bounded universal quantifier is equivalent in `Q` to its finite conjunction. -/
-fol_theorem boundedAll_iff_finiteConj (n p : Nat) : Q ⊢
-    boundedAll n p ↔ finiteConj n ${p} := by
+fol_theorem boundedAll_iff_finiteConj (n : Nat) (p : formula of 1) : Q ⊢
+    boundedAll n p ↔ finiteConj n p := by
   have cases := FOL.Provable.gen language Q.isAxiom _ (Q.lt_num_iff n)
   pcases allEqNumDisj_iff n p with ⟨forward, backward⟩
   pconstructor
@@ -567,8 +571,8 @@ fol_theorem boundedAll_iff_finiteConj (n p : Nat) : Q ⊢
     pexact backward[h](x)[and_left[cases(x), hx]]
 
 /-- A numeral-bounded existential quantifier is equivalent in `Q` to its finite disjunction. -/
-fol_theorem boundedAny_iff_finiteDisj (n p : Nat) : Q ⊢
-    boundedAny n p ↔ finiteDisj n ${p} := by
+fol_theorem boundedAny_iff_finiteDisj (n : Nat) (p : formula of 1) : Q ⊢
+    boundedAny n p ↔ finiteDisj n p := by
   have cases := FOL.Provable.gen language Q.isAxiom _ (Q.lt_num_iff n)
   pcases anyEqNumDisj_iff n p with ⟨forward, backward⟩
   pconstructor

@@ -70,8 +70,13 @@ theorem relativize_neg : ∀ C A, relativize C (neg A) = neg (relativize C A) :=
   change relativize C (imp A falsum) = imp (relativize C A) falsum
   rw [relativize_imp C A falsum, relativize_falsum C]
 
+/-- View a code as a unary predicate at the variable bound by a class quantifier.
+The other free positions of the code keep their indices in the quantifier body. -/
+fol_def classPredicate over SetTheory (C : Nat) : formula of 1 := ${C}
+
 /-- Existence under a class guard, expressed using the universal quantifier. -/
-def existsInClass : Nat → Nat → Nat := fun C A => neg (all (imp C (neg A)))
+fol_def existsInClass over SetTheory : formula of 1 → formula of 1 → formula := fun C A =>
+  ¬ ∀ x, C(x) → ¬ A(x)
 
 theorem relativize_ex : ∀ C A, relativize C (ex A) = existsInClass C (relativize C A) := by
   intro C A
@@ -235,16 +240,15 @@ def swap01 : Nat → Nat :=
   consSubst (Term.var language 1) (consSubst (Term.var language 0) (shiftSubst language 2))
 
 /-- The guard for a bound variable in slot 0 and the domain in slot 1. -/
-def setGuard : Nat :=
-  rel language language.mem (pair (Term.var language 0) (Term.var language 1))
+fol_def setGuard over SetTheory : formula of 2 := fun a x => x ∈ a
 
-def shiftEquality : Nat → Nat → Nat := fun t u =>
-  equal language (Term.shift language 1 t) (Term.shift language 1 u)
+fol_def shiftEquality over SetTheory : term → term → formula of 1 := fun t u domain => t = u
 
 def shiftRelation : Nat → Nat → Nat := fun j xs =>
   rel language j (Tuple.map (Term.shift language 1) (Language.relationSymbolArity language j) xs)
 
-def allInSet : Nat → Nat := fun A => all (imp setGuard (subst swap01 language A))
+fol_def allInSet over SetTheory : formula of 2 → formula of 1 := fun A a =>
+  ∀ x, x ∈ a → A(x, a)
 
 /-- Relativize a formula to the set in the new free variable slot 0. -/
 def relativizeToSet : Nat → Nat :=
@@ -458,8 +462,8 @@ def classAt : Nat → Nat → Nat :=
 
 /-- Put the class premises for positions zero through `n - 1` around `A`, starting with
 position zero and putting each successive premise outside the previous ones. -/
-def guardOpen : Nat → Nat → Nat → Nat :=
-  fun C n A => primrec A (fun i r => imp (classAt C i) r) n
+fol_def guardOpen over SetTheory : Nat → Nat → formula → formula := fun C n A =>
+  ${primrec A (fun i r => fol_formula[SetTheory | ${classAt C i} → ${r}]) n}
 
 theorem guardOpen_zero : ∀ C A, guardOpen C 0 A = A :=
   fun C A => rfl
@@ -527,8 +531,8 @@ theorem guardOpenWeaken_correct (T : Nat → Nat) : ∀ C m n A p,
   exact weakened
 
 /-- The distribution formula for modus ponens with all class premises shared. -/
-def guardOpenDistribution : Nat → Nat → Nat → Nat → Nat := fun C n A B =>
-  imp (guardOpen C n (imp A B)) (imp (guardOpen C n A) (guardOpen C n B))
+fol_def guardOpenDistribution over SetTheory : Nat → Nat → formula → formula → formula :=
+  fun C n A B => guardOpen C n (A → B) → guardOpen C n A → guardOpen C n B
 
 /-- Build a proof of the distribution formula by adding one class premise at a time. -/
 def guardOpenDistributionProof (T : Nat → Nat) : Nat → Nat → Nat → Nat → Nat :=

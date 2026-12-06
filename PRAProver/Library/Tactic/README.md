@@ -275,7 +275,7 @@ sigma_induction n with k ih
   elimination, or previously compiled theorems.
 
 ```lean
-theorem rep_total (e : Nat) : (PA ⊢ ∀ x, ∃ y, ${rep e}(x, y)) := by
+theorem rep_total (e : Nat) : (PA ⊢ isTotal (rep e)) := by
   sigma_induction e using Primrec.Code.fold_induction _ (by decide)
   · exact isTotal_rep_zero
   ...

@@ -30,8 +30,8 @@ def rangeSubstAt (d : Nat) : Nat → Nat :=
 
 def rangeSubst : Nat → Nat := rangeSubstAt 3
 
-def rangePredicate (P : Nat) : Nat :=
-  ex (conj (member 0 3) (subst rangeSubst language P))
+fol_def rangePredicate over SetTheory (P : formula of 3) : formula of 3 := fun a b y =>
+  ∃ x, x ∈ a ∧ P(a, x, y)
 
 def rangeOutputSubst : Nat → Nat := rangeSubstAt 4
 
@@ -163,28 +163,6 @@ namespace FOL.ZF.replacement
 
 open SetTheory Formula SetTheory.Separation ZF.separation
 
-/-- Instantiating the three displayed arguments of a schema in their original slots. -/
-def identitySubst : Nat → Nat :=
-  consSubst (Term.var language 0)
-    (consSubst (Term.var language 1)
-      (consSubst (Term.var language 2) (shiftSubst language 3)))
-
-theorem subst_identitySubst : ∀ q, subst identitySubst language q = q := by
-  intro q
-  have pointwise : ∀ i, identitySubst i = Term.var language i := by
-    apply nat_cases (fun i => identitySubst i = Term.var language i)
-    · rfl
-    · apply nat_cases (fun i => identitySubst (S i) = Term.var language (S i))
-      · rfl
-      · intro i
-        change consSubst (Term.var language 2) (shiftSubst language 3) i =
-          Term.var language (S (S i))
-        rw [consSubst_shiftSubst language 2 i]
-        change Term.var language (i + 2) = Term.var language (S (S i))
-        rw [add_succ i 1, add_succ i 0, add_zero i]
-  exact eq_trans (subst_congr identitySubst (Term.var language) language pointwise q)
-    (subst_id language q)
-
 /-- Relativizing the axiom guards its quantifiers and interprets its relation inside L. -/
 theorem relativize_formula_inL : ∀ p,
     relativize L (replacement.formula p) =
@@ -232,14 +210,7 @@ theorem relativize_formula_inL : ∀ p,
     relativize_imp C (all (total p)) (ex (all (range p))),
     relativize_all C (total p), totalInL, relativize_ex C (all (range p)),
     relativize_all C (range p), rangeInL]
-  change all (imp C (imp
-    (all (imp C (imp (member 0 1) (existsInClass C (conj q (all (imp C (unique q))))))))
-    (existsInClass C (all (imp C (iffCode (member 0 1) (existsInClass C (image q)))))))) =
-    all (imp C (imp
-      (all (imp C (imp (member 0 1) (existsInClass C
-        (conj (subst identitySubst language q) (all (imp C (unique q))))))))
-      (existsInClass C (all (imp C (iffCode (member 0 1) (existsInClass C (image q))))))))
-  rw [subst_identitySubst q]
+  rfl
 
 /-- Apply the fixed ZF proof of transitivity and stage bounds to the range argument for p. -/
 def rangeImplication (bounds p : Nat) : Nat :=
@@ -257,14 +228,9 @@ theorem rangeImplication_correct : ∀ bounds p,
   let q := relativize L p
   rw [relativize_rangeSeparation p, relativize_formula_inL p]
   let w := ZF.replacement_in_L_of_range_bound_and_separation.witness q
-  let result := fun r => imp ZF.constructibleRangeBounds
-    (imp (rangeSeparationInL r) (replacementInL r))
-  have checked : IsProofOf language ZF.isAxiom (result q) w :=
-    eq_subst (fun r => IsProofOf language ZF.isAxiom (result r) w) (subst_identitySubst q)
-      (ZF.replacement_in_L_of_range_bound_and_separation.witness_correct q)
   exact IsProofOf.mp language ZF.isAxiom ZF.constructibleRangeBounds
     (imp (rangeSeparationInL q) (replacementInL q))
-    w bounds checked hb
+    w bounds (ZF.replacement_in_L_of_range_bound_and_separation.witness_correct q) hb
 
 /-- A proof of bounded Separation for the range predicate gives the Replacement instance
 for p. Generalization binds the extra parameter naming the domain before the two proofs combine. -/

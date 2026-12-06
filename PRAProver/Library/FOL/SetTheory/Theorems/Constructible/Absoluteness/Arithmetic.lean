@@ -5,35 +5,12 @@ public import PRAProver.Library.FOL.SetTheory.Theorems.Constructible.Absolutenes
 /-!
 # Relativized formula calculation and absoluteness of finite arithmetic
 
-This module provides bounded quantifier macros (`∀ᴸ`, `∃ᴸ`) and the `relativize_definition`
-tactic for computing syntactic `L`-relativizations of defined formulas, and proves in ZF that
-finite ordinals, finite recursion histories, addition, multiplication, triangular numbers,
-Cantor pairing, and small numerals are absolute for `L`.
+The `relativize_definition` tactic computes the syntactic `L`-relativizations of defined
+formulas. The module proves in ZF that finite ordinals, finite recursion histories, addition,
+multiplication, triangular numbers, Cantor pairing, and small numerals are absolute for `L`.
 -/
 
-/-! ## Relativization equations and bounded quantifiers over L -/
-
-namespace FOL.SetTheory
-public meta section
-open PRAProver.Library.FOL.DSL
-
-syntax:lead "∀ᴸ " ident+ ", " folFormula : folFormula
-syntax:lead "∃ᴸ " ident+ ", " folFormula : folFormula
-
-macro_rules
-  | `(folFormula| ∀ᴸ $xs:ident* , $p:folFormula) => do
-    let mut body := p
-    for x in xs.reverse do
-      body ← `(folFormula| ∀ $x:ident, L($x:ident) → $body)
-    return body
-  | `(folFormula| ∃ᴸ $xs:ident* , $p:folFormula) => do
-    let mut body := p
-    for x in xs.reverse do
-      body ← `(folFormula| ¬ ∀ $x:ident, L($x:ident) → ¬ ($body))
-    return body
-
-end
-end FOL.SetTheory
+/-! ## Relativization equations -/
 
 pra
 
@@ -387,8 +364,8 @@ fol_def natNumStepInL over SetTheory (P : formula of 1) : term → formula := fu
   ∃ᴸ m, P(m) ∧ successorInL m n
 
 fol_def natNumInL over SetTheory (k : Nat) : term → formula := fun n =>
-  ${primrec (natZeroInL (Term.var language 0))
-    (fun _ P => natNumStepInL P (Term.var language 0)) k}(n)
+  ${primrec (fol_formula[SetTheory | natZeroInL #0])
+    (fun _ P => fol_formula[SetTheory | natNumStepInL ${P} #0]) k}(n)
 
 theorem bound_natNumInL_primrec : ∀ k,
     Formula.bound language (primrec (natZeroInL (Term.var language 0))
@@ -461,16 +438,11 @@ theorem natNumStep_terms : ∀ P Q n,
     relativize guard (natNumStep P n) = natNumStepInL Q n := by
   intro P Q n hPQ
   let v0 := Term.var language 0
-  let s := consSubst v0 (shiftSubst language 1)
-  let Ps := Formula.subst s language P
-  let Qs := Formula.subst s language Q
   let n1 := Term.shift language 1 n
-  have hSub : relativize guard Ps = Qs := by
-    rw [relativize_subst_of_bound_le_one s guard bound_L P, hPQ]
-  let cP := conj Ps (successor v0 n1)
-  let cQ := conj Qs (successorInL v0 n1)
-  exact exists_of_eq cP cQ (conj_of_eq Ps (successor v0 n1) Qs (successorInL v0 n1)
-    hSub (successor_terms v0 n1))
+  let cP := conj P (successor v0 n1)
+  let cQ := conj Q (successorInL v0 n1)
+  exact exists_of_eq cP cQ (conj_of_eq P (successor v0 n1) Q (successorInL v0 n1)
+    hPQ (successor_terms v0 n1))
 
 theorem natNum_terms : ∀ k n,
     relativize guard (natNum k n) = natNumInL k n := by

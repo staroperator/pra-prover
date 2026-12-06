@@ -670,8 +670,8 @@ fol_def packedTail over SetTheory (P : formula of 2) : term → term → formula
 /-- The formula code for reading position `i` in a nested ordered pair.
 The environment has slot 1 and the value has slot 0. -/
 fol_def packedCoordinate over SetTheory (i : Nat) : formula of 2 :=
-  ${primrec (packedHead (Term.var language 1) (Term.var language 0))
-    (fun _ P => packedTail P (Term.var language 1) (Term.var language 0)) i}
+  ${primrec (fol_formula[SetTheory | packedHead #1 #0])
+    (fun _ P => fol_formula[SetTheory | packedTail ${P} #1 #0]) i}
 
 theorem packedCoordinate_zero : packedCoordinate 0 =
     packedHead (Term.var language 1) (Term.var language 0) := rfl
@@ -689,11 +689,11 @@ fol_def memPackedCoordinates over SetTheory (P Q : formula of 2) : term → form
 
 /-- The unary formula code testing equality of coordinates `i` and `j`. -/
 fol_def equalPacked over SetTheory (i j : Nat) : formula of 1 :=
-  ${equalPackedCoordinates (packedCoordinate i) (packedCoordinate j) (Term.var language 0)}
+  fun t => equalPackedCoordinates (packedCoordinate i) (packedCoordinate j) t
 
 /-- The unary formula code testing membership of coordinate `i` in coordinate `j`. -/
 fol_def memPacked over SetTheory (i j : Nat) : formula of 1 :=
-  ${memPackedCoordinates (packedCoordinate i) (packedCoordinate j) (Term.var language 0)}
+  fun t => memPackedCoordinates (packedCoordinate i) (packedCoordinate j) t
 
 theorem equalPacked_eq : ∀ i j, equalPacked i j =
     equalPackedCoordinates (packedCoordinate i) (packedCoordinate j) (Term.var language 0) := by
@@ -1014,11 +1014,8 @@ namespace PackedCoordinates
 
 open Formula
 
-def coordinateTestCode (P Q R t : Nat) : Nat :=
-  let v := Term.var language;
-  let p := subst (consSubst (v 1) (consSubst t (shiftSubst language 2))) language P;
-  let q := subst (consSubst (v 0) (consSubst t (shiftSubst language 2))) language Q;
-  ex (ex (conj p (conj q R)))
+fol_def coordinateTestCode over SetTheory (P Q R : formula of 2) (t : term of 2) : formula :=
+  ∃ x y, P(t(x, y), x) ∧ Q(t(x, y), y) ∧ R(x, y)
 
 theorem subst_packedCoordinateSlots (f g : Nat → Nat) : ∀ P x t,
     bound language P ≤ 2 →
@@ -1160,12 +1157,10 @@ def lookupAt (d i : Nat) : Nat :=
   let v := Term.var language;
   subst (consSubst (v 0) (consSubst (v 3) (shiftSubst language d))) language (packedCoordinate i)
 
-def coordinateAgreementCode (A B T R : Nat) : Nat :=
-  let v := Term.var language;
-  let E := equal language (v 0) (v 2);
-  let F := equal language (v 0) (v 1);
-  all (all (all (imp (all (conj (imp A E) (imp E A)))
-    (imp (all (conj (imp B F) (imp F B))) (conj (imp T R) (imp R T))))))
+fol_def coordinateAgreementCode over SetTheory (A B : formula of 4) (T R : formula of 3) :
+    formula :=
+  ∀ t x y, (∀ u, A(t, x, y, u) ↔ u = x) → (∀ v, B(t, x, y, v) ↔ v = y) →
+    (T(t, x, y) ↔ R(t, x, y))
 
 theorem lookupAt_eq : ∀ i, lookupAt 0 i = lookupAt 4 i := by
   intro i
@@ -1342,20 +1337,14 @@ def allAtLevel (q : Nat) : Nat :=
   allPackedLevel (underTwo 2 q) (Term.var language 1) (Term.var language 0)
 
 /-- Reapplying a schematic predicate to its own argument slots preserves the formula. -/
-def instanceClaim (a : Nat) : Nat :=
-  reflectsPacked (underTwo 0 (query a)) (underOne 0 (inL a)) (underTwo 0 (atLevel a))
+def instanceClaim (a : Nat) : Nat := claim a
 
-theorem instanceClaim_eq : ∀ a, instanceClaim a = claim a := by
-  intro a
-  change reflectsPacked (underTwo 0 (query a)) (underOne 0 (inL a)) (underTwo 0 (atLevel a)) = _
-  rw [underTwo_zero (query a), underOne_zero (inL a), underTwo_zero (atLevel a)]
-  rfl
+theorem instanceClaim_eq : ∀ a, instanceClaim a = claim a := fun a => rfl
 
 theorem valid_instance : ∀ a, Valid a →
     IsProofOf language ZF.isAxiom (instanceClaim (unpairLeft a)) (unpairRight a) := by
   intro a h
-  exact eq_subst (fun A => IsProofOf language ZF.isAxiom A (unpairRight a))
-    (eq_symm (instanceClaim_eq (unpairLeft a))) h
+  exact h
 
 def atomDescription (p : Nat) : Nat := description falsum p (atomLevel p)
 
@@ -1381,17 +1370,17 @@ def universal (witness : Nat → Nat → Nat → Nat) : Nat → Nat := fun a =>
   let d := allDescription x;
   pair d (Proof.mp (claim d) (witness (query x) (inL x) (atLevel x)) (unpairRight a))
 
-def atomRule (p : Nat) : Nat :=
-  reflectsPacked (underTwo 0 falsum) (underOne 0 p) (atomLevel p)
+fol_def atomRule over SetTheory (p : formula of 1) : formula :=
+  reflectsPacked ${falsum} p (packedAtomLevel p)
 
-def impRule (w v p r q s : Nat) : Nat :=
-  imp (reflectsPacked (underTwo 0 w) (underOne 0 p) (underTwo 0 q))
-    (imp (reflectsPacked (underTwo 0 v) (underOne 0 r) (underTwo 0 s))
-      (reflectsPacked (impQuery w v) (impInL p r) (impAtLevel q s)))
+fol_def impRule over SetTheory (w v : formula of 2) (p r : formula of 1)
+    (q s : formula of 2) : formula :=
+  reflectsPacked w p q → reflectsPacked v r s →
+    reflectsPacked (combineWitnessQueries w v) (packedImp p r) (packedLevelImp q s)
 
-def allRule (w p q : Nat) : Nat :=
-  imp (reflectsPacked (underTwo 0 w) (underOne 0 p) (underTwo 0 q))
-    (reflectsPacked (allQuery w p) (allInL p) (allAtLevel q))
+fol_def allRule over SetTheory (w : formula of 2) (p : formula of 1) (q : formula of 2) : formula :=
+  reflectsPacked w p q →
+    reflectsPacked (allPackedWitnessQuery w p) (allPackedL p) (allPackedLevel q)
 
 theorem impRule_provable : ∀ w v p r q s, Provable language ZF.isAxiom (impRule w v p r q s) :=
   fun w v p r q s => ZF.reflectsPacked_imp w v p r q s
@@ -1402,10 +1391,8 @@ theorem allRule_provable : ∀ w p q, Provable language ZF.isAxiom (allRule w p 
 theorem atom_valid (f : Nat → Nat) : ∀ p, IsProofOf language ZF.isAxiom (atomRule p) (f p) →
     Valid (atom f p) := by
   intro p checked
-  have target : atomRule p = claim (atomDescription p) := by
-    change reflectsPacked (underTwo 0 falsum) (underOne 0 p) (atomLevel p) = _
-    rw [underTwo_zero falsum, underOne_zero p]
-    exact eq_symm (claim_description falsum p (atomLevel p))
+  have target : atomRule p = claim (atomDescription p) :=
+    eq_symm (claim_description falsum p (atomLevel p))
   exact valid_pair (atomDescription p) (f p)
     (eq_subst (fun A => IsProofOf language ZF.isAxiom A (f p)) target checked)
 
@@ -1609,16 +1596,10 @@ theorem reflectingLevels_provable : ∀ A, Provable language ZF.isAxiom
   let w := query d
   let p := inL d
   let q := atLevel d
-  let result := reflectingLevels (underOne 0 p) (underTwo 0 q)
-  have rule : Provable language ZF.isAxiom (imp (instanceClaim d) result) :=
+  let result := reflectingLevels p q
+  have rule : Provable language ZF.isAxiom (imp (claim d) result) :=
     ZF.exists_level_of_reflectsPacked w p q
-  have premise := eq_subst (fun B => Provable language ZF.isAxiom B)
-    (eq_symm (instanceClaim_eq d)) (claim_provable A)
-  have conclusion := Provable.mp language ZF.isAxiom (instanceClaim d) result rule premise
-  have same : result = reflectingLevels p q := by
-    change reflectingLevels (underOne 0 p) (underTwo 0 q) = _
-    rw [underOne_zero p, underTwo_zero q]
-  exact eq_subst (fun B => Provable language ZF.isAxiom B) same conclusion
+  exact Provable.mp language ZF.isAxiom (claim d) result rule (claim_provable A)
 
 end FOL.SetTheory.Reflection
 

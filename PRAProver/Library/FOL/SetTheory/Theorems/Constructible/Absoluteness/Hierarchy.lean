@@ -31,11 +31,6 @@ namespace FOL.SetTheory
 
 open Formula
 
-/-- The level formula interpreted in L, with the level in slot 0 and its index in slot 1. -/
-def constructibleLevelInL : Nat :=
-  relativize L (constructibleLevel (Term.var language 1)
-    (Term.var language 0))
-
 /-- Use `P` as the level formula after restricting its quantifiers to L. -/
 fol_def levelAgreement over SetTheory (P : formula of 2) : formula :=
   ∀ i a, L(i) → L(a) → constructibleLevel i a → P(i, a)
@@ -47,7 +42,7 @@ fol_def levelLocation over SetTheory : formula :=
   ∀ x, L(x) → ∃ i a, L(i) ∧ L(a) ∧ constructibleLevel i a ∧ x ∈ a
 
 fol_def levelWitness over SetTheory (P : formula of 2) : formula :=
-  ∀ x, L(x) → ¬ ∀ i, L(i) → ¬ ¬ ∀ a, L(a) → ¬ (P(i, a) ∧ x ∈ a)
+  ∀ x, L(x) → ∃ᴸ i a, P(i, a) ∧ x ∈ a
 
 theorem subst_constructibleLevelInL (f : Nat → Nat) :
     f 0 = Term.var language 0 → f 1 = Term.var language 1 →
@@ -79,11 +74,7 @@ theorem subst_levelContextSubst_constructibleLevelInL : ∀ n,
 theorem constructibleLevelAgreement_eq :
     constructibleLevelAgreement = all (all (imp (Formula.subst (consSubst (Term.var language 1) (shiftSubst language 0)) language L)
       (imp L (imp (constructibleLevel (Term.var language 1)
-        (Term.var language 0)) constructibleLevelInL)))) := by
-  change all (all (imp (Formula.subst (consSubst (Term.var language 1) (shiftSubst language 0)) language L) (imp L
-    (imp (constructibleLevel (Term.var language 1) (Term.var language 0))
-      (subst (levelContextSubst 2) language constructibleLevelInL))))) = _
-  rw [subst_levelContextSubst_constructibleLevelInL 2]
+        (Term.var language 0)) constructibleLevelInL)))) := rfl
 
 theorem levelWitness_eq : ∀ P,
     levelWitness P = all (imp L
@@ -159,7 +150,7 @@ fol_def levelExistsAt over SetTheory : term → formula := fun i =>
 fol_def levelExistence over SetTheory : formula := ∀ i, levelExistsAt i
 
 fol_def internalLevelExistence over SetTheory (P : formula of 2) : formula :=
-  ∀ i, L(i) → ordinalInL i → ¬ ∀ a, L(a) → ¬ P(i, a)
+  ∀ i, L(i) → ordinalInL i → ∃ᴸ a, P(i, a)
 
 fol_def internalLevelCorrect over SetTheory (P : formula of 2) : formula :=
   ∀ i a, L(i) → L(a) → P(i, a) → constructibleLevel i a
@@ -186,10 +177,7 @@ theorem relativize_levelExistence :
   have shape : levelExistence = all (imp (ordinal (v 0)) (ex A)) := by
     rw [levelExistence, levelExistsAt, Term.shift_var language 1 0, zero_add]
   have actual : internalLevelExistence constructibleLevelInL =
-      all (imp C (imp (ordinalInL (v 0)) (existsInClass C constructibleLevelInL))) := by
-    change all (imp C (imp (ordinalInL (v 0))
-      (existsInClass C (subst (levelContextSubst 2) language constructibleLevelInL)))) = _
-    rw [subst_levelContextSubst_constructibleLevelInL 2]
+      all (imp C (imp (ordinalInL (v 0)) (existsInClass C constructibleLevelInL))) := rfl
   rw [shape, actual, relativize_all C, relativize_imp C, relativize_ex C, relativize_ordinal 0]
   rfl
 
@@ -238,7 +226,7 @@ namespace FOL.SetTheory
 open Formula RelativizedFormulas
 
 fol_def levelSequenceInL over SetTheory : term → term → formula := fun h length =>
-  ${functionOnInL h length} ∧ ∀ᴸ i b, i ∈ length → valueAtInL h i b →
+  functionOnInL h length ∧ ∀ᴸ i b, i ∈ length → valueAtInL h i b →
     (emptyInL i → emptyInL b) ∧
     (∀ᴸ j a, successorInL j i → valueAtInL h j a → definablePowersetInL a b) ∧
     (limitOrdinalInL i → iUnionInL h i b)
@@ -249,7 +237,7 @@ theorem levelSequence_terms : ∀ h length,
   relativize_definition
 
 fol_def hierarchyLevelInL over SetTheory : term → term → formula := fun i a =>
-  ${ordinalInL i} ∧ ∃ᴸ d h, successorInL i d ∧ levelSequenceInL h d ∧ valueAtInL h i a
+  ordinalInL i ∧ ∃ᴸ d h, successorInL i d ∧ levelSequenceInL h d ∧ valueAtInL h i a
 
 theorem constructibleLevel_terms : ∀ i a,
     relativize guard (constructibleLevel i a) = hierarchyLevelInL i a := by
@@ -257,19 +245,14 @@ theorem constructibleLevel_terms : ∀ i a,
   relativize_definition
 
 fol_def hierarchyLevelCorrectInL over SetTheory : formula :=
-  ${all (all (imp (Formula.subst (consSubst (Term.var language 1) (shiftSubst language 0)) language L) (imp L
-    (imp (hierarchyLevelInL (Term.var language 1) (Term.var language 0))
-      (constructibleLevel (Term.var language 1) (Term.var language 0))))))}
+  ∀ i a, L(i) → L(a) → hierarchyLevelInL i a → constructibleLevel i a
 
 theorem internalLevelCorrect_eq : internalLevelCorrect constructibleLevelInL =
     hierarchyLevelCorrectInL := by
   let v := Term.var language
   let C := fun A => all (all (imp (Formula.subst (consSubst (v 1) (shiftSubst language 0)) language L) (imp L
     (imp A (constructibleLevel (v 1) (v 0))))))
-  change C (subst (levelContextSubst 2) language constructibleLevelInL) =
-    C (hierarchyLevelInL (v 1) (v 0))
-  exact eq_congr C (eq_trans (subst_levelContextSubst_constructibleLevelInL 2)
-    (constructibleLevel_terms (v 1) (v 0)))
+  exact eq_congr C (constructibleLevel_terms (v 1) (v 0))
 
 end FOL.SetTheory
 

@@ -38,22 +38,19 @@ def insertOutput (L : Nat) : Nat → Nat :=
 def removeOutput (L : Nat) : Nat → Nat :=
   consSubst (Term.var L 0) (shiftSubst L 0)
 
-def matrix : Nat → Nat → Nat → Nat := fun inOutput inDomain p =>
-  Formula.conj (Formula.imp inOutput (Formula.conj inDomain p))
-    (Formula.imp (Formula.conj inDomain p) inOutput)
+fol_def matrix over SetTheory : formula → formula → formula → formula :=
+  fun inOutput inDomain p => inOutput ↔ (inDomain ∧ p)
 
-def quantify : Nat → Nat := fun A => Formula.all (Formula.ex (Formula.all A))
+fol_def quantify over SetTheory : formula of 3 → formula := fun A =>
+  ∀ a, ∃ b, ∀ x, A(a, b, x)
 
 def template : Nat → Nat → Nat → Nat := fun inOutput inDomain p =>
   quantify (matrix inOutput inDomain p)
 
-/-- `Separation.formula p` encodes `∀ a, ∃ b, ∀ x, x ∈ b ↔ (x ∈ a ∧ p)`.
-In `p`, slot 0 is `x`, slot 1 is `a`, and later slots are parameters. In the instance,
+/-- In `p`, slot 0 is `x`, slot 1 is `a`, and later slots are parameters. In the instance,
 the slot for `b` is inserted between `x` and `a`, keeping `b` fresh for `p`. -/
-fol_def formula over SetTheory (p : Nat) : formula :=
-  ${template (Formula.rel language language.mem (pair (Term.var language 0) (Term.var language 1)))
-    (Formula.rel language language.mem (pair (Term.var language 0) (Term.var language 2)))
-    (Formula.subst (insertOutput language) language p)}
+fol_def formula over SetTheory (p : formula of 2) : formula :=
+  ∀ a, ∃ b, ∀ x, x ∈ b ↔ (x ∈ a ∧ p(a, x))
 
 def impLeft : Nat → Nat → Nat := fun L A => unpairLeft (Formula.arg L A)
 
@@ -158,7 +155,16 @@ theorem recoverPredicate_template : ∀ L b a p, recoverPredicate L (template b 
 theorem formula_eq : ∀ p, Separation.formula p =
     template (Formula.rel language language.mem (pair (Term.var language 0) (Term.var language 1)))
       (Formula.rel language language.mem (pair (Term.var language 0) (Term.var language 2)))
-      (Formula.subst (insertOutput language) language p) := fun p => rfl
+      (Formula.subst (insertOutput language) language p) := by
+  intro p
+  let L := language
+  let v := Term.var L
+  let f := consSubst (v 2) (shiftSubst L 3)
+  have same : ∀ i, consSubst (v 0) f i = insertOutput L i :=
+    consSubst_congr f (shiftSubst L 2) (consSubst_shiftSubst L 2) (v 0)
+  exact eq_congr (template (fol_formula[SetTheory | #0 ∈ #1])
+    (fol_formula[SetTheory | #0 ∈ #2]))
+    (Formula.subst_congr _ (insertOutput L) L same p)
 
 theorem recover_eq : ∀ A, recover A =
     Formula.subst (removeOutput language) language (recoverPredicate language A) := fun A => rfl
@@ -460,10 +466,10 @@ theorem subst_identitySubst : ∀ q, subst identitySubst language q = q := by
   exact eq_trans (subst_congr identitySubst (Term.var language) language same q)
     (subst_id language q)
 
-def member (i j : Nat) : Nat :=
-  rel language language.mem (pair (Term.var language i) (Term.var language j))
+fol_def member over SetTheory (i j : Nat) : formula :=
+  ${Term.var language i} ∈ ${Term.var language j}
 
-def iffCode (A B : Nat) : Nat := conj (imp A B) (imp B A)
+fol_def iffCode over SetTheory : formula → formula → formula := fun A B => A ↔ B
 
 theorem formula_eq : ∀ p,
     separation.formula p =
@@ -484,8 +490,9 @@ theorem relativize_iffCode : ∀ C A B,
 /-- The bounded comprehension formula with each quantifier restricted to `C`.
 The predicate `p` is supplied in its interpreted form. -/
 fol_def formulaInClass over SetTheory (C : Nat) (p : formula of 2) : formula :=
-  ${all (imp C (imp (all (imp C (imp p (member 0 1))))
-    (existsInClass C (all (imp C (iffCode (member 0 1) (subst outputSubst language p)))))))}
+  ∀ a, (classPredicate C)(a) →
+    (∀ x, (classPredicate C)(x) → p(a, x) → x ∈ a) →
+    ¬ ∀ b, (classPredicate C)(b) → ¬ ∀ x, (classPredicate C)(x) → (x ∈ b ↔ p(a, x))
 
 /-- The bounded premise and the subset conclusion both use the predicate interpreted in the
 class. The conclusion first reserves a fresh slot for the output set. -/
