@@ -219,55 +219,45 @@ open Arithmetic
 
 /-- `Q` proves the equation `num a + num b = num (a + b)` for all natural numbers `a` and `b`. -/
 fol_theorem add_num (a b : Nat) : Q ⊢ ${num a} + ${num b} = ${num (a + b)} := by
-  sigma_induction b with
-  | zero =>
-    rw [num_zero, _root_.add_zero]
+  sigma_induction b with k ih
+  · rw [num_zero, _root_.add_zero]
     pexact Q.add_zero(${num a})
-  | succ k ih =>
-    rw [num_succ, _root_.add_succ, num_succ]
+  · rw [num_succ, _root_.add_succ, num_succ]
     prw [Q.add_succ, ih]
 
 /-- `Q` proves the equation `num a * num b = num (a * b)` for all natural numbers `a` and `b`. -/
 fol_theorem mul_num (a b : Nat) : Q ⊢ ${num a} * ${num b} = ${num (a * b)} := by
-  sigma_induction b with
-  | zero =>
-    rw [num_zero, _root_.mul_zero, num_zero]
+  sigma_induction b with k ih
+  · rw [num_zero, _root_.mul_zero, num_zero]
     pexact Q.mul_zero(${num a})
-  | succ k ih =>
-    rw [num_succ, _root_.mul_succ]
+  · rw [num_succ, _root_.mul_succ]
     prw [Q.mul_succ, ih, (Q.add_num (a * k) a)]
 
 fol_theorem add_assoc_num (n : Nat) : Q ⊢ ∀ x y, x + y + ${num n} = x + (y + num n) := by
-  sigma_induction n with
-  | zero =>
-    rw [num_zero]
+  sigma_induction n with k ih
+  · rw [num_zero]
     pintro x y
     prw [Q.add_zero]
-  | succ k ih =>
-    rw [num_succ]
+  · rw [num_succ]
     pintro x y
     prw [Q.add_succ, ih]
 
 fol_theorem add_num_cancel (n : Nat) : Q ⊢ ∀ x y, x + ${num n} = y + ${num n} → x = y := by
-  sigma_induction n with
-  | zero =>
-    rw [num_zero]
+  sigma_induction n with k ih
+  · rw [num_zero]
     pintro x y h
     prw [Q.add_zero, h]
-  | succ k ih =>
-    rw [num_succ]
+  · rw [num_succ]
     pintro x y h
     prw [Q.add_succ, Q.add_succ] at h
     pexact ih(x, y)[Q.succ_inj(..)[h]]
 
 fol_theorem succ_add_num (n : Nat) : Q ⊢ ∀ x, succ(x) + ${num n} = succ(x + num n) := by
-  sigma_induction n with
-  | zero =>
-    rw [num_zero]
+  sigma_induction n with k ih
+  · rw [num_zero]
     pintro x
     prw [Q.add_zero]
-  | succ k ih =>
-    rw [num_succ]
+  · rw [num_succ]
     pintro x
     prw [Q.add_succ, ih]
 
@@ -371,20 +361,16 @@ theorem num_ne (a b : Nat) : ¬ a = b → (Q ⊢ ${num a} ≠ ${num b}) :=
   fun h => ⟨numNeProof a b, numNeProof_checked a b h⟩
 
 fol_theorem eqNumDisj_succ_zero (n : Nat) : Q ⊢ eqNumDisj (S n) (num 0) := by
-  sigma_induction n with
-  | zero =>
-    pexact or_right[rfl]
-  | succ k ih =>
-    pexact or_left[ih]
+  sigma_induction n with k ih
+  · pexact or_right[rfl]
+  · pexact or_left[ih]
 
 fol_theorem eqNumDisj_congr (n : Nat) : Q ⊢ free y x |
     x = y → eqNumDisj n x → eqNumDisj n y := by
-  sigma_induction n with
-  | zero =>
-    pintro he h
+  sigma_induction n with k ih
+  · pintro he h
     passumption
-  | succ k ih =>
-    pintro he (hx | hx)
+  · pintro he (hx | hx)
     · pexact or_left[ih[he, hx]]
     · pright
       prw [he, hx]
@@ -392,16 +378,14 @@ fol_theorem eqNumDisj_congr (n : Nat) : Q ⊢ free y x |
 fol_theorem eqNumDisj_succ_iff (n : Nat) : Q ⊢ free x |
     eqNumDisj (S n) succ(x) ↔
     eqNumDisj n x := by
-  sigma_induction n with
-  | zero =>
-    pconstructor
+  sigma_induction n with k ih
+  · pconstructor
     · pintro (hf | he)
       · passumption
       · pexact Q.succ_ne_zero(x)[he]
     · pintro hf
       pexact false_elim[hf]
-  | succ k ih =>
-    pconstructor
+  · pconstructor
     · pintro (hx | he)
       · pexact or_left[and_left[ih, hx]]
       · pexact or_right[Q.succ_inj(x, ${num k})[he]]
@@ -413,14 +397,12 @@ fol_theorem eqNumDisj_succ_iff (n : Nat) : Q ⊢ free x |
 /-- In `Q`, `x < num n` is equivalent to the finite disjunction `eqNumDisj n x` of equations with
 numerals below `n`. -/
 fol_theorem lt_num_iff (n : Nat) : Q ⊢ free x | x < ${num n} ↔ eqNumDisj n x := by
-  sigma_induction n with
-  | zero =>
-    pconstructor
+  sigma_induction n with k ih
+  · pconstructor
     · pexact Q.not_lt_zero(x)
     · pintro h
       pexact false_elim[h]
-  | succ k ih =>
-    have previous := FOL.Provable.gen language Q.isAxiom _ ih
+  · have previous := FOL.Provable.gen language Q.isAxiom _ ih
     have congruence := FOL.Provable.gen language Q.isAxiom _
       (FOL.Provable.gen language Q.isAxiom _ (Q.eqNumDisj_congr (S k)))
     have successors := FOL.Provable.gen language Q.isAxiom _
@@ -452,12 +434,10 @@ fol_theorem le_num_iff (n : Nat) : Q ⊢ free x | x ≤ ${num n} ↔ eqNumDisj (
     pexact and_left[Q.lt_succ_iff_le(x, ${num n}), and_right[(Q.lt_num_iff (S n)), h]]
 
 fol_theorem eq_or_ge_num (n : Nat) : Q ⊢ free x | eqNumDisj n x ∨ ${num n} ≤ x := by
-  sigma_induction n with
-  | zero =>
-    rw [eqNumDisj_zero, num_zero]
+  sigma_induction n with k ih
+  · rw [eqNumDisj_zero, num_zero]
     pexact or_right[Q.zero_le(x)]
-  | succ k ih =>
-    rw [eqNumDisj_succ, num_succ]
+  · rw [eqNumDisj_succ, num_succ]
     pcases ih with h | ⟨a, ha⟩
     · pexact or_left[or_left[h]]
     · pcases Q.zero_or_succ(a) with hz | ⟨b, hb⟩
@@ -537,15 +517,13 @@ fol_theorem ne_num_iff (n : Nat) : Q ⊢ free x | x ≠ ${num n} ↔ x < ${num n
 
 fol_theorem allEqNumDisj_iff (n p : Nat) : Q ⊢
     allEqNumDisj n p ↔ finiteConj n ${p} := by
-  sigma_induction n with
-  | zero =>
-    pconstructor
+  sigma_induction n with k ih
+  · pconstructor
     · pintro h hf
       passumption
     · pintro h x hf
       pexact false_elim[hf]
-  | succ k ih =>
-    pcases ih with ⟨forward, backward⟩
+  · pcases ih with ⟨forward, backward⟩
     pconstructor
     · pintro h
       pconstructor
@@ -559,15 +537,13 @@ fol_theorem allEqNumDisj_iff (n p : Nat) : Q ⊢
 
 fol_theorem anyEqNumDisj_iff (n p : Nat) : Q ⊢
     anyEqNumDisj n p ↔ finiteDisj n ${p} := by
-  sigma_induction n with
-  | zero =>
-    pconstructor
+  sigma_induction n with k ih
+  · pconstructor
     · pintro ⟨x, hf, hp⟩
       passumption
     · pintro hf
       pexact false_elim[hf]
-  | succ k ih =>
-    pcases ih with ⟨forward, backward⟩
+  · pcases ih with ⟨forward, backward⟩
     pconstructor
     · pintro ⟨x, (old | he), hp⟩
       · pexact or_left[forward[⟨x, old, hp⟩]]

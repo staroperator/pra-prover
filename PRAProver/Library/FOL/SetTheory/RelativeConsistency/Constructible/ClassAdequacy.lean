@@ -56,12 +56,10 @@ theorem coordinateGuard_succ : ∀ t n,
 theorem coordinateGuard_prefix : ∀ t m k, Provable language ZF.isAxiom
     (imp (coordinateGuard t (m + k)) (coordinateGuard t m)) := by
   intro t m k
-  sigma_induction k with
-  | zero =>
-    rw [add_zero]
+  sigma_induction k with k ih
+  · rw [add_zero]
     exact Provable.imp_refl language ZF.isAxiom (coordinateGuard t m)
-  | succ k ih =>
-    rw [add_succ, coordinateGuard_succ]
+  · rw [add_succ, coordinateGuard_succ]
     exact Provable.imp_trans_of_provable language ZF.isAxiom
       (Provable.conj_right language ZF.isAxiom (coordinateAt t (m + k))
         (coordinateGuard t (m + k))) ih

@@ -185,11 +185,11 @@ public import PRAProver.Library.Tactic.Induction
 public import PRAProver.Library.Tactic.Logic
 public import PRAProver.Library.Tactic.Marker
 public import PRAProver.Library.Tactic.Rewrite
-public import PRAProver.Library.Tactic.SigmaInduction
 public import PRAProver.Library.Tactic.Sorry
 public import PRAProver.Library.Tactic.Witness.Compiler
 public import PRAProver.Library.Tactic.Witness.Extract
 public import PRAProver.Library.Tactic.Witness.Scoped
+public import PRAProver.Library.Tactic.Witness.SigmaInduction
 public import PRAProver.Metatheory.Core.Checker.Conversion
 public import PRAProver.Metatheory.Core.Checker.Correctness
 public import PRAProver.Metatheory.Core.Checker.DefEq

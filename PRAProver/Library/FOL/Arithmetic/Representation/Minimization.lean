@@ -41,13 +41,11 @@ open Arithmetic
 
 fol_theorem leastWitness_of_finiteDisj (p n : Nat) : Q ⊢
     finiteDisj n ${p} → leastWitness ${p} := by
-  sigma_induction n with
-  | zero =>
-    rw [finiteDisj_zero]
+  sigma_induction n with k ih
+  · rw [finiteDisj_zero]
     pintro h
     pexact false_elim[h]
-  | succ k ih =>
-    rw [finiteDisj_succ]
+  · rw [finiteDisj_succ]
     have bounded := boundedAny_iff_finiteDisj k p
     pintro h
     pcontradiction

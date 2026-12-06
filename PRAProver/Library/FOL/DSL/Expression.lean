@@ -1,7 +1,7 @@
 module
 
 public meta import PRAProver.Library.FOL.DSL.Theory
-public meta import PRAProver.Library.Tactic.SigmaInduction
+public meta import PRAProver.Library.Tactic.Witness.SigmaInduction
 
 /-!
 # FOL expressions in PRA declarations

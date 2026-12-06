@@ -1,7 +1,7 @@
 module
 
 public import PRAProver.Library.FOL.Common.Proof.Propositional
-public meta import PRAProver.Library.Tactic.SigmaInduction
+public meta import PRAProver.Library.Tactic.Witness.SigmaInduction
 
 /-!
 # Provability under a list of assumptions
@@ -42,10 +42,9 @@ theorem lift (L : Nat) (T : Nat → Nat) : ∀ Γ C,
   let chain := fun n => primrec C (fun i r => imp (Sequence.get Γ i) r) n
   have derivation : ∀ n, Provable L T (imp C (chain n)) := by
     intro n
-    sigma_induction n with
-    | zero => exact Provable.imp_refl L T C
-    | succ k ih =>
-      exact Provable.mp L T (imp C (chain k))
+    sigma_induction n with k ih
+    · exact Provable.imp_refl L T C
+    · exact Provable.mp L T (imp C (chain k))
         (imp C (imp (Sequence.get Γ k) (chain k)))
         (Provable.imp_imp_right L T C (chain k) (Sequence.get Γ k)) ih
   exact Provable.mp L T C (chain (Sequence.length Γ)) (derivation (Sequence.length Γ)) h
@@ -58,10 +57,9 @@ theorem mp (L : Nat) (T : Nat → Nat) : ∀ Γ A B,
   have distribution : ∀ n,
       Provable L T (imp (chain (imp A B) n) (imp (chain A n) (chain B n))) := by
     intro n
-    sigma_induction n with
-    | zero => exact Provable.imp_refl L T (imp A B)
-    | succ i ih =>
-      exact Provable.mp L T
+    sigma_induction n with i ih
+    · exact Provable.imp_refl L T (imp A B)
+    · exact Provable.mp L T
         (imp (chain (imp A B) i) (imp (chain A i) (chain B i)))
         (imp (imp (Sequence.get Γ i) (chain (imp A B) i))
           (imp (imp (Sequence.get Γ i) (chain A i))
@@ -154,10 +152,9 @@ theorem all_intro (L : Nat) (T : Nat → Nat) : ∀ Γ A,
   let shifted := fun n => primrec A (fun i r => imp (shift L (Sequence.get Γ i)) r) n
   have quantifiers : ∀ n, Provable L T (imp (all (shifted n)) (chain (all A) n)) := by
     intro n
-    sigma_induction n with
-    | zero => exact Provable.imp_refl L T (all A)
-    | succ k ih =>
-      exact Provable.mp L T
+    sigma_induction n with k ih
+    · exact Provable.imp_refl L T (all A)
+    · exact Provable.mp L T
         (imp (all (shifted k)) (chain (all A) k))
         (imp (all (imp (shift L (Sequence.get Γ k)) (shifted k)))
           (imp (Sequence.get Γ k) (chain (all A) k)))

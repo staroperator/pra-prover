@@ -6,7 +6,7 @@ metavariables inside `by ...` expressions. Every finished proof and generated he
 checked by the PRA core checker before it enters the environment.
 
 Import `PRAProver.Library.Tactic` for the general proof tactics. For existential induction, import
-`PRAProver.Library.Tactic.SigmaInduction`. For witness extraction, import
+`PRAProver.Library.Tactic.Witness.SigmaInduction`. For witness extraction, import
 `PRAProver.Library.Tactic.Witness.Extract` or `PRAProver.Library.Tactic.Witness.Scoped`.
 
 ## Module organization
@@ -18,7 +18,7 @@ Import `PRAProver.Library.Tactic` for the general proof tactics. For existential
 | `Decide` | Case splits, proofs by contradiction, and proofs of `DecidedBy` for propositions that a number decides. |
 | `Rewrite` | Rewriting with numerical equalities and equivalences, and definition unfolding, in goals and hypotheses. |
 | `Induction` | Quantifier-free induction, local bindings, and target conversion. |
-| `SigmaInduction` | Induction for existential goals with quantifier-free bodies via witness compilation. |
+| `Witness.SigmaInduction` | Induction for existential goals with quantifier-free bodies via witness compilation. |
 | `Witness.Compiler` | Shared compilation of constructive proofs into numerical programs and checked specifications. |
 | `Witness.Extract` | `extract_witness` for a program whose inputs come from the source statement. |
 | `Witness.Scoped` | `extract_scoped_witness` and `obtain_witness` for programs with fixed inputs chosen by the caller. |
@@ -249,34 +249,38 @@ Here `induction_of_bool` asks for a test that decides the predicate. The test is
 
 ## Existential induction and witness compilation
 
-When a goal has the existential form `∃ w, R n w` for a quantifier-free relation `R`,
-`sigma_induction` proves it by compiling constructive branch proofs into primitive-recursive witness
-functions:
+When a goal has the existential form `∃ w, R x₁ … xₖ w` for a quantifier-free relation `R`,
+`sigma_induction` proves it by compiling constructive proofs of its cases into numerical witness
+functions. The cases are bullets that belong to the tactic.
 
 ```lean
-sigma_induction n with
-| zero =>
-  ...
-| succ k ih =>
-  ...
+sigma_induction n with k ih
+· ...
+· ...
 ```
 
-The bulleted form `sigma_induction n with k ih` followed by two `·` blocks is also accepted.
+- `sigma_induction n` uses primitive recursion on the number `n`. The first case is
+  `∃ w, R 0 w`. In the second, `k` is the predecessor, `ih : ∃ w, R k w`, and the goal is
+  `∃ w, R (S k) w`.
+- `sigma_induction x₁ … xₖ using e` uses a theorem that a recursion keeps a predicate `P`: its
+  statement ends in `∀ y₁ … yₖ, P y₁ … yₖ t`, where `t` is built from function parameters of the
+  theorem, and each case is a premise that ends in `P s (W v₁ … vₘ)` for one of those function
+  parameters `W` and the variables `v₁ … vₘ` of the premise. `covrec_induction` and
+  `Primrec.Code.fold_induction` are of this form. The tactic reads the goal as `P`, and `e` is the
+  theorem followed by its other arguments. Each case is shown as its premise with the witness
+  replaced by `∃`.
+- `with x y …` names what the cases introduce, in order.
+- A case must construct its witness from explicit existential introductions, local `let`/`have`
+  bindings, existential eliminations (`rcases`), equality transport (`rw` or `eq_subst`), falsity
+  elimination, or previously compiled theorems.
 
-In `sigma_induction`:
-
-- `n` must be a local numerical variable or declaration parameter, and the goal must reduce to an
-  existential `∃ w, R n w` with a quantifier-free body.
-- In the `zero` branch, `n` is bound to `0` and the goal is `∃ w, R 0 w`.
-- In the `succ k ih` branch, `k` is the predecessor, `n` is bound to `S k`, `ih` has the
-  existential type `∃ w, R k w`, and the goal is `∃ w, R (S k) w`.
-- Both branches are proved with ordinary PRA tactics. Each branch must construct its witness from
-  explicit existential introductions, local `let`/`have` bindings, existential eliminations
-  (`rcases`), equality transport (`rw` or `eq_subst`), falsity elimination, or previously compiled
-  theorems.
-- The tactic compiles the base proof and step proof into numerical functions, combines them with
-  `primrec`, proves the quantifier-free invariant `R n (witness n)` by primitive PRA induction, and
-  closes the original existential goal.
+```lean
+theorem rep_total (e : Nat) : (PA ⊢ ∀ x, ∃ y, ${rep e}(x, y)) := by
+  sigma_induction e using Primrec.Code.fold_induction _ (by decide)
+  · exact isTotal_rep_zero
+  ...
+  · exact fun f g a b => isTotal_rep_rec_of_isProofOf f g a b
+```
 
 ### Sharing witnesses with `extract_witness`
 

@@ -14,9 +14,9 @@ are output at zero and input at one. Inputs with several components use Cantor p
 The module proves that this formula defines the graph of the function computed by `e`.
 `Q.represents` shows that it represents the function in Q at every numeral input, and
 `PA.rep_total` and `PA.rep_unique` show in PA that every input has a unique output. The proofs
-for the individual operations become functions that compute proof numbers, and course-of-values
-recursion combines them into a proof number for every program: over computation trees for Q, and
-over program codes for PA.
+for the individual operations become functions that compute proof numbers, which a recursion
+combines into a proof number for every program: course-of-values recursion over computation trees
+for Q, and `sigma_induction` over program codes for PA.
 
 Supporting Q and PA closure lemmas are grouped with their operations in the other
 representation modules.
@@ -465,133 +465,27 @@ extract_witness isTotal_rep_zero isUnique_rep_zero isTotal_rep_succ isUnique_rep
   isTotal_rep_pair_of_isProofOf isUnique_rep_pair_of_isProofOf isTotal_rep_comp_of_isProofOf
   isUnique_rep_comp_of_isProofOf isTotal_rep_rec_of_isProofOf isUnique_rep_rec_of_isProofOf
 
-/-- `totalProofStep e history` constructs the PA totality proof for program `e` from the totality
-proofs `history` of its child programs. -/
-def totalProofStep : Nat → Nat → Nat := fun e history =>
-  let k := Primrec.Code.tag e;
-  let args := Primrec.Code.args e;
-  let f := unpairLeft args;
-  let g := unpairRight args;
-  let a := Sequence.rget history f;
-  let b := Sequence.rget history g;
-  ite (eqb k 0) isTotal_rep_zero.witness
-    (ite (eqb k 1) isTotal_rep_succ.witness
-      (ite (eqb k 2) isTotal_rep_left.witness
-        (ite (eqb k 3) isTotal_rep_right.witness
-          (ite (eqb k 4) (isTotal_rep_pair_of_isProofOf.witness f g a b)
-            (ite (eqb k 5) (isTotal_rep_comp_of_isProofOf.witness f g a b)
-              (isTotal_rep_rec_of_isProofOf.witness f g a b))))))
-
-/-- `totalProof e` constructs a PA proof of totality for the primitive-recursive program `e`. -/
-def totalProof : Nat → Nat := covrec totalProofStep
-
-/-- `uniqueProofStep e history` constructs the PA uniqueness proof for program `e` from the
-uniqueness proofs `history` of its child programs. -/
-def uniqueProofStep : Nat → Nat → Nat := fun e history =>
-  let k := Primrec.Code.tag e;
-  let args := Primrec.Code.args e;
-  let f := unpairLeft args;
-  let g := unpairRight args;
-  let a := Sequence.rget history f;
-  let b := Sequence.rget history g;
-  ite (eqb k 0) isUnique_rep_zero.witness
-    (ite (eqb k 1) isUnique_rep_succ.witness
-      (ite (eqb k 2) isUnique_rep_left.witness
-        (ite (eqb k 3) isUnique_rep_right.witness
-          (ite (eqb k 4) (isUnique_rep_pair_of_isProofOf.witness f g a b)
-            (ite (eqb k 5) (isUnique_rep_comp_of_isProofOf.witness f g a b)
-              (isUnique_rep_rec_of_isProofOf.witness f g a b))))))
-
-/-- `uniqueProof e` constructs a PA proof of uniqueness for the primitive-recursive program `e`. -/
-def uniqueProof : Nat → Nat := covrec uniqueProofStep
-
-theorem totalProofStep_isProofOf :
-    ∀ n xs, Sequence.length xs = n →
-    (∀ i, i < n → IsProofOf language isAxiom (isTotal (rep i)) (Sequence.rget xs i)) →
-    IsProofOf language isAxiom (isTotal (rep n)) (totalProofStep n xs) := by
-  intro n xs hlen ih
-  rcases Primrec.Code.cases n with h0 | h1 | h2 | h3 | ⟨f, g, he | he | he⟩
-  · rw [h0]
-    exact isTotal_rep_zero.witness_correct
-  · rw [h1]
-    exact isTotal_rep_succ.witness_correct
-  · rw [h2]
-    exact isTotal_rep_left.witness_correct
-  · rw [h3]
-    exact isTotal_rep_right.witness_correct
-  · rw [he] at ih
-    rw [he, totalProofStep, Primrec.Code.tag_pair f g,
-      Primrec.Code.args_pair f g, unpairLeft_pair, unpairRight_pair]
-    exact isTotal_rep_pair_of_isProofOf.witness_correct f g (Sequence.rget xs f)
-      (Sequence.rget xs g) (ih f (Primrec.Code.left_lt_pair f g))
-      (ih g (Primrec.Code.right_lt_pair f g))
-  · rw [he] at ih
-    rw [he, totalProofStep, Primrec.Code.tag_comp f g,
-      Primrec.Code.args_comp f g, unpairLeft_pair, unpairRight_pair]
-    exact isTotal_rep_comp_of_isProofOf.witness_correct f g (Sequence.rget xs f)
-      (Sequence.rget xs g) (ih f (Primrec.Code.left_lt_comp f g))
-      (ih g (Primrec.Code.right_lt_comp f g))
-  · rw [he] at ih
-    rw [he, totalProofStep, Primrec.Code.tag_rec f g,
-      Primrec.Code.args_rec f g, unpairLeft_pair, unpairRight_pair]
-    exact isTotal_rep_rec_of_isProofOf.witness_correct f g (Sequence.rget xs f)
-      (Sequence.rget xs g) (ih f (Primrec.Code.left_lt_rec f g))
-      (ih g (Primrec.Code.right_lt_rec f g))
-
-/-- The constructed proof has the required conclusion for every primitive-recursive program. -/
-theorem totalProof_isProofOf :
-    ∀ e, IsProofOf language isAxiom (isTotal (rep e)) (totalProof e) := by
-  exact covrec_induction
-    (fun n p => IsProofOf language isAxiom (isTotal (rep n)) p) _ totalProofStep (by decide)
-    totalProofStep_isProofOf
-
-theorem uniqueProofStep_isProofOf :
-    ∀ n xs, Sequence.length xs = n →
-    (∀ i, i < n → IsProofOf language isAxiom (isUnique (rep i)) (Sequence.rget xs i)) →
-    IsProofOf language isAxiom (isUnique (rep n)) (uniqueProofStep n xs) := by
-  intro n xs hlen ih
-  rcases Primrec.Code.cases n with h0 | h1 | h2 | h3 | ⟨f, g, he | he | he⟩
-  · rw [h0]
-    exact isUnique_rep_zero.witness_correct
-  · rw [h1]
-    exact isUnique_rep_succ.witness_correct
-  · rw [h2]
-    exact isUnique_rep_left.witness_correct
-  · rw [h3]
-    exact isUnique_rep_right.witness_correct
-  · rw [he] at ih
-    rw [he, uniqueProofStep, Primrec.Code.tag_pair f g,
-      Primrec.Code.args_pair f g, unpairLeft_pair, unpairRight_pair]
-    exact isUnique_rep_pair_of_isProofOf.witness_correct f g (Sequence.rget xs f)
-      (Sequence.rget xs g) (ih f (Primrec.Code.left_lt_pair f g))
-      (ih g (Primrec.Code.right_lt_pair f g))
-  · rw [he] at ih
-    rw [he, uniqueProofStep, Primrec.Code.tag_comp f g,
-      Primrec.Code.args_comp f g, unpairLeft_pair, unpairRight_pair]
-    exact isUnique_rep_comp_of_isProofOf.witness_correct f g (Sequence.rget xs f)
-      (Sequence.rget xs g) (ih f (Primrec.Code.left_lt_comp f g))
-      (ih g (Primrec.Code.right_lt_comp f g))
-  · rw [he] at ih
-    rw [he, uniqueProofStep, Primrec.Code.tag_rec f g,
-      Primrec.Code.args_rec f g, unpairLeft_pair, unpairRight_pair]
-    exact isUnique_rep_rec_of_isProofOf.witness_correct f g (Sequence.rget xs f)
-      (Sequence.rget xs g) (ih f (Primrec.Code.left_lt_rec f g))
-      (ih g (Primrec.Code.right_lt_rec f g))
-
-/-- The constructed proof has the required conclusion for every primitive-recursive program. -/
-theorem uniqueProof_isProofOf :
-    ∀ e, IsProofOf language isAxiom (isUnique (rep e)) (uniqueProof e) := by
-  exact covrec_induction
-    (fun n p => IsProofOf language isAxiom (isUnique (rep n)) p) _ uniqueProofStep (by decide)
-    uniqueProofStep_isProofOf
-
 /-- PA proves totality of the graph constructed from any primitive-recursive program code. -/
 theorem rep_total (e : Nat) : (PA ⊢ ∀ x, ∃ y, ${rep e}(x, y)) := by
-  exact ⟨totalProof e, totalProof_isProofOf e⟩
+  sigma_induction e using Primrec.Code.fold_induction _ (by decide)
+  · exact isTotal_rep_zero
+  · exact isTotal_rep_succ
+  · exact isTotal_rep_left
+  · exact isTotal_rep_right
+  · exact fun f g a b => isTotal_rep_pair_of_isProofOf f g a b
+  · exact fun f g a b => isTotal_rep_comp_of_isProofOf f g a b
+  · exact fun f g a b => isTotal_rep_rec_of_isProofOf f g a b
 
 /-- PA proves uniqueness for the same graph constructed from the program code. -/
 theorem rep_unique (e : Nat) : (PA ⊢ ∀ x y z, ${rep e}(x, y) → ${rep e}(x, z) → y = z) := by
-  exact ⟨uniqueProof e, uniqueProof_isProofOf e⟩
+  sigma_induction e using Primrec.Code.fold_induction _ (by decide)
+  · exact isUnique_rep_zero
+  · exact isUnique_rep_succ
+  · exact isUnique_rep_left
+  · exact isUnique_rep_right
+  · exact fun f g a b => isUnique_rep_pair_of_isProofOf f g a b
+  · exact fun f g a b => isUnique_rep_comp_of_isProofOf f g a b
+  · exact fun f g a b => isUnique_rep_rec_of_isProofOf f g a b
 
 end PA
 

@@ -66,7 +66,8 @@ def evalLocal : Tactic := fun stx => do
     Tactic.refine (← `(praExpr| (?_ : $p)))
   | _ => throwUnsupportedSyntax
 
-private partial def applicationSpine (stx : TSyntax `praExpr) :
+/-- Split an application into its head and its arguments. -/
+partial def applicationSpine (stx : TSyntax `praExpr) :
     TSyntax `praExpr × List (TSyntax `praExpr) :=
   match stx with
   | `(praExpr| $f:praExpr $a:praExpr) =>
@@ -104,13 +105,81 @@ private def inductionStatement (type : Core.Predicate) : Option (List (Option Na
   | none => none
 
 open Metavariable in
-/-- Whether `p` mentions one of the context variables `indices`. -/
-private def mentionsVariable (indices : List Nat) (p : Predicate) : Bool :=
+/-- Whether `p` mentions one of `variables`, each a local number or a numerical declaration
+parameter. -/
+def mentionsVariable (variables : List Metavariable.Term) (p : Predicate) : Bool :=
   let marker := (predicateMetas p).1.foldl max 0 + 1
   let marked := p.transform
-    (fun depth i => if depth ≤ i && indices.contains (i - depth) then .mvar marker else .bvar i)
-    (fun _ i => .parameter i) (fun _ i => .parameter i)
+    (fun depth i =>
+      if depth ≤ i && variables.contains (.bvar (i - depth)) then .mvar marker else .bvar i)
+    (fun _ i => if variables.contains (.parameter i) then .mvar marker else .parameter i)
+    (fun _ i => .parameter i)
   (predicateMetas marked).1.contains marker
+
+open Metavariable in
+/-- Elaborate the induction variables `xs`: distinct numbers, each introduced or a declaration
+parameter, which no hypothesis mentions. -/
+def inductionVariables (tactic : String) (xs : Array (TSyntax `praExpr)) :
+    TacticM (List Metavariable.Term) := do
+  let goal ← getGoal
+  let mut indices : List Metavariable.Term := []
+  for x in xs do
+    let value ← Tactic.elaborateTerm x
+    unless value matches .bvar _ | .parameter _ do
+      throwErrorAt x "{tactic} with `using` expects variables"
+    if indices.contains value then throwErrorAt x "induction variables must be distinct"
+    indices := indices ++ [value]
+  for (type, h) in goal.context.proofs.zip goal.names.proofs do
+    if mentionsVariable indices type then
+      throwError "the hypothesis `{h}` mentions an induction variable; introduce it after \
+        `{tactic}`, so that it is part of the goal"
+  return indices
+
+open Metavariable in
+/-- Abstract `variables` in `p`. The result is meant to be put under one binder per variable,
+with the last variable as the innermost binder. -/
+def abstractVariables (variables : List Metavariable.Term) (p : Predicate) : Predicate :=
+  let count := variables.length
+  p.transform (fun depth i =>
+      if i < depth then .bvar i
+      else match variables.idxOf? (.bvar (i - depth)) with
+        | some position => .bvar (depth + (count - 1 - position))
+        | none => .bvar (i + count))
+    (fun depth i => match variables.idxOf? (.parameter i) with
+      | some position => .bvar (depth + (count - 1 - position))
+      | none => .parameter i)
+    (fun _ i => .parameter i)
+
+/-- The binder name that an induction variable gives to the predicate. -/
+def binderName (x : TSyntax `praExpr) : Name :=
+  if x.raw.isIdent then x.raw.getId.eraseMacroScopes else .anonymous
+
+open Metavariable in
+/-- Values for the function parameters of an induction theorem, taken in order from
+`arguments`. Implicit parameters are inferred, and the parameters at the positions `skip` are
+left as `0`, for the caller to fill. The theorem must have the single predicate parameter at
+`motiveIndex`. Returns the values and the arguments left over. -/
+def parameterValues (declaration : Core.TheoremDefinition) (motiveIndex : Nat) (skip : List Nat)
+    (arguments : List (TSyntax `praExpr)) :
+    TacticM (List Metavariable.Term × List (TSyntax `praExpr)) := do
+  let mut arguments := arguments
+  let mut functions : List Metavariable.Term := []
+  let mut predicateIndex := 0
+  for parameter in declaration.parameters do
+    match parameter with
+    | .function binder arity =>
+      let value ← if skip.contains functions.length then pure .zero
+        else if binder.isImplicit then Tactic.elaborateTerm (← `(praExpr| _)) arity
+        else match arguments with
+          | argument :: rest => arguments := rest; Tactic.elaborateTerm argument arity
+          | [] => throwError "`{declaration.name}` needs a value for `{binder.name}`"
+      functions := functions ++ [value]
+    | .predicate binder _ =>
+      unless predicateIndex == motiveIndex do
+        throwError "`{declaration.name}` has a second predicate parameter `{binder.name}`; \
+          apply the theorem with `apply`"
+      predicateIndex := predicateIndex + 1
+  return (functions, arguments)
 
 open Metavariable in
 /-- Apply the induction theorem at the head of `rule` to the goal, read as a predicate of the
@@ -131,44 +200,12 @@ private def inductionUsing (xs : Array (TSyntax `praExpr)) (rule : TSyntax `praE
         `∀ y₁ … yₖ, P y₁ … yₖ` for a predicate parameter `P`"
   unless count == xs.size do
     throwError "`{declaration.name}` is an induction on {count} variable(s); {xs.size} given"
-  let mut indices : List Nat := []
-  for x in xs do
-    let .bvar i ← Tactic.elaborateTerm x
-      | throwErrorAt x "induction with `using` expects introduced variables"
-    if indices.contains i then throwErrorAt x "induction variables must be distinct"
-    indices := indices ++ [i]
-  for (type, h) in goal.context.proofs.zip goal.names.proofs do
-    if mentionsVariable indices type then
-      throwError "the hypothesis `{h}` mentions an induction variable; introduce it after \
-        `induction`, so that it is part of the goal"
-  -- The goal as a predicate of the variables: the last variable is the innermost binder.
-  let target := Bridge.betaReducePredicate goal.projection goal.maxDepth goal.target
-  let body := target.transform (fun depth i =>
-      if i < depth then .bvar i
-      else match indices.idxOf? (i - depth) with
-        | some position => .bvar (depth + (count - 1 - position))
-        | none => .bvar (i + count))
-    (fun _ i => .parameter i) (fun _ i => .parameter i)
-  let binderName (x : TSyntax `praExpr) : Name :=
-    if x.raw.isIdent then x.raw.getId.eraseMacroScopes else .anonymous
-  let motive := xs.foldr (fun x p => Predicate.lam (binderName x) p) body
-  -- Declaration parameters, then the binders of the statement, take the arguments in order.
+  let indices ← inductionVariables "induction" xs
+  let motive := xs.foldr (fun x p => Predicate.lam (binderName x) p)
+    (abstractVariables indices (Bridge.betaReducePredicate goal.projection goal.maxDepth
+      goal.target))
+  let (functions, arguments) ← parameterValues declaration motiveIndex [] arguments
   let mut arguments := arguments
-  let mut functions : List Metavariable.Term := []
-  let mut predicateIndex := 0
-  for parameter in declaration.parameters do
-    match parameter with
-    | .function binder arity =>
-      let value ← if binder.isImplicit then Tactic.elaborateTerm (← `(praExpr| _)) arity
-        else match arguments with
-          | argument :: rest => arguments := rest; Tactic.elaborateTerm argument arity
-          | [] => throwError "`{declaration.name}` needs a value for `{binder.name}`"
-      functions := functions ++ [value]
-    | .predicate binder _ =>
-      unless predicateIndex == motiveIndex do
-        throwError "`{declaration.name}` has a second predicate parameter `{binder.name}`; \
-          apply the theorem with `apply`"
-      predicateIndex := predicateIndex + 1
   let reduce := Bridge.betaReducePredicate goal.projection goal.maxDepth
   let mut type := reduce ((Predicate.ofCore declaration.type).instantiate functions [motive])
   let mut proof : Proof := .theoremE declaration.name functions [motive]
@@ -201,7 +238,7 @@ private def inductionUsing (xs : Array (TSyntax `praExpr)) (rule : TSyntax `praE
   let n := premises.length
   let mut step := proof.shift 0 n
   for m in [:n] do step := .impElim step (.hyp (n - 1 - m))
-  for i in indices do step := .forallElim step (.bvar i)
+  for x in indices do step := .forallElim step x
   let rule := premises.foldr (fun premise p => Proof.impIntro `h premise p) step
   Tactic.applyProof rule premises
   return cases
@@ -215,7 +252,7 @@ private def builtinInduction (targets : Array (TSyntax `praExpr)) : TacticM (Lis
   return [0, 2]
 
 /-- Introduce `names` in the first goal, attaching editor information to each name. -/
-private def introduceNames (names : Array Syntax) : TacticM Unit := do
+def introduceNames (names : Array Syntax) : TacticM Unit := do
   if names.isEmpty then return
   let binders ← names.mapM fun x => do
     let binder ← `(praFunBinder| $(⟨x⟩):ident)
