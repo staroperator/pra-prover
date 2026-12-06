@@ -26,15 +26,18 @@ open Lean Parser
 open PRAProver.Surface
 open PRAProver.Library.Tactic
 
-declare_syntax_cat folSymbol
+/-! The words `constant`, `function`, and `relation` stay ordinary identifiers outside a symbol
+declaration: the category reads a leading identifier as a keyword of its own rules, and the
+family forms match the word after the colon without reserving it. -/
+declare_syntax_cat folSymbol (behavior := both)
 
 syntax "constant " ident : folSymbol
 syntax "function " ident " of " num : folSymbol
 syntax "relation " ident " of " num : folSymbol
 syntax folFamilyIndex := "(" ident+ " : " &"Nat" ")"
-syntax ident folFamilyIndex+ " : " "constant" : folSymbol
-syntax ident folFamilyIndex+ " : " "function " "of " num : folSymbol
-syntax ident folFamilyIndex+ " : " "relation " "of " num : folSymbol
+syntax ident folFamilyIndex+ " : " &"constant" : folSymbol
+syntax ident folFamilyIndex+ " : " &"function " "of " num : folSymbol
+syntax ident folFamilyIndex+ " : " &"relation " "of " num : folSymbol
 syntax folSymbolSeq := sepBy1IndentSemicolon(folSymbol)
 syntax (name := languageDecl) "fol_language " ident " where" ppIndent(colGt folSymbolSeq) : praDecl
 
