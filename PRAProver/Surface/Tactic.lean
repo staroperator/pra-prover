@@ -99,7 +99,7 @@ inductive Binding where
 - `assign` fills a goal with a proof, which may contain goals created by `openGoal`.
 - `prove` opens a goal for a statement in the given goal's context, passes it to the supplied
   action, reports the goals that the action returns as unsolved, and returns the finished proof.
-- `unknownTerm` creates a numerical unknown.
+- `unknownTerm` creates a numerical unknown, and `unknownFormula` an unknown formula.
 - `infer` can constrain an inferred type while returning its original form with arguments
   resolved. `term` and `proof` elaborate syntax in a goal's context; `proof` can constrain the
   type to an expected statement, which may contain unknowns.
@@ -116,6 +116,7 @@ structure Context where
   prove : GoalId → Metavariable.Predicate → Syntax → (GoalId → CommandElabM (List GoalId)) →
     CommandElabM Metavariable.Proof
   unknownTerm : GoalId → CommandElabM Metavariable.Term
+  unknownFormula : GoalId → CommandElabM Metavariable.Predicate
   infer : GoalId → Syntax → Option Syntax → CommandElabM Metavariable.Predicate
   term : GoalId → Syntax → Nat → CommandElabM Metavariable.Term
   proof : GoalId → Syntax → Option Metavariable.Predicate →
@@ -275,6 +276,10 @@ def prove (type : Metavariable.Predicate) (ref : Syntax) (tactic : TacticM Unit)
 /-- Create a numerical unknown in the first goal's context for the elaborator to infer. -/
 def unknownTerm : TacticM Metavariable.Term := do
   (← read).unknownTerm (← mainGoal)
+
+/-- Create an unknown formula in the first goal's context for the elaborator to infer. -/
+def unknownFormula : TacticM Metavariable.Predicate := do
+  (← read).unknownFormula (← mainGoal)
 
 /-- Elaborate a proof in the first goal's context and constrain its type to `expected`, which may
 contain unknowns. Returns the proof and its type with the inferred arguments filled in. -/

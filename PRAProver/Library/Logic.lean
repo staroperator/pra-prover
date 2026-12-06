@@ -22,8 +22,15 @@ theorem imp_trans {P Q R : Prop} : (P → Q) → (Q → R) → P → R :=
 theorem iff_refl {P : Prop} : P ↔ P :=
   ⟨imp_id, imp_id⟩
 
+theorem iff_symm {P Q : Prop} : (P ↔ Q) → (Q ↔ P) :=
+  fun ⟨h₁, h₂⟩ => ⟨h₂, h₁⟩
+
 theorem iff_trans {P Q R : Prop} : (P ↔ Q) → (Q ↔ R) → (P ↔ R) :=
   fun h₁ h₂ => ⟨imp_trans (and_left h₁) (and_left h₂), imp_trans (and_right h₂) (and_right h₁)⟩
+
+theorem imp_congr {P Q R S : Prop} : (P ↔ R) → (Q ↔ S) → ((P → Q) ↔ (R → S)) :=
+  fun h₁ h₂ => ⟨fun h hR => and_left h₂ (h (and_right h₁ hR)),
+    fun h hP => and_right h₂ (h (and_left h₁ hP))⟩
 
 theorem and_symm {P Q : Prop} : P ∧ Q → Q ∧ P :=
   fun ⟨h₁, h₂⟩ => ⟨h₂, h₁⟩

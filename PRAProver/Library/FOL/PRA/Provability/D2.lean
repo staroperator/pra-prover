@@ -736,10 +736,9 @@ theorem decidedBy_isEquationProofPair : ∀ e c,
   let p := unpairRight c
   let k := eqb (FOL.isProof language isAxiom p) 1
   let v := eqb (Proof.conclusion p) a
-  have b := bool_eq_one (band k v) (band_bool k v)
-  exact iff_trans ⟨and_right b, and_left b⟩ (iff_trans (band_eq_one k v)
-    (and_congr (decidedBy_eqb (FOL.isProof language isAxiom p) 1) (decidedBy_eqb
-      (Proof.conclusion p) a)))
+  change ¬ band k v = 0 ↔ EquationProofPair e c
+  rw [← bool_eq_one (band k v) (band_bool k v), band_eq_one]
+  exact and_congr (decidedBy_eqb _ _) (decidedBy_eqb _ _)
 
 fol_theorem constant_value (n : Nat) : PRA ⊢ ∀ x, (eval (Primrec.Code.const n))(x) = ${num n} := by
   repeat rw [Substitution.shift_num]

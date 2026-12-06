@@ -52,8 +52,7 @@ theorem div_bounds : ∀ x d, ¬ d = 0 →
     d * div x d ≤ x ∧ x < d * S (div x d) := by
   intro x d hd
   have witness : ¬ ltb x (d * S x) = 0 := by
-    apply and_left (bool_eq_one _ (ltb_bool _ _))
-    apply and_right (ltb_eq_one _ _)
+    rw [← bool_eq_one _ (ltb_bool _ _), ltb_eq_one]
     exact lt_of_lt_of_le x (S x) (d * S x) (lt_succ_self x)
       (le_mul_of_pos (S x) d hd)
   have hq : div x d < S x := by
@@ -69,12 +68,10 @@ theorem div_bounds : ∀ x d, ¬ d = 0 →
         exact lt_succ_self (pred (div x d))
       have hf := findBelow_min (fun q => ltb x (d * S q))
         (pred (div x d)) (S x) hp
-      rw [← hs] at hf
-      exact le_of_not_lt _ x (and_left (ltb_eq_zero _ _) hf)
-  · apply and_left (ltb_eq_one _ _)
-    apply and_right (bool_eq_one _ (ltb_bool _ _))
-    rw [div_of_ne_zero x d hd] at hq
-    rw [div_of_ne_zero x d hd]
+      rw [← hs, ltb_eq_zero] at hf
+      exact le_of_not_lt _ x hf
+  · rw [div_of_ne_zero x d hd] at hq
+    rw [← ltb_eq_one, bool_eq_one _ (ltb_bool _ _), div_of_ne_zero x d hd]
     exact findBelow_spec (fun q => ltb x (d * S q)) (S x) hq
 
 theorem div_mul_le_self : ∀ x d, x / d * d ≤ x := by

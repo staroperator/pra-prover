@@ -46,22 +46,16 @@ theorem allBelow_bool (f : Nat → Nat) : ∀ n, IsBool (allBelow f n) := by
 theorem allBelow_succ_iff (f : Nat → Nat) :
     ∀ n, allBelow f (S n) = 1 ↔ allBelow f n = 1 ∧ ¬ f n = 0 := by
   intro n
-  constructor
-  · intro h
-    rcases and_left (band_eq_one (allBelow f n) (f n)) h with ⟨hp, hn⟩
-    exact ⟨and_right (bool_eq_one (allBelow f n) (allBelow_bool f n)) hp, hn⟩
-  · rintro ⟨hp, hn⟩
-    exact and_right (band_eq_one (allBelow f n) (f n))
-      ⟨and_left (bool_eq_one (allBelow f n) (allBelow_bool f n)) hp, hn⟩
+  rw [allBelow_succ f, band_eq_one, bool_eq_one (allBelow f n) (allBelow_bool f n)]
+  exact iff_refl
 
 theorem allBelow_elim (f : Nat → Nat) :
     ∀ i n, allBelow f n = 1 → i < n → ¬ f i = 0 := by
   intro i n
   induction n with k ih
   · intro _ h; exact false_elim (not_lt_zero i h)
-  · intro h hi
-    rcases and_left (allBelow_succ_iff f k) h with ⟨hp, hk⟩
-    rcases and_left (lt_succ_iff i k) hi with hlt | he
+  · rw [allBelow_succ_iff f, lt_succ_iff]
+    rintro ⟨hp, hk⟩ (hlt | he)
     · exact ih hp hlt
     · rw [he]; exact hk
 
@@ -241,17 +235,13 @@ theorem findBelow_eq_bound (f : Nat → Nat) :
 theorem anyBelow_eq_zero (f : Nat → Nat) :
     ∀ n, anyBelow f n = 0 ↔ ∀ i, i < n → f i = 0 := by
   intro n
+  rw [anyBelow, bnot_eq_zero, ← bool_eq_one _ (allBelow_bool (fun j => bnot (f j)) n)]
   constructor
   · intro h i hi
-    have hall : allBelow (fun j => bnot (f j)) n = 1 :=
-      and_right (bool_eq_one _ (allBelow_bool (fun j => bnot (f j)) n))
-        (and_left (bnot_eq_zero _) h)
-    have hn := allBelow_elim (fun j => bnot (f j)) i n hall hi
+    have hn := allBelow_elim (fun j => bnot (f j)) i n h hi
     exact and_left (bnot_eq_one (f i))
       (and_right (bool_eq_one (bnot (f i)) (bnot_bool (f i))) hn)
   · intro h
-    apply and_right (bnot_eq_zero _)
-    apply and_left (bool_eq_one _ (allBelow_bool (fun j => bnot (f j)) n))
     apply allBelow_intro (fun j => bnot (f j)) n
     intro i hi
     rw [h i hi]
@@ -260,17 +250,15 @@ theorem anyBelow_eq_zero (f : Nat → Nat) :
 theorem anyBelow_eq_one (f : Nat → Nat) :
     ∀ n, anyBelow f n = 1 ↔ ∃ i, i < n ∧ ¬ f i = 0 := by
   intro n
+  rw [bool_eq_one _ (anyBelow_bool f n), anyBelow_eq_zero f]
   constructor
   · intro h
     rcases lt_or_eq_of_le (findBelow f n) n (findBelow_le f n) with hlt | heq
     · exact ⟨findBelow f n, hlt, findBelow_spec f n hlt⟩
-    · have hz := and_right (anyBelow_eq_zero f n) (and_left (findBelow_eq_bound f n) heq)
-      rw [hz] at h
-      exact false_elim (zero_ne_succ 0 h)
-  · rintro ⟨i, hi, hf⟩
-    apply and_right (bool_eq_one _ (anyBelow_bool f n))
-    intro h
-    exact hf (and_left (anyBelow_eq_zero f n) h i hi)
+    · rw [findBelow_eq_bound f] at heq
+      exact false_elim (h heq)
+  · rintro ⟨i, hi, hf⟩ h
+    exact hf (h i hi)
 
 theorem allBelow_eq_zero (f : Nat → Nat) :
     ∀ n, allBelow f n = 0 ↔ ∃ i, i < n ∧ f i = 0 := by
@@ -282,8 +270,7 @@ theorem allBelow_eq_zero (f : Nat → Nat) :
     · exists findBelow g n
       constructor
       · exact hlt
-      · apply and_left (bnot_eq_one _)
-        apply and_right (bool_eq_one _ (bnot_bool _))
+      · rw [← bnot_eq_one, bool_eq_one _ (bnot_bool _)]
         exact findBelow_spec g n hlt
     · have hall : allBelow f n = 1 := by
         apply allBelow_intro f n
@@ -383,9 +370,7 @@ theorem findBelow_congr (f g : Nat → Nat) : ∀ n,
     · intro i hi
       rw [← h i (lt_of_lt_of_le i (findBelow f n) n hi (findBelow_le f n))]
       exact findBelow_min f i n hi
-  · rw [he]
-    apply eq_symm
-    apply and_right (findBelow_eq_bound g n)
+  · rw [he, eq_comm, findBelow_eq_bound g]
     intro i hi
     rw [← h i hi]
     exact and_left (findBelow_eq_bound f n) he i hi

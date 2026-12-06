@@ -219,8 +219,8 @@ theorem isInstance_iff : ∀ A, isInstance A = 1 ↔ ∃ p, A = replacement.form
   intro A
   constructor
   · intro h
-    rw [isInstance_eq A] at h
-    exact ⟨recover A, and_left (eqb_eq_one A (replacement.formula (recover A))) h⟩
+    rw [isInstance_eq A, eqb_eq_one] at h
+    exact ⟨recover A, h⟩
   · rintro ⟨p, hp⟩
     rw [hp]
     exact isInstance_of_instance p
@@ -249,11 +249,9 @@ theorem schemaAll_bool : ∀ A, IsBool (schemaAll A) := fun A => band_bool _ _
 
 theorem schemaAll_eq_all : ∀ A, schemaAll A = 1 → all (arg language A) = A := by
   intro A h
-  have parts := and_left (band_eq_one _ _) h
-  exact all_arg_of_head_eq_two language A
-    (and_left (isPos_eq_one A)
-      (and_right (bool_eq_one (isPos A) (isPos_bool A)) (and_left parts)))
-    (and_left (decidedBy_eqb _ _) (and_right parts))
+  rw [schemaAll, band_eq_one, ← bool_eq_one (isPos A) (isPos_bool A), isPos_eq_one] at h
+  exact all_arg_of_head_eq_two language A (and_left h)
+    (and_left (decidedBy_eqb _ _) (and_right h))
 
 /-- Accept an exact axiom instance or a universal closure of one. -/
 def schemaClosure (test : Nat → Nat) : Nat → Nat :=
@@ -376,10 +374,9 @@ theorem closeProof_correct (T build : Nat → Nat) : ∀ C, bound language C ≤
     rw [isInstance_eq_predicateCode B]
     exact eqb_bool B _
   · intro B hB
-    rw [isInstance_eq_predicateCode B] at hB
-    have same : B = separation.formula (predicateCode B) := and_left (eqb_eq_one _ _) hB
+    rw [isInstance_eq_predicateCode B, eqb_eq_one] at hB
     exact eq_subst (fun D => IsProofOf language T (guarded C (bound language D) D)
-      (build (predicateCode B))) (eq_symm same) (buildPredicate (predicateCode B))
+      (build (predicateCode B))) (eq_symm hB) (buildPredicate (predicateCode B))
   · exact hA
 
 end ZF.separation
@@ -421,10 +418,9 @@ theorem closeProof_correct (T build : Nat → Nat) : ∀ C, bound language C ≤
   have checked : ∀ B, test B = 1 →
       IsProofOf language T (guarded C (bound language B) B) (fromInstance B) := by
     intro B hB
-    rw [isInstance_eq B] at hB
-    have same : B = replacement.formula (recover B) := and_left (eqb_eq_one _ _) hB
+    rw [isInstance_eq B, eqb_eq_one] at hB
     exact eq_subst (fun D => IsProofOf language T (guarded C (bound language D) D)
-      (build (recover B))) (eq_symm same) (buildPredicate (recover B))
+      (build (recover B))) (eq_symm hB) (buildPredicate (recover B))
   rw [isAxiom_eq_schemaClosure A] at hA
   rw [closeProof_eq T build C A]
   exact closeSchemaProof_correct T test fromInstance C hC testBool checked A hA

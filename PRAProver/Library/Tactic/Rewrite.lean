@@ -3,9 +3,10 @@ module
 public meta import PRAProver.Library.Tactic.Logic
 
 /-!
-# Equality rewriting in PRA proofs
+# Equality and equivalence rewriting in PRA proofs
 
-`rw [h₁, ← h₂]` rewrites the goal using numerical equalities, then tries beta-only reflexivity.
+`rw [h₁, ← h₂]` rewrites the goal using numerical equalities and equivalences, then tries
+beta-only reflexivity.
 Universally quantified rules are instantiated from the first matching numerical subterm.
 Equality-rule matching contracts lambda applications and ignores binder names. Definitions, lets,
 recursor equations, and eta expansion keep their explicit form during matching. Each rule replaces
@@ -13,6 +14,14 @@ all occurrences of that instance, including occurrences beneath binders.
 An instance must be expressible in the current goal context; introduce a bound variable before
 using a rule whose instance depends on it. `rw [h] at hp` replaces `hp` with its rewritten
 version, preserving its name and position in the context.
+
+A rule that proves an equivalence `A ↔ B` replaces the formula `A` by `B`. The rule is
+instantiated from the first matching subformula, searching from the outside in, and every
+occurrence of that instance is replaced. The search and the replacement pass through
+implications, conjunctions, disjunctions, and quantifiers, which covers negations and
+equivalences as well. Formulas inside the arguments of a defined predicate stay as written;
+unfold the definition to rewrite there. As with an equality, the instance must be expressible in
+the current goal context.
 
 A definition name in `rw [f]` unfolds the first matching application and its other occurrences.
 Function and predicate parameters come from that application. Lambda applications and exposed head
@@ -24,12 +33,16 @@ use an equality lemma for reverse rewriting.
 Use `unfold f at hp` to open a definition in a hypothesis. The tactic leaves the resulting
 goal open, even when reflexivity would prove it.
 
-- `rewrite` constructs a unary predicate describing the replaced occurrences and refines the
-  goal with equality substitution.
+- `rewrite` handles one rule. For an equality it constructs a unary predicate describing the
+  replaced occurrences and refines the goal with equality substitution. For an equivalence it
+  proves that the goal is equivalent to the rewritten goal and refines the goal with that proof.
 - `evalRewrite` implements the syntax, rule ordering, and final reflexivity attempt.
 
 Matching and motive construction operate on PRA expressions. The resulting proof uses checked
-equality substitution and the PRA library's symmetry theorem. For a numerical definition instance
+equality substitution and the PRA library's symmetry theorem. An equivalence reaches the whole
+formula through the congruence theorems of `Library.Logic`: `imp_congr`, `and_congr`,
+`or_congr`, `forall_congr`, and `exists_congr`, with `iff_refl` for the parts that stay the same
+and `iff_symm` for a rule used from right to left. For a numerical definition instance
 in scope, `rw` proves its defining equation by reflexivity. Predicates, partial applications, and
 instances depending on an enclosing binder use a change of type, as does `unfold`.
 -/
@@ -165,7 +178,115 @@ private def applyEquality (goal : Goal) (target : Predicate) (candidate source d
     let .hyp index := hypothesis | throwErrorAt h "expected a local proof hypothesis"
     Tactic.replaceHypothesis index result (.impElim (transport source destination equality) hypothesis) h
 
-/-- Rewrite the goal or one hypothesis with an equality in the requested direction. -/
+private def matchingPredicate : Predicate → Predicate
+  | .equal a b => .equal (matchingTerm a) (matchingTerm b)
+  | .imp a b => .imp (matchingPredicate a) (matchingPredicate b)
+  | .and a b => .and (matchingPredicate a) (matchingPredicate b)
+  | .or a b => .or (matchingPredicate a) (matchingPredicate b)
+  | .all p => .all (matchingPredicate p)
+  | .ex p => .ex (matchingPredicate p)
+  | .lam _ p => .lam .anonymous (matchingPredicate p)
+  | .app p a => .app (matchingPredicate p) (matchingTerm a)
+  | .letTerm _ a p => .letTerm .anonymous (matchingTerm a) (matchingPredicate p)
+  | .letPredicate _ p q => .letPredicate .anonymous (matchingPredicate p) (matchingPredicate q)
+  | .definition n fs ps => .definition n (fs.map matchingTerm) (ps.map matchingPredicate)
+  | p => p
+
+private def iff (a b : Predicate) : Predicate :=
+  .and (.imp a b) (.imp b a)
+
+-- The outermost connective, defined name, or parameter of a formula. Two formulas with distinct
+-- heads cannot become equal by beta reduction alone. Formulas headed by lambdas, lets, or
+-- metavariables return `none` and stay as candidates.
+private def fixedFormulaHead : Predicate → Option Predicate
+  | .app p _ => fixedFormulaHead p
+  | .definition n _ _ => some (.definition n [] [])
+  | .parameter i => some (.parameter i)
+  | .false => some .false
+  | .true => some .true
+  | .equal _ _ => some (.equal .zero .zero)
+  | .imp _ _ => some (.imp .true .true)
+  | .and _ _ => some (.and .true .true)
+  | .or _ _ => some (.or .true .true)
+  | .all _ => some (.all .true)
+  | .ex _ => some (.ex .true)
+  | _ => none
+
+private def lowerPredicate (count : Nat) (p : Predicate) : Option Predicate := do
+  let marker := (predicateMetas p).1.foldl max 0 + 1
+  let result := p.transform (fun depth i =>
+    if i < depth then .bvar i
+    else if i < depth + count then .mvar marker else .bvar (i - count))
+    (fun _ i => .parameter i) (fun _ i => .parameter i)
+  if (predicateMetas result).1.contains marker then none else some result
+
+-- The subformulas that an equivalence can replace, from the outside in: the formula itself and
+-- the parts reached through implications, conjunctions, disjunctions, and quantifiers. A part
+-- that mentions a variable bound on the way is left out.
+private def formulaCandidates (depth : Nat) (p : Predicate) : List Predicate :=
+  (lowerPredicate depth p).toList ++ match p with
+  | .imp a b | .and a b | .or a b => formulaCandidates depth a ++ formulaCandidates depth b
+  | .all (.lam _ body) | .ex (.lam _ body) => formulaCandidates (depth + 1) body
+  | _ => []
+
+private def congruence (theoremName : Name) (make : Predicate → Predicate → Predicate)
+    (a b : Predicate) : Option (Predicate × Metavariable.Proof) →
+    Option (Predicate × Metavariable.Proof) → Option (Predicate × Metavariable.Proof)
+  | none, none => none
+  | left, right =>
+    let (a', proofA) := left.getD (a, .theoremE `iff_refl [] [a])
+    let (b', proofB) := right.getD (b, .theoremE `iff_refl [] [b])
+    some (make a' b',
+      .impElim (.impElim (.theoremE theoremName [] [a, b, a', b']) proofA) proofB)
+
+private def quantifierCongruence (theoremName : Name) (make : Predicate → Predicate)
+    (n : Core.BinderInfo) (body : Predicate) :
+    Predicate × Metavariable.Proof → Predicate × Metavariable.Proof
+  | (body', proof) =>
+    (make (.lam n body'), .impElim (.theoremE theoremName [] [.lam n body, .lam n body'])
+      (.forallIntro n.name (.lam n (iff body body')) proof))
+
+-- Replace `source` by `destination` in a formula beneath `depth` binders. The result is the new
+-- formula with a proof that the original formula is equivalent to it, built from `equivalence`,
+-- a proof of `source ↔ destination`, and the congruence theorems of `Library.Logic`. A formula
+-- without an occurrence gives `none`.
+private def replaceFormula (source destination : Predicate) (equivalence : Metavariable.Proof)
+    (depth : Nat) (p : Predicate) : Option (Predicate × Metavariable.Proof) :=
+  if matchingPredicate p == matchingPredicate (source.shift depth) then
+    some (destination.shift depth, equivalence.shift depth 0)
+  else match p with
+  | .imp a b => congruence `imp_congr .imp a b
+      (replaceFormula source destination equivalence depth a)
+      (replaceFormula source destination equivalence depth b)
+  | .and a b => congruence `and_congr .and a b
+      (replaceFormula source destination equivalence depth a)
+      (replaceFormula source destination equivalence depth b)
+  | .or a b => congruence `or_congr .or a b
+      (replaceFormula source destination equivalence depth a)
+      (replaceFormula source destination equivalence depth b)
+  | .all (.lam n body) => (replaceFormula source destination equivalence (depth + 1) body).map
+      (quantifierCongruence `forall_congr .all n body)
+  | .ex (.lam n body) => (replaceFormula source destination equivalence (depth + 1) body).map
+      (quantifierCongruence `exists_congr .ex n body)
+  | _ => none
+
+private def applyEquivalence (target candidate destination : Predicate)
+    (equivalence : Metavariable.Proof) (location : Option (TSyntax `ident)) : TacticM Unit := do
+  let some (result, proof) := replaceFormula candidate destination equivalence 0 target
+    | throwError "rw found no occurrence"
+  match location with
+  | none =>
+    Tactic.applyProof
+      (.impElim (.andRight (.imp target result) (.imp result target)) proof) [result]
+  | some h =>
+    let (hypothesis, _) ← Tactic.elaborateProof (← `(praExpr| $h:ident))
+    let .hyp index := hypothesis | throwErrorAt h "expected a local proof hypothesis"
+    Tactic.replaceHypothesis index result
+      (.impElim (.impElim (.andLeft (.imp target result) (.imp result target)) proof) hypothesis)
+      h
+
+/-- Rewrite the goal or one hypothesis with an equality or an equivalence in the requested
+direction. -/
 def rewrite (rule : TSyntax `praExpr) (reverse : Bool) (location : Option (TSyntax `ident)) :
     TacticM Unit := do
   let goal ← getGoal
@@ -174,7 +295,10 @@ def rewrite (rule : TSyntax `praExpr) (reverse : Bool) (location : Option (TSynt
     | some h => infer (← `(praExpr| $h:ident))
   let target := Bridge.betaReducePredicate goal.projection goal.maxDepth target
   let restoreInspection ← saveState
-  let mut equation ← `(praExpr| @($rule))
+  -- The inner parentheses keep a rule that is a single name in its ordinary form, so that its
+  -- implicit declaration parameters are inferred. The explicit form then applies to the binders
+  -- of the statement only.
+  let mut equation ← `(praExpr| @(($rule)))
   let (ruleProof, ruleType) ← Tactic.elaborateProof equation
   let mut type := ruleType
   let mut count := 0
@@ -185,9 +309,36 @@ def rewrite (rule : TSyntax `praExpr) (reverse : Bool) (location : Option (TSynt
     type := Bridge.betaReducePredicate goal.projection goal.maxDepth
       (.app motive (← Tactic.unknownTerm))
     equation ← `(praExpr| $equation _)
-  let .equal patternLeft patternRight :=
-      Bridge.betaReducePredicate goal.projection goal.maxDepth type
-    | throwError "rw expects a numerical equality"
+  type := Bridge.betaReducePredicate goal.projection goal.maxDepth type
+  if let .and (.imp patternLeft patternRight) (.imp _ _) := type then
+    let pattern := if reverse then patternRight else patternLeft
+    restoreInspection
+    for candidate in (formulaCandidates 0 target).eraseDups do
+      if let (some a, some b) := (fixedFormulaHead pattern, fixedFormulaHead candidate) then
+        if a != b then continue
+      let restore ← saveState
+      try
+        let other ← Tactic.unknownFormula
+        let (proof, instanceType) ← Tactic.elaborateProofAs equation
+          (if reverse then iff other candidate else iff candidate other)
+        let .and (.imp a b) (.imp _ _) :=
+            Bridge.betaReducePredicate goal.projection goal.maxDepth instanceType
+          | throwError "rw expects a numerical equality or an equivalence"
+        let (source, destination) := if reverse then (b, a) else (a, b)
+        unless source.isComplete && destination.isComplete do
+          throwError "rw could not infer the rule's arguments"
+        unless matchingPredicate source == matchingPredicate candidate do
+          throwError "rw occurrence does not match by beta reduction"
+        let equivalence := if reverse then .impElim (.theoremE `iff_symm [] [a, b]) proof
+          else proof
+        applyEquivalence target candidate destination equivalence location
+        return
+      catch ex =>
+        if ex.isInterrupt then throw ex
+        restore
+    throwError "rw found no matching occurrence; supply explicit rule arguments if needed"
+  let .equal patternLeft patternRight := type
+    | throwError "rw expects a numerical equality or an equivalence"
   let pattern := matchingTerm (Bridge.betaReduceTerm goal.projection goal.maxDepth
     (if reverse then patternRight else patternLeft))
   let checkArguments := if count == 0 then pattern.isComplete
@@ -223,20 +374,6 @@ def rewrite (rule : TSyntax `praExpr) (reverse : Bool) (location : Option (TSynt
       if ex.isInterrupt then throw ex
       restore
   throwError "rw found no matching occurrence; supply explicit rule arguments if needed"
-
-private def matchingPredicate : Predicate → Predicate
-  | .equal a b => .equal (matchingTerm a) (matchingTerm b)
-  | .imp a b => .imp (matchingPredicate a) (matchingPredicate b)
-  | .and a b => .and (matchingPredicate a) (matchingPredicate b)
-  | .or a b => .or (matchingPredicate a) (matchingPredicate b)
-  | .all p => .all (matchingPredicate p)
-  | .ex p => .ex (matchingPredicate p)
-  | .lam _ p => .lam .anonymous (matchingPredicate p)
-  | .app p a => .app (matchingPredicate p) (matchingTerm a)
-  | .letTerm _ a p => .letTerm .anonymous (matchingTerm a) (matchingPredicate p)
-  | .letPredicate _ p q => .letPredicate .anonymous (matchingPredicate p) (matchingPredicate q)
-  | .definition n fs ps => .definition n (fs.map matchingTerm) (ps.map matchingPredicate)
-  | p => p
 
 private def predicateHead : Predicate → Option Name
   | .definition n _ _ => some n

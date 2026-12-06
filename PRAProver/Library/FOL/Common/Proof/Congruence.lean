@@ -54,21 +54,11 @@ def recordTest (L : Nat) (T : Nat → Nat) (rel : Nat → Nat → Nat) :
 theorem recordTest_iff (L : Nat) (T : Nat → Nat) (rel : Nat → Nat → Nat) : ∀ e a b r,
     recordTest L T rel e a b r = 1 ↔ Record L T rel e a b r := by
   intro e a b r
-  constructor
-  · intro h
-    have h1 := and_left (band_eq_one_of_bool _ _ (eqb_bool _ _) (band_bool _ _)) h
-    have h2 := and_left (band_eq_one_of_bool _ _ (eqb_bool _ _) (band_bool _ _)) (and_right h1)
-    have h3 := and_left (band_eq_one_of_bool _ _ (FOL.isProof_bool _ _ _) (eqb_bool _ _))
-      (and_right h2)
-    exact ⟨and_left (eqb_eq_one _ _) (and_left h1),
-      and_left (eqb_eq_one _ _) (and_left h2), and_left h3,
-      and_left (eqb_eq_one _ _) (and_right h3)⟩
-  · intro h
-    exact band_eq_one_of_eq_one _ _
-      (and_right (eqb_eq_one _ _) (and_left h))
-      (band_eq_one_of_eq_one _ _ (and_right (eqb_eq_one _ _) (and_left (and_right h)))
-        (band_eq_one_of_eq_one _ _ (and_left (and_right (and_right h)))
-          (and_right (eqb_eq_one _ _) (and_right (and_right (and_right h))))))
+  rw [recordTest, band_eq_one_of_bool _ _ (eqb_bool _ _) (band_bool _ _),
+    band_eq_one_of_bool _ _ (eqb_bool _ _) (band_bool _ _),
+    band_eq_one_of_bool _ _ (FOL.isProof_bool _ _ _) (eqb_bool _ _),
+    eqb_eq_one, eqb_eq_one, eqb_eq_one]
+  exact iff_refl
 
 theorem record_pack (L : Nat) (T : Nat → Nat) (rel : Nat → Nat → Nat) : ∀ e a b p,
     FOL.IsProofOf L T (FOL.Formula.imp e (rel a b)) p →
@@ -606,16 +596,13 @@ theorem formulaRecord_valid (L : Nat) (T : Nat → Nat) (s t : Nat) : ∀ A d,
         FOL.Formula.substWithDepth_rel (FOL.Term.instantiateAt L 0 t) L j xs d hj]
       exact h
     · intro A B d hA hB
-      rw [formulaTest_eq L T] at hA
-      rw [formulaTest_eq L T] at hB
-      rw [formulaTest_eq L T]
-      apply and_right (recordTest_iff L T equivalenceFormula _ _ _ _)
+      rw [formulaTest_eq L T, recordTest_iff L T equivalenceFormula] at hA
+      rw [formulaTest_eq L T, recordTest_iff L T equivalenceFormula] at hB
+      rw [formulaTest_eq L T, recordTest_iff L T equivalenceFormula]
       rw [formulaRecord_imp L T,
         FOL.Formula.substWithDepth_imp (FOL.Term.instantiateAt L 0 s) L A B d,
         FOL.Formula.substWithDepth_imp (FOL.Term.instantiateAt L 0 t) L A B d]
-      exact implicationRecord_valid L T _ _ _ _ _ _ _
-        (and_left (recordTest_iff L T equivalenceFormula _ _ _ _) hA)
-        (and_left (recordTest_iff L T equivalenceFormula _ _ _ _) hB)
+      exact implicationRecord_valid L T _ _ _ _ _ _ _ hA hB
     · intro A d hA
       rw [formulaTest_eq L T] at hA
       rw [formulaTest_eq L T]

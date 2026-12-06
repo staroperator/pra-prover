@@ -12,6 +12,8 @@ operations of `Nat/Boolean.lean`: `0` is false and every positive number is true
 - `DecidedBy P b` states that the number `b` decides the proposition `P`.
 - `PredDecidedBy P f` states that the function `f` decides the predicate `P` at every number.
 - `DecidedBy.em` proves `P ∨ ¬ P` for a decided proposition `P` by cases on its number.
+- `DecidedBy.ne_zero_iff` and `DecidedBy.eq_zero_iff` state `¬ b = 0 ↔ P` and `b = 0 ↔ ¬ P` for a
+  number `b` that decides `P`, as rules for `rw`.
 - `DecidedBy.not`, `DecidedBy.and`, `DecidedBy.or`, and `DecidedBy.imp` decide compound
   propositions with `bnot`, `band`, `bor`, and `bimp`.
 - `decidedBy_eqb`, `decidedBy_leb`, and `decidedBy_ltb` state that `eqb`, `leb`, and `ltb` decide
@@ -52,6 +54,11 @@ theorem of_not_not {P : Prop} : ∀ {b}, DecidedBy P b → ¬ ¬ P → P := by
   · exact hp
   · exact false_elim (h hn)
 
+/-- The number `b` is positive exactly when the proposition it decides holds. This states the
+definition of `DecidedBy` as an equivalence, which `rw` accepts as a rule. -/
+theorem ne_zero_iff {P : Prop} : ∀ {b}, DecidedBy P b → (¬ b = 0 ↔ P) :=
+  fun b d => d
+
 theorem eq_zero_iff {P : Prop} : ∀ {b}, DecidedBy P b → (b = 0 ↔ ¬ P) := by
   intro b d
   constructor
@@ -71,11 +78,8 @@ theorem of_iff {P Q : Prop} : ∀ {b}, (P ↔ Q) → DecidedBy P b → DecidedBy
 value `1`. -/
 theorem of_eq_one {P : Prop} : ∀ {b}, IsBool b → (b = 1 ↔ P) → DecidedBy P b := by
   intro b hb h
-  constructor
-  · intro hn
-    exact and_left h (and_right (bool_eq_one b hb) hn)
-  · intro hp
-    exact and_left (bool_eq_one b hb) (and_right h hp)
+  rw [DecidedBy, ← bool_eq_one b hb]
+  exact h
 
 /-! ## Connectives -/
 
@@ -85,11 +89,9 @@ theorem false : DecidedBy False 0 := ⟨fun h => h rfl, fun h => false_elim h⟩
 
 theorem not {P : Prop} : ∀ {a}, DecidedBy P a → DecidedBy (¬ P) (bnot a) := by
   intro a d
-  constructor
-  · intro h hp
-    exact h (and_right (bnot_eq_zero a) (and_right d hp))
-  · intro hn hz
-    exact hn (and_left d (and_left (bnot_eq_zero a) hz))
+  rw [DecidedBy] at d
+  rw [DecidedBy, bnot_eq_zero, d]
+  exact iff_refl
 
 theorem and {P Q : Prop} : ∀ {a b},
     DecidedBy P a → DecidedBy Q b → DecidedBy (P ∧ Q) (band a b) := by

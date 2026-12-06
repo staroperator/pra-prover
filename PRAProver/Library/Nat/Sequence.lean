@@ -188,8 +188,8 @@ theorem length_cons : ∀ x xs, length (cons x xs) = S (length xs) := by
     · rw [hz, drop_zero]; exact cons_ne_nil x xs
     · rw [hs, drop_cons]
       apply drop_ne_nil xs (pred i)
-      rw [hs] at hi
-      exact and_left (succ_le_succ (S (pred i)) (length xs)) hi
+      rw [hs, lt_succ] at hi
+      exact hi
 
 theorem length_eq_zero : ∀ xs, length xs = 0 ↔ xs = nil := by
   intro xs
@@ -208,9 +208,8 @@ theorem length_drop : ∀ xs n, length (drop xs n) = length xs - n := by
   intro xs n
   apply le_antisymm _ _
   · apply length_le_of_drop (drop xs n) (length xs - n)
-    rw [← drop_add]
-    apply and_right (drop_eq_nil xs _)
-    exact and_left (sub_le_iff (length xs) n (length xs - n)) (le_refl _)
+    rw [← drop_add, drop_eq_nil, ← sub_le_iff]
+    exact le_refl _
   · apply and_right (sub_le_iff (length xs) n (length (drop xs n)))
     apply length_le_of_drop xs (n + length (drop xs n))
     rw [drop_add, drop_length]
@@ -351,9 +350,8 @@ theorem get_append_of_le : ∀ xs ys i, length xs ≤ i → i < length xs + leng
   intro xs ys i hlo hhi
   have he : length xs + (i - length xs) = i := by
     rw [add_comm]; exact sub_add_cancel_of_le i (length xs) hlo
-  have hi : i - length xs < length ys :=
-    and_right (sub_lt_iff i (length xs) (length ys) hlo) hhi
-  have h := get_append_right xs ys (i - length xs) hi
+  rw [← sub_lt_iff i (length xs) (length ys) hlo] at hhi
+  have h := get_append_right xs ys (i - length xs) hhi
   rw [he] at h; exact h
 
 /-- Apply a numerical function to every entry. -/
@@ -606,9 +604,8 @@ theorem get_collect (relation : Nat → Nat → Nat) (bound : Nat → Nat) : ∀
   have he : get (collect relation bound n) i = findBelow (relation i) (bound i) :=
     get_tabulate (fun j => findBelow (relation j) (bound j)) n i hi
   rw [he]
-  have hs := and_right (findBelow_lt_iff (relation i) (bound i))
-    (and_left (anyBelow_eq_one (relation i) (bound i)) h)
-  exact ⟨hs, findBelow_spec (relation i) (bound i) hs⟩
+  rw [anyBelow_eq_one (relation i), ← findBelow_lt_iff (relation i)] at h
+  exact ⟨h, findBelow_spec (relation i) (bound i) h⟩
 
 /-- Build a sequence of `n` entries, newest first, where step `k` receives `k` and the sequence of
 the `k` earlier entries. -/
@@ -651,8 +648,8 @@ theorem drop_generate (step : Nat → Nat → Nat) :
     have he : k = 0 := hk
     rw [he]; rfl
   · intro hk
-    rcases lt_or_eq_of_le k (S j) hk with hlt | he
-    · have hkj : k ≤ j := and_left (lt_succ k j) hlt
+    rcases lt_or_eq_of_le k (S j) hk with hkj | he
+    · rw [lt_succ] at hkj
       rw [succ_sub_of_le j k hkj, generate_succ step, drop_cons]
       exact ih hkj
     · rw [he, sub_self, drop_zero]

@@ -339,12 +339,12 @@ theorem lt_or_eq_of_le : ∀ x y, x ≤ y → x < y ∨ x = y := by
 
 theorem lt_succ_iff : ∀ x y, x < S y ↔ x < y ∨ x = y := by
   intro x y
+  rw [lt_succ]
   constructor
-  · intro h
-    exact lt_or_eq_of_le x y (and_left (lt_succ x y) h)
+  · exact lt_or_eq_of_le x y
   · rintro (h | h)
-    · exact and_right (lt_succ x y) (le_of_lt x y h)
-    · rw [h]; exact lt_succ_self y
+    · exact le_of_lt x y h
+    · rw [h]; exact le_refl y
 
 theorem lt_of_lt_of_le : ∀ x y z, x < y → y ≤ z → x < z :=
   fun x y z hxy hyz => le_trans (S x) y z hxy hyz

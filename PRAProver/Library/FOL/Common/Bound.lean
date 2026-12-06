@@ -61,11 +61,8 @@ theorem bound_subst_le (f : Nat → Nat) : ∀ L n, (∀ i, bound L (f i) ≤ n)
   apply induction_of_bool (fun t => bound L (subst f L t) ≤ n)
     (fun t => leb (bound L (subst f L t)) n) L
   · intro t
-    constructor
-    · intro h
-      exact and_left (leb_eq_one _ _) (and_right (bool_eq_one _ (leb_bool _ _)) h)
-    · intro h
-      exact and_left (bool_eq_one _ (leb_bool _ _)) (and_right (leb_eq_one _ _) h)
+    rw [DecidedBy, ← bool_eq_one _ (leb_bool _ _), leb_eq_one]
+    exact iff_refl
   · intro j hj
     rw [subst_const f L j hj, bound_const L j hj]
     exact zero_le n

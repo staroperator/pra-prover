@@ -69,8 +69,7 @@ theorem isImplication_iff : ∀ L F,
       unpairLeft (Formula.arg L (unpairRight (Formula.arg L F))),
       and_left (eqb_eq_one F _) h⟩
   · rintro ⟨A, B, h⟩
-    rw [h, isImplication]
-    apply and_right (eqb_eq_one _ _)
+    rw [h, isImplication, eqb_eq_one]
     repeat first | rw [Formula.arg_imp] | rw [unpairLeft_pair] | rw [unpairRight_pair]
 
 /-- `isImplicationDistribution L F` tests whether formula code `F` in language code `L` has the
@@ -272,8 +271,7 @@ theorem isInstantiation_iff : ∀ L F,
       Formula.head_all, Formula.arg_all, eqb_self]
     apply band_eq_one_of_eq_one _ _ rfl
     apply band_eq_one_of_eq_one _ _ rfl
-    rw [← he]
-    apply and_right (anyBelow_eq_one _ (S F))
+    rw [← he, anyBelow_eq_one _ (S F)]
     exact ⟨t, and_right (lt_succ t F) ht,
       and_left (bool_eq_one _ (eqb_bool F _)) (and_right (eqb_eq_one F _) he)⟩
 
@@ -326,8 +324,7 @@ theorem isFunctionCongruence_iff : ∀ L F,
     exact ⟨j, xs, ys, and_left (ltb_eq_one entry count) (and_left ht),
       and_left (eqb_eq_one F shape) (and_right ht)⟩
   · rintro ⟨j, xs, ys, hj, he⟩
-    rw [isFunctionCongruence]
-    apply and_right (anyBelow_eq_one _ count)
+    rw [isFunctionCongruence, anyBelow_eq_one _]
     let entry := ite (ltb j p) j (p + ((j - p) % f))
     refine ⟨entry, hj, ?_⟩
     have hc : iter (fun B => unpairRight (Formula.arg L B))
@@ -338,8 +335,7 @@ theorem isFunctionCongruence_iff : ∀ L F,
     change ¬ band _ _ = 0
     rw [Formula.arg_equal, unpairLeft_pair, unpairRight_pair,
       Term.head_app L j xs hj, pred_succ,
-      Term.arg_app L j xs hj, Term.arg_app L j ys hj]
-    apply and_left (bool_eq_one _ (band_bool _ _))
+      Term.arg_app L j xs hj, Term.arg_app L j ys hj, ← bool_eq_one _ (band_bool _ _)]
     exact band_eq_one_of_eq_one _ _ (and_right (ltb_eq_one _ _) hj)
       (and_right (eqb_eq_one _ _) he)
 
@@ -482,11 +478,9 @@ theorem isLogicalAxiom_iff : ∀ L F, isLogicalAxiom L F = 1 ↔
 
 theorem isLogicalAxiom_falsum : ∀ L, isLogicalAxiom L Formula.falsum = 0 := by
   intro L
-  apply and_right (bool_eq_zero _ (isLogicalAxiom_bool L Formula.falsum))
-  intro h
-  rcases and_left (isLogicalAxiom_iff L Formula.falsum) h with
-    ⟨_, _, he⟩ | ⟨_, _, _, he⟩ | ⟨_, _, he⟩ | ⟨_, _, _, he⟩ | ⟨_, _, he⟩ | ⟨_, he⟩ |
-    ⟨_, _, he⟩ | ⟨_, _, _, he⟩ | ⟨_, _, _, _, he⟩ | ⟨_, _, _, _, he⟩
+  rw [bool_eq_zero _ (isLogicalAxiom_bool L Formula.falsum), isLogicalAxiom_iff]
+  rintro (⟨_, _, he⟩ | ⟨_, _, _, he⟩ | ⟨_, _, he⟩ | ⟨_, _, _, he⟩ | ⟨_, _, he⟩ | ⟨_, he⟩ |
+    ⟨_, _, he⟩ | ⟨_, _, _, he⟩ | ⟨_, _, _, _, he⟩ | ⟨_, _, _, _, he⟩)
   all_goals first
     | exact Formula.imp_ne_zero _ _ (eq_symm he)
     | exact Formula.equal_ne_zero L _ _ (eq_symm he)

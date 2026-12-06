@@ -614,13 +614,8 @@ theorem compile_valid (f : Nat → Nat) (e m : Nat → Nat → Nat → Nat)
     let c := checked A k
     let x := unpairRight (run A k)
     have hb : ¬ b = 0 ↔ bound language A ≤ k := by
-      constructor
-      · intro yes
-        exact and_left (leb_eq_one (bound language A) k)
-          (and_right (bool_eq_one b (leb_bool (bound language A) k)) yes)
-      · intro permitted
-        exact and_left (bool_eq_one b (leb_bool (bound language A) k))
-          (and_right (leb_eq_one (bound language A) k) permitted)
+      rw [← bool_eq_one b (leb_bool (bound language A) k)]
+      exact leb_eq_one (bound language A) k
     have hc : ¬ c = 0 ↔ IsProofOf language ZF.isAxiom (rowTruth k Q) x := by
       let lhs := pair (isProof language ZF.isAxiom x) (Proof.conclusion x)
       let rhs := pair 1 (rowTruth k Q)

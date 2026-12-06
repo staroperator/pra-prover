@@ -135,13 +135,8 @@ theorem le_subst (h : Nat → Nat) : ∀ L, (∀ n, var L n ≤ h n) → ∀ s, 
   intro L hv
   apply induction_of_bool (fun s => s ≤ subst h L s) (fun s => leb s (subst h L s)) L
   · intro s
-    constructor
-    · intro hs
-      exact and_left (leb_eq_one s (subst h L s))
-        (and_right (bool_eq_one (leb s (subst h L s)) (leb_bool s (subst h L s))) hs)
-    · intro hs
-      exact and_left (bool_eq_one (leb s (subst h L s)) (leb_bool s (subst h L s)))
-        (and_right (leb_eq_one s (subst h L s)) hs)
+    rw [DecidedBy, ← bool_eq_one _ (leb_bool _ _), leb_eq_one]
+    exact iff_refl
   · intro j hj
     rw [subst_const h L j hj]
     exact le_refl (const L j)

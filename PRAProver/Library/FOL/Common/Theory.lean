@@ -93,15 +93,11 @@ theorem isProof_mono (L : Nat) (T U : Nat → Nat) :
       rw [h2, ite_zero, ite_zero, eqb_self 2, ite_succ]
       let a := unpairLeft (Proof.premises p)
       let b := unpairRight (Proof.premises p)
-      have parts := and_left (band_eq_one _ _) hp
-      have both := and_left (band_eq_one _ _)
-        (and_right (bool_eq_one _ (band_bool _ _)) (and_left parts))
-      have ha := earlier a left_lt
-        (and_right (bool_eq_one _ (isProof_bool L T a)) (and_left both))
-      have hb := earlier b right_lt
-        (and_right (bool_eq_one _ (isProof_bool L T b)) (and_right both))
-      rw [ha, hb]
-      exact and_right (band_eq_one _ _) ⟨succ_ne_zero 0, and_right parts⟩
+      rw [band_eq_one, ← bool_eq_one _ (band_bool _ _), band_eq_one,
+        ← bool_eq_one _ (isProof_bool L T _), ← bool_eq_one _ (isProof_bool L T _)] at hp
+      rcases hp with ⟨⟨ha, hb⟩, hc⟩
+      rw [earlier a left_lt ha, earlier b right_lt hb, band_eq_one]
+      exact ⟨succ_ne_zero 0, hc⟩
     rw [and_right (eqb_eq_zero (Proof.rule p) 2) h2] at hp
     rw [and_right (eqb_eq_zero (Proof.rule p) 2) h2]
     by_cases h3 : Proof.rule p = 3
@@ -111,11 +107,10 @@ theorem isProof_mono (L : Nat) (T U : Nat → Nat) :
       let guard := eqb (Proof.conclusion p) (Formula.all (Proof.conclusion a))
       have hp : band (isProof L T a) guard = 1 := hp
       change band (isProof L U a) guard = 1
-      have parts := and_left (band_eq_one _ _) hp
-      have ha := earlier a children_lt
-        (and_right (bool_eq_one _ (isProof_bool L T a)) (and_left parts))
-      rw [ha]
-      exact and_right (band_eq_one _ _) ⟨succ_ne_zero 0, and_right parts⟩
+      rw [band_eq_one, ← bool_eq_one _ (isProof_bool L T _)] at hp
+      rcases hp with ⟨ha, hg⟩
+      rw [earlier a children_lt ha, band_eq_one]
+      exact ⟨succ_ne_zero 0, hg⟩
     rw [and_right (eqb_eq_zero (Proof.rule p) 3) h3] at hp
     exact false_elim (zero_ne_succ 0 hp)
 

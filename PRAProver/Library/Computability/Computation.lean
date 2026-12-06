@@ -497,8 +497,8 @@ theorem evaluates_pair_elim : ∀ f g x y t, Evaluates (Code.pair f g) x y t →
     y = _root_.pair (output (childLeft t)) (output (childRight t)) := by
   intro f g x y t h
   have checked := checkNode_of_evaluates (Code.pair f g) x y t h
-  rw [checkNode_pair] at checked
-  rcases and_left (band_eq_one _ _) checked with ⟨hp, hq⟩
+  rw [checkNode_pair, band_eq_one] at checked
+  rcases checked with ⟨hp, hq⟩
   rcases band_ne_zero _ _ hp with ⟨hp, hpx⟩
   rcases band_ne_zero _ _ hq with ⟨hq, rest⟩
   rcases band_ne_zero _ _ rest with ⟨hpe, rest⟩

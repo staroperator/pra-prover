@@ -448,9 +448,8 @@ theorem isAxiom_eq : ∀ A, isAxiom A = bor (ZF.isAxiom A) (bor (constructibilit
 
 theorem axiom_cases : ∀ A, isAxiom A = 1 → ZF.isAxiom A = 1 ∨ A = vEqualsL := by
   intro A h
-  rw [isAxiom_eq A] at h
-  rcases and_left (bor_eq_one_of_bool (ZF.isAxiom A) (bor (constructibility.isAxiom A) 0)
-    (ZF.isAxiom_bool A) (bor_bool (constructibility.isAxiom A) 0)) h with parent | extra
+  rw [isAxiom_eq A, bor_eq_one_of_bool _ _ (ZF.isAxiom_bool A) (bor_bool _ _)] at h
+  rcases h with parent | extra
   · left
     exact parent
   · right

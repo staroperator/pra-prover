@@ -775,9 +775,8 @@ theorem bound_orderedPair_var_le : ∀ x y p n, x < n → y < n → p < n →
     (and_right (succ_le_succ 0 n) (zero_le n))
   have hs : ∀ j, j < n → j + 2 < S (S n) := by
     intro j hj
-    rw [add_succ j 1, add_succ j 0, add_zero j]
-    exact and_right (succ_le_succ (S (S j)) (S n))
-      (and_right (succ_le_succ (S j) n) hj)
+    rw [add_succ j 1, add_succ j 0, add_zero j, lt_succ, succ_le_succ]
+    exact hj
   rw [orderedPair, Term.shift_var language 2 x, Term.shift_var language 2 y,
     Term.shift_var language 2 p]
   apply bound_ex_le

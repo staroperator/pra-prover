@@ -16,7 +16,7 @@ Import `PRAProver.Library.Tactic` for the general proof tactics. For existential
 | `Combinators` | Sequencing, goal focusing, multi-goal application, and backtracking. |
 | `Logic` | Introductions, destructuring patterns, logical connectives, and rule application. |
 | `Decide` | Case splits and proofs by contradiction on propositions that a number decides. |
-| `Rewrite` | Numerical equality rewriting and definition unfolding in goals and hypotheses. |
+| `Rewrite` | Rewriting with numerical equalities and equivalences, and definition unfolding, in goals and hypotheses. |
 | `Induction` | Quantifier-free induction, local bindings, and target conversion. |
 | `SigmaInduction` | Induction for existential goals with quantifier-free bodies via witness compilation. |
 | `Witness.Compiler` | Shared compilation of constructive proofs into numerical programs and checked specifications. |
@@ -122,7 +122,7 @@ A proposition that reduces to `t = 0` is split by `eq_zero_or_ne_zero t` without
 makes both tactics available before `DecidedBy` is defined. They fail on other quantified formulas
 and on predicate parameters without such a hypothesis.
 
-## Equality rewriting and unfolding
+## Rewriting and unfolding
 
 `rw [r₁, r₂, ...]` applies a sequence of rewrite rules to the goal, then attempts to close a
 resulting equality goal by beta-only reflexivity. Append `at h` to rewrite inside the local
@@ -134,11 +134,12 @@ theorem add_right_comm : ∀ x y z, x + y + z = x + z + y := by
   rw [add_assoc, add_assoc, add_comm y z]
 ```
 
-Each rule in the list has one of three forms:
+Each rule in the list has one of these forms:
 
-- `e`: rewrite left-to-right with the numerical equality proof `e`. If `e` is universally
-  quantified, the tactic inspects numerical subterms of the target and instantiates `e` from the
-  first subterm that matches its left-hand side.
+- `e`: rewrite left-to-right with the proof `e` of a numerical equality `a = b` or of an
+  equivalence `A ↔ B`. If `e` is universally quantified, the tactic inspects the numerical
+  subterms of the target for an equality, or its subformulas for an equivalence, and instantiates
+  `e` from the first one that matches its left-hand side.
 - `← e`: rewrite right-to-left with `e`, matching against its right-hand side and replacing
   matches with its left-hand side.
 - `f`: when `f` resolves to a global function or predicate definition (with no local binding of the
@@ -152,6 +153,32 @@ occurrences of `a` in the target (including occurrences beneath binders) are rep
 equality substitution (`eq_subst`) and symmetry (`eq_symm`). Every inferred argument of the rule
 must be well-scoped in the goal's context; introduce quantified variables with `intro` before
 rewriting subterms that depend on them.
+
+An equivalence rule follows the same contract with formulas in place of numbers. The tactic looks
+for a subformula that matches `A`, from the outside in, and replaces every occurrence of that
+instance by `B`. The search and the replacement pass through implications, conjunctions,
+disjunctions, and quantifiers, which covers negations and equivalences as well. Formulas inside
+the arguments of a defined predicate stay as written; unfold the definition to rewrite there. The
+proof uses the congruence theorems of `Library.Logic` (`imp_congr`, `and_congr`, `or_congr`,
+`forall_congr`, `exists_congr`). Implicit parameters of a rule, such as the formulas `P` and `Q`
+of `and_comm`, are inferred from the occurrence.
+
+The statement of a rule is read as written. A fact `d : DecidedBy P b` serves as a rule through
+`DecidedBy.ne_zero_iff d`, which states `¬ b = 0 ↔ P`, or `DecidedBy.eq_zero_iff d`, which states
+`b = 0 ↔ ¬ P`. For example, `rw [DecidedBy.ne_zero_iff (decidedBy_eqb _ _)] at h` turns
+`h : ¬ eqb x y = 0` into `h : x = y`.
+
+```lean
+theorem lt_succ_of_le_and (P : Prop) : ∀ x y, P ∧ x ≤ y → P ∧ x < S y := by
+  intro x y h
+  rw [lt_succ]
+  exact h
+
+theorem le_of_lt_succ : ∀ x y, x < S y → x ≤ y := by
+  intro x y h
+  rw [lt_succ] at h
+  exact h
+```
 
 Definition unfolding only works forward. To fold an expression back into a definition, rewrite with
 an equality theorem (for example, `rw [← add_succ]`).

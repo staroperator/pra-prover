@@ -205,8 +205,8 @@ theorem get_map (f : Nat → Nat) : ∀ n xs i, i < n →
         exact false_elim (not_lt_zero i hi)
       · rcases zero_or_succ_pred (pred n) with hm | hm
         · have hz : i = 0 := by
-            rw [hn, hm] at hi
-            exact le_zero i (and_left (lt_succ i 0) hi)
+            rw [hn, hm, lt_succ] at hi
+            exact le_zero i hi
           rw [hn, hm, hz, map_one f, get_one, get_one]
         · have shape : xs = pair (unpairLeft xs) (unpairRight xs) := eq_symm (pair_unpair xs)
           rcases zero_or_succ_pred i with hz | hz
@@ -224,8 +224,8 @@ theorem get_map (f : Nat → Nat) : ∀ n xs i, i < n →
               rw [hk] at h
               exact h
             have hit : pred i < pred n := by
-              rw [hn, hz] at hi
-              exact and_left (succ_le_succ (S (pred i)) (pred n)) hi
+              rw [hn, hz, lt_succ] at hi
+              exact hi
             have ht := ih (pair (pred n) (pair (unpairRight xs) (pred i))) smaller
             rw [unpairLeft_pair, unpairRight_pair,
               unpairLeft_pair, unpairRight_pair] at ht

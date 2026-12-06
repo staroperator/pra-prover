@@ -1332,6 +1332,8 @@ private partial def proofBy (seq : TSyntax ``praTacticSeq) (type : Predicate) :
       run (← goalScope id) (resolvedProof hole)
     unknownTerm := fun id => do
       run (← goalScope id) do unknownTerm (← getRef) 0
+    unknownFormula := fun id => do
+      run (← goalScope id) do unknownPredicate (← getRef) ⟨0, .prop⟩
     infer := fun id stx expected => do
       run (← goalScope id) do
         let p ← proofNow (← expandPraSyntax stx) none

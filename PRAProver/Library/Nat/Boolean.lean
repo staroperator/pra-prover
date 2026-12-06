@@ -128,14 +128,8 @@ theorem bool_eq_zero : ∀ b, IsBool b → (b = 0 ↔ ¬ b = 1) := by
 
 theorem isPos_eq_one : ∀ n, isPos n = 1 ↔ ¬ n = 0 := by
   intro n
-  constructor
-  · intro h hz
-    rw [hz, isPos_zero] at h
-    exact zero_ne_succ 0 h
-  · intro hn
-    apply and_right (bool_eq_one (isPos n) (isPos_bool n))
-    intro hz
-    exact hn (and_left (isPos_eq_zero n) hz)
+  rw [bool_eq_one (isPos n) (isPos_bool n), isPos_eq_zero]
+  exact iff_refl
 
 theorem isZero_eq_zero : ∀ n, isZero n = 0 ↔ ¬ n = 0 := by
   intro n
@@ -248,9 +242,8 @@ theorem bor_eq_one : ∀ a b, bor a b = 1 ↔ ¬ a = 0 ∨ ¬ b = 0 := by
 theorem bor_eq_one_of_bool : ∀ a b, IsBool a → IsBool b →
     (bor a b = 1 ↔ a = 1 ∨ b = 1) := by
   intro a b ha hb
-  exact iff_trans (bor_eq_one a b)
-    (or_congr ⟨and_right (bool_eq_one a ha), and_left (bool_eq_one a ha)⟩
-      ⟨and_right (bool_eq_one b hb), and_left (bool_eq_one b hb)⟩)
+  rw [bor_eq_one, bool_eq_one a ha, bool_eq_one b hb]
+  exact iff_refl
 
 theorem bor_eq_one_of_left_eq_one : ∀ a b, a = 1 → bor a b = 1 := by
   intro a b h
@@ -259,8 +252,7 @@ theorem bor_eq_one_of_left_eq_one : ∀ a b, a = 1 → bor a b = 1 := by
 
 theorem bor_eq_one_of_right_eq_one : ∀ a b, b = 1 → bor a b = 1 := by
   intro a b h
-  rw [h]
-  apply and_right (bor_eq_one a 1)
+  rw [h, bor_eq_one]
   right
   exact succ_ne_zero 0
 
@@ -346,13 +338,8 @@ theorem ltb_eq_zero_of_ge : ∀ x y, y ≤ x → ltb x y = 0 := by
 theorem band_eq_one_of_bool : ∀ a b, IsBool a → IsBool b →
     (band a b = 1 ↔ a = 1 ∧ b = 1) := by
   intro a b ha hb
-  constructor
-  · intro h
-    rcases and_left (band_eq_one a b) h with ⟨h₁, h₂⟩
-    exact ⟨and_right (bool_eq_one a ha) h₁, and_right (bool_eq_one b hb) h₂⟩
-  · rintro ⟨h₁, h₂⟩
-    exact and_right (band_eq_one a b)
-      ⟨and_left (bool_eq_one a ha) h₁, and_left (bool_eq_one b hb) h₂⟩
+  rw [band_eq_one, bool_eq_one a ha, bool_eq_one b hb]
+  exact iff_refl
 
 /-- Return `1` when `a = b` and `0` otherwise. -/
 def eqb : Nat → Nat → Nat := fun a b => band (leb a b) (leb b a)
@@ -361,29 +348,22 @@ theorem eqb_bool : ∀ a b, IsBool (eqb a b) := fun a b => band_bool (leb a b) (
 
 theorem eqb_eq_one : ∀ a b, eqb a b = 1 ↔ a = b := by
   intro a b
+  rw [eqb, band_eq_one_of_bool (leb a b) (leb b a) (leb_bool a b) (leb_bool b a),
+    leb_eq_one, leb_eq_one]
   constructor
+  · rintro ⟨hab, hba⟩
+    exact le_antisymm a b hab hba
   · intro h
-    rcases and_left (band_eq_one_of_bool (leb a b) (leb b a)
-      (leb_bool a b) (leb_bool b a)) h with ⟨hab, hba⟩
-    exact le_antisymm a b (and_left (leb_eq_one a b) hab) (and_left (leb_eq_one b a) hba)
-  · intro h
-    apply and_right (band_eq_one_of_bool (leb a b) (leb b a) (leb_bool a b) (leb_bool b a))
     rw [h]
-    constructor <;> exact and_right (leb_eq_one b b) (le_refl b)
+    exact ⟨le_refl b, le_refl b⟩
 
 theorem eqb_self : ∀ x, eqb x x = 1 :=
   fun x => and_right (eqb_eq_one x x) rfl
 
 theorem eqb_eq_zero : ∀ a b, eqb a b = 0 ↔ ¬ a = b := by
   intro a b
-  constructor
-  · intro h he
-    exact and_left (bool_eq_zero (eqb a b) (eqb_bool a b)) h
-      (and_right (eqb_eq_one a b) he)
-  · intro hn
-    apply and_right (bool_eq_zero (eqb a b) (eqb_bool a b))
-    intro h
-    exact hn (and_left (eqb_eq_one a b) h)
+  rw [bool_eq_zero (eqb a b) (eqb_bool a b), eqb_eq_one]
+  exact iff_refl
 
 /-- The smaller of two numbers. -/
 def min : Nat → Nat → Nat := fun x y => ite (leb x y) x y

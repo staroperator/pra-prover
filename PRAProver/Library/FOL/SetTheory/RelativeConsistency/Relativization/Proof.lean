@@ -1275,12 +1275,10 @@ theorem isLogicalAxiom_relativize : ∀ C F,
       relativize_imp C (neg A) (neg B), relativize_imp C B A, relativize_neg C A,
       relativize_neg C B]
     exact isLogicalAxiom_of_contraposition L (relativize C A) (relativize C B)
-  · have bad := and_right (isInstantiation_iff L F) hInst
-    rw [hi] at bad
-    exact false_elim (zero_ne_succ 0 bad)
-  · have bad := and_right (isQuantifierImplication_iff L F) hQuant
-    rw [hq] at bad
-    exact false_elim (zero_ne_succ 0 bad)
+  · rw [← isInstantiation_iff L F, hi] at hInst
+    exact false_elim (zero_ne_succ 0 hInst)
+  · rw [← isQuantifierImplication_iff L F, hq] at hQuant
+    exact false_elim (zero_ne_succ 0 hQuant)
   · rcases hRefl with ⟨t, e⟩
     rw [e, relativize_equal C]
     exact isLogicalAxiom_of_reflexivity L t
@@ -1291,9 +1289,8 @@ theorem isLogicalAxiom_relativize : ∀ C F,
     rw [e, relativize_imp C, relativize_imp C, relativize_equal C, relativize_equal C,
       relativize_equal C]
     exact isLogicalAxiom_of_transitivity L s t u
-  · have bad := and_right (isFunctionCongruence_iff L F) hFun
-    rw [isFunctionCongruence_eq_zero F] at bad
-    exact false_elim (zero_ne_succ 0 bad)
+  · rw [← isFunctionCongruence_iff L F, isFunctionCongruence_eq_zero F] at hFun
+    exact false_elim (zero_ne_succ 0 hFun)
   · rcases hRel with ⟨j, xs, ys, hj, e⟩
     rw [e, relativize_relationCongruence C j xs ys hj]
     exact isLogicalAxiom_of_relationCongruence L j xs ys hj

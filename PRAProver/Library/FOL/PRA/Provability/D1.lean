@@ -161,8 +161,7 @@ theorem decidedBy_isTreeProofOf : ∀ t p,
     (Formula.equal language fol_term[PRA | (eval (program t))(${num (input t)})] (num (output t)))
   let c := bimp v (band a b)
   have checked : ¬ band a b = 0 ↔ EvaluationProofOf (program t) (input t) (output t) p := by
-    apply iff_trans (and_symm (bool_eq_one (band a b) (band_bool a b)))
-    apply iff_trans (band_eq_one a b)
+    rw [← bool_eq_one (band a b) (band_bool a b), band_eq_one]
     exact and_congr (decidedBy_eqb _ _) (decidedBy_eqb _ _)
   have valid := decidedBy_eqb (isValid t) 1
   apply iff_trans (and_symm (bool_eq_one c (bimp_bool v (band a b))))

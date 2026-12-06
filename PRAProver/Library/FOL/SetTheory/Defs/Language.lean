@@ -99,11 +99,8 @@ theorem bound_subst_var_zero_le : ∀ A,
       (fun A d => leb (Formula.bound language (Formula.substWithDepth g language A d)) (1 + d))
       language
     · intro A d
-      constructor
-      · intro h
-        exact and_left (leb_eq_one _ _) (and_right (bool_eq_one _ (leb_bool _ _)) h)
-      · intro h
-        exact and_left (bool_eq_one _ (leb_bool _ _)) (and_right (leb_eq_one _ _) h)
+      rw [DecidedBy, ← bool_eq_one _ (leb_bool _ _), leb_eq_one]
+      exact iff_refl
     · intro d
       rw [Formula.substWithDepth_falsum g, Formula.bound_falsum language]
       exact zero_le (1 + d)
@@ -153,8 +150,7 @@ theorem subst_agree_below (f g : Nat → Nat) : ∀ k,
       · rw [liftSubst_of_lt f language d i hid, liftSubst_of_lt g language d i hid]
       · have hle := le_of_not_lt d i hid
         have hk : i - d < k := by
-          apply and_right (sub_lt_iff i d k hle)
-          rw [add_comm d k]
+          rw [sub_lt_iff i d k hle, add_comm d k]
           exact hi
         rw [liftSubst_of_le f language d i hle, liftSubst_of_le g language d i hle,
           agrees (i - d) hk]
