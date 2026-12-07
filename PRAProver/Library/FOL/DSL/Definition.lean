@@ -657,7 +657,8 @@ def elaborateDefinition : CommandElab := fun stx => do
     if let some doc ← documentationWithSource (← doc.mapM getDocStringText)
         name.getId.eraseMacroScopes entry then
       let doc : TSyntax ``Parser.Command.docComment :=
-        ⟨mkNode ``Parser.Command.docComment #[mkAtom "/--", mkAtom (doc ++ "-/")]⟩
+        ⟨mkNode ``Parser.Command.docComment
+          #[mkAtom "/--", mkNode ``Parser.Command.commentBody #[mkAtom doc, mkAtom "-/"]]⟩
       `(praDecl| $doc:docComment $declaration:praDecl)
     else pure declaration
   elaborateDeclaration declaration
