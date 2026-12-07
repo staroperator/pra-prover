@@ -105,7 +105,7 @@ The `Decide` module provides three tactics for a proposition that a number decid
 | `by_cases h : P` | Split the goal into two branches, binding `h : P` in the first branch and `h : ¬ P` in the second. |
 | `by_contra h` | Replace a goal `P` by `False` under the hypothesis `h : ¬ P`. Bare `by_contra` chooses a fresh name. |
 | `by_cases (classical := true) h : P`, `by_contra (classical := true) h` | Do the same for every proposition `P`, using the excluded-middle rule `lem P`. |
-| `decide` | Prove a goal `DecidedBy P b`, also behind `∀` and `PredDecidedBy`. A number `b` left as `_` becomes the number that the rules below build for `P`. |
+| `decide` | Prove a `DecidedBy`, `PredDecidedBy`, or `RelDecidedBy` goal, including under leading `∀` quantifiers. When the deciding number is written `_`, `decide` fills it with the number built by the rules below. |
 
 The tactics build a number that decides `P` and a proof of `DecidedBy P b` from the shape of `P`.
 `by_cases` and `by_contra` split on whether that number is zero, so the proof uses no
@@ -117,7 +117,8 @@ excluded-middle step. The rules are:
 - `x ≤ y` and `x < y` are decided by `leb x y` and `ltb x y`.
 - `∀ i, i < n → A i` and `∃ i, i < n ∧ A i` are decided by `allBelow` and `anyBelow` applied to the
   decider of `A i`. The bound `n` must not mention `i`.
-- A hypothesis `DecidedBy P b` or `PredDecidedBy P f` in the context decides `P` or `P x`.
+- A `DecidedBy`, `PredDecidedBy`, or `RelDecidedBy` hypothesis decides the corresponding
+  proposition, predicate application `P x`, or relation application `R x y`.
 - Any other defined predicate is opened by one definition, and the rules are tried again. A
   proposition inside a definition is therefore decided in the form in which it is written there:
   `x ≤ y` by `leb x y`, and a predicate that has a decider among the hypotheses by that decider.

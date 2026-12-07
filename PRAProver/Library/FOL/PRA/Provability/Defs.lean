@@ -5,10 +5,17 @@ public import PRAProver.Library.FOL.PRA.Numeral
 /-!
 # Provability in a primitive recursive theory
 
-`pr L T a` says that the formula with code `a` has a proof.
-Here `L` is the language code and `T` is the theory's program code. The program tests
-whether a formula is an axiom. For first-order PRA the codes are `FOL.PRA.language`
-and `FOL.PRA.isAxiom.code`.
+This module defines the provability and consistency formulas of a primitive recursive theory inside
+the first-order theory of PRA, parameterized by a language code `L` and a program code `T` for the
+theory's axiom-witness checker (which takes a paired formula code and witness code `(A, w)`). For
+the first-order theory of PRA itself, these codes are `FOL.PRA.language` and
+`FOL.PRA.isAxiomOf.code`.
+
+- `FOL.PRA.proofOf L T a p` states in first-order PRA that `p` encodes a valid proof of the formula
+  with code `a` in language `L` from the axioms accepted by program `T`.
+- `FOL.PRA.pr L T a` states that the formula with code `a` has a proof in `T`, and
+  `FOL.PRA.pr_of_proofOf` proves `proofOf L T a p → pr L T a` inside first-order PRA.
+- `FOL.PRA.con L T` states that `T` does not prove `Formula.falsum`.
 -/
 
 pra

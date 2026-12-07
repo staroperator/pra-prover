@@ -14,8 +14,8 @@ as checked derivations using its first-order induction schema:
 - Linear order properties of `≤` and `<` (`FOL.PA.le_refl`, `FOL.PA.le_trans`,
   `FOL.PA.le_antisymm`, `FOL.PA.le_total`, `FOL.PA.lt_iff_le_not_ge`, and `FOL.PA.lt_or_ge`) and
   monotonicity of addition and multiplication.
-- `FOL.PA.ind` and `FOL.PA.strong_ind` prove ordinary and strong induction for arbitrary formula
-  codes `p`, where position `0` is the induction variable and later positions are parameters.
+- `FOL.PA.strong_ind` proves strong induction for arbitrary formula codes `p`, where position `0`
+  is the induction variable and later positions are parameters.
 - `FOL.PA.exists_min` proves the least-number principle (`FOL.Arithmetic.leastNumber p`).
 -/
 
@@ -45,21 +45,6 @@ end Arithmetic
 namespace PA
 
 open Arithmetic
-
-theorem isAxiom_eq : ∀ A, PA.isAxiom A =
-    bor (Q.isAxiom A) (bor (PA.induction.isAxiom A) 0) := fun A => rfl
-
-theorem isAxiom_of_induction : ∀ A, PA.induction.isAxiom A = 1 → PA.isAxiom A = 1 := by
-  intro A h
-  rw [isAxiom_eq]
-  exact bor_eq_one_of_right_eq_one (Q.isAxiom A) (bor (PA.induction.isAxiom A) 0)
-    (bor_eq_one_of_left_eq_one (PA.induction.isAxiom A) 0 h)
-
-/-- Every numerical formula code `p` yields a `PA` proof of its first-order induction instance.
-Position `0` in `p` is the induction variable, and later positions are surrounding parameters. -/
-fol_theorem ind (p : Nat) : PA ⊢ ${PA.induction.formula p} := by
-  exact FOL.Provable.hypothesis language PA.isAxiom (PA.induction.formula p)
-    (isAxiom_of_induction (PA.induction.formula p) (PA.induction.isAxiom_of_instance p))
 
 fol_theorem zero_add : PA ⊢ ∀ y, 0 + y = y := by
   pintro y

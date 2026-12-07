@@ -20,8 +20,8 @@ written in Rust.
 Gödel's second incompleteness theorem for PRA ([doc](https://staroperator.github.io/pra-prover/PRAProver.Library.FOL.PRA.Incompleteness.html#d-FOL.PRA.con_unprovable)):
 
 ```lean
-theorem PRA.con_unprovable : Consistent PRA.language PRA.isAxiom →
-    ¬ (PRA ⊢ con PRA.language PRA.isAxiom.code)
+theorem PRA.con_unprovable : Consistent PRA.language PRA.isAxiomOf →
+    ¬ (PRA ⊢ con PRA.language PRA.isAxiomOf.code)
 ```
 
 ### Set theory
@@ -31,10 +31,11 @@ Relative consistency of AC and GCH, proved via Gödel's $L$ ([doc1](https://star
 
 ```lean
 theorem ZFC.consistent_of_ZF :
-    Consistent SetTheory.language ZF.isAxiom → Consistent SetTheory.language ZFC.isAxiom
+    Consistent SetTheory.language ZF.isAxiomOf → Consistent SetTheory.language ZFC.isAxiomOf
 
 theorem ZFC.consistent_with_GCH_of_ZF :
-    Consistent SetTheory.language ZF.isAxiom → Consistent SetTheory.language (withAxiom ZFC.isAxiom GCH)
+    Consistent SetTheory.language ZF.isAxiomOf →
+      Consistent SetTheory.language (withAxiom ZFC.isAxiomOf GCH)
 ```
 
 GCH implies AC, in ZF ([doc](https://staroperator.github.io/pra-prover/PRAProver.Library.FOL.SetTheory.Theorems.ZF.CH.Choice.html#d-FOL.ZF.AC_of_GCH)):

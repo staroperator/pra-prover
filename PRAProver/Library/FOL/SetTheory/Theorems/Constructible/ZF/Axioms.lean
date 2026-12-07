@@ -176,12 +176,12 @@ open SetTheory Formula
 /-- A ZF derivation supplying the two witnesses for every constructible input yields a ZF
 derivation of the interpreted constructibility axiom by generalization. -/
 theorem constructibility_in_L_of_level_witness : ∀ p,
-    IsProofOf language isAxiom (imp L levelWitnessInL) p →
-    IsProofOf language isAxiom (relativize L vEqualsL)
+    IsProofOf language isAxiomOf (imp L levelWitnessInL) p →
+    IsProofOf language isAxiomOf (relativize L vEqualsL)
       (Proof.gen (imp L levelWitnessInL) p) := by
   intro p witnesses
   rw [relativize_vEqualsL, relativize_L]
-  exact IsProofOf.gen language isAxiom (imp L levelWitnessInL) p witnesses
+  exact IsProofOf.gen language isAxiomOf (imp L levelWitnessInL) p witnesses
 
 end FOL.ZF
 
@@ -197,7 +197,7 @@ fol_theorem ZF.extensionality_in_L : ZF ⊢
 
 /-- The translation of the extensionality axiom is provable in ZF for the class L. -/
 theorem ZF.relativize_extensionality :
-    Provable language ZF.isAxiom
+    Provable language ZF.isAxiomOf
       (relativize L ZF.extensionality.formula) := by
   let C := L
   let M := rel language language.mem (pair (Term.var language 0) (Term.var language 2))
@@ -246,7 +246,7 @@ fol_theorem ZF.foundation_in_L : ZF ⊢
 
 /-- The translation of the foundation axiom is provable in ZF for the class L. -/
 theorem ZF.relativize_foundation :
-    Provable language ZF.isAxiom (relativize L
+    Provable language ZF.isAxiomOf (relativize L
       ZF.foundation.formula) := by
   let C := L
   let M := rel language language.mem (pair (Term.var language 0) (Term.var language 1))
@@ -277,7 +277,7 @@ fol_theorem ZF.emptySet_in_L : ZF ⊢
   pexact empty(z)
 
 theorem ZF.relativize_emptySet :
-    Provable language ZF.isAxiom (relativize L
+    Provable language ZF.isAxiomOf (relativize L
       ZF.emptySet.formula) := by
   let C := L
   let M := rel language language.mem (pair (Term.var language 0) (Term.var language 1))
@@ -323,8 +323,8 @@ fol_theorem ZF.pairing_in_L_of_closed : ZF ⊢ pairingClosedInL →
 
 /-- A ZF proof of closure under unordered pairing yields a ZF proof of pairing inside L. -/
 theorem ZF.relativize_pairing_of_closed :
-    Provable language ZF.isAxiom pairingClosedInL →
-    Provable language ZF.isAxiom
+    Provable language ZF.isAxiomOf pairingClosedInL →
+    Provable language ZF.isAxiomOf
       (relativize L ZF.pairing.formula) := by
   intro closed
   let C := L
@@ -352,7 +352,7 @@ theorem ZF.relativize_pairing_of_closed :
   rw [code, pairEq, relativize_all_all C, relativize_ex C (all body), relativize_all C body]
   rw [relativize_conj C (imp member either) (imp either member),
     relativize_imp C member either, relativize_imp C either member, memEq, disjEq]
-  exact Provable.mp language ZF.isAxiom _ _ ZF.pairing_in_L_of_closed closed
+  exact Provable.mp language ZF.isAxiomOf _ _ ZF.pairing_in_L_of_closed closed
 
 fol_theorem ZF.pairingClosedInL : ZF ⊢ SetTheory.pairingClosedInL := by
   pintro x y p hx hy pair
@@ -360,7 +360,7 @@ fol_theorem ZF.pairingClosedInL : ZF ⊢ SetTheory.pairingClosedInL := by
   pexact ZF.constructible_of_definableSubset(i, a, p)[level,
       ZF.definableSubset_pair(a, x, y, p)[hxa, hya, pair]]
 
-theorem ZF.relativize_pairing : Provable language ZF.isAxiom
+theorem ZF.relativize_pairing : Provable language ZF.isAxiomOf
     (relativize L ZF.pairing.formula) :=
   ZF.relativize_pairing_of_closed ZF.pairingClosedInL
 
@@ -400,12 +400,12 @@ fol_theorem ZF.unionSet_in_L_of_closed : ZF ⊢ unionClosedInL →
     pexact noWitness(x)[hxz]
 
 /-- A ZF proof of closure under union gives a ZF proof of the union axiom interpreted in L. -/
-theorem ZF.relativize_unionSet_of_closed : Provable language ZF.isAxiom unionClosedInL →
-    Provable language ZF.isAxiom (relativize L
+theorem ZF.relativize_unionSet_of_closed : Provable language ZF.isAxiomOf unionClosedInL →
+    Provable language ZF.isAxiomOf (relativize L
       ZF.unionSet.formula) := by
   intro closed
   let target := relativize L ZF.unionSet.formula
-  have step : Provable language ZF.isAxiom (imp unionClosedInL target) := by
+  have step : Provable language ZF.isAxiomOf (imp unionClosedInL target) := by
     let C := L
     let M := rel language language.mem (pair (Term.var language 0) (Term.var language 1))
     let N := rel language language.mem (pair (Term.var language 0) (Term.var language 3))
@@ -431,7 +431,7 @@ theorem ZF.relativize_unionSet_of_closed : Provable language ZF.isAxiom unionClo
       relativize_conj C]
     rw [relativize_imp C M witness, relativize_imp C witness M, memM, witnessCode]
     exact ZF.unionSet_in_L_of_closed
-  exact Provable.mp language ZF.isAxiom unionClosedInL target step closed
+  exact Provable.mp language ZF.isAxiomOf unionClosedInL target step closed
 
 fol_theorem ZF.unionClosedInL : ZF ⊢ SetTheory.unionClosedInL := by
   pintro x u ⟨i, a, level, hxa⟩ union
@@ -439,7 +439,7 @@ fol_theorem ZF.unionClosedInL : ZF ⊢ SetTheory.unionClosedInL := by
   pexact ZF.constructible_of_definableSubset(i, a, u)[level,
       ZF.definableSubset_sUnion(a, x, u)[trans, hxa, union]]
 
-theorem ZF.relativize_unionSet : Provable language ZF.isAxiom
+theorem ZF.relativize_unionSet : Provable language ZF.isAxiomOf
     (relativize L ZF.unionSet.formula) :=
   ZF.relativize_unionSet_of_closed ZF.unionClosedInL
 
@@ -478,7 +478,7 @@ fol_theorem ZF.infinity_in_L_of_inductiveSet : ZF ⊢
 /-- A constructible inductive set witnesses infinity with its quantifiers restricted to L. -/
 theorem ZF.relativize_infinity_of_inductiveSet :
     (ZF ⊢ ∃ a, L(a) ∧ inductiveSet a) →
-    Provable language ZF.isAxiom
+    Provable language ZF.isAxiomOf
       (relativize L ZF.infinity.formula) := by
   intro witness
   let C := L
@@ -516,10 +516,10 @@ theorem ZF.relativize_infinity_of_inductiveSet :
   rw [closureEq, relativize_all C, relativize_imp C, mem01, relativize_ex C, relativize_conj C,
     mem02, successorEq, relativize_all C, relativize_conj C, relativize_imp C, relativize_imp C,
     mem01, eitherEq]
-  exact Provable.mp language ZF.isAxiom _ _ ZF.infinity_in_L_of_inductiveSet witness
+  exact Provable.mp language ZF.isAxiomOf _ _ ZF.infinity_in_L_of_inductiveSet witness
 
 /-- ZF proves the axiom of infinity with every quantifier restricted to L. -/
-theorem ZF.relativize_infinity : Provable language ZF.isAxiom
+theorem ZF.relativize_infinity : Provable language ZF.isAxiomOf
     (relativize L ZF.infinity.formula) :=
   ZF.relativize_infinity_of_inductiveSet ZF.exists_constructible_inductiveSet
 
@@ -655,7 +655,7 @@ fol_theorem ZF.powerSet_in_L : ZF ⊢ ∀ a, L(a) → ¬ ∀ d, L(d) →
       pexact sub(z)[ZF.transitive_L(x, z)[hx, hzx], hzx]
 
 /-- ZF proves the Power Set axiom with every quantifier restricted to L. -/
-theorem ZF.relativize_powerSet : Provable language ZF.isAxiom
+theorem ZF.relativize_powerSet : Provable language ZF.isAxiomOf
     (relativize L ZF.powerSet.formula) := by
   let C := L
   let member := fun i j => rel language language.mem (pair (Term.var language i)

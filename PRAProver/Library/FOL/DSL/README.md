@@ -80,33 +80,38 @@ fol_theory AddTheory over Arith extends Base where
   share one residue class in the term encoding when `C > 0`. With `C = 0`, term and formula
   codes are unchanged. Function and relation family applications pair the member number with
   the argument tuple.
-- `fol_theory T over L` compiles each `axiom` into a numerical instance constructor and boolean
-  membership test, then combines them into `T.isAxiom : Nat → Nat`. Each axiom `ax` with
-  parameters `ps` and restriction `r` also becomes the theorem `T.ax : ∀ ps, r → T ⊢ A`, proved
-  from the membership test. Proofs use axioms through these theorems, exactly like any other
-  theorem with term or formula parameters.
-- Adding `extends Parent` includes `Parent.isAxiom` in `T.isAxiom` and generates the theorem
-  `T.isAxiom_of_parent : ∀ A, Parent.isAxiom A = 1 → T.isAxiom A = 1`. Proofs from a parent
-  theory can be used directly in any extending theory.
-- Axiom schemas take syntax parameters `(p : formula of n)` or `(t : term of n)`. For membership
-  checking, each parameter must have a recoverable occurrence in the axiom template where it is
-  applied to the surrounding bound variables in outermost-first order. A term parameter may
-  occur inside a function or relation application. Static `fol_def` abbreviations without PRA
-  parameters or splices can appear inside axiom templates.
-- A numerical parameter such as `(a : Nat)` can occur as a family index. Include an occurrence
-  from which the checker can recover `a`. Other indices can be computed from it.
-  For example, in `∀ x, (f (a + 1))(x) = (f a)(x)` the checker reads `a` on the right and compares
-  the entire formula with the instance at that value.
-- To recover a parameter inside a constructor application, call
-  `registerAxiomIndexProjection` with the constructor name and the name of a checked PRA theorem
-  of the form `∀ a b, project (build a b) = a`. The checker uses the registered projection to
-  read that argument from the index, then compares the entire reconstructed formula.
+- `fol_theory T over L` generates `T.isAxiomOf A w`. The witness `w` specifies an axiom and its
+  arguments. The result is `1` when those arguments satisfy the axiom's guard, if present, and the
+  resulting formula has code `A`. The Σ₁ predicate `∃ w, T.isAxiomOf A w = 1` expresses axiom
+  membership. Each axiom `ax` with parameters `ps` and guard `r` also produces the theorem
+  `T.ax : ∀ ps, r → T ⊢ A`.
+- A witness pairs the axiom's declaration index (starting at zero) with a payload encoding its
+  arguments. An axiom with no parameters uses payload `0`, a single parameter uses the argument
+  itself as the payload, and two or more parameters use right-nested pairs. Changing any argument
+  gives a different proof leaf, even when both instances have the same conclusion.
+- With `extends Parent`, inherited axioms keep their indices. The checked theorem
+  `T.isAxiomOf_of_parent : ∀ A w, Parent.isAxiomOf A w = 1 → T.isAxiomOf A w = 1` lets an
+  extending theory use a parent proof directly.
+- Schemas can take numbers, terms, and formulas as parameters. For example, in
+  `∀ x, (f (a + 1))(x) = (f a)(x)`, the witness checker reads `a` from the witness and computes
+  both family indices from `a`. A parameter can also appear only in a guard or be absent from the
+  formula. Universal generalization proves any universal closure of the declared instance.
 - An `assuming` clause restricts the parameters by an equality of numerical PRA expressions.
   For example,
   `assuming FOL.Formula.isQuantifierFree Arith.language p = 1` permits induction on a
-  quantifier-free formula. The axiom checker applies the test to the recovered formula code.
-  A restriction `test = 1` is checked as written; any other equality `a = b` is checked as
+  quantifier-free formula. The witness checker applies the test to the formula code supplied by the
+  witness. A restriction `test = 1` is checked as written; any other equality `a = b` is checked as
   `eqb a b = 1`. The theorem `T.ax` takes a proof of the restriction as a PRA antecedent.
+
+To generate a formula-only decider, import `FOL.DSL.AxiomDecider` and run
+`derive_fol_axiom_decider T`. When every schema argument can be recovered from a known position in
+the formula, this command defines `T.isAxiom : Nat → Nat` and proves
+`T.decidedBy_isAxiom : PredDecidedBy (FOL.IsAxiom T.isAxiomOf) T.isAxiom`. For an extending theory,
+first derive or import the parent theory's decider and its `decidedBy_isAxiom` theorem. When a
+parameter appears inside a constructor application in a family index,
+`registerAxiomIndexProjection` registers a checked projection equation `∀ a b, project (build a b) = a`
+so the decider can recover that argument. The arithmetic, PRA, and set-theory `AxiomDecider`
+modules provide these deciders and proofs for the standard theories.
 
 ### Adding axioms to a statement
 
@@ -120,7 +125,7 @@ fol_theorem first_axiom (p q : formula) : Base + p + q ⊢ p := by
 ```
 
 The notation adds axioms from left to right. For example, `T + A + B` uses the axiom test
-`FOL.withAxiom (FOL.withAxiom T.isAxiom A) B`. The same notation works with `⊢ free x | …`.
+`FOL.withAxiom (FOL.withAxiom T.isAxiomOf A) B`. The same notation works with `⊢ free x | …`.
 A goal in `T + A + B` can use proofs from `T + A` and from any named subtheory of `T`.
 When the source proof uses added axioms, its base theory must match and its axiom list must
 be a prefix of the goal's list.
@@ -305,11 +310,10 @@ formula. A declaration without a docstring gets the added sentence and code bloc
 documentation.
 
 The docstring of a definition belongs to the PRA function of the same name. The docstring of an
-axiom `ax` of a theory `T` belongs to its formula `T.ax.formula` and to its membership test
-`T.ax.isAxiom`. A theory that extends `T` declares the same two functions under its own name,
-with the same docstring. An axiom that is a named sentence, such as `axiom choice := AC`, uses
-the PRA function of that sentence as its formula, so its docstring belongs to the membership
-test alone.
+axiom `ax` in a theory `T` belongs to its theorem `T.ax` and, when `ax` has a compound template, to
+its formula constructor `T.ax.formula`. An axiom defined as a named sentence uses that sentence's
+PRA definition for its formula code, so the axiom docstring attaches to `T.ax`. Inherited axioms
+keep the declarations from their defining theory.
 
 ### Quotations and splices
 
@@ -320,7 +324,7 @@ spliced from PRA expressions into FOL syntax:
 | --- | --- |
 | `fol_term[L \| t]` | Numerical code of the first-order term `t` in language `L`. |
 | `fol_formula[L \| A]` | Numerical code of the first-order formula `A` in language `L`. |
-| `T ⊢ A` | PRA proposition `FOL.Provable L.language T.isAxiom fol_formula[L \| A]`. |
+| `T ⊢ A` | PRA proposition `FOL.Provable L.language T.isAxiomOf fol_formula[L \| A]`. |
 | `T ⊢ free x y \| A` | Provability of `A` with free object variables `x`, `y` bound to variable codes `0`, `1`, ... |
 | `${e}` | Splice a numerical PRA expression `e` as a term or formula code, shifted past every bound variable in scope. |
 | `${p}(t₁, ..., tₙ)` | Fill the `n` places of a formula code `p` with the terms `t₁, ..., tₙ` (with `tₙ` at index `0`). |
@@ -377,7 +381,7 @@ A proof from the environment or a local PRA hypothesis can have an empty list of
 assumptions or the same list as the goal. Tactics can use a theorem of another theory when a
 chain of inclusions connects it to the goal theory. Each `extends` declaration records its parent.
 Inside a `pra` block, `register_fol_subtheory h` adds a direct inclusion to the registry using
-a checked PRA theorem `h : Subtheory L S.isAxiom T.isAxiom`. To use a proof from S in T,
+a checked PRA theorem `h : Subtheory L S.isAxiomOf T.isAxiomOf`. To use a proof from S in T,
 the resolver searches backwards from T through parent links and registered inclusions.
 It applies the proofs along a shortest chain from S to T.
 

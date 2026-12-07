@@ -332,7 +332,7 @@ namespace FOL.ZF
 open SetTheory Formula SetTheory.Reflection
 
 /-- The reflected false predicate has a coded truth set for any matching row length. -/
-theorem indexedRows_atom_false : ∀ k, Provable language isAxiom
+theorem indexedRows_atom_false : ∀ k, Provable language isAxiomOf
     (indexedRowsClaim (rowTuple k) (atomLevel falsum) (finiteOrdinalNumeral k)) := by
   intro k
   have empty : bound language falsum ≤ 1 := by
@@ -342,14 +342,14 @@ theorem indexedRows_atom_false : ∀ k, Provable language isAxiom
   exact indexedRows_false k
 
 /-- An indexed reflected equality predicate has a coded truth set when both indices are in range. -/
-theorem indexedRows_atom_equal : ∀ k i j, i < k → j < k → Provable language isAxiom
+theorem indexedRows_atom_equal : ∀ k i j, i < k → j < k → Provable language isAxiomOf
     (indexedRowsClaim (rowTuple k) (atomLevel (equalPacked i j)) (finiteOrdinalNumeral k)) := by
   intro k i j hi hj
   rw [atomLevel_of_bound (equalPacked i j) (bound_equalPacked i j)]
   exact indexedRows_equal k i j hi hj
 
 /-- A reflected membership test has a coded truth set when both indices are in range. -/
-theorem indexedRows_atom_mem : ∀ k i j, i < k → j < k → Provable language isAxiom
+theorem indexedRows_atom_mem : ∀ k i j, i < k → j < k → Provable language isAxiomOf
     (indexedRowsClaim (rowTuple k) (atomLevel (memPacked i j)) (finiteOrdinalNumeral k)) := by
   intro k i j hi hj
   rw [atomLevel_of_bound (memPacked i j) (bound_memPacked i j)]
@@ -399,11 +399,11 @@ def allRule (M P N : Nat) : Nat :=
     ${indexedRowsClaim C (scopedPredicate P) D} →
     ${indexedRowsClaim (scopedPredicate M) R (unarySlot 2 N)}]
 
-theorem impRule_provable : ∀ M P Q N, Provable language isAxiom (impRule M P Q N) := by
+theorem impRule_provable : ∀ M P Q N, Provable language isAxiomOf (impRule M P Q N) := by
   intro M P Q N
   exact indexedRows_imp_rule M P Q N
 
-theorem allRule_provable : ∀ M P N, Provable language isAxiom (allRule M P N) := by
+theorem allRule_provable : ∀ M P N, Provable language isAxiomOf (allRule M P N) := by
   intro M P N
   exact indexedRows_all_rule M P N
 
@@ -451,33 +451,33 @@ open CodedReflection OrdinalNumerals
 
 /-- Implication combines the two coded truth sets at the same indexed row length. -/
 theorem indexedRows_imp : ∀ k P Q, bound language P ≤ 2 → bound language Q ≤ 2 →
-    Provable language isAxiom (indexedRowsClaim (rowTuple k) P (finiteOrdinalNumeral k)) →
-    Provable language isAxiom (indexedRowsClaim (rowTuple k) Q (finiteOrdinalNumeral k)) →
-    Provable language isAxiom
+    Provable language isAxiomOf (indexedRowsClaim (rowTuple k) P (finiteOrdinalNumeral k)) →
+    Provable language isAxiomOf (indexedRowsClaim (rowTuple k) Q (finiteOrdinalNumeral k)) →
+    Provable language isAxiomOf
       (indexedRowsClaim (rowTuple k) (impAtLevel P Q) (finiteOrdinalNumeral k)) := by
   intro k P Q hp hq left right
   let M := rowTuple k
   let N := finiteOrdinalNumeral k
   have rule := CodedReflection.impRule_provable M P Q N
   rw [impRule_eq k P Q hp hq] at rule
-  have step := Provable.mp language isAxiom (finiteClaim N) _ rule (finiteOrdinalNumeral_finite k)
-  have premise := Provable.mp language isAxiom (indexedRowsClaim M P N) _ step left
-  exact Provable.mp language isAxiom (indexedRowsClaim M Q N)
+  have step := Provable.mp language isAxiomOf (finiteClaim N) _ rule (finiteOrdinalNumeral_finite k)
+  have premise := Provable.mp language isAxiomOf (indexedRowsClaim M P N) _ step left
+  exact Provable.mp language isAxiomOf (indexedRowsClaim M Q N)
     (indexedRowsClaim M (impAtLevel P Q) N) premise right
 
 /-- Universal quantification uses the coded truth set at the successor row length. -/
 theorem indexedRows_all : ∀ k P, bound language P ≤ 2 →
-    Provable language isAxiom
+    Provable language isAxiomOf
       (indexedRowsClaim (rowTuple (S k)) P (finiteOrdinalNumeral (S k))) →
-    Provable language isAxiom
+    Provable language isAxiomOf
       (indexedRowsClaim (rowTuple k) (allAtLevel P) (finiteOrdinalNumeral k)) := by
   intro k P hp child
   let M := rowTuple k
   let N := finiteOrdinalNumeral k
   have rule := CodedReflection.allRule_provable M P N
   rw [allRule_eq k P hp] at rule
-  have step := Provable.mp language isAxiom (finiteClaim N) _ rule (finiteOrdinalNumeral_finite k)
-  exact Provable.mp language isAxiom
+  have step := Provable.mp language isAxiomOf (finiteClaim N) _ rule (finiteOrdinalNumeral_finite k)
+  exact Provable.mp language isAxiomOf
     (indexedRowsClaim (rowTuple (S k)) P (finiteOrdinalNumeral (S k)))
       (indexedRowsClaim M (allAtLevel P) N) step child
 
@@ -530,21 +530,21 @@ def compile (f : Nat → Nat) (e m : Nat → Nat → Nat → Nat)
 
 def Valid (A k D : Nat) : QFProp :=
   unpairLeft D = atLevel (formulaDescription A) ∧
-    (bound language A ≤ k → IsProofOf language ZF.isAxiom
+    (bound language A ≤ k → IsProofOf language ZF.isAxiomOf
       (rowTruth k (atLevel (formulaDescription A))) (unpairRight D))
 
 theorem valid_pair : ∀ A k P p, P = atLevel (formulaDescription A) →
-    (bound language A ≤ k → IsProofOf language ZF.isAxiom (rowTruth k P) p) →
+    (bound language A ≤ k → IsProofOf language ZF.isAxiomOf (rowTruth k P) p) →
     Valid A k (pair P p) := by
   intro A k P p same checked
   change unpairLeft (pair P p) = atLevel (formulaDescription A) ∧
-    (bound language A ≤ k → IsProofOf language ZF.isAxiom
+    (bound language A ≤ k → IsProofOf language ZF.isAxiomOf
       (rowTruth k (atLevel (formulaDescription A))) (unpairRight (pair P p)))
   rw [unpairLeft_pair P p, unpairRight_pair P p]
   constructor
   · exact same
   · intro h
-    exact eq_subst (fun Q => IsProofOf language ZF.isAxiom (rowTruth k Q) p) same (checked h)
+    exact eq_subst (fun Q => IsProofOf language ZF.isAxiomOf (rowTruth k Q) p) same (checked h)
 
 theorem term_index_lt : ∀ t k, Term.bound language t ≤ k → Term.arg language t < k := by
   intro t k h
@@ -584,18 +584,18 @@ theorem bound_all_child : ∀ A k, bound language (all A) ≤ k → bound langua
 
 theorem compile_valid (f : Nat → Nat) (e m : Nat → Nat → Nat → Nat)
     (p : Nat → Nat → Nat → Nat → Nat → Nat) (a : Nat → Nat → Nat → Nat) :
-    (∀ k, IsProofOf language ZF.isAxiom (rowTruth k (atomLevel falsum)) (f k)) →
+    (∀ k, IsProofOf language ZF.isAxiomOf (rowTruth k (atomLevel falsum)) (f k)) →
     (∀ k i j, i < k → j < k →
-      IsProofOf language ZF.isAxiom (rowTruth k (atomLevel (equalPacked i j))) (e k i j)) →
+      IsProofOf language ZF.isAxiomOf (rowTruth k (atomLevel (equalPacked i j))) (e k i j)) →
     (∀ k i j, i < k → j < k →
-      IsProofOf language ZF.isAxiom (rowTruth k (atomLevel (memPacked i j))) (m k i j)) →
+      IsProofOf language ZF.isAxiomOf (rowTruth k (atomLevel (memPacked i j))) (m k i j)) →
     (∀ k P Q x y, bound language P ≤ 2 → bound language Q ≤ 2 →
-      IsProofOf language ZF.isAxiom (rowTruth k P) x →
-      IsProofOf language ZF.isAxiom (rowTruth k Q) y →
-      IsProofOf language ZF.isAxiom (rowTruth k (impAtLevel P Q)) (p k P Q x y)) →
+      IsProofOf language ZF.isAxiomOf (rowTruth k P) x →
+      IsProofOf language ZF.isAxiomOf (rowTruth k Q) y →
+      IsProofOf language ZF.isAxiomOf (rowTruth k (impAtLevel P Q)) (p k P Q x y)) →
     (∀ k P x, bound language P ≤ 2 →
-      IsProofOf language ZF.isAxiom (rowTruth (S k) P) x →
-      IsProofOf language ZF.isAxiom (rowTruth k (allAtLevel P)) (a k P x)) →
+      IsProofOf language ZF.isAxiomOf (rowTruth (S k) P) x →
+      IsProofOf language ZF.isAxiomOf (rowTruth k (allAtLevel P)) (a k P x)) →
     ∀ A k, Valid A k (compile f e m p a A k) := by
   intro fOk eOk mOk pOk aOk
   let run := compile f e m p a
@@ -706,12 +706,12 @@ def proveAll (k P rule finite p : Nat) : Nat :=
   Proof.mp result step p
 
 theorem proveFalse_valid : ∀ k rule finite,
-    IsProofOf language isAxiom
+    IsProofOf language isAxiomOf
       (imp (finiteClaim (finiteOrdinalNumeral k))
         (indexedRowsClaim (binarySlots 4 1 0 (rowTuple k)) falsum
           (unarySlot 2 (finiteOrdinalNumeral k)))) rule →
-    IsProofOf language isAxiom (finiteClaim (finiteOrdinalNumeral k)) finite →
-    IsProofOf language isAxiom (rowTruth k (atomLevel falsum)) (proveFalse rule finite k) := by
+    IsProofOf language isAxiomOf (finiteClaim (finiteOrdinalNumeral k)) finite →
+    IsProofOf language isAxiomOf (rowTruth k (atomLevel falsum)) (proveFalse rule finite k) := by
   intro k rule finite hRule hFinite
   let M := rowTuple k
   let N := finiteOrdinalNumeral k
@@ -725,23 +725,23 @@ theorem proveFalse_valid : ∀ k rule finite,
       subst_falsum (consSubst (v 0) (shiftSubst language 0))]
   rw [unarySlot_eq 2 N hb, binarySlots_id 4 M (bound_rowTuple k),
     ← code] at hRule
-  exact IsProofOf.mp language isAxiom (finiteClaim N) (rowTruth k (atomLevel falsum))
+  exact IsProofOf.mp language isAxiomOf (finiteClaim N) (rowTruth k (atomLevel falsum))
     rule finite hRule hFinite
 
 theorem proveAtom_valid (T : Nat → Nat → Nat) :
     ∀ k i j P rule finite existsI existsJ memI memJ lookupI lookupJ,
     P = T (packedCoordinate i) (packedCoordinate j) → bound language P ≤ 1 →
-    IsProofOf language isAxiom (indexedAtomRule T (rowTuple k) (packedCoordinate i)
+    IsProofOf language isAxiomOf (indexedAtomRule T (rowTuple k) (packedCoordinate i)
       (packedCoordinate j) (finiteOrdinalNumeral k) (finiteOrdinalNumeral i)
       (finiteOrdinalNumeral j)) rule →
-    IsProofOf language isAxiom (finiteClaim (finiteOrdinalNumeral k)) finite →
-    IsProofOf language isAxiom (existsClaim (finiteOrdinalNumeral i)) existsI →
-    IsProofOf language isAxiom (existsClaim (finiteOrdinalNumeral j)) existsJ →
-    IsProofOf language isAxiom (numeralMem i k) memI →
-    IsProofOf language isAxiom (numeralMem j k) memJ →
-    IsProofOf language isAxiom (rowLookup k i) lookupI →
-    IsProofOf language isAxiom (rowLookup k j) lookupJ →
-    IsProofOf language isAxiom (rowTruth k (atomLevel P))
+    IsProofOf language isAxiomOf (finiteClaim (finiteOrdinalNumeral k)) finite →
+    IsProofOf language isAxiomOf (existsClaim (finiteOrdinalNumeral i)) existsI →
+    IsProofOf language isAxiomOf (existsClaim (finiteOrdinalNumeral j)) existsJ →
+    IsProofOf language isAxiomOf (numeralMem i k) memI →
+    IsProofOf language isAxiomOf (numeralMem j k) memJ →
+    IsProofOf language isAxiomOf (rowLookup k i) lookupI →
+    IsProofOf language isAxiomOf (rowLookup k j) lookupJ →
+    IsProofOf language isAxiomOf (rowTruth k (atomLevel P))
       (proveAtom P k i j rule finite existsI existsJ memI memJ lookupI lookupJ) := by
   intro k i j P rule finite existsI existsJ memI memJ lookupI lookupJ
     code bounded hr hf hei hej hmi hmj hli hlj
@@ -761,44 +761,45 @@ theorem proveAtom_valid (T : Nat → Nat → Nat) :
     change indexedRowsClaim M Q K = rowTruth k (atomLevel P)
     rw [rowTruth, atomLevel_of_bound P bounded, code]
   rw [indexedAtomRule_eq T k i j, indexedAtomPremises, same] at hr
-  have p1 := IsProofOf.mp language isAxiom (finiteClaim K)
+  have p1 := IsProofOf.mp language isAxiomOf (finiteClaim K)
     (imp (existsClaim I) (imp (existsClaim J) (imp B1 (imp B2 (imp L1 (imp L2 A))))))
     _ _ hr hf
-  have p2 := IsProofOf.mp language isAxiom (existsClaim I)
+  have p2 := IsProofOf.mp language isAxiomOf (existsClaim I)
     (imp (existsClaim J) (imp B1 (imp B2 (imp L1 (imp L2 A))))) _ _ p1 hei
-  have p3 := IsProofOf.mp language isAxiom (existsClaim J)
+  have p3 := IsProofOf.mp language isAxiomOf (existsClaim J)
     (imp B1 (imp B2 (imp L1 (imp L2 A)))) _ _ p2 hej
-  have p4 := IsProofOf.mp language isAxiom B1 (imp B2 (imp L1 (imp L2 A))) _ _ p3 hmi
-  have p5 := IsProofOf.mp language isAxiom B2 (imp L1 (imp L2 A)) _ _ p4 hmj
-  have p6 := IsProofOf.mp language isAxiom L1 (imp L2 A) _ _ p5 hli
-  exact IsProofOf.mp language isAxiom L2 A _ _ p6 hlj
+  have p4 := IsProofOf.mp language isAxiomOf B1 (imp B2 (imp L1 (imp L2 A))) _ _ p3 hmi
+  have p5 := IsProofOf.mp language isAxiomOf B2 (imp L1 (imp L2 A)) _ _ p4 hmj
+  have p6 := IsProofOf.mp language isAxiomOf L1 (imp L2 A) _ _ p5 hli
+  exact IsProofOf.mp language isAxiomOf L2 A _ _ p6 hlj
 
 theorem proveImp_valid : ∀ k P Q rule finite p q,
     bound language P ≤ 2 → bound language Q ≤ 2 →
-    IsProofOf language isAxiom (impRule (rowTuple k) P Q (finiteOrdinalNumeral k)) rule →
-    IsProofOf language isAxiom (finiteClaim (finiteOrdinalNumeral k)) finite →
-    IsProofOf language isAxiom (rowTruth k P) p →
-    IsProofOf language isAxiom (rowTruth k Q) q →
-    IsProofOf language isAxiom (rowTruth k (impAtLevel P Q)) (proveImp k P Q rule finite p q) := by
+    IsProofOf language isAxiomOf (impRule (rowTuple k) P Q (finiteOrdinalNumeral k)) rule →
+    IsProofOf language isAxiomOf (finiteClaim (finiteOrdinalNumeral k)) finite →
+    IsProofOf language isAxiomOf (rowTruth k P) p →
+    IsProofOf language isAxiomOf (rowTruth k Q) q →
+    IsProofOf language isAxiomOf (rowTruth k (impAtLevel P Q)) (proveImp k P Q rule finite p
+      q) := by
   intro k P Q rule finite p q bp bq hr hf hp hq
   rw [impRule_eq k P Q bp bq] at hr
   let A := rowTruth k (impAtLevel P Q)
-  have step := IsProofOf.mp language isAxiom (finiteClaim (finiteOrdinalNumeral k))
+  have step := IsProofOf.mp language isAxiomOf (finiteClaim (finiteOrdinalNumeral k))
     (imp (rowTruth k P) (imp (rowTruth k Q) A)) _ _ hr hf
-  have next := IsProofOf.mp language isAxiom (rowTruth k P) (imp (rowTruth k Q) A) _ _ step hp
-  exact IsProofOf.mp language isAxiom (rowTruth k Q) A _ _ next hq
+  have next := IsProofOf.mp language isAxiomOf (rowTruth k P) (imp (rowTruth k Q) A) _ _ step hp
+  exact IsProofOf.mp language isAxiomOf (rowTruth k Q) A _ _ next hq
 
 theorem proveAll_valid : ∀ k P rule finite p, bound language P ≤ 2 →
-    IsProofOf language isAxiom (allRule (rowTuple k) P (finiteOrdinalNumeral k)) rule →
-    IsProofOf language isAxiom (finiteClaim (finiteOrdinalNumeral k)) finite →
-    IsProofOf language isAxiom (rowTruth (S k) P) p →
-    IsProofOf language isAxiom (rowTruth k (allAtLevel P)) (proveAll k P rule finite p) := by
+    IsProofOf language isAxiomOf (allRule (rowTuple k) P (finiteOrdinalNumeral k)) rule →
+    IsProofOf language isAxiomOf (finiteClaim (finiteOrdinalNumeral k)) finite →
+    IsProofOf language isAxiomOf (rowTruth (S k) P) p →
+    IsProofOf language isAxiomOf (rowTruth k (allAtLevel P)) (proveAll k P rule finite p) := by
   intro k P rule finite p bp hr hf hp
   rw [allRule_eq k P bp] at hr
   let A := rowTruth k (allAtLevel P)
-  have step := IsProofOf.mp language isAxiom (finiteClaim (finiteOrdinalNumeral k))
+  have step := IsProofOf.mp language isAxiomOf (finiteClaim (finiteOrdinalNumeral k))
     (imp (rowTruth (S k) P) A) _ _ hr hf
-  exact IsProofOf.mp language isAxiom (rowTruth (S k) P) A _ _ step hp
+  exact IsProofOf.mp language isAxiomOf (rowTruth (S k) P) A _ _ step hp
 
 end CodedReflection
 
@@ -810,7 +811,7 @@ extract_scoped_witness indexedFalseRule indexedAtomRule_equal indexedAtomRule_me
 
 /-- Every reflected predicate has a ZF-provable coded truth set for rows covering its free slots. -/
 theorem rowTruth_formulaDescription : ∀ A k, bound language A ≤ k →
-    Provable language isAxiom (rowTruth k (atLevel (formulaDescription A))) := by
+    Provable language isAxiomOf (rowTruth k (atLevel (formulaDescription A))) := by
   obtain_witness
     fRule, hfRule from indexedFalseRule
     eRule, heRule from indexedAtomRule_equal
@@ -834,11 +835,11 @@ theorem rowTruth_formulaDescription : ∀ A k, bound language A ≤ k →
     (pRule (rowTuple k) P Q (finiteOrdinalNumeral k)) (finite k) x y
   let a := fun k P x => proveAll k P
     (aRule (rowTuple k) P (finiteOrdinalNumeral k)) (finite k) x
-  have hf : ∀ k, IsProofOf language isAxiom (rowTruth k (atomLevel falsum)) (f k) := by
+  have hf : ∀ k, IsProofOf language isAxiomOf (rowTruth k (atomLevel falsum)) (f k) := by
     intro k
     exact proveFalse_valid k _ _ (hfRule (rowTuple k) (finiteOrdinalNumeral k)) (hFinite k)
   have he : ∀ k i j, i < k → j < k →
-      IsProofOf language isAxiom (rowTruth k (atomLevel (equalPacked i j))) (e k i j) := by
+      IsProofOf language isAxiomOf (rowTruth k (atomLevel (equalPacked i j))) (e k i j) := by
     intro k i j hi hj
     exact proveAtom_valid equalTest k i j _ _ _ _ _ _ _ _ _
       (equalPacked_eq i j) (bound_equalPacked i j)
@@ -847,7 +848,7 @@ theorem rowTruth_formulaDescription : ∀ A k, bound language A ≤ k →
       (hFinite k) (hExists i) (hExists j) (hMem k i hi) (hMem k j hj)
       (hLookup k i hi) (hLookup k j hj)
   have hm : ∀ k i j, i < k → j < k →
-      IsProofOf language isAxiom (rowTruth k (atomLevel (memPacked i j))) (m k i j) := by
+      IsProofOf language isAxiomOf (rowTruth k (atomLevel (memPacked i j))) (m k i j) := by
     intro k i j hi hj
     exact proveAtom_valid memTest k i j _ _ _ _ _ _ _ _ _
       (memPacked_eq i j) (bound_memPacked i j)
@@ -856,15 +857,15 @@ theorem rowTruth_formulaDescription : ∀ A k, bound language A ≤ k →
       (hFinite k) (hExists i) (hExists j) (hMem k i hi) (hMem k j hj)
       (hLookup k i hi) (hLookup k j hj)
   have hp : ∀ k P Q x y, bound language P ≤ 2 → bound language Q ≤ 2 →
-      IsProofOf language isAxiom (rowTruth k P) x →
-      IsProofOf language isAxiom (rowTruth k Q) y →
-      IsProofOf language isAxiom (rowTruth k (impAtLevel P Q)) (p k P Q x y) := by
+      IsProofOf language isAxiomOf (rowTruth k P) x →
+      IsProofOf language isAxiomOf (rowTruth k Q) y →
+      IsProofOf language isAxiomOf (rowTruth k (impAtLevel P Q)) (p k P Q x y) := by
     intro k P Q x y bp bq hx hy
     exact proveImp_valid k P Q _ _ x y bp bq
       (hpRule (rowTuple k) P Q (finiteOrdinalNumeral k)) (hFinite k) hx hy
   have ha : ∀ k P x, bound language P ≤ 2 →
-      IsProofOf language isAxiom (rowTruth (S k) P) x →
-      IsProofOf language isAxiom (rowTruth k (allAtLevel P)) (a k P x) := by
+      IsProofOf language isAxiomOf (rowTruth (S k) P) x →
+      IsProofOf language isAxiomOf (rowTruth k (allAtLevel P)) (a k P x) := by
     intro k P x bp hx
     exact proveAll_valid k P _ _ x bp
       (haRule (rowTuple k) P (finiteOrdinalNumeral k)) (hFinite k) hx
@@ -982,15 +983,15 @@ fol_theorem sectionRows_matching_zero_rule : ZF ⊢
 open Formula SetTheory.SectionRows SetTheory.IndexedRows OrdinalNumerals Reflection
 
 theorem sectionRule_provable : ∀ M Q P N D,
-    Provable language isAxiom (sectionRule M Q P N D) := by
+    Provable language isAxiomOf (sectionRule M Q P N D) := by
   intro M Q P N D
   exact codedSectionData_of_matching M Q P N D
 
 /-- At positive parameter length, a coded truth set over the successor length yields the
 section for every level and parameter tuple satisfying the stated conditions. -/
 theorem sectionRows_of_rowTruth_succ : ∀ k Q P, bound language Q ≤ 2 →
-    Provable language isAxiom (rowTruth (S (S k)) Q) →
-    Provable language isAxiom (sectionRowsTarget Q P (ex (packedCoordinate k))) := by
+    Provable language isAxiomOf (rowTruth (S (S k)) Q) →
+    Provable language isAxiomOf (sectionRowsTarget Q P (ex (packedCoordinate k))) := by
   intro k Q P hQ truth
   let n := S k
   let M := rowTuple n
@@ -999,15 +1000,16 @@ theorem sectionRows_of_rowTruth_succ : ∀ k Q P, bound language Q ≤ 2 →
   let C := sectionRowsTarget Q P D
   have proof := sectionRule_provable M Q P N D
   rw [sectionRule, matchingAssumption_succ k, truthAssumption_eq n Q hQ] at proof
-  have next := Provable.mp language isAxiom (existsClaim N) _ proof (finiteOrdinalNumeral_exists n)
-  have last := Provable.mp language isAxiom (rowExistence k) (imp (rowTruth (S n) Q) C)
+  have next := Provable.mp language isAxiomOf (existsClaim N) _ proof (finiteOrdinalNumeral_exists
+    n)
+  have last := Provable.mp language isAxiomOf (rowExistence k) (imp (rowTruth (S n) Q) C)
     next (rowTuple_exists_succ k)
-  exact Provable.mp language isAxiom (rowTruth (S n) Q) C last truth
+  exact Provable.mp language isAxiomOf (rowTruth (S n) Q) C last truth
 
 /-- There is no coordinate condition on the original tuple when the parameter row is empty. -/
 theorem sectionRows_of_rowTruth_zero : ∀ Q P, bound language Q ≤ 2 →
-    Provable language isAxiom (rowTruth 1 Q) →
-    Provable language isAxiom (sectionRowsTarget Q P (neg falsum)) := by
+    Provable language isAxiomOf (rowTruth 1 Q) →
+    Provable language isAxiomOf (sectionRowsTarget Q P (neg falsum)) := by
   intro Q P hQ truth
   let M := rowTuple 0
   let N := finiteOrdinalNumeral 0
@@ -1015,16 +1017,17 @@ theorem sectionRows_of_rowTruth_zero : ∀ Q P, bound language Q ≤ 2 →
   let C := sectionRowsTarget Q P D
   have proof := sectionRule_provable M Q P N D
   rw [sectionRule, matchingAssumption_zero, truthAssumption_eq 0 Q hQ] at proof
-  have next := Provable.mp language isAxiom (existsClaim N) _ proof (finiteOrdinalNumeral_exists 0)
+  have next := Provable.mp language isAxiomOf (existsClaim N) _ proof (finiteOrdinalNumeral_exists
+    0)
   let v := Term.var language
   let R := matchingCode (emptyRowTuple (v 0) (v 1)) (empty (v 1)) D
-  have hR : Provable language isAxiom R := sectionRows_matching_zero_rule
-  have last := Provable.mp language isAxiom R (imp (rowTruth 1 Q) C) next hR
-  exact Provable.mp language isAxiom (rowTruth 1 Q) C last truth
+  have hR : Provable language isAxiomOf R := sectionRows_matching_zero_rule
+  have last := Provable.mp language isAxiomOf R (imp (rowTruth 1 Q) C) next hR
+  exact Provable.mp language isAxiomOf (rowTruth 1 Q) C last truth
 
 /-- An in-range reflected formula supplies the coded section for a nonempty parameter row. -/
 theorem sectionRows_of_reflection_succ : ∀ A k P, bound language A ≤ S (S k) →
-    Provable language isAxiom
+    Provable language isAxiomOf
       (sectionRowsTarget (atLevel (formulaDescription A)) P (ex (packedCoordinate k))) := by
   intro A k P h
   exact sectionRows_of_rowTruth_succ k (atLevel (formulaDescription A)) P
@@ -1032,7 +1035,8 @@ theorem sectionRows_of_reflection_succ : ∀ A k P, bound language A ≤ S (S k)
 
 /-- A reflected formula using at most the tested slot needs no parameter row. -/
 theorem sectionRows_of_reflection_zero : ∀ A P, bound language A ≤ 1 →
-    Provable language isAxiom (sectionRowsTarget (atLevel (formulaDescription A)) P (neg falsum)) :=
+    Provable language isAxiomOf (sectionRowsTarget (atLevel (formulaDescription A)) P (neg
+      falsum)) :=
   by
   intro A P h
   exact sectionRows_of_rowTruth_zero (atLevel (formulaDescription A)) P

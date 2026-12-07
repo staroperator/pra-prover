@@ -85,7 +85,7 @@ theorem induction_instances : ∀ p base step, Formula.isQuantifierFree language
       language p = base →
     Formula.subst (consSubst (Term.app language language.succ (Term.var language 0))
       (shiftSubst language 1)) language p = step →
-    Provable language isAxiom (Formula.imp base
+    Provable language isAxiomOf (Formula.imp base
       (Formula.imp (Formula.all (Formula.imp p step)) (Formula.all p))) := by
   intro p base step qf hb hs
   rw [← hb, ← hs]

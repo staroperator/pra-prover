@@ -308,7 +308,7 @@ def betaBoundedNumIffProof (b c i r : Nat) : Nat := ite (eqb r (_root_.beta b c 
   (betaBounded_num_iff_of_eq.witness b c i r) (betaBounded_num_iff_of_ne.witness b c i r)
 
 theorem betaBoundedNumIffProof_isProofOf (b c i r : Nat) :
-    r < S (S i * c) → IsProofOf language isAxiom
+    r < S (S i * c) → IsProofOf language isAxiomOf
     (Formula.instantiate language (fol_formula[Arithmetic |
       betaBounded ${Term.var language 0} ${num b} ${num c} ${num i} ↔
         ${Term.var language 0} = ${num (_root_.beta b c i)}]) (num r))

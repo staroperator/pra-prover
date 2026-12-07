@@ -73,7 +73,7 @@ fol_theorem leastWitness_of_boundedAny (p n : Nat) : Q ⊢
 fol_theorem eq_num_of_minGraph_of_le (p : formula of 3) (a b w : Nat) : Q ⊢
     p(${num w}, ${num a}, ${num b}) → (∀ t y, t ≤ ${num w} → p(t, ${num a}, y) → y = ${num b})
     → ∀ y, minGraph p y ${num a} → y = ${num b} := by
-  have alternatives := Provable.gen language isAxiom _ (le_or_gt_num w)
+  have alternatives := Provable.gen language isAxiomOf _ (le_or_gt_num w)
   pintro actual correct y ⟨t, trace, minimal⟩
   pcases alternatives(t) with bound | above
   · pexact correct(t, y)[bound, trace]
@@ -116,7 +116,7 @@ fol_theorem minGraph_num_iff (p : formula of 3) (a w b : Nat) : Q ⊢
     (∀ y, p(${num w}, ${num a}, y) ↔ y = ${num b}) →
     (∀ u z, u < ${num w} → ¬ p(u, ${num a}, z)) → ∀ y, minGraph p y ${num a} ↔ y =
     ${num b} := by
-  have alternatives := FOL.Provable.gen language isAxiom _ (ne_num_iff w)
+  have alternatives := FOL.Provable.gen language isAxiomOf _ (ne_num_iff w)
   pintro actual earlier y
   pconstructor
   · pintro ⟨t, trace, minimal⟩

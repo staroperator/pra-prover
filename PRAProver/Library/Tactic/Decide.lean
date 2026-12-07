@@ -14,9 +14,9 @@ whether the number is zero, so the resulting proof has no excluded-middle step.
   chooses a fresh hypothesis name.
 - `by_cases (classical := true) h : P` and `by_contra (classical := true) h` accept every
   proposition `P` and use the excluded-middle rule `lem P`.
-- `decide` proves a goal `DecidedBy P b`, also behind `∀` and `PredDecidedBy`. When `b` is left
-  for the elaborator to infer, as in `strong_induction_of_bool P _ (by decide)`, it becomes the
-  number that the rules build.
+- `decide` proves `DecidedBy`, `PredDecidedBy`, and `RelDecidedBy` goals, including under leading
+  `∀` quantifiers. When the elaborator must infer the deciding number, as in
+  `strong_induction_of_bool P _ (by decide)`, `decide` supplies the number built by the rules.
 
 The rules that build a decider are listed at `findDecider`. The tactics fail when no rule applies.
 -/
@@ -53,27 +53,31 @@ private def predicateApp : Predicate → Predicate × List Metavariable.Term
   | p => (p, [])
 
 open Metavariable in
-/-- Find a number that decides `p`, with a proof of `DecidedBy p b`. The outer connective of `p`
-selects one rule, and the rule is applied to the deciders of the parts:
+/-- `findDecider tactic goal p` returns a number `b` and a proof of `DecidedBy p b` in `goal`, or
+fails with `tactic` as the tactic name when no rule applies. It first searches the hypotheses of
+`goal`, and then matches the outer connective of `p` to combine deciders for the subformulas:
 
+- a `DecidedBy`, `PredDecidedBy`, or `RelDecidedBy` hypothesis supplies its deciding number or
+  function application;
 - `True`, `False`, and `t = u` use `1`, `0`, and `eqb t u`;
-- `¬ A`, `A ∧ B`, `A ∨ B`, and `A → B` use `bnot`, `band`, `bor`, and `bimp`;
+- `¬ A`, `A ∧ B`, `A ∨ B`, and `A → B` use `bnot`, `band`, `bor`, and `bimp`, respectively;
 - `x ≤ y` and `x < y` use `leb x y` and `ltb x y`;
 - `∀ i, i < n → A i` and `∃ i, i < n ∧ A i` use `allBelow` and `anyBelow` on the decider of `A i`;
-- a hypothesis `DecidedBy p b` or `PredDecidedBy P f` in the context supplies its own number;
-- any other defined predicate is opened by one definition, and the rules are tried again.
+- any other defined predicate is unfolded by one step, and `findDecider` runs again on the result.
 
-Opening one definition at a time lets a rule apply to a proposition inside a definition in the
-form in which it is written there: `x ≤ y` inside a defined predicate is decided by `leb x y`,
-and a predicate with a decider in the context is found before its own definition is opened.
-Other quantified formulas and predicate parameters without such a hypothesis have no rule. -/
+Unfolding one definition at a time lets the rules match a proposition inside a definition in the
+form written there: `x ≤ y` inside a defined predicate uses `leb x y`, and a predicate with a
+decider in the context matches that hypothesis before its own definition is unfolded. Other
+quantified formulas and predicate parameters without a matching hypothesis have no rule. -/
 private partial def findDecider (tactic : String) (goal : Goal) (p : Predicate) :
     TacticM (Metavariable.Term × Metavariable.Proof) := do
   for (type, i) in goal.context.proofs.zipIdx do
-    match type, predicateApp p with
+    match type, p with
     | .definition `DecidedBy [b] [q], _ => if q == p then return (b, .hyp i)
-    | .definition `PredDecidedBy [f] [q], (head, [x]) =>
+    | .definition `PredDecidedBy [f] [q], .app head x =>
       if q == head then return (.app f x, .forallElim (.hyp i) x)
+    | .definition `RelDecidedBy [f] [q], .app (.app head x) y =>
+      if q == head then return (.app (.app f x) y, .forallElim (.forallElim (.hyp i) x) y)
     | _, _ => pure ()
   match p with
   | .true => return (.app .succ .zero, applyRule `DecidedBy.true [] [])
@@ -194,10 +198,11 @@ private def byContra (classical : Bool) (name : Option Ident) : TacticM Unit := 
   introHypothesis h
 
 open Metavariable in
-/-- Prove a goal `DecidedBy p b` with the number and the proof that `findDecider` builds for `p`.
-Leading `∀` variables are introduced and `PredDecidedBy` is opened first. A number `b` that the
-elaborator has yet to infer becomes the built number; a written `b` must agree with it up to
-definitional equality. -/
+/-- `decide` closes a `DecidedBy p b`, `PredDecidedBy P f`, or `RelDecidedBy R f` goal (including
+under leading universal quantifiers) using the number and proof that `findDecider` builds for `p`.
+It unfolds `PredDecidedBy` and `RelDecidedBy` and introduces leading universal variables before
+calling `findDecider`. When `b` contains metavariables, unification assigns it the constructed
+number; when `b` is already given, `b` must be definitionally equal to the constructed number. -/
 private partial def decide : TacticM Unit := do
   let goal ← getGoal
   match Bridge.betaReducePredicate goal.projection goal.maxDepth goal.target with
@@ -212,9 +217,9 @@ private partial def decide : TacticM Unit := do
         formatSyntax `praExpr (← delabTerm goal.names (goal.projection.encodeTerm t))
       throwError "decide builds the number `{← shown built}` for this proposition, and the goal \
         states `{← shown b}`; the two numbers are not equal by definition"
-  | target@(.definition `PredDecidedBy _ _) =>
+  | target@(.definition `PredDecidedBy _ _) | target@(.definition `RelDecidedBy _ _) =>
     let .ok opened := Bridge.exposePredicate goal.projection goal.maxDepth goal.environment target
-      | throwError "decide could not open `PredDecidedBy`"
+      | throwError "decide could not open the decision predicate"
     Tactic.change opened
     decide
   | .all (.lam name _) =>

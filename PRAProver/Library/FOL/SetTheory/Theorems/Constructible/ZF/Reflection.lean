@@ -960,7 +960,7 @@ fol_theorem packedCoordinate_zero_iff_of_orderedPair : ZF ⊢ ∀ x e t z,
 theorem packedCoordinate_succ_iff_of_orderedPair : ∀ i, (ZF ⊢ ∀ x e t z,
     orderedPair x e t → ((packedCoordinate (S i))(t, z) ↔ (packedCoordinate i)(e, z))) := by
   intro i
-  change Provable language ZF.isAxiom (packedCoordinateSuccAgreement i)
+  change Provable language ZF.isAxiomOf (packedCoordinateSuccAgreement i)
   rw [packedCoordinateSuccAgreement_eq i]
   exact packedTail_iff_of_orderedPair (packedCoordinate i)
 
@@ -1244,7 +1244,7 @@ theorem equalPacked_iff : ∀ i j, (ZF ⊢ ∀ t x y,
     (∀ v, (packedCoordinate j)(t, v) ↔ v = y) →
     ((equalPacked i j)(t) ↔ x = y)) := by
   intro i j
-  change Provable language ZF.isAxiom (equalPackedIndexedAgreement i j)
+  change Provable language ZF.isAxiomOf (equalPackedIndexedAgreement i j)
   rw [equalPackedIndexedAgreement_eq i j]
   exact equalPackedCoordinates_iff (packedCoordinate i) (packedCoordinate j)
 
@@ -1255,7 +1255,7 @@ theorem memPacked_iff : ∀ i j, (ZF ⊢ ∀ t x y,
     (∀ v, (packedCoordinate j)(t, v) ↔ v = y) →
     ((memPacked i j)(t) ↔ x ∈ y)) := by
   intro i j
-  change Provable language ZF.isAxiom (memPackedIndexedAgreement i j)
+  change Provable language ZF.isAxiomOf (memPackedIndexedAgreement i j)
   rw [memPackedIndexedAgreement_eq i j]
   exact memPackedCoordinates_iff (packedCoordinate i) (packedCoordinate j)
 
@@ -1306,12 +1306,12 @@ theorem claim_description : ∀ w p q, claim (description w p q) = reflectsPacke
   rw [hw, hp, hq]
 
 def Valid (a : Nat) : QFProp :=
-  IsProofOf language ZF.isAxiom (claim (unpairLeft a)) (unpairRight a)
+  IsProofOf language ZF.isAxiomOf (claim (unpairLeft a)) (unpairRight a)
 
-theorem valid_pair : ∀ d proof, IsProofOf language ZF.isAxiom (claim d) proof →
+theorem valid_pair : ∀ d proof, IsProofOf language ZF.isAxiomOf (claim d) proof →
     Valid (pair d proof) := by
   intro d proof checked
-  change IsProofOf language ZF.isAxiom (claim (unpairLeft (pair d proof)))
+  change IsProofOf language ZF.isAxiomOf (claim (unpairLeft (pair d proof)))
     (unpairRight (pair d proof))
   rw [unpairLeft_pair d proof, unpairRight_pair d proof]
   exact checked
@@ -1342,7 +1342,7 @@ def instanceClaim (a : Nat) : Nat := claim a
 theorem instanceClaim_eq : ∀ a, instanceClaim a = claim a := fun a => rfl
 
 theorem valid_instance : ∀ a, Valid a →
-    IsProofOf language ZF.isAxiom (instanceClaim (unpairLeft a)) (unpairRight a) := by
+    IsProofOf language ZF.isAxiomOf (instanceClaim (unpairLeft a)) (unpairRight a) := by
   intro a h
   exact h
 
@@ -1382,22 +1382,22 @@ fol_def allRule over SetTheory (w : formula of 2) (p : formula of 1) (q : formul
   reflectsPacked w p q →
     reflectsPacked (allPackedWitnessQuery w p) (allPackedL p) (allPackedLevel q)
 
-theorem impRule_provable : ∀ w v p r q s, Provable language ZF.isAxiom (impRule w v p r q s) :=
+theorem impRule_provable : ∀ w v p r q s, Provable language ZF.isAxiomOf (impRule w v p r q s) :=
   fun w v p r q s => ZF.reflectsPacked_imp w v p r q s
 
-theorem allRule_provable : ∀ w p q, Provable language ZF.isAxiom (allRule w p q) :=
+theorem allRule_provable : ∀ w p q, Provable language ZF.isAxiomOf (allRule w p q) :=
   fun w p q => ZF.reflect_all_packed_of_witness_closed w p q
 
-theorem atom_valid (f : Nat → Nat) : ∀ p, IsProofOf language ZF.isAxiom (atomRule p) (f p) →
+theorem atom_valid (f : Nat → Nat) : ∀ p, IsProofOf language ZF.isAxiomOf (atomRule p) (f p) →
     Valid (atom f p) := by
   intro p checked
   have target : atomRule p = claim (atomDescription p) :=
     eq_symm (claim_description falsum p (atomLevel p))
   exact valid_pair (atomDescription p) (f p)
-    (eq_subst (fun A => IsProofOf language ZF.isAxiom A (f p)) target checked)
+    (eq_subst (fun A => IsProofOf language ZF.isAxiomOf A (f p)) target checked)
 
 theorem implication_valid (f : Nat → Nat → Nat → Nat → Nat → Nat → Nat) :
-    (∀ w v p r q s, IsProofOf language ZF.isAxiom (impRule w v p r q s) (f w v p r q s)) →
+    (∀ w v p r q s, IsProofOf language ZF.isAxiomOf (impRule w v p r q s) (f w v p r q s)) →
     ∀ a b, Valid a → Valid b → Valid (implication f a b) := by
   intro checked a b ha hb
   let x := unpairLeft a
@@ -1407,17 +1407,17 @@ theorem implication_valid (f : Nat → Nat → Nat → Nat → Nat → Nat → N
   let first := Proof.mp (imp (instanceClaim y) (claim d)) rule (unpairRight a)
   have eq := claim_description (impQuery (query x) (query y)) (impInL (inL x) (inL y))
     (impAtLevel (atLevel x) (atLevel y))
-  have step := eq_subst (fun A => IsProofOf language ZF.isAxiom
+  have step := eq_subst (fun A => IsProofOf language ZF.isAxiomOf
     (imp (instanceClaim x) (imp (instanceClaim y) A)) rule) (eq_symm eq)
     (checked (query x) (query y) (inL x) (inL y) (atLevel x) (atLevel y))
-  have applied := IsProofOf.mp language ZF.isAxiom (instanceClaim x) (imp (instanceClaim y)
+  have applied := IsProofOf.mp language ZF.isAxiomOf (instanceClaim x) (imp (instanceClaim y)
     (claim d)) rule (unpairRight a) step (valid_instance a ha)
   exact valid_pair d (Proof.mp (claim d) first (unpairRight b))
-    (IsProofOf.mp language ZF.isAxiom (instanceClaim y) (claim d) first (unpairRight b)
+    (IsProofOf.mp language ZF.isAxiomOf (instanceClaim y) (claim d) first (unpairRight b)
       applied (valid_instance b hb))
 
 theorem universal_valid (f : Nat → Nat → Nat → Nat) :
-    (∀ w p q, IsProofOf language ZF.isAxiom (allRule w p q) (f w p q)) →
+    (∀ w p q, IsProofOf language ZF.isAxiomOf (allRule w p q) (f w p q)) →
     ∀ a, Valid a → Valid (universal f a) := by
   intro checked a ha
   let x := unpairLeft a
@@ -1425,10 +1425,10 @@ theorem universal_valid (f : Nat → Nat → Nat → Nat) :
   let rule := f (query x) (inL x) (atLevel x)
   have eq := claim_description (allQuery (query x) (inL x)) (allInL (inL x))
     (allAtLevel (atLevel x))
-  have step := eq_subst (fun A => IsProofOf language ZF.isAxiom (imp (instanceClaim x) A) rule)
+  have step := eq_subst (fun A => IsProofOf language ZF.isAxiomOf (imp (instanceClaim x) A) rule)
     (eq_symm eq) (checked (query x) (inL x) (atLevel x))
   exact valid_pair d (Proof.mp (claim d) rule (unpairRight a))
-    (IsProofOf.mp language ZF.isAxiom (instanceClaim x) (claim d) rule (unpairRight a)
+    (IsProofOf.mp language ZF.isAxiomOf (instanceClaim x) (claim d) rule (unpairRight a)
       step (valid_instance a ha))
 
 def equality (atomProof : Nat → Nat) : Nat → Nat → Nat := fun t u =>
@@ -1571,7 +1571,7 @@ extract_scoped_witness impRule_provable allRule_provable
 
 /-- For every membership-language formula, ZF proves that the two tuple interpretations
 agree on every limit level closed under the query computed from the formula. -/
-theorem claim_provable : ∀ A, Provable language ZF.isAxiom (claim (formulaDescription A)) := by
+theorem claim_provable : ∀ A, Provable language ZF.isAxiomOf (claim (formulaDescription A)) := by
   obtain_witness
     impProof, checkedImp from impRule_provable
     allProof, checkedAll from allRule_provable
@@ -1582,14 +1582,14 @@ theorem claim_provable : ∀ A, Provable language ZF.isAxiom (claim (formulaDesc
   have checked := reflectFormula_valid atomProof impProof allProof atoms
     (implication_valid impProof checkedImp) (universal_valid allProof checkedAll)
   intro A
-  have accepted : IsProofOf language ZF.isAxiom
+  have accepted : IsProofOf language ZF.isAxiomOf
       (claim (unpairLeft (run A))) (unpairRight (run A)) := checked A
   exact ⟨unpairRight (run A), eq_subst
-    (fun d => IsProofOf language ZF.isAxiom (claim d) (unpairRight (run A)))
+    (fun d => IsProofOf language ZF.isAxiomOf (claim d) (unpairRight (run A)))
     (reflectFormula_description atomProof impProof allProof A) accepted⟩
 
 /-- At arbitrarily high levels the interpretations computed from A agree on all tuples. -/
-theorem reflectingLevels_provable : ∀ A, Provable language ZF.isAxiom
+theorem reflectingLevels_provable : ∀ A, Provable language ZF.isAxiomOf
     (reflectingLevels (inL (formulaDescription A)) (atLevel (formulaDescription A))) := by
   intro A
   let d := formulaDescription A
@@ -1597,9 +1597,9 @@ theorem reflectingLevels_provable : ∀ A, Provable language ZF.isAxiom
   let p := inL d
   let q := atLevel d
   let result := reflectingLevels p q
-  have rule : Provable language ZF.isAxiom (imp (claim d) result) :=
+  have rule : Provable language ZF.isAxiomOf (imp (claim d) result) :=
     ZF.exists_level_of_reflectsPacked w p q
-  exact Provable.mp language ZF.isAxiom (claim d) result rule (claim_provable A)
+  exact Provable.mp language ZF.isAxiomOf (claim d) result rule (claim_provable A)
 
 end FOL.SetTheory.Reflection
 

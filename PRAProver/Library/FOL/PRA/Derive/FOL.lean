@@ -14,7 +14,7 @@ pra
 
 namespace FOL.PRA
 
-derive_fol_pra FOL.isLogicalAxiom_of_instantiation as instantiation_accepted
+derive_fol_pra FOL.isLogicalAxiomOf_instantiation as instantiation_accepted
 
 derive_fol_pra FOL.Formula.right_lt_imp as formula_right_lt_imp
 
@@ -34,9 +34,9 @@ end FOL.PRA.NumShift
 
 namespace FOL.PRA
 
-derive_fol_pra FOL.isLogicalAxiom_of_implication as implication_accepted
+derive_fol_pra FOL.isLogicalAxiomOf_implication as implication_accepted
 
-derive_fol_pra FOL.isLogicalAxiom_of_implicationDistribution as distribution_accepted
+derive_fol_pra FOL.isLogicalAxiomOf_implicationDistribution as distribution_accepted
 
 derive_fol_pra FOL.Formula.left_lt_imp as formula_left_lt_imp
 
@@ -44,7 +44,7 @@ end FOL.PRA
 
 namespace FOL.PRA.EqualityRules
 
-derive_fol_pra FOL.isLogicalAxiom_of_functionCongruence as function_congruence_accepted
+derive_fol_pra FOL.isLogicalAxiomOf_functionCongruence as function_congruence_accepted
 
 derive_fol_pra FOL.Formula.equalPremises_one as equalPremises_one_inner
 

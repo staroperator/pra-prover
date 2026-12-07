@@ -161,7 +161,7 @@ end FOL.SetTheory
 
 namespace FOL.ZF.replacement
 
-open SetTheory Formula SetTheory.Separation ZF.separation
+open SetTheory Formula ZF.separation
 
 /-- Relativizing the axiom guards its quantifiers and interprets its relation inside L. -/
 theorem relativize_formula_inL : ∀ p,
@@ -219,8 +219,8 @@ def rangeImplication (bounds p : Nat) : Nat :=
     (ZF.replacement_in_L_of_range_bound_and_separation.witness q) bounds
 
 theorem rangeImplication_correct : ∀ bounds p,
-    IsProofOf language ZF.isAxiom ZF.constructibleRangeBounds bounds →
-    IsProofOf language ZF.isAxiom
+    IsProofOf language ZF.isAxiomOf ZF.constructibleRangeBounds bounds →
+    IsProofOf language ZF.isAxiomOf
       (imp (relativize L (all (ZF.separation.formula (rangePredicate p))))
         (relativize L (replacement.formula p)))
       (rangeImplication bounds p) := by
@@ -228,7 +228,7 @@ theorem rangeImplication_correct : ∀ bounds p,
   let q := relativize L p
   rw [relativize_rangeSeparation p, relativize_formula_inL p]
   let w := ZF.replacement_in_L_of_range_bound_and_separation.witness q
-  exact IsProofOf.mp language ZF.isAxiom ZF.constructibleRangeBounds
+  exact IsProofOf.mp language ZF.isAxiomOf ZF.constructibleRangeBounds
     (imp (rangeSeparationInL q) (replacementInL q))
     w bounds (ZF.replacement_in_L_of_range_bound_and_separation.witness_correct q) hb
 
@@ -239,16 +239,16 @@ def proofOfSeparation (sep : Nat → Nat) : Nat → Nat → Nat → Nat := fun i
   let q := rangePredicate p;
   let A := ZF.separation.formula q;
   let B := ZF.replacement.formula p;
-  guardedConsequence ZF.isAxiom C inhabited (all A) B
+  guardedConsequence ZF.isAxiomOf C inhabited (all A) B
     (rangeImplication bounds p)
-    (guardedGen ZF.isAxiom C A (sep q))
+    (guardedGen ZF.isAxiomOf C A (sep q))
 
 theorem proofOfSeparation_correct (sep : Nat → Nat) : ∀ inhabited bounds,
-    IsProofOf language ZF.isAxiom (ex L) inhabited →
-    IsProofOf language ZF.isAxiom ZF.constructibleRangeBounds bounds →
-    (∀ q, IsProofOf language ZF.isAxiom
+    IsProofOf language ZF.isAxiomOf (ex L) inhabited →
+    IsProofOf language ZF.isAxiomOf ZF.constructibleRangeBounds bounds →
+    (∀ q, IsProofOf language ZF.isAxiomOf
       (guardedFormula L (ZF.separation.formula q)) (sep q)) →
-    ∀ p, IsProofOf language ZF.isAxiom
+    ∀ p, IsProofOf language ZF.isAxiomOf
       (guardedFormula L (ZF.replacement.formula p))
       (proofOfSeparation sep inhabited bounds p) := by
   intro inhabited bounds hi hb separation p
@@ -257,14 +257,14 @@ theorem proofOfSeparation_correct (sep : Nat → Nat) : ∀ inhabited bounds,
   let A := ZF.separation.formula q
   let B := ZF.replacement.formula p
   let implication := rangeImplication bounds p
-  let premise := guardedGen ZF.isAxiom C A (sep q)
-  have bridge : IsProofOf language ZF.isAxiom
+  let premise := guardedGen ZF.isAxiomOf C A (sep q)
+  have bridge : IsProofOf language ZF.isAxiomOf
       (imp (relativize C (all A)) (relativize C B)) implication :=
     rangeImplication_correct bounds p hb
-  have generalized : IsProofOf language ZF.isAxiom (guardedFormula C (all A)) premise :=
-    guardedGen_correct ZF.isAxiom C (classAt_zero C bound_L)
+  have generalized : IsProofOf language ZF.isAxiomOf (guardedFormula C (all A)) premise :=
+    guardedGen_correct ZF.isAxiomOf C (classAt_zero C bound_L)
       (fun i => eq_symm (shift_classAt C i bound_L)) A (sep q) (separation q)
-  exact guardedConsequence_correct ZF.isAxiom C inhabited (all A) B implication premise
+  exact guardedConsequence_correct ZF.isAxiomOf C inhabited (all A) B implication premise
     bound_L hi bridge generalized
 
 end FOL.ZF.replacement

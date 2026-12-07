@@ -114,16 +114,16 @@ fol_theorem level_witness_of_agreement (P : formula of 2) :
 /-- A checked ZF derivation of downward agreement for constructible levels gives a ZF derivation
 of V = L with every quantifier restricted to L. -/
 theorem relativize_vEqualsL_of_level_agreement :
-    Provable language isAxiom constructibleLevelAgreement →
-    Provable language isAxiom (relativize L vEqualsL) := by
+    Provable language isAxiomOf constructibleLevelAgreement →
+    Provable language isAxiomOf (relativize L vEqualsL) := by
   intro agreement
-  have locate : Provable language isAxiom levelLocation := exists_constructible_level_of_L
-  have implication : Provable language isAxiom (imp levelLocation
+  have locate : Provable language isAxiomOf levelLocation := exists_constructible_level_of_L
+  have implication : Provable language isAxiomOf (imp levelLocation
     (imp constructibleLevelAgreement (levelWitness constructibleLevelInL))) :=
     level_witness_of_agreement constructibleLevelInL
-  have witnesses := Provable.mp language isAxiom constructibleLevelAgreement
+  have witnesses := Provable.mp language isAxiomOf constructibleLevelAgreement
     (levelWitness constructibleLevelInL)
-    (Provable.mp language isAxiom levelLocation _ implication locate) agreement
+    (Provable.mp language isAxiomOf levelLocation _ implication locate) agreement
   rw [levelWitness_constructibleLevelInL] at witnesses
   exact witnesses
 
@@ -187,9 +187,9 @@ namespace FOL.ZF
 
 open SetTheory
 
-theorem levelExistence_provable : Provable language ZF.isAxiom levelExistence := by
+theorem levelExistence_provable : Provable language ZF.isAxiomOf levelExistence := by
   let v := Term.var language
-  change Provable language ZF.isAxiom (Formula.all (levelExistsAt (v 0)))
+  change Provable language ZF.isAxiomOf (Formula.all (levelExistsAt (v 0)))
   rw [levelExistsAt, Term.shift_var language 1 0, zero_add]
   exact exists_level
 

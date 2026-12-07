@@ -22,7 +22,7 @@ open FOL
 open Primrec.Computation
 
 def EvaluationProofOf (e x y p : Nat) : QFProp :=
-  IsProofOf language isAxiom fol_formula[PRA | (eval e)(num x) = num y] p
+  IsProofOf language isAxiomOf fol_formula[PRA | (eval e)(num x) = num y] p
 
 theorem eval_zero_num (x : Nat) :
     (PRA ⊢ (eval Primrec.Code.zero)(${num x}) = ${num 0}) := by
@@ -239,8 +239,8 @@ theorem eval_num_of_evaluates : ∀ e x y t, Primrec.Computation.Evaluates e x y
 /-- **The first Hilbert–Bernays–Löb provability condition:** if `T ⊢ A`, then `PRA ⊢ pr_T(⌜A⌝)`.
 Here `T` is a first-order theory in language `L` whose axioms are encoded by the program code `e`
 with computation trace witness `tr`. -/
-theorem pr_of_provable (L : Nat) (T : Nat → Nat) (e : Nat) (tr : Nat → Nat) :
-    Primrec.ComputedBy T e tr → ∀ a, FOL.Provable L T a →
+theorem pr_of_provable (L : Nat) (T : Nat → Nat → Nat) (e : Nat) (tr : Nat → Nat) :
+    Primrec.ComputedBy (fun z => T (unpairLeft z) (unpairRight z)) e tr → ∀ a, FOL.Provable L T a →
       (PRA ⊢ pr L e ${num a}) := by
   rintro computes a ⟨p, hp, ha⟩
   have verified := eval_num_of_evaluates (FOL.isProof.code L e) p (FOL.isProof L T p)

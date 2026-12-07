@@ -14,6 +14,7 @@ public import PRAProver.Library.Computability.Derive.Computability
 public import PRAProver.Library.Computability.Derive.Nat
 public import PRAProver.Library.Computability.Derive.Prelude
 public import PRAProver.Library.Computability.Primrec
+public import PRAProver.Library.FOL.Arithmetic.AxiomDecider
 public import PRAProver.Library.FOL.Arithmetic.Bounded
 public import PRAProver.Library.FOL.Arithmetic.Computability
 public import PRAProver.Library.FOL.Arithmetic.Defs
@@ -33,6 +34,7 @@ public import PRAProver.Library.FOL.Common.Bound
 public import PRAProver.Library.FOL.Common.Computability
 public import PRAProver.Library.FOL.Common.Language
 public import PRAProver.Library.FOL.Common.LogicalAxiom
+public import PRAProver.Library.FOL.Common.LogicalAxiom.Decider
 public import PRAProver.Library.FOL.Common.Proof
 public import PRAProver.Library.FOL.Common.Proof.Congruence
 public import PRAProver.Library.FOL.Common.Proof.Equality
@@ -42,6 +44,8 @@ public import PRAProver.Library.FOL.Common.Substitution
 public import PRAProver.Library.FOL.Common.Subtheory
 public import PRAProver.Library.FOL.Common.Syntax
 public import PRAProver.Library.FOL.Common.Theory
+public import PRAProver.Library.FOL.Common.Theory.Decide
+public import PRAProver.Library.FOL.DSL.AxiomDecider
 public import PRAProver.Library.FOL.DSL.Declaration
 public import PRAProver.Library.FOL.DSL.Decoding
 public import PRAProver.Library.FOL.DSL.Definition
@@ -66,6 +70,7 @@ public import PRAProver.Library.FOL.DSL.Tactic.ProofTerm
 public import PRAProver.Library.FOL.DSL.Tactic.Rewrite
 public import PRAProver.Library.FOL.DSL.Tactic.Substitution
 public import PRAProver.Library.FOL.DSL.Theory
+public import PRAProver.Library.FOL.PRA.AxiomDecider
 public import PRAProver.Library.FOL.PRA.Defs
 public import PRAProver.Library.FOL.PRA.Derive.Command
 public import PRAProver.Library.FOL.PRA.Derive.Congruence
@@ -80,6 +85,7 @@ public import PRAProver.Library.FOL.PRA.Provability.D1
 public import PRAProver.Library.FOL.PRA.Provability.D2
 public import PRAProver.Library.FOL.PRA.Provability.D3
 public import PRAProver.Library.FOL.PRA.Provability.Defs
+public import PRAProver.Library.FOL.SetTheory.AxiomDecider
 public import PRAProver.Library.FOL.SetTheory.Defs.CH
 public import PRAProver.Library.FOL.SetTheory.Defs.Cardinal
 public import PRAProver.Library.FOL.SetTheory.Defs.Choice

@@ -804,32 +804,32 @@ fol_theorem ZFL.AC : ZFL ⊢ SetTheory.AC := by
 namespace ZFC
 
 /-- A ZF axiom gives a hypothesis leaf in ZFL. For choice, use the supplied proof tree. -/
-theorem isProofOf_axiom_ZFL : ∀ p, IsProofOf SetTheory.language ZFL.isAxiom SetTheory.AC p →
-    ∀ A, isAxiom A = 1 → IsProofOf SetTheory.language ZFL.isAxiom A
-      (ite (ZF.isAxiom A) (Proof.hypothesis A) p) := by
-  intro p hp A h
-  by_cases parent : ZF.isAxiom A = 0
+theorem isProofOf_axiom_ZFL : ∀ p, IsProofOf SetTheory.language ZFL.isAxiomOf SetTheory.AC p →
+    ∀ A w, isAxiomOf A w = 1 → IsProofOf SetTheory.language ZFL.isAxiomOf A
+      (ite (ZF.isAxiomOf A w) (Proof.hypothesis A w) p) := by
+  intro p hp A w h
+  by_cases parent : ZF.isAxiomOf A w = 0
   · rw [parent, ite_zero]
-    have recognition : isAxiom A =
-        bor (ZF.isAxiom A) (bor (eqb A SetTheory.AC) 0) := rfl
-    have recognizesChoice : ¬ eqb A SetTheory.AC = 0 := by
-      intro noChoice
-      rw [recognition, parent, noChoice] at h
-      exact zero_ne_succ 0 h
-    have equal := and_left (decidedBy_eqb A SetTheory.AC) recognizesChoice
-    exact eq_subst (fun B => IsProofOf SetTheory.language ZFL.isAxiom B p)
-      (eq_symm equal) hp
+    have hz : IsBool 0 := by left; rfl
+    rw [isAxiomOf, parent, bor_eq_one_of_bool _ _ hz (bor_bool _ _),
+      bor_eq_one_of_bool _ _ (band_bool _ _) hz] at h
+    rcases h with h | h | h
+    · exact false_elim (zero_ne_succ 0 h)
+    · have both := and_left (band_eq_one_of_bool _ _ (eqb_bool _ _) (eqb_bool _ _)) h
+      rw [and_left (eqb_eq_one _ _) (and_right both)]
+      exact hp
+    · exact false_elim (zero_ne_succ 0 h)
   · rw [ite_of_ne_zero _ _ _ parent]
-    have accepted : ZFL.isAxiom A = 1 :=
-      bor_of_ne_zero (ZF.isAxiom A) (bor (ZFL.constructibility.isAxiom A) 0) parent
-    exact ⟨isProof_hypothesis SetTheory.language ZFL.isAxiom A accepted,
-      Proof.conclusion_hypothesis A⟩
+    have accepted := ZFL.isAxiomOf_of_parent A w
+      (and_right (bool_eq_one _ (bor_bool _ _)) parent)
+    exact ⟨isProof_hypothesis SetTheory.language ZFL.isAxiomOf A w accepted,
+      Proof.conclusion_hypothesis A w⟩
 
 /-- Every ZFC theorem is provable in ZF + V = L. -/
-theorem subtheory_ZFL : Subtheory SetTheory.language isAxiom ZFL.isAxiom := by
+theorem subtheory_ZFL : Subtheory SetTheory.language isAxiomOf ZFL.isAxiomOf := by
   rcases ZFL.AC with ⟨p, hp⟩
-  exact subtheory_of_isProofOf SetTheory.language isAxiom ZFL.isAxiom
-    (fun A => ite (ZF.isAxiom A) (Proof.hypothesis A) p) (isProofOf_axiom_ZFL p hp)
+  exact subtheory_of_isProofOf SetTheory.language isAxiomOf ZFL.isAxiomOf
+    (fun A w => ite (ZF.isAxiomOf A w) (Proof.hypothesis A w) p) (isProofOf_axiom_ZFL p hp)
 
 register_fol_subtheory subtheory_ZFL
 

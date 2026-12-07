@@ -128,7 +128,7 @@ private def checked {α : Type} (result : CheckResult α) : DeriveM α :=
 
 private def language : Term := applyDefinition `FOL.PRA.language
 
-private def axioms : Term := applyDefinition `FOL.PRA.isAxiom
+private def axioms : Term := applyDefinition `FOL.PRA.isAxiomOf
 
 private def var (i : Nat) : Term := applyDefinition `FOL.Term.var [language, numeral i]
 

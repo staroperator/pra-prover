@@ -49,13 +49,13 @@ theorem ZFL.openInL_of_closed : ∀ A, Formula.Closed language A →
 
 /-- A ZF proof of an unguarded relativization lifts under the free-variable `L`-guards. -/
 theorem ZFL.openInL_of_provable_relativize : ∀ A,
-    Provable language ZF.isAxiom (relativize L A) →
-    Provable language ZF.isAxiom (ZFL.openInL A) := by
+    Provable language ZF.isAxiomOf (relativize L A) →
+    Provable language ZF.isAxiomOf (ZFL.openInL A) := by
   rintro A ⟨p, proof⟩
   let C := L
   let n := Formula.bound language A
   exact ⟨guardOpenLift C n (relativize C A) p,
-    guardOpenLift_correct ZF.isAxiom C n (relativize C A) p proof⟩
+    guardOpenLift_correct ZF.isAxiomOf C n (relativize C A) p proof⟩
 
 end FOL
 
@@ -72,7 +72,7 @@ open Formula
 fol_def levelRule over SetTheory : formula of 2 → formula of 1 → formula of 2 → formula :=
   fun w p q => reflectsPacked w p q → reflectingLevels p q
 
-theorem levelRule_provable : ∀ w p q, Provable language ZF.isAxiom (levelRule w p q) :=
+theorem levelRule_provable : ∀ w p q, Provable language ZF.isAxiomOf (levelRule w p q) :=
   fun w p q => ZF.exists_level_of_reflectsPacked w p q
 
 extract_scoped_witness levelRule_provable
@@ -86,11 +86,11 @@ def reflectingLevelsProof (implicationProof : Nat → Nat → Nat → Nat → Na
 
 theorem reflectingLevelsProof_correct (implicationProof : Nat → Nat → Nat → Nat → Nat → Nat → Nat)
     (universalProof levelProof : Nat → Nat → Nat → Nat) :
-    (∀ w v p r q s, IsProofOf language ZF.isAxiom (impRule w v p r q s)
+    (∀ w v p r q s, IsProofOf language ZF.isAxiomOf (impRule w v p r q s)
       (implicationProof w v p r q s)) →
-    (∀ w p q, IsProofOf language ZF.isAxiom (allRule w p q) (universalProof w p q)) →
-    (∀ w p q, IsProofOf language ZF.isAxiom (levelRule w p q) (levelProof w p q)) →
-    ∀ A, IsProofOf language ZF.isAxiom
+    (∀ w p q, IsProofOf language ZF.isAxiomOf (allRule w p q) (universalProof w p q)) →
+    (∀ w p q, IsProofOf language ZF.isAxiomOf (levelRule w p q) (levelProof w p q)) →
+    ∀ A, IsProofOf language ZF.isAxiomOf
       (reflectingLevels (inL (formulaDescription A)) (atLevel (formulaDescription A)))
       (reflectingLevelsProof implicationProof universalProof levelProof A) := by
   intro implications universals levels A
@@ -99,14 +99,16 @@ theorem reflectingLevelsProof_correct (implicationProof : Nat → Nat → Nat �
   let run := reflectFormula atomProof implicationProof universalProof
   have atoms : ∀ p, Valid (atom atomProof p) := fun p =>
     atom_valid atomProof p (ZF.reflectsPacked_atom.witness_correct falsum p)
-  have checked : IsProofOf language ZF.isAxiom (claim (unpairLeft (run A))) (unpairRight (run A)) :=
+  have checked : IsProofOf language ZF.isAxiomOf (claim (unpairLeft (run A)))
+      (unpairRight (run A)) :=
     reflectFormula_valid atomProof implicationProof universalProof atoms
       (implication_valid implicationProof implications)
       (universal_valid universalProof universals) A
-  have premise := eq_subst (fun x => IsProofOf language ZF.isAxiom (claim x) (unpairRight (run A)))
+  have premise := eq_subst
+    (fun x => IsProofOf language ZF.isAxiomOf (claim x) (unpairRight (run A)))
     (reflectFormula_description atomProof implicationProof universalProof A) checked
   have rule := levels (query d) (inL d) (atLevel d)
-  exact IsProofOf.mp language ZF.isAxiom (claim d) (reflectingLevels (inL d) (atLevel d))
+  exact IsProofOf.mp language ZF.isAxiomOf (claim d) (reflectingLevels (inL d) (atLevel d))
     (levelProof (query d) (inL d) (atLevel d)) (unpairRight (run A)) rule premise
 
 end FOL.SetTheory.Reflection
@@ -143,51 +145,51 @@ theorem ZF.relativizeSeparationProof_correct
     (universals levels testRule : Nat → Nat → Nat → Nat)
     (packRule eqProof memProof allProof : Nat → Nat → Nat)
     (rule rows tail : Nat → Nat) : ∀ base head zeroProof,
-    (∀ w v p r q s, IsProofOf language ZF.isAxiom (impRule w v p r q s)
+    (∀ w v p r q s, IsProofOf language ZF.isAxiomOf (impRule w v p r q s)
       (implications w v p r q s)) →
-    (∀ w p q, IsProofOf language ZF.isAxiom (allRule w p q) (universals w p q)) →
-    (∀ w p q, IsProofOf language ZF.isAxiom (levelRule w p q) (levels w p q)) →
-    (∀ G H D P, IsProofOf language ZF.isAxiom (imp (sectionTest G H D P)
+    (∀ w p q, IsProofOf language ZF.isAxiomOf (allRule w p q) (universals w p q)) →
+    (∀ w p q, IsProofOf language ZF.isAxiomOf (levelRule w p q) (levels w p q)) →
+    (∀ G H D P, IsProofOf language ZF.isAxiomOf (imp (sectionTest G H D P)
       (imp (sectionPacking G) (sectionParameterWitness H D P))) (packing G H D P)) →
-    (∀ H D Q P, IsProofOf language ZF.isAxiom (imp (reflectingLevels H Q)
+    (∀ H D Q P, IsProofOf language ZF.isAxiomOf (imp (reflectingLevels H Q)
       (imp (sectionRowsTarget Q P D) (imp (sectionParameterWitness H D P) (separationSection P))))
       (sectionRule H D Q P)) →
-    (∀ q, IsProofOf language ZF.isAxiom (imp (separationSection q) (separationInL q)) (rule q)) →
+    (∀ q, IsProofOf language ZF.isAxiomOf (imp (separationSection q) (separationInL q)) (rule q)) →
     (∀ p, let n := bound language (ZF.separation.formula p);
       let d := formulaDescription (conj (ZF.separation.member 0 1) p);
-      IsProofOf language ZF.isAxiom (sectionRowsTarget (atLevel d)
+      IsProofOf language ZF.isAxiomOf (sectionRowsTarget (atLevel d)
         (relativize L p) (ex (packedCoordinate n))) (rows p)) →
     (∀ p prepend adequacy,
-      IsProofOf language ZF.isAxiom
+      IsProofOf language ZF.isAxiomOf
         (imp (prependGuard (S (bound language (ZF.separation.formula p))))
           (prependConclusion (S (bound language (ZF.separation.formula p))))) prepend →
-      IsProofOf language ZF.isAxiom (classAdequacy (conj (ZF.separation.member 0 1) p)) adequacy →
-      IsProofOf language ZF.isAxiom (sectionTestFormula p) (testRule p prepend adequacy)) →
-    IsProofOf language ZF.isAxiom (tuplePacking 0) base →
-    IsProofOf language ZF.isAxiom
+      IsProofOf language ZF.isAxiomOf (classAdequacy (conj (ZF.separation.member 0 1) p)) adequacy →
+      IsProofOf language ZF.isAxiomOf (sectionTestFormula p) (testRule p prepend adequacy)) →
+    IsProofOf language ZF.isAxiomOf (tuplePacking 0) base →
+    IsProofOf language ZF.isAxiomOf
       (imp prependPair (coordinateValue 0 (Term.var language 0) (Term.var language 1))) head →
-    (∀ i, IsProofOf language ZF.isAxiom (prependCoordinateRule i) (tail i)) →
-    (∀ P Q, IsProofOf language ZF.isAxiom (packTupleRule P Q) (packRule P Q)) →
-    IsProofOf language ZF.isAxiom (classAdequacy falsum) zeroProof →
-    (∀ i j, IsProofOf language ZF.isAxiom (classAdequacy (equal language
+    (∀ i, IsProofOf language ZF.isAxiomOf (prependCoordinateRule i) (tail i)) →
+    (∀ P Q, IsProofOf language ZF.isAxiomOf (packTupleRule P Q) (packRule P Q)) →
+    IsProofOf language ZF.isAxiomOf (classAdequacy falsum) zeroProof →
+    (∀ i j, IsProofOf language ZF.isAxiomOf (classAdequacy (equal language
       (Term.var language i) (Term.var language j))) (eqProof i j)) →
-    (∀ i j, IsProofOf language ZF.isAxiom (classAdequacy (ZF.separation.member i j))
+    (∀ i j, IsProofOf language ZF.isAxiomOf (classAdequacy (ZF.separation.member i j))
       (memProof i j)) →
-    (∀ A B p, IsProofOf language ZF.isAxiom (classAdequacy A) p →
-      ∀ q, IsProofOf language ZF.isAxiom (classAdequacy B) q →
-      IsProofOf language ZF.isAxiom (classAdequacy (imp A B)) (impProof A B p q)) →
-    (∀ A p, IsProofOf language ZF.isAxiom (classAdequacy A) p →
-      IsProofOf language ZF.isAxiom (classAdequacy (all A)) (allProof A p)) →
-    ∀ p, IsProofOf language ZF.isAxiom (ZFL.openInL (ZF.separation.formula p))
+    (∀ A B p, IsProofOf language ZF.isAxiomOf (classAdequacy A) p →
+      ∀ q, IsProofOf language ZF.isAxiomOf (classAdequacy B) q →
+      IsProofOf language ZF.isAxiomOf (classAdequacy (imp A B)) (impProof A B p q)) →
+    (∀ A p, IsProofOf language ZF.isAxiomOf (classAdequacy A) p →
+      IsProofOf language ZF.isAxiomOf (classAdequacy (all A)) (allProof A p)) →
+    ∀ p, IsProofOf language ZF.isAxiomOf (ZFL.openInL (ZF.separation.formula p))
       (ZF.relativizeSeparationProof implications packing sectionRule impProof universals levels
         testRule packRule eqProof memProof allProof rule rows tail base head zeroProof p) := by
   intro base head zeroProof impCorrect allCorrect levelCorrect packCorrect sectionCorrect
     rules rowProofs testCorrect baseCorrect headCorrect tailCorrect packRuleCorrect
     hz he hm hi ha
   let rec := classAdequacyRec zeroProof eqProof memProof impProof allProof
-  have classImp : ∀ A B p q, IsProofOf language ZF.isAxiom (classAdequacy A) p →
-      IsProofOf language ZF.isAxiom (classAdequacy B) q →
-      IsProofOf language ZF.isAxiom (classAdequacy (imp A B)) (impProof A B p q) := by
+  have classImp : ∀ A B p q, IsProofOf language ZF.isAxiomOf (classAdequacy A) p →
+      IsProofOf language ZF.isAxiomOf (classAdequacy B) q →
+      IsProofOf language ZF.isAxiomOf (classAdequacy (imp A B)) (impProof A B p q) := by
     intro A B p q hp hq
     exact hi A B p hp q hq
   have adequate := classAdequacyRec_correct zeroProof eqProof memProof impProof allProof
@@ -197,7 +199,7 @@ theorem ZF.relativizeSeparationProof_correct
   let n := fun q => S (bound language (ZF.separation.formula q))
   let a := fun q => conj (ZF.separation.member 0 1) q
   let test := fun q => testRule q (prepend (n q)) (unpairRight (rec (a q)))
-  have tests : ∀ q, IsProofOf language ZF.isAxiom (sectionTestFormula q) (test q) := by
+  have tests : ∀ q, IsProofOf language ZF.isAxiomOf (sectionTestFormula q) (test q) := by
     intro q
     exact testCorrect q (prepend (n q)) (unpairRight (rec (a q))) (prepended (n q)) (adequate (a q))
   let packed := fun k => sectionPackingProof tail packRule head base k
@@ -213,7 +215,7 @@ theorem ZF.relativizeSeparationProof_correct
 
 /-- ZF proves every guarded `L`-relativized instance of the Separation schema. -/
 theorem ZF.relativize_separation : ∀ p,
-    Provable language ZF.isAxiom (ZFL.openInL (ZF.separation.formula p)) := by
+    Provable language ZF.isAxiomOf (ZFL.openInL (ZF.separation.formula p)) := by
   obtain_witness
     implications, impCorrect from impRule_provable
     universals, allCorrect from allRule_provable
@@ -256,7 +258,7 @@ open SetTheory Formula SetTheory.Reflection
 /-- ZF proves every single-sentence ZF axiom relativized to L. -/
 theorem ZF.exists_translateSingleAxiom_in_L :
     ∃ ext emp pair union power inf found,
-      ∀ A, ZF.isSingleAxiom A = 1 → IsProofOf language ZF.isAxiom (ZFL.openInL A)
+      ∀ A, ZF.isSingleAxiom A = 1 → IsProofOf language ZF.isAxiomOf (ZFL.openInL A)
         (ZF.translateSingleAxiom ext emp pair union power inf found A) := by
   have he := ZFL.openInL_of_provable_relativize ZF.extensionality.formula
     ZF.relativize_extensionality
@@ -272,7 +274,7 @@ theorem ZF.exists_translateSingleAxiom_in_L :
 
 /-- ZF proves every guarded `L`-relativized instance of the Replacement schema. -/
 theorem ZF.relativize_replacement : ∀ p,
-    Provable language ZF.isAxiom (ZFL.openInL (ZF.replacement.formula p)) := by
+    Provable language ZF.isAxiomOf (ZFL.openInL (ZF.replacement.formula p)) := by
   obtain_witness
     implications, impCorrect from impRule_provable
     universals, allCorrect from allRule_provable
@@ -305,8 +307,8 @@ theorem ZF.relativize_replacement : ∀ p,
 
 /-- Translate a ZF derivation into L from uniform Separation proofs in L. -/
 theorem ZF.provable_in_L_of_separation (sep : Nat → Nat) :
-    (∀ p, IsProofOf language ZF.isAxiom (ZFL.openInL (ZF.separation.formula p)) (sep p)) →
-    ∀ A, Provable language ZF.isAxiom A → Provable language ZF.isAxiom (ZFL.openInL A) := by
+    (∀ p, IsProofOf language ZF.isAxiomOf (ZFL.openInL (ZF.separation.formula p)) (sep p)) →
+    ∀ A, Provable language ZF.isAxiomOf A → Provable language ZF.isAxiomOf (ZFL.openInL A) := by
   rintro separation A ⟨p, hp⟩
   let C := L
   rcases ZF.constructible_inhabited with ⟨inhabited, hi⟩
@@ -315,13 +317,13 @@ theorem ZF.provable_in_L_of_separation (sep : Nat → Nat) :
   have replacement := ZF.replacement.proofOfSeparation_correct sep inhabited bounds hi hb separation
   rcases ZF.exists_translateSingleAxiom_in_L with ⟨ext, emp, pair, union, power, inf, found, hf⟩
   let single := ZF.translateSingleAxiom ext emp pair union power inf found
-  exact ⟨ZF.relativizeProof ZF.isAxiom single sep rep C inhabited p,
-    ZF.relativizeProof_correct ZF.isAxiom single sep rep C inhabited bound_L hi hf
+  exact ⟨ZF.relativizeProof ZF.isAxiomOf single sep rep C inhabited p,
+    ZF.relativizeProof_correct ZF.isAxiomOf single sep rep C inhabited bound_L hi hf
       separation replacement A p hp⟩
 
 /-- Every ZF derivation translates into a ZF derivation of its guarded `L`-relativization. -/
 theorem ZF.provable_in_L : ∀ A,
-    Provable language ZF.isAxiom A → Provable language ZF.isAxiom (ZFL.openInL A) := by
+    Provable language ZF.isAxiomOf A → Provable language ZF.isAxiomOf (ZFL.openInL A) := by
   obtain_witness
     implications, impCorrect from impRule_provable
     universals, allCorrect from allRule_provable
@@ -350,17 +352,17 @@ theorem ZF.provable_in_L : ∀ A,
 
 /-- Every closed sentence provable in ZF has its `L`-relativization provable in ZF. -/
 theorem ZF.relativize_of_provable : ∀ A, Closed language A →
-    Provable language ZF.isAxiom A →
-    Provable language ZF.isAxiom (relativize L A) := by
+    Provable language ZF.isAxiomOf A →
+    Provable language ZF.isAxiomOf (relativize L A) := by
   intro A closed proof
-  exact eq_subst (fun B => Provable language ZF.isAxiom B) (ZFL.openInL_of_closed A closed)
+  exact eq_subst (fun B => Provable language ZF.isAxiomOf B) (ZFL.openInL_of_closed A closed)
     (ZF.provable_in_L A proof)
 
 theorem ZF.relativize_of_provable_eq : ∀ A B, Closed language A →
     relativize L A = B →
-    Provable language ZF.isAxiom A → Provable language ZF.isAxiom B := by
+    Provable language ZF.isAxiomOf A → Provable language ZF.isAxiomOf B := by
   intro A B closed code proof
-  exact eq_subst (fun q => Provable language ZF.isAxiom q) code
+  exact eq_subst (fun q => Provable language ZF.isAxiomOf q) code
     (ZF.relativize_of_provable A closed proof)
 
 end FOL
@@ -377,14 +379,14 @@ open SetTheory Formula
 
 /-- ZF proves that every constructible ordinal has an internal constructible level in L. -/
 theorem ZF.internalLevelExistence_provable :
-    Provable language ZF.isAxiom (internalLevelExistence constructibleLevelInL) :=
+    Provable language ZF.isAxiomOf (internalLevelExistence constructibleLevelInL) :=
   ZF.relativize_of_provable_eq levelExistence (internalLevelExistence constructibleLevelInL)
     closed_levelExistence relativize_levelExistence ZF.levelExistence_provable
 
 /-- ZF proves that internal constructible levels satisfy the ambient level equations. -/
 theorem ZF.internalLevelCorrect_provable :
-    Provable language ZF.isAxiom (internalLevelCorrect constructibleLevelInL) := by
-  let T := ZF.isAxiom
+    Provable language ZF.isAxiomOf (internalLevelCorrect constructibleLevelInL) := by
+  let T := ZF.isAxiomOf
   have operations := ZF.relativize_of_provable_eq evaluationOperations evaluationOperationsInL
     closed_evaluationOperations evaluationOperations_terms ZF.evaluationOperations_provable
   have sections := ZF.relativize_of_provable_eq sectionExistence sectionExistenceInL
@@ -399,25 +401,25 @@ theorem ZF.internalLevelCorrect_provable :
     ZF.hierarchyLevelCorrect_of_definablePowersetCorrect powers
   exact eq_subst (fun A => Provable language T A) (eq_symm internalLevelCorrect_eq) levels
 
-theorem ZF.internalLevel_rule : ∀ P, Provable language ZF.isAxiom
+theorem ZF.internalLevel_rule : ∀ P, Provable language ZF.isAxiomOf
     (imp (internalLevelExistence P) (imp (internalLevelCorrect P) (levelAgreement P))) :=
   fun P => ZF.levelAgreement_of_internal_levels P
 
 /-- ZF proves that every ambient constructible level is also an internal constructible level. -/
 theorem ZF.constructibleLevelAgreement_provable :
-    Provable language ZF.isAxiom constructibleLevelAgreement := by
+    Provable language ZF.isAxiomOf constructibleLevelAgreement := by
   let P := constructibleLevelInL
   let E := internalLevelExistence P
   let U := internalLevelCorrect P
   let D := levelAgreement P
-  exact Provable.mp language ZF.isAxiom U D
-    (Provable.mp language ZF.isAxiom E (imp U D)
+  exact Provable.mp language ZF.isAxiomOf U D
+    (Provable.mp language ZF.isAxiomOf E (imp U D)
       (ZF.internalLevel_rule P) ZF.internalLevelExistence_provable)
     ZF.internalLevelCorrect_provable
 
 /-- ZF proves the axiom of constructibility `V = L` relativized to `L`. -/
 theorem ZF.relativize_vEqualsL :
-    Provable language ZF.isAxiom (relativize L vEqualsL) :=
+    Provable language ZF.isAxiomOf (relativize L vEqualsL) :=
   ZF.relativize_vEqualsL_of_level_agreement ZF.constructibleLevelAgreement_provable
 
 end FOL
@@ -432,65 +434,57 @@ namespace FOL.ZFL
 
 open SetTheory
 
-theorem isAxiom_eq : ∀ A, isAxiom A = bor (ZF.isAxiom A) (bor (constructibility.isAxiom A) 0) :=
-  fun A => rfl
+/-- For a `ZFL` axiom leaf with conclusion `A` and witness `w`, `extendAxiom zf vl A w` gives
+the translated proof `zf A w` if the axiom comes from `ZF`. For the added axiom `V = L`, it gives
+the supplied proof `vl`. -/
+def extendAxiom (zf : Nat → Nat → Nat) : Nat → Nat → Nat → Nat := fun vl A w =>
+  ite (ZF.isAxiomOf A w) (zf A w) vl
 
-theorem axiom_cases : ∀ A, isAxiom A = 1 → ZF.isAxiom A = 1 ∨ A = vEqualsL := by
-  intro A h
-  rw [isAxiom_eq A, bor_eq_one_of_bool _ _ (ZF.isAxiom_bool A) (bor_bool _ _)] at h
-  rcases h with parent | extra
-  · left
-    exact parent
-  · right
-    have recognize : constructibility.isAxiom A = eqb A vEqualsL := rfl
-    rw [recognize] at extra
-    rcases and_left (bor_eq_one_of_bool (eqb A vEqualsL) 0
-      (eqb_bool A vEqualsL) (or_left rfl)) extra with he | impossible
-    · exact and_left (eqb_eq_one A vEqualsL) he
-    · exact false_elim (zero_ne_succ 0 impossible)
-
-/-- Extend a translation of ZF axioms with the proof of the translated sentence `V = L`. -/
-def extendAxiom (zf : Nat → Nat) : Nat → Nat → Nat := fun vl A =>
-  ite (ZF.isAxiom A) (zf A) vl
-
-theorem extendAxiom_correct (view zf : Nat → Nat) : ∀ vl,
-    (∀ A, ZF.isAxiom A = 1 → IsProofOf language ZF.isAxiom (view A) (zf A)) →
-    IsProofOf language ZF.isAxiom (view vEqualsL) vl →
-    ∀ A, isAxiom A = 1 → IsProofOf language ZF.isAxiom (view A) (extendAxiom zf vl A) := by
-  intro vl parentProof hv A h
+theorem extendAxiom_correct (view : Nat → Nat) (zf : Nat → Nat → Nat) : ∀ vl,
+    (∀ A w, ZF.isAxiomOf A w = 1 → IsProofOf language ZF.isAxiomOf (view A) (zf A w)) →
+    IsProofOf language ZF.isAxiomOf (view vEqualsL) vl →
+    ∀ A w, isAxiomOf A w = 1 → IsProofOf language ZF.isAxiomOf (view A)
+      (extendAxiom zf vl A w) := by
+  intro vl parentProof extra A w valid
   rw [extendAxiom]
-  by_cases parent : ZF.isAxiom A = 0
-  · rcases axiom_cases A h with z | extra
-    · exact false_elim (zero_ne_succ 0 (eq_trans (eq_symm parent) z))
-    · rw [parent, ite_zero]
-      exact eq_subst (fun B => IsProofOf language ZF.isAxiom (view B) vl) (eq_symm extra) hv
+  by_cases parent : ZF.isAxiomOf A w = 0
+  · rw [parent, ite_zero]
+    have hz : IsBool 0 := by left; rfl
+    rw [isAxiomOf, parent, bor_eq_one_of_bool _ _ hz (bor_bool _ _),
+      bor_eq_one_of_bool _ _ (band_bool _ _) hz] at valid
+    rcases valid with h | h | h
+    · exact false_elim (zero_ne_succ 0 h)
+    · have both := and_left (band_eq_one_of_bool _ _ (eqb_bool _ _) (eqb_bool _ _)) h
+      rw [and_left (eqb_eq_one _ _) (and_right both)]
+      exact extra
+    · exact false_elim (zero_ne_succ 0 h)
   · rw [ite_of_ne_zero _ _ _ parent]
-    exact parentProof A (and_right (bool_eq_one (ZF.isAxiom A) (ZF.isAxiom_bool A)) parent)
+    exact parentProof A w (and_right (bool_eq_one _ (ZF.isAxiomOf_bool A w)) parent)
 
 /-- Translate a closed ZFL derivation into a ZF derivation of its `L`-relativization using a
 translation of the parent ZF axioms and a proof code for `(V = L)^L`. -/
-theorem translate_correct_of_ZF (zf : Nat → Nat) : ∀ inhabited vl,
-    IsProofOf language ZF.isAxiom (Formula.ex L) inhabited →
-    (∀ A, ZF.isAxiom A = 1 → IsProofOf language ZF.isAxiom (openInL A) (zf A)) →
-    IsProofOf language ZF.isAxiom (openInL vEqualsL) vl →
-    ∀ A p, Formula.Closed language A → IsProofOf language isAxiom A p →
-      IsProofOf language ZF.isAxiom (relativize L A)
-        (translateProof ZF.isAxiom (extendAxiom zf vl)
+theorem translate_correct_of_ZF (zf : Nat → Nat → Nat) : ∀ inhabited vl,
+    IsProofOf language ZF.isAxiomOf (Formula.ex L) inhabited →
+    (∀ A w, ZF.isAxiomOf A w = 1 → IsProofOf language ZF.isAxiomOf (openInL A) (zf A w)) →
+    IsProofOf language ZF.isAxiomOf (openInL vEqualsL) vl →
+    ∀ A p, Formula.Closed language A → IsProofOf language isAxiomOf A p →
+      IsProofOf language ZF.isAxiomOf (relativize L A)
+        (translateProof ZF.isAxiomOf (extendAxiom zf vl)
           L inhabited p) := by
   intro inhabited vl hi parent hv A p closed hp
-  have checked := translateProof_correct isAxiom ZF.isAxiom (extendAxiom zf vl)
+  have checked := translateProof_correct isAxiomOf ZF.isAxiomOf (extendAxiom zf vl)
     L inhabited bound_L hi (extendAxiom_correct openInL zf vl
       parent hv) A p hp
   exact eq_subst
-    (fun B => IsProofOf language ZF.isAxiom B
-      (translateProof ZF.isAxiom (extendAxiom zf vl) L inhabited p))
+    (fun B => IsProofOf language ZF.isAxiomOf B
+      (translateProof ZF.isAxiomOf (extendAxiom zf vl) L inhabited p))
     (openInL_of_closed A closed) checked
 
 /-- Translate closed ZFL sentences into ZF from uniform Separation proofs in L. -/
 theorem relativize_of_provable_of_separation (sep : Nat → Nat) :
-    (∀ p, IsProofOf language ZF.isAxiom (openInL (ZF.separation.formula p)) (sep p)) →
-    ∀ A, Formula.Closed language A → Provable language isAxiom A →
-      Provable language ZF.isAxiom (relativize L A) := by
+    (∀ p, IsProofOf language ZF.isAxiomOf (openInL (ZF.separation.formula p)) (sep p)) →
+    ∀ A, Formula.Closed language A → Provable language isAxiomOf A →
+      Provable language ZF.isAxiomOf (relativize L A) := by
   intro separation
   rcases ZF.constructible_inhabited with ⟨inhabited, hi⟩
   rcases ZF.constructibleRangeBounds_provable with ⟨bounds, hb⟩
@@ -500,18 +494,18 @@ theorem relativize_of_provable_of_separation (sep : Nat → Nat) :
   let single := ZF.translateSingleAxiom ext emp pair union power inf found
   let rep := ZF.replacement.proofOfSeparation sep inhabited bounds
   have replacement := ZF.replacement.proofOfSeparation_correct sep inhabited bounds hi hb separation
-  let zf := ZF.relativizeAxiom ZF.isAxiom single sep rep C
-  have parent := ZF.relativizeAxiom_correct ZF.isAxiom single sep rep C bound_L hf
+  let zf := ZF.relativizeAxiom single sep rep
+  have parent := ZF.relativizeAxiom_correct ZF.isAxiomOf single sep rep C hf
     separation replacement
   rw [← openInL_of_closed vEqualsL closed_vEqualsL] at hvl
   rintro A closed ⟨p, hp⟩
-  exact ⟨translateProof ZF.isAxiom (extendAxiom zf vl) C inhabited p,
+  exact ⟨translateProof ZF.isAxiomOf (extendAxiom zf vl) C inhabited p,
     translate_correct_of_ZF zf inhabited vl hi parent hvl A p closed hp⟩
 
 /-- Every closed sentence provable in `ZF + V = L` has its `L`-relativization provable in `ZF`. -/
 theorem relativize_of_provable : ∀ A, Formula.Closed language A →
-    Provable language isAxiom A →
-    Provable language ZF.isAxiom (relativize L A) := by
+    Provable language isAxiomOf A →
+    Provable language ZF.isAxiomOf (relativize L A) := by
   obtain_witness
     implications, impCorrect from SetTheory.Reflection.impRule_provable
     universals, allCorrect from SetTheory.Reflection.allRule_provable
@@ -540,7 +534,7 @@ theorem relativize_of_provable : ∀ A, Formula.Closed language A →
 
 /-- The consistency of ZF implies the consistency of ZF + V = L. -/
 theorem consistent_of_ZF :
-    Consistent language ZF.isAxiom → Consistent language isAxiom := by
+    Consistent language ZF.isAxiomOf → Consistent language isAxiomOf := by
   intro consistent contradiction
   have falseInL := relativize_of_provable Formula.falsum (Formula.bound_falsum language)
     contradiction

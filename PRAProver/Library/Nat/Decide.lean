@@ -10,7 +10,9 @@ This is the reading of numbers as truth values used by `ite`, `band`, `bor`, and
 operations of `Nat/Boolean.lean`: `0` is false and every positive number is true.
 
 - `DecidedBy P b` states that the number `b` decides the proposition `P`.
-- `PredDecidedBy P f` states that the function `f` decides the predicate `P` at every number.
+- `PredDecidedBy P f` states that the unary function `f` decides the predicate `P` at every number.
+- `RelDecidedBy R f` states that the binary function `f` decides the relation `R` at every pair of
+  numbers.
 - `DecidedBy.em` proves `P ∨ ¬ P` for a decided proposition `P` by cases on its number.
 - `DecidedBy.ne_zero_iff` and `DecidedBy.eq_zero_iff` state `¬ b = 0 ↔ P` and `b = 0 ↔ ¬ P` for a
   number `b` that decides `P`, as rules for `rw`.
@@ -28,10 +30,14 @@ pra
 when `b` is positive. Every positive `b` counts as true. -/
 def DecidedBy (P : Prop) (b : Nat) : Prop := ¬ b = 0 ↔ P
 
-/-- `PredDecidedBy P f` states that the function `f` decides the predicate `P`: for every `x`,
-`P x` holds exactly when `f x` is positive. For a relation `R` and a function `g` of two
-arguments, write `∀ x, PredDecidedBy (R x) (g x)`. -/
+/-- `PredDecidedBy P f` states that the function `f` decides the unary predicate `P`: for every
+number `x`, `P x` holds exactly when `f x` is positive. -/
 def PredDecidedBy (P : Nat → Prop) (f : Nat → Nat) : Prop := ∀ x, DecidedBy (P x) (f x)
+
+/-- `RelDecidedBy R f` states that the binary function `f` decides the binary relation `R`: for
+every pair of numbers `x` and `y`, `R x y` holds exactly when `f x y` is positive. -/
+def RelDecidedBy (R : Nat → Nat → Prop) (f : Nat → Nat → Nat) : Prop :=
+  ∀ x y, DecidedBy (R x y) (f x y)
 
 namespace DecidedBy
 

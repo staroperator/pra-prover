@@ -1,6 +1,6 @@
 module
 
-public import PRAProver.Library.FOL.Common.Theory
+public import PRAProver.Library.FOL.Common.Subtheory
 public meta import PRAProver.Library.FOL.DSL.Proof.Contextual
 public meta import PRAProver.Library.FOL.DSL.Decoding
 
@@ -216,8 +216,8 @@ private def inclusionPath (source target : TheoryInfo) : CommandElabM (List Core
     let mut edges := #[]
     if let some parent := T.parent then
       let inclusion := applyTheorem `FOL.subtheory_of_axiom_inclusion []
-        [languageTerm T.language, applyDefinition (parent ++ `isAxiom), T.axiomTest]
-        [applyTheorem (name ++ `isAxiom_of_parent)]
+        [languageTerm T.language, applyDefinition (parent ++ `isAxiomOf), T.axiomTest]
+        [applyTheorem (name ++ `isAxiomOf_of_parent)]
       edges := edges.push (parent, inclusion)
     for rule in registered do
       if rule.target == name then edges := edges.push (rule.source, applyTheorem rule.theoremName)

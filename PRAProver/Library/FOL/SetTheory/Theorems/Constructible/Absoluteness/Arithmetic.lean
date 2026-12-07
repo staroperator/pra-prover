@@ -527,7 +527,7 @@ theorem finiteOrdinal_iff_relativize :
     let n := Term.var language 0;
     let A := finiteOrdinal n;
     let B := relativize guard A;
-    Provable language isAxiom (imp L (conj (imp A B) (imp B A))) := by
+    Provable language isAxiomOf (imp L (conj (imp A B) (imp B A))) := by
   rw [finiteOrdinal_terms (Term.var language 0)]
   exact finiteOrdinal_iff_in_L
 

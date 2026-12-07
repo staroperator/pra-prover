@@ -5,18 +5,23 @@ public import PRAProver.Library.FOL.Common.Proof
 /-!
 # Inclusion, consistency, and incompleteness of theories
 
-Theories are numerical axiom-membership functions over a fixed language.
+A theory is represented as a Σ₁ predicate. Concretely, a first-order theory is a binary function `T`
+where `T A w = 1` means that witness `w` certifies formula code `A` as an axiom of `T`. *The
+motivation to use Σ₁ theories in the proof systems, instead of Δ₁ theories (i.e. an axiom decider
+`T : Nat → Nat`), is to improve the readability.**
 
-- `Subtheory L T U` means that every theorem of `T` is a theorem of `U`.
-- `isProof_mono` preserves the same proof tree under inclusion of axiom sets.
-- `withAxiom T A` adjoins the formula with code `A` to the axioms of `T`.
-- `subtheory_withAxiom` carries proofs in `T` to this extension.
-- `Consistent L T` means that falsity has no proof in `T`.
-- `Independent L T A` says that formula `A` and its negation both have no proof in `T`.
-- `Incomplete L T` means that some sentence is independent of `T`.
+- `IsAxiom T A` states that `T A w = 1` for some witness `w`.
+- `Subtheory L T U` states that every formula provable in `T` is provable in `U`.
+- `isProof_mono` shows that if every axiom witness of `T` is also accepted by `U`, then every valid
+  proof tree in `T` is a valid proof tree in `U`.
+- `withAxiom T A` adjoins formula code `A` to `T` with witness `0` and shifts witnesses of `T` by
+  one.
+- `Consistent L T` states that `Formula.falsum` is unprovable in `T`.
+- `Independent L T A` states that neither `A` nor `Formula.neg A` is provable in `T`.
+- `Incomplete L T` states that some closed formula of language `L` is independent of `T`.
 
-A sentence is a formula with bound zero. Theory axioms themselves may have open formulas, under the
-convention of the common Hilbert system.
+A sentence is a closed formula (`Formula.Closed L A`), meaning its free variable bound is `0`.
+Theory axioms and proof nodes may be open formulas.
 -/
 
 @[expose] public section
@@ -25,20 +30,24 @@ pra
 
 namespace FOL
 
+/-- `IsAxiom T A` holds when `T A w = 1` for some witness `w`. -/
+def IsAxiom (T : Nat → Nat → Nat) : Nat → Prop := fun A => ∃ w, T A w = 1
+
 /-- `Subtheory L T U` states inclusion of provable formulas in language code `L`. -/
-def Subtheory (L : Nat) (T U : Nat → Nat) : Prop :=
+def Subtheory (L : Nat) (T U : Nat → Nat → Nat) : Prop :=
   ∀ A, Provable L T A → Provable L U A
 
-theorem Subtheory.refl (L : Nat) (T : Nat → Nat) : Subtheory L T T :=
+theorem Subtheory.refl (L : Nat) (T : Nat → Nat → Nat) : Subtheory L T T :=
   fun A h => h
 
-theorem Subtheory.trans (L : Nat) (T U V : Nat → Nat) :
+theorem Subtheory.trans (L : Nat) (T U V : Nat → Nat → Nat) :
     Subtheory L T U → Subtheory L U V → Subtheory L T V :=
   fun htu huv A h => huv A (htu A h)
 
-/-- Inclusion of axiom sets preserves acceptance of each numerical proof tree. -/
-theorem isProof_mono (L : Nat) (T U : Nat → Nat) :
-    (∀ A, T A = 1 → U A = 1) → ∀ p, isProof L T p = 1 → isProof L U p = 1 := by
+/-- If every axiom witness accepted by `T` is also accepted by `U`, then every valid proof tree in
+`T` is also a valid proof tree in `U`. -/
+theorem isProof_mono (L : Nat) (T U : Nat → Nat → Nat) :
+    (∀ A w, T A w = 1 → U A w = 1) → ∀ p, isProof L T p = 1 → isProof L U p = 1 := by
   intro inclusion p
   induction p using strong_induction_of_bool _ (by decide)
   · intro p earlier hp
@@ -75,12 +84,7 @@ theorem isProof_mono (L : Nat) (T U : Nat → Nat) :
     by_cases h1 : Proof.rule p = 1
     · rw [h1] at hp
       rw [h1]
-      by_cases hc : Proof.premises p = 0
-      · rw [hc] at hp
-        rw [hc]
-        exact and_right (eqb_eq_one _ _) (inclusion _ (and_left (eqb_eq_one _ _) hp))
-      · rw [and_right (eqb_eq_zero (Proof.premises p) 0) hc] at hp
-        exact false_elim (zero_ne_succ 0 hp)
+      exact and_right (eqb_eq_one _ _) (inclusion _ _ (and_left (eqb_eq_one _ _) hp))
     rw [and_right (eqb_eq_zero (Proof.rule p) 1) h1] at hp
     rw [and_right (eqb_eq_zero (Proof.rule p) 1) h1]
     by_cases h2 : Proof.rule p = 2
@@ -109,57 +113,49 @@ theorem isProof_mono (L : Nat) (T U : Nat → Nat) :
     rw [and_right (eqb_eq_zero (Proof.rule p) 3) h3] at hp
     exact false_elim (zero_ne_succ 0 hp)
 
-theorem subtheory_of_axiom_inclusion (L : Nat) (T U : Nat → Nat) :
-    (∀ A, T A = 1 → U A = 1) → Subtheory L T U := by
+theorem subtheory_of_axiom_inclusion (L : Nat) (T U : Nat → Nat → Nat) :
+    (∀ A w, T A w = 1 → U A w = 1) → Subtheory L T U := by
   rintro inclusion A ⟨p, hp, ha⟩
   exact ⟨p, isProof_mono L T U inclusion p hp, ha⟩
 
 /-- The axiom test for adjoining the formula with code `A` to the theory `T`. -/
-def withAxiom (T : Nat → Nat) : Nat → Nat → Nat := fun A B =>
-  ite (eqb B A) 1 (T B)
+def withAxiom (T : Nat → Nat → Nat) : Nat → Nat → Nat → Nat := fun A B w =>
+  ite w (T B (pred w)) (eqb B A)
 
-/-- The extended theory proves the added axiom. -/
-theorem provable_withAxiom_self (L : Nat) (T : Nat → Nat) :
+/-- The adjoined formula `A` is provable in `withAxiom T A` as a hypothesis with witness `0`. -/
+theorem provable_withAxiom_self (L : Nat) (T : Nat → Nat → Nat) :
     ∀ A, Provable L (withAxiom T A) A := by
   intro A
-  apply Provable.hypothesis L (withAxiom T A) A
-  rw [withAxiom, eqb_self A, ite_succ]
-
-/-- Every proof in the original theory gives a proof in the extended theory. -/
-theorem subtheory_withAxiom (L : Nat) (T : Nat → Nat) :
-    ∀ A, Subtheory L T (withAxiom T A) := by
-  intro A
-  apply subtheory_of_axiom_inclusion L T (withAxiom T A)
-  intro B h
-  rw [withAxiom, h, ite_self]
+  apply Provable.hypothesis L (withAxiom T A) A 0
+  exact eqb_self A
 
 /-- `Consistent L T` states that no numerical proof in `T` concludes falsity. -/
-def Consistent (L : Nat) (T : Nat → Nat) : Prop := ¬ Provable L T Formula.falsum
+def Consistent (L : Nat) (T : Nat → Nat → Nat) : Prop := ¬ Provable L T Formula.falsum
 
 /-- `Independent L T A` states that neither formula `A` nor its negation has a proof in `T`.
 The formula may have free variable positions. -/
-def Independent (L : Nat) (T : Nat → Nat) : Nat → Prop := fun A =>
+def Independent (L : Nat) (T : Nat → Nat → Nat) : Nat → Prop := fun A =>
   ¬ Provable L T A ∧ ¬ Provable L T (Formula.neg A)
 
 /-- `Incomplete L T` states that `T` has an independent sentence. -/
-def Incomplete (L : Nat) (T : Nat → Nat) : Prop :=
+def Incomplete (L : Nat) (T : Nat → Nat → Nat) : Prop :=
   ∃ A, Formula.Closed L A ∧ Independent L T A
 
-theorem Consistent.not_both (L : Nat) (T : Nat → Nat) :
+theorem Consistent.not_both (L : Nat) (T : Nat → Nat → Nat) :
     Consistent L T → ∀ A, Provable L T A → ¬ Provable L T (Formula.neg A) :=
   fun consistent A positive negative =>
     consistent (Provable.mp L T A Formula.falsum negative positive)
 
-theorem Consistent.of_subtheory (L : Nat) (T U : Nat → Nat) :
+theorem Consistent.of_subtheory (L : Nat) (T U : Nat → Nat → Nat) :
     Subtheory L T U → Consistent L U → Consistent L T :=
   fun htu hu ht => hu (htu Formula.falsum ht)
 
-theorem Independent.of_subtheory (L : Nat) (T U : Nat → Nat) :
+theorem Independent.of_subtheory (L : Nat) (T U : Nat → Nat → Nat) :
     Subtheory L T U → ∀ A, Independent L U A → Independent L T A := by
   rintro htu A ⟨positive, negative⟩
   exact ⟨fun ht => positive (htu A ht), fun ht => negative (htu (Formula.neg A) ht)⟩
 
-theorem Incomplete.of_subtheory (L : Nat) (T U : Nat → Nat) :
+theorem Incomplete.of_subtheory (L : Nat) (T U : Nat → Nat → Nat) :
     Subtheory L T U → Incomplete L U → Incomplete L T := by
   rintro htu ⟨A, closed, ha⟩
   exact ⟨A, closed, Independent.of_subtheory L T U htu A ha⟩

@@ -348,7 +348,7 @@ def numNeProof (a b : Nat) : Nat :=
   ite (ltb a b) (num_ne_of_lt.witness a b) (num_ne_of_gt.witness a b)
 
 theorem numNeProof_checked (a b : Nat) :
-    ¬ a = b → IsProofOf language isAxiom (Formula.neg (Formula.equal language (num a) (num b)))
+    ¬ a = b → IsProofOf language isAxiomOf (Formula.neg (Formula.equal language (num a) (num b)))
     (numNeProof a b) := by
   intro hne
   by_cases hab : a < b
@@ -406,10 +406,10 @@ fol_theorem lt_num_iff (n : Nat) : Q ⊢ free x | x < ${num n} ↔ eqNumDisj n x
     · pexact Q.not_lt_zero(x)
     · pintro h
       pexact false_elim[h]
-  · have previous := FOL.Provable.gen language Q.isAxiom _ ih
-    have congruence := FOL.Provable.gen language Q.isAxiom _
-      (FOL.Provable.gen language Q.isAxiom _ (Q.eqNumDisj_congr (S k)))
-    have successors := FOL.Provable.gen language Q.isAxiom _
+  · have previous := FOL.Provable.gen language Q.isAxiomOf _ ih
+    have congruence := FOL.Provable.gen language Q.isAxiomOf _
+      (FOL.Provable.gen language Q.isAxiomOf _ (Q.eqNumDisj_congr (S k)))
+    have successors := FOL.Provable.gen language Q.isAxiomOf _
       (Q.eqNumDisj_succ_iff k)
     pconstructor
     · pintro ⟨a, ha⟩
@@ -537,7 +537,7 @@ fol_theorem allEqNumDisj_iff (n : Nat) (p : formula of 1) : Q ⊢
       · pexact h(${num k})[or_right[rfl]]
     · pintro ⟨previous, last⟩ x (old | he)
       · pexact backward[previous](x)[old]
-      · pexact and_right[(Equality.replace language Q.isAxiom x (num k) p)[he], last]
+      · pexact and_right[(Equality.replace language Q.isAxiomOf x (num k) p)[he], last]
 
 fol_theorem anyEqNumDisj_iff (n : Nat) (p : formula of 1) : Q ⊢
     anyEqNumDisj n p ↔ finiteDisj n p := by
@@ -551,7 +551,7 @@ fol_theorem anyEqNumDisj_iff (n : Nat) (p : formula of 1) : Q ⊢
     pconstructor
     · pintro ⟨x, (old | he), hp⟩
       · pexact or_left[forward[⟨x, old, hp⟩]]
-      · pexact or_right[and_left[(Equality.replace language Q.isAxiom x (num k) p)[he], hp]]
+      · pexact or_right[and_left[(Equality.replace language Q.isAxiomOf x (num k) p)[he], hp]]
     · pintro (previous | last)
       · pcases backward[previous] with ⟨x, hc, hp⟩
         pexact ⟨x, or_left[hc], hp⟩
@@ -560,7 +560,7 @@ fol_theorem anyEqNumDisj_iff (n : Nat) (p : formula of 1) : Q ⊢
 /-- A numeral-bounded universal quantifier is equivalent in `Q` to its finite conjunction. -/
 fol_theorem boundedAll_iff_finiteConj (n : Nat) (p : formula of 1) : Q ⊢
     boundedAll n p ↔ finiteConj n p := by
-  have cases := FOL.Provable.gen language Q.isAxiom _ (Q.lt_num_iff n)
+  have cases := FOL.Provable.gen language Q.isAxiomOf _ (Q.lt_num_iff n)
   pcases allEqNumDisj_iff n p with ⟨forward, backward⟩
   pconstructor
   · pintro h
@@ -573,7 +573,7 @@ fol_theorem boundedAll_iff_finiteConj (n : Nat) (p : formula of 1) : Q ⊢
 /-- A numeral-bounded existential quantifier is equivalent in `Q` to its finite disjunction. -/
 fol_theorem boundedAny_iff_finiteDisj (n : Nat) (p : formula of 1) : Q ⊢
     boundedAny n p ↔ finiteDisj n p := by
-  have cases := FOL.Provable.gen language Q.isAxiom _ (Q.lt_num_iff n)
+  have cases := FOL.Provable.gen language Q.isAxiomOf _ (Q.lt_num_iff n)
   pcases anyEqNumDisj_iff n p with ⟨forward, backward⟩
   pconstructor
   · pintro ⟨x, hl, hp⟩

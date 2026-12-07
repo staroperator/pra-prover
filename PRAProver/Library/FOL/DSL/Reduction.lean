@@ -1211,7 +1211,7 @@ mutual
       (formulaBuilders.getState (← getEnv)).any (·.symbol == name)
     if !registered && (definitions.getState (← getEnv)).any (fun d => d.name == name) then
       if let some next ← unfoldOnce t then return ← follow t next (.forallElim .eqRefl t)
-    if transparent name || name.getString! == "isAxiom" || name.getString! == "formula" ||
+    if transparent name || name.getString! == "isAxiomOf" || name.getString! == "formula" ||
         name.getString! == "isInstance" then
       if let some next ← unfoldOnce t then return ← follow t next (.forallElim .eqRefl t)
     return ⟨t, .forallElim .eqRefl t⟩

@@ -101,21 +101,21 @@ open Arithmetic
 `A ∧ B` using two applications of modus ponens. -/
 def appendProof (A B : Nat) (p q : Nat) : Nat :=
   Proof.mp' language
-    (Proof.mp' language (Provable.conj_intro.witness language isAxiom A B) p) q
+    (Proof.mp' language (Provable.conj_intro.witness language isAxiomOf A B) p) q
 
 theorem appendProof_isProofOf (A B p q : Nat) :
-    IsProofOf language isAxiom A p → IsProofOf language isAxiom B q → IsProofOf language
-    isAxiom (Formula.conj A B) (appendProof A B p q) := by
+    IsProofOf language isAxiomOf A p → IsProofOf language isAxiomOf B q → IsProofOf language
+    isAxiomOf (Formula.conj A B) (appendProof A B p q) := by
   intro hp hq
   rw [appendProof]
-  exact IsProofOf.mp' language isAxiom B (Formula.conj A B) _ _
-    (IsProofOf.mp' language isAxiom A (Formula.imp B (Formula.conj A B)) _ _
-      (Provable.conj_intro.witness_correct language isAxiom A B) hp) hq
+  exact IsProofOf.mp' language isAxiomOf B (Formula.conj A B) _ _
+    (IsProofOf.mp' language isAxiomOf A (Formula.imp B (Formula.conj A B)) _ _
+      (Provable.conj_intro.witness_correct language isAxiomOf A B) hp) hq
 
 /-- `finiteConjProof p proof n` builds the conjunction of `proof i` for `i < n`, starting with a
 proof of truth. -/
 def finiteConjProof (p : Nat) (proof : Nat → Nat) : Nat → Nat := fun n =>
-  primrec (Provable.imp_refl.witness language isAxiom Formula.falsum)
+  primrec (Provable.imp_refl.witness language isAxiomOf Formula.falsum)
     (fun i previous => appendProof (finiteConj i p)
       (Formula.instantiate language p (num i)) previous (proof i)) n
 
@@ -153,20 +153,20 @@ fol_theorem mulGraph_num_iff (a b : Nat) : Q ⊢
 
 /-- Correct numeral-instance proofs give a checked proof of their finite conjunction. -/
 theorem finiteConjProof_isProofOf (p n : Nat) (proof : Nat → Nat) :
-    (∀ i, i < n → IsProofOf language isAxiom (Formula.instantiate language p (num i)) (proof i)) →
-    IsProofOf language isAxiom (finiteConj n p) (finiteConjProof p proof n) := by
+    (∀ i, i < n → IsProofOf language isAxiomOf (Formula.instantiate language p (num i)) (proof i)) →
+    IsProofOf language isAxiomOf (finiteConj n p) (finiteConjProof p proof n) := by
   intro supplied
   have prefixes : ∀ k, k ≤ n →
-      IsProofOf language isAxiom (finiteConj k p) (finiteConjProof p proof k) := by
+      IsProofOf language isAxiomOf (finiteConj k p) (finiteConjProof p proof k) := by
     intro k
     induction k with k ih
     · intro hbound
       rw [finiteConj_zero, finiteConjProof]
-      exact Provable.imp_refl.witness_correct language isAxiom Formula.falsum
+      exact Provable.imp_refl.witness_correct language isAxiomOf Formula.falsum
     · intro hbound
       have hk : k ≤ n := le_trans k (S k) n (le_succ_self k) hbound
       rw [finiteConj_succ]
-      change IsProofOf language isAxiom
+      change IsProofOf language isAxiomOf
         (Formula.conj (finiteConj k p) (Formula.instantiate language p (num k)))
         (appendProof (finiteConj k p) (Formula.instantiate language p (num k))
           (finiteConjProof p proof k) (proof k))
@@ -175,13 +175,13 @@ theorem finiteConjProof_isProofOf (p n : Nat) (proof : Nat → Nat) :
 
 /-- Combine checked proof codes for all numeral instances below `n` into their conjunction. -/
 theorem finiteConj_of_isProofOf (p n : Nat) (proof : Nat → Nat) :
-    (∀ i, i < n → IsProofOf language isAxiom (Formula.instantiate language p (num i)) (proof i)) →
+    (∀ i, i < n → IsProofOf language isAxiomOf (Formula.instantiate language p (num i)) (proof i)) →
     (Q ⊢ finiteConj n ${p}) :=
   fun supplied => ⟨finiteConjProof p proof n, finiteConjProof_isProofOf p n proof supplied⟩
 
 /-- Explicit numeral proof codes establish a numeral-bounded universal statement in Q. -/
 theorem boundedAll_of_isProofOf (p n : Nat) (proof : Nat → Nat) :
-    (∀ i, i < n → IsProofOf language isAxiom (Formula.instantiate language p (num i)) (proof i)) →
+    (∀ i, i < n → IsProofOf language isAxiomOf (Formula.instantiate language p (num i)) (proof i)) →
     (Q ⊢ boundedAll n ${p}) := by
   intro supplied
   have all := finiteConj_of_isProofOf p n proof supplied
@@ -487,7 +487,7 @@ def pairGraphNumIffProof (a b z : Nat) : Nat := ite (eqb z (pair a b))
   (pairGraph_num_iff_of_eq.witness a b z) (pairGraph_num_iff_of_ne.witness a b z)
 
 theorem pairGraphNumIffProof_isProofOf (a b z : Nat) :
-    IsProofOf language isAxiom
+    IsProofOf language isAxiomOf
     (Formula.instantiate language (fol_formula[Arithmetic |
       pairGraph ${Term.var language 0} ${num a} ${num b} ↔
         ${Term.var language 0} = ${num (pair a b)}]) (num z))
@@ -554,7 +554,7 @@ def pairGraphComponentsProof (z a b : Nat) : Nat := ite (eqb z (pair a b))
   (pairGraph_components_num_of_eq.witness z a b) (pairGraph_components_num_of_ne.witness z a b)
 
 theorem pairGraphComponentsProof_isProofOf (z a b : Nat) :
-    IsProofOf language isAxiom
+    IsProofOf language isAxiomOf
     (Formula.instantiate language (fol_formula[Arithmetic |
       pairGraph ${num z} ${num a} ${Term.var language 0} →
         ${num a} = ${num (unpairLeft z)} ∧

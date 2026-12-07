@@ -38,8 +38,13 @@ Equality axioms:
 In schemas 9 and 10, `f` and `R` belong to `L` and have arity `n`. `Formula.equalPremises` builds
 the chained equality premises.
 
-- `isLogicalAxiom` tests whether a formula code matches one of the ten schemas, and
-  `isLogicalAxiom_iff` characterizes acceptance as a disjunction of schema instances.
+Logical axioms are represented as a Σ₁ predicate `IsLogicalAxiom L F`, defined as
+`∃ w, isLogicalAxiomOf L F w = 1`. The witness `w` is the pair of the schema number (0-9) and the
+terms and formulas.
+
+- `isLogicalAxiomOf L F w` returns `1` when witness `w` specifies an instance of a logical axiom
+  schema in language code `L` with formula code `F`, and `0` otherwise.
+- `IsLogicalAxiom L F` states that `isLogicalAxiomOf L F w = 1` for some witness `w`.
 -/
 
 @[expose] public section
@@ -48,540 +53,182 @@ pra
 
 namespace FOL
 
+open Formula
+
 namespace LogicalAxiom
 
-/-- `isImplication L F` tests whether formula code `F` in language code `L` has the form
-`A → (B → A)`. -/
-def isImplication : Nat → Nat → Nat := fun L F =>
-  let A := unpairLeft (Formula.arg L F);
-  let B := unpairLeft (Formula.arg L (unpairRight (Formula.arg L F)));
-  eqb F (Formula.imp A (Formula.imp B A))
+/-! ## Schema witnesses
 
-theorem isImplication_bool : ∀ L F, IsBool (isImplication L F) :=
-  fun L F => eqb_bool F _
+Each constructor pairs a schema number from `0` to `9` with the arguments of that schema.
+For example, `instantiation A t` records both the quantified body `A` and the substitution term
+`t`, even when the bound variable does not occur in `A`. -/
 
-theorem isImplication_iff : ∀ L F,
-    isImplication L F = 1 ↔ ∃ A B, F = Formula.imp A (Formula.imp B A) := by
-  intro L F
-  constructor
-  · intro h
-    exact ⟨unpairLeft (Formula.arg L F),
-      unpairLeft (Formula.arg L (unpairRight (Formula.arg L F))),
-      and_left (eqb_eq_one F _) h⟩
-  · rintro ⟨A, B, h⟩
-    rw [h, isImplication, eqb_eq_one]
-    repeat first | rw [Formula.arg_imp] | rw [unpairLeft_pair] | rw [unpairRight_pair]
+def implication : Nat → Nat → Nat := fun A B => pair 0 (pair A B)
 
-/-- `isImplicationDistribution L F` tests whether formula code `F` in language code `L` has the
-form `(A → (B → C)) → ((A → B) → (A → C))`. -/
-def isImplicationDistribution : Nat → Nat → Nat := fun L F =>
-  let premise := unpairLeft (Formula.arg L F);
-  let A := unpairLeft (Formula.arg L premise);
-  let consequent := unpairRight (Formula.arg L premise);
-  let B := unpairLeft (Formula.arg L consequent);
-  let C := unpairRight (Formula.arg L consequent);
-  eqb F (Formula.imp (Formula.imp A (Formula.imp B C))
-    (Formula.imp (Formula.imp A B) (Formula.imp A C)))
+def implicationDistribution : Nat → Nat → Nat → Nat := fun A B C => pair 1 (pair A (pair B C))
 
-theorem isImplicationDistribution_bool : ∀ L F, IsBool (isImplicationDistribution L F) :=
-  fun L F => eqb_bool F _
+def contraposition : Nat → Nat → Nat := fun A B => pair 2 (pair A B)
 
-theorem isImplicationDistribution_iff : ∀ L F,
-    isImplicationDistribution L F = 1 ↔
-      ∃ A B C, F = Formula.imp (Formula.imp A (Formula.imp B C))
-        (Formula.imp (Formula.imp A B) (Formula.imp A C)) := by
-  intro L F
-  constructor
-  · intro h
-    exact ⟨unpairLeft (Formula.arg L (unpairLeft (Formula.arg L F))),
-      unpairLeft (Formula.arg L (unpairRight (Formula.arg L (unpairLeft (Formula.arg L F))))),
-      unpairRight (Formula.arg L (unpairRight (Formula.arg L (unpairLeft (Formula.arg L F))))),
-      and_left (eqb_eq_one F _) h⟩
-  · rintro ⟨A, B, C, h⟩
-    rw [h, isImplicationDistribution]
-    apply and_right (eqb_eq_one _ _)
-    repeat first | rw [Formula.arg_imp] | rw [unpairLeft_pair] | rw [unpairRight_pair]
+def instantiation : Nat → Nat → Nat := fun A t => pair 3 (pair A t)
 
-/-- `isContraposition L F` tests whether formula code `F` in language code `L` has the form
-`(¬ A → ¬ B) → (B → A)`. -/
-def isContraposition : Nat → Nat → Nat := fun L F =>
-  let consequent := unpairRight (Formula.arg L F);
-  let A := unpairRight (Formula.arg L consequent);
-  let B := unpairLeft (Formula.arg L consequent);
-  eqb F (Formula.imp (Formula.imp (Formula.neg A) (Formula.neg B)) (Formula.imp B A))
+def quantifierImplication : Nat → Nat → Nat := fun A B => pair 4 (pair A B)
 
-theorem isContraposition_bool : ∀ L F, IsBool (isContraposition L F) :=
-  fun L F => eqb_bool F _
+def reflexivity : Nat → Nat := fun t => pair 5 t
 
-theorem isContraposition_iff : ∀ L F,
-    isContraposition L F = 1 ↔
-      ∃ A B, F = Formula.imp (Formula.imp (Formula.neg A) (Formula.neg B))
-        (Formula.imp B A) := by
-  intro L F
-  constructor
-  · intro h
-    exact ⟨unpairRight (Formula.arg L (unpairRight (Formula.arg L F))),
-      unpairLeft (Formula.arg L (unpairRight (Formula.arg L F))),
-      and_left (eqb_eq_one F _) h⟩
-  · rintro ⟨A, B, h⟩
-    rw [h, isContraposition]
-    apply and_right (eqb_eq_one _ _)
-    repeat first | rw [Formula.arg_imp] | rw [unpairLeft_pair] | rw [unpairRight_pair]
+def symmetry : Nat → Nat → Nat := fun s t => pair 6 (pair s t)
 
-/-- `isQuantifierImplication L F` tests whether formula code `F` in language code `L` has the form
-`∀ (↑A → B) → (A → ∀ B)`. -/
-def isQuantifierImplication : Nat → Nat → Nat := fun L F =>
-  let consequent := unpairRight (Formula.arg L F);
-  let A := unpairLeft (Formula.arg L consequent);
-  let B := Formula.arg L (unpairRight (Formula.arg L consequent));
-  eqb F (Formula.imp (Formula.all (Formula.imp (Formula.shift L A) B))
-    (Formula.imp A (Formula.all B)))
+def transitivity : Nat → Nat → Nat → Nat := fun s t u => pair 7 (pair s (pair t u))
 
-theorem isQuantifierImplication_bool : ∀ L F, IsBool (isQuantifierImplication L F) :=
-  fun L F => eqb_bool F _
+def functionCongruence : Nat → Nat → Nat → Nat := fun j xs ys => pair 8 (pair j (pair xs ys))
 
-theorem isQuantifierImplication_iff : ∀ L F,
-    isQuantifierImplication L F = 1 ↔
-      ∃ A B, F = Formula.imp (Formula.all (Formula.imp (Formula.shift L A) B))
-        (Formula.imp A (Formula.all B)) := by
-  intro L F
-  constructor
-  · intro h
-    exact ⟨unpairLeft (Formula.arg L (unpairRight (Formula.arg L F))),
-      Formula.arg L (unpairRight (Formula.arg L (unpairRight (Formula.arg L F)))),
-      and_left (eqb_eq_one F _) h⟩
-  · rintro ⟨A, B, h⟩
-    rw [h, isQuantifierImplication]
-    apply and_right (eqb_eq_one _ _)
-    repeat first | rw [Formula.arg_imp] | rw [Formula.arg_all]
-      | rw [unpairLeft_pair] | rw [unpairRight_pair]
-
-/-- `isReflexivity L F` tests whether formula code `F` in language code `L` has the form `t = t`. -/
-def isReflexivity : Nat → Nat → Nat := fun L F =>
-  let t := unpairLeft (Formula.arg L F);
-  eqb F (Formula.equal L t t)
-
-theorem isReflexivity_bool : ∀ L F, IsBool (isReflexivity L F) :=
-  fun L F => eqb_bool F _
-
-theorem isReflexivity_iff : ∀ L F,
-    isReflexivity L F = 1 ↔ ∃ t, F = Formula.equal L t t := by
-  intro L F
-  constructor
-  · intro h
-    exact ⟨unpairLeft (Formula.arg L F), and_left (eqb_eq_one F _) h⟩
-  · rintro ⟨t, h⟩
-    rw [h, isReflexivity]
-    apply and_right (eqb_eq_one _ _)
-    repeat first | rw [Formula.arg_imp] | rw [Formula.arg_equal]
-      | rw [unpairLeft_pair] | rw [unpairRight_pair]
-
-/-- `isSymmetry L F` tests whether formula code `F` in language code `L` has the form
-`s = t → t = s`. -/
-def isSymmetry : Nat → Nat → Nat := fun L F =>
-  let premise := unpairLeft (Formula.arg L F);
-  let s := unpairLeft (Formula.arg L premise);
-  let t := unpairRight (Formula.arg L premise);
-  eqb F (Formula.imp (Formula.equal L s t) (Formula.equal L t s))
-
-theorem isSymmetry_bool : ∀ L F, IsBool (isSymmetry L F) :=
-  fun L F => eqb_bool F _
-
-theorem isSymmetry_iff : ∀ L F,
-    isSymmetry L F = 1 ↔ ∃ s t, F = Formula.imp (Formula.equal L s t) (Formula.equal L t s) := by
-  intro L F
-  constructor
-  · intro h
-    exact ⟨unpairLeft (Formula.arg L (unpairLeft (Formula.arg L F))),
-      unpairRight (Formula.arg L (unpairLeft (Formula.arg L F))),
-      and_left (eqb_eq_one F _) h⟩
-  · rintro ⟨s, t, h⟩
-    rw [h, isSymmetry]
-    apply and_right (eqb_eq_one _ _)
-    repeat first | rw [Formula.arg_imp] | rw [Formula.arg_equal]
-      | rw [unpairLeft_pair] | rw [unpairRight_pair]
-
-/-- `isTransitivity L F` tests whether formula code `F` in language code `L` has the form
-`s = t → (t = u → s = u)`. -/
-def isTransitivity : Nat → Nat → Nat := fun L F =>
-  let premise := unpairLeft (Formula.arg L F);
-  let s := unpairLeft (Formula.arg L premise);
-  let t := unpairRight (Formula.arg L premise);
-  let u := unpairRight (Formula.arg L (unpairRight
-    (Formula.arg L (unpairRight (Formula.arg L F)))));
-  eqb F (Formula.imp (Formula.equal L s t)
-    (Formula.imp (Formula.equal L t u) (Formula.equal L s u)))
-
-theorem isTransitivity_bool : ∀ L F, IsBool (isTransitivity L F) :=
-  fun L F => eqb_bool F _
-
-theorem isTransitivity_iff : ∀ L F,
-    isTransitivity L F = 1 ↔
-      ∃ s t u, F = Formula.imp (Formula.equal L s t)
-        (Formula.imp (Formula.equal L t u) (Formula.equal L s u)) := by
-  intro L F
-  constructor
-  · intro h
-    exact ⟨unpairLeft (Formula.arg L (unpairLeft (Formula.arg L F))),
-      unpairRight (Formula.arg L (unpairLeft (Formula.arg L F))),
-      unpairRight (Formula.arg L (unpairRight (Formula.arg L (unpairRight (Formula.arg L F))))),
-      and_left (eqb_eq_one F _) h⟩
-  · rintro ⟨s, t, u, h⟩
-    rw [h, isTransitivity]
-    apply and_right (eqb_eq_one _ _)
-    repeat first | rw [Formula.arg_imp] | rw [Formula.arg_equal]
-      | rw [unpairLeft_pair] | rw [unpairRight_pair]
-
-/--
-`isInstantiation L F` tests whether formula code `F` in language code `L` has the form
-`(∀ A) → A[t]`, searching for the replacement term code `t` up to `F`.
-An occurrence of `t` in `A[t]` bounds `t` by `F`; when the quantifier position is unused,
-term code `0` gives the same instance.
--/
-def isInstantiation : Nat → Nat → Nat := fun L F =>
-  let antecedent := unpairLeft (Formula.arg L F);
-  let A := Formula.arg L antecedent;
-  band (eqb (Formula.head L F) 1)
-    (band (eqb (Formula.head L antecedent) 2)
-      (anyBelow (fun t => eqb F
-        (Formula.imp (Formula.all A) (Formula.instantiate L A t))) (S F)))
-
-theorem isInstantiation_bool : ∀ L F, IsBool (isInstantiation L F) :=
-  fun L F => band_bool _ _
-
-theorem isInstantiation_iff : ∀ L F,
-    isInstantiation L F = 1 ↔ ∃ A t, t ≤ F ∧
-      F = Formula.imp (Formula.all A) (Formula.instantiate L A t) := by
-  intro L F
-  constructor
-  · intro h
-    have h₁ := and_right (and_left (band_eq_one _ _) h)
-    have h₂ := and_right (and_left (band_eq_one _ _)
-      (and_right (bool_eq_one _ (band_bool _ _)) h₁))
-    have hs := and_right (bool_eq_one _ (anyBelow_bool
-      (fun t => eqb F (Formula.imp
-        (Formula.all (Formula.arg L (unpairLeft (Formula.arg L F))))
-        (Formula.instantiate L (Formula.arg L (unpairLeft (Formula.arg L F))) t))) (S F))) h₂
-    rcases and_left (anyBelow_eq_one _ (S F)) hs with ⟨t, ht, he⟩
-    exact ⟨Formula.arg L (unpairLeft (Formula.arg L F)), t,
-      and_left (lt_succ t F) ht,
-      and_left (eqb_eq_one F _) (and_right (bool_eq_one _ (eqb_bool F _)) he)⟩
-  · rintro ⟨A, t, ht, he⟩
-    rw [he, isInstantiation, Formula.head_imp, Formula.arg_imp, unpairLeft_pair,
-      Formula.head_all, Formula.arg_all, eqb_self]
-    apply band_eq_one_of_eq_one _ _ rfl
-    apply band_eq_one_of_eq_one _ _ rfl
-    rw [← he, anyBelow_eq_one _ (S F)]
-    exact ⟨t, and_right (lt_succ t F) ht,
-      and_left (bool_eq_one _ (eqb_bool F _)) (and_right (eqb_eq_one F _) he)⟩
-
-/-- `isFunctionCongruence L F` tests whether formula code `F` in language code `L` has the form
-`s₁ = t₁ → ⋯ → sₙ = tₙ → f(s₁, …, sₙ) = f(t₁, …, tₙ)` for a function symbol `f` of `L`. -/
-def isFunctionCongruence : Nat → Nat → Nat := fun L F =>
-  let p := Language.functionCount L;
-  let f := Language.functionFamilyCount L;
-  let count := p + f;
-  anyBelow (fun b =>
-    let conclusion := iter (fun B => unpairRight (Formula.arg L B))
-      (Language.functionSymbolArity L b) F;
-    let lhs := unpairLeft (Formula.arg L conclusion);
-    let rhs := unpairRight (Formula.arg L conclusion);
-    let j := pred (Term.head L lhs);
-    let xs := Term.arg L lhs;
-    let ys := Term.arg L rhs;
-    let entry := ite (ltb j p) j (p + ((j - p) % f));
-    band (ltb entry count)
-      (eqb F (Formula.equalPremises L (Language.functionSymbolArity L j) xs ys
-        (Formula.equal L (Term.app L j xs) (Term.app L j ys))))) count
-
-theorem isFunctionCongruence_bool : ∀ L F, IsBool (isFunctionCongruence L F) :=
-  fun L F => anyBelow_bool _ _
-
-theorem isFunctionCongruence_iff : ∀ L F,
-    isFunctionCongruence L F = 1 ↔ ∃ j xs ys, Language.IsFunction L j ∧
-      F = Formula.equalPremises L (Language.functionSymbolArity L j) xs ys
-        (Formula.equal L (Term.app L j xs) (Term.app L j ys)) := by
-  intro L F
-  let p := Language.functionCount L
-  let f := Language.functionFamilyCount L
-  let count := p + f
-  constructor
-  · intro h
-    rcases and_left (anyBelow_eq_one _ count) h with ⟨b, hb, he⟩
-    let conclusion := iter (fun B => unpairRight (Formula.arg L B))
-      (Language.functionSymbolArity L b) F
-    let lhs := unpairLeft (Formula.arg L conclusion)
-    let rhs := unpairRight (Formula.arg L conclusion)
-    let j := pred (Term.head L lhs)
-    let xs := Term.arg L lhs
-    let ys := Term.arg L rhs
-    let shape := Formula.equalPremises L (Language.functionSymbolArity L j) xs ys
-      (Formula.equal L (Term.app L j xs) (Term.app L j ys))
-    let entry := ite (ltb j p) j (p + ((j - p) % f))
-    have ht := and_left (band_eq_one_of_bool (ltb entry count) (eqb F shape)
-      (ltb_bool entry count) (eqb_bool F shape))
-      (and_right (bool_eq_one _ (band_bool (ltb entry count) (eqb F shape))) he)
-    exact ⟨j, xs, ys, and_left (ltb_eq_one entry count) (and_left ht),
-      and_left (eqb_eq_one F shape) (and_right ht)⟩
-  · rintro ⟨j, xs, ys, hj, he⟩
-    rw [isFunctionCongruence, anyBelow_eq_one _]
-    let entry := ite (ltb j p) j (p + ((j - p) % f))
-    refine ⟨entry, hj, ?_⟩
-    have hc : iter (fun B => unpairRight (Formula.arg L B))
-        (Language.functionSymbolArity L entry) F =
-        Formula.equal L (Term.app L j xs) (Term.app L j ys) := by
-      rw [Language.functionSymbolArity_ite_ltb_mod, he, Formula.equalPremises_consequent]
-    rw [hc]
-    change ¬ band _ _ = 0
-    rw [Formula.arg_equal, unpairLeft_pair, unpairRight_pair,
-      Term.head_app L j xs hj, pred_succ,
-      Term.arg_app L j xs hj, Term.arg_app L j ys hj, ← bool_eq_one _ (band_bool _ _)]
-    exact band_eq_one_of_eq_one _ _ (and_right (ltb_eq_one _ _) hj)
-      (and_right (eqb_eq_one _ _) he)
-
-/-- `isRelationCongruence L F` tests whether formula code `F` in language code `L` has the form
-`s₁ = t₁ → ⋯ → sₙ = tₙ → (R(s₁, …, sₙ) → R(t₁, …, tₙ))` for a relation symbol `R` of `L`. -/
-def isRelationCongruence : Nat → Nat → Nat := fun L F =>
-  let p := Language.relationCount L;
-  let f := Language.relationFamilyCount L;
-  let count := p + f;
-  anyBelow (fun b =>
-    let conclusion := iter (fun B => unpairRight (Formula.arg L B))
-      (Language.relationSymbolArity L b) F;
-    let lhs := unpairLeft (Formula.arg L conclusion);
-    let rhs := unpairRight (Formula.arg L conclusion);
-    let j := Formula.relationIndex L lhs;
-    let xs := Formula.arg L lhs;
-    let ys := Formula.arg L rhs;
-    let entry := ite (ltb j p) j (p + ((j - p) % f));
-    band (ltb entry count)
-      (eqb F (Formula.equalPremises L (Language.relationSymbolArity L j) xs ys
-        (Formula.imp (Formula.rel L j xs) (Formula.rel L j ys))))) count
-
-theorem isRelationCongruence_bool : ∀ L F, IsBool (isRelationCongruence L F) :=
-  fun L F => anyBelow_bool _ _
-
-theorem isRelationCongruence_iff : ∀ L F,
-    isRelationCongruence L F = 1 ↔ ∃ j xs ys, Language.IsRelation L j ∧
-      F = Formula.equalPremises L (Language.relationSymbolArity L j) xs ys
-        (Formula.imp (Formula.rel L j xs) (Formula.rel L j ys)) := by
-  intro L F
-  let p := Language.relationCount L
-  let f := Language.relationFamilyCount L
-  let count := p + f
-  constructor
-  · intro h
-    rcases and_left (anyBelow_eq_one _ count) h with ⟨b, hb, he⟩
-    let conclusion := iter (fun B => unpairRight (Formula.arg L B))
-      (Language.relationSymbolArity L b) F
-    let lhs := unpairLeft (Formula.arg L conclusion)
-    let rhs := unpairRight (Formula.arg L conclusion)
-    let j := Formula.relationIndex L lhs
-    let xs := Formula.arg L lhs
-    let ys := Formula.arg L rhs
-    let shape := Formula.equalPremises L (Language.relationSymbolArity L j) xs ys
-      (Formula.imp (Formula.rel L j xs) (Formula.rel L j ys))
-    let entry := ite (ltb j p) j (p + ((j - p) % f))
-    have ht := and_left (band_eq_one_of_bool (ltb entry count) (eqb F shape)
-      (ltb_bool entry count) (eqb_bool F shape))
-      (and_right (bool_eq_one _ (band_bool (ltb entry count) (eqb F shape))) he)
-    exact ⟨j, xs, ys, and_left (ltb_eq_one entry count) (and_left ht),
-      and_left (eqb_eq_one F shape) (and_right ht)⟩
-  · rintro ⟨j, xs, ys, hj, he⟩
-    rw [isRelationCongruence]
-    apply and_right (anyBelow_eq_one _ count)
-    let entry := ite (ltb j p) j (p + ((j - p) % f))
-    refine ⟨entry, hj, ?_⟩
-    have hc : iter (fun B => unpairRight (Formula.arg L B))
-        (Language.relationSymbolArity L entry) F =
-        Formula.imp (Formula.rel L j xs) (Formula.rel L j ys) := by
-      rw [Language.relationSymbolArity_ite_ltb_mod, he, Formula.equalPremises_consequent]
-    rw [hc]
-    change ¬ band _ _ = 0
-    rw [Formula.arg_imp, unpairLeft_pair, unpairRight_pair,
-      Formula.relationIndex_rel L j xs hj,
-      Formula.arg_rel L j xs hj, Formula.arg_rel L j ys hj]
-    apply and_left (bool_eq_one _ (band_bool _ _))
-    exact band_eq_one_of_eq_one _ _ (and_right (ltb_eq_one _ _) hj)
-      (and_right (eqb_eq_one _ _) he)
+def relationCongruence : Nat → Nat → Nat → Nat := fun j xs ys => pair 9 (pair j (pair xs ys))
 
 end LogicalAxiom
 
-/--
-`isLogicalAxiom L F` returns `1` when formula code `F` in language code `L` is an instance of
-one of the ten logical axiom schemas, and `0` otherwise.
--/
-def isLogicalAxiom : Nat → Nat → Nat := fun L F =>
-  bor (LogicalAxiom.isImplication L F)
-    (bor (LogicalAxiom.isImplicationDistribution L F)
-    (bor (LogicalAxiom.isContraposition L F)
-    (bor (LogicalAxiom.isInstantiation L F)
-    (bor (LogicalAxiom.isQuantifierImplication L F)
-    (bor (LogicalAxiom.isReflexivity L F)
-    (bor (LogicalAxiom.isSymmetry L F)
-    (bor (LogicalAxiom.isTransitivity L F)
-    (bor (LogicalAxiom.isFunctionCongruence L F)
-      (LogicalAxiom.isRelationCongruence L F)))))))))
+/-- The witness `w` records a schema number and its arguments. `isLogicalAxiomOf L F w` returns
+`1` exactly when those arguments give the formula with code `F` as an instance of that schema in
+language `L`. For function or relation congruence, the symbol must also belong to `L`. The result
+is `0` in every other case, including an unknown schema number. -/
+def isLogicalAxiomOf : Nat → Nat → Nat → Nat := fun L F w =>
+  let tag := unpairLeft w;
+  let args := unpairRight w;
+  ite (eqb tag 0) (
+    let A := unpairLeft args;
+    let B := unpairRight args;
+    eqb F (imp A (imp B A)))
+  (ite (eqb tag 1) (
+    let A := unpairLeft args;
+    let B := unpairLeft (unpairRight args);
+    let C := unpairRight (unpairRight args);
+    eqb F (imp (imp A (imp B C)) (imp (imp A B) (imp A C))))
+  (ite (eqb tag 2) (
+    let A := unpairLeft args;
+    let B := unpairRight args;
+    eqb F (imp (imp (neg A) (neg B)) (imp B A)))
+  (ite (eqb tag 3) (
+    let A := unpairLeft args;
+    let t := unpairRight args;
+    eqb F (imp (all A) (instantiate L A t)))
+  (ite (eqb tag 4) (
+    let A := unpairLeft args;
+    let B := unpairRight args;
+    eqb F (imp (all (imp (shift L A) B)) (imp A (all B))))
+  (ite (eqb tag 5) (
+    let t := args;
+    eqb F (equal L t t))
+  (ite (eqb tag 6) (
+    let s := unpairLeft args;
+    let t := unpairRight args;
+    eqb F (imp (equal L s t) (equal L t s)))
+  (ite (eqb tag 7) (
+    let s := unpairLeft args;
+    let t := unpairLeft (unpairRight args);
+    let u := unpairRight (unpairRight args);
+    eqb F (imp (equal L s t) (imp (equal L t u) (equal L s u))))
+  (ite (eqb tag 8) (
+    let j := unpairLeft args;
+    let xs := unpairLeft (unpairRight args);
+    let ys := unpairRight (unpairRight args);
+    let valid := let p := Language.functionCount L;
+      let f := Language.functionFamilyCount L;
+      ltb (ite (ltb j p) j (p + ((j - p) % f))) (p + f);
+    band valid (eqb F (equalPremises L (Language.functionSymbolArity L j) xs ys
+      (equal L (Term.app L j xs) (Term.app L j ys)))))
+  (ite (eqb tag 9) (
+    let j := unpairLeft args;
+    let xs := unpairLeft (unpairRight args);
+    let ys := unpairRight (unpairRight args);
+    let valid := let p := Language.relationCount L;
+      let f := Language.relationFamilyCount L;
+      ltb (ite (ltb j p) j (p + ((j - p) % f))) (p + f);
+    band valid (eqb F (equalPremises L (Language.relationSymbolArity L j) xs ys
+      (imp (rel L j xs) (rel L j ys)))))
+    0)))))))))
 
-theorem isLogicalAxiom_bool : ∀ L F, IsBool (isLogicalAxiom L F) :=
-  fun L F => bor_bool _ _
+/-- `IsLogicalAxiom L F` holds when some witness `w` satisfies `isLogicalAxiomOf L F w = 1`. -/
+def IsLogicalAxiom : Nat → Nat → Prop := fun L F => ∃ w, isLogicalAxiomOf L F w = 1
 
-/-- Acceptance is equivalent to a schema instance, with the instantiation search bound explicit. -/
-theorem isLogicalAxiom_iff : ∀ L F, isLogicalAxiom L F = 1 ↔
-    (∃ A B, F = Formula.imp A (Formula.imp B A)) ∨
-    (∃ A B C, F = Formula.imp (Formula.imp A (Formula.imp B C))
-      (Formula.imp (Formula.imp A B) (Formula.imp A C))) ∨
-    (∃ A B, F = Formula.imp (Formula.imp (Formula.neg A) (Formula.neg B)) (Formula.imp B A)) ∨
-    (∃ A t, t ≤ F ∧
-      F = Formula.imp (Formula.all A) (Formula.instantiate L A t)) ∨
-    (∃ A B, F = Formula.imp (Formula.all (Formula.imp (Formula.shift L A) B))
-      (Formula.imp A (Formula.all B))) ∨
-    (∃ t, F = Formula.equal L t t) ∨
-    (∃ s t, F = Formula.imp (Formula.equal L s t) (Formula.equal L t s)) ∨
-    (∃ s t u, F = Formula.imp (Formula.equal L s t)
-      (Formula.imp (Formula.equal L t u) (Formula.equal L s u))) ∨
-    (∃ j xs ys, Language.IsFunction L j ∧
-      F = Formula.equalPremises L (Language.functionSymbolArity L j) xs ys
-        (Formula.equal L (Term.app L j xs) (Term.app L j ys))) ∨
-    (∃ j xs ys, Language.IsRelation L j ∧
-      F = Formula.equalPremises L (Language.relationSymbolArity L j) xs ys
-        (Formula.imp (Formula.rel L j xs) (Formula.rel L j ys))) := by
-  intro L F
-  apply iff_trans (bor_eq_one_of_bool _ _ (LogicalAxiom.isImplication_bool L F)
-    (bor_bool _ _))
-  apply or_congr (LogicalAxiom.isImplication_iff L F)
-  apply iff_trans (bor_eq_one_of_bool _ _ (LogicalAxiom.isImplicationDistribution_bool L F)
-    (bor_bool _ _))
-  apply or_congr (LogicalAxiom.isImplicationDistribution_iff L F)
-  apply iff_trans (bor_eq_one_of_bool _ _ (LogicalAxiom.isContraposition_bool L F)
-    (bor_bool _ _))
-  apply or_congr (LogicalAxiom.isContraposition_iff L F)
-  apply iff_trans (bor_eq_one_of_bool _ _ (LogicalAxiom.isInstantiation_bool L F)
-    (bor_bool _ _))
-  apply or_congr (LogicalAxiom.isInstantiation_iff L F)
-  apply iff_trans (bor_eq_one_of_bool _ _ (LogicalAxiom.isQuantifierImplication_bool L F)
-    (bor_bool _ _))
-  apply or_congr (LogicalAxiom.isQuantifierImplication_iff L F)
-  apply iff_trans (bor_eq_one_of_bool _ _ (LogicalAxiom.isReflexivity_bool L F)
-    (bor_bool _ _))
-  apply or_congr (LogicalAxiom.isReflexivity_iff L F)
-  apply iff_trans (bor_eq_one_of_bool _ _ (LogicalAxiom.isSymmetry_bool L F)
-    (bor_bool _ _))
-  apply or_congr (LogicalAxiom.isSymmetry_iff L F)
-  apply iff_trans (bor_eq_one_of_bool _ _ (LogicalAxiom.isTransitivity_bool L F)
-    (bor_bool _ _))
-  apply or_congr (LogicalAxiom.isTransitivity_iff L F)
-  apply iff_trans (bor_eq_one_of_bool _ _ (LogicalAxiom.isFunctionCongruence_bool L F)
-    (LogicalAxiom.isRelationCongruence_bool L F))
-  apply or_congr (LogicalAxiom.isFunctionCongruence_iff L F)
-  exact LogicalAxiom.isRelationCongruence_iff L F
-
-theorem isLogicalAxiom_falsum : ∀ L, isLogicalAxiom L Formula.falsum = 0 := by
-  intro L
-  rw [bool_eq_zero _ (isLogicalAxiom_bool L Formula.falsum), isLogicalAxiom_iff]
-  rintro (⟨_, _, he⟩ | ⟨_, _, _, he⟩ | ⟨_, _, he⟩ | ⟨_, _, _, he⟩ | ⟨_, _, he⟩ | ⟨_, he⟩ |
-    ⟨_, _, he⟩ | ⟨_, _, _, he⟩ | ⟨_, _, _, _, he⟩ | ⟨_, _, _, _, he⟩)
-  all_goals first
-    | exact Formula.imp_ne_zero _ _ (eq_symm he)
-    | exact Formula.equal_ne_zero L _ _ (eq_symm he)
-    | exact Formula.equalPremises_succ_ne_zero L _ _ _ _ (eq_symm he)
-
-theorem isLogicalAxiom_all : ∀ L body, isLogicalAxiom L (Formula.all body) = 0 := by
-  intro L body
-  apply and_right (bool_eq_zero _ (isLogicalAxiom_bool L (Formula.all body)))
-  intro h
-  rcases and_left (isLogicalAxiom_iff L (Formula.all body)) h with
-    ⟨_, _, he⟩ | ⟨_, _, _, he⟩ | ⟨_, _, he⟩ | ⟨_, _, _, he⟩ | ⟨_, _, he⟩ | ⟨_, he⟩ |
-    ⟨_, _, he⟩ | ⟨_, _, _, he⟩ | ⟨_, _, _, _, he⟩ | ⟨_, _, _, _, he⟩
-  all_goals have hh := eq_congr (Formula.head L) he
-  all_goals rw [Formula.head_all] at hh
-  all_goals first
-    | rw [Formula.head_imp] at hh
-    | rw [Formula.head_equal] at hh
-    | rw [Language.functionSymbolArity, Formula.head_equalPremises_succ] at hh
-    | rw [Language.relationSymbolArity, Formula.head_equalPremises_succ] at hh
-  all_goals first
-    | exact succ_ne_zero 0 (succ_inj hh)
-    | exact succ_ne_zero 1 hh
-
-theorem isLogicalAxiom_of_implication : ∀ L A B,
-    isLogicalAxiom L (Formula.imp A (Formula.imp B A)) = 1 := by
+theorem isLogicalAxiomOf_implication : ∀ L A B,
+    isLogicalAxiomOf L (imp A (imp B A)) (LogicalAxiom.implication A B) = 1 := by
   intro L A B
-  apply and_right (isLogicalAxiom_iff L _)
-  left
-  exact ⟨A, B, rfl⟩
+  rw [LogicalAxiom.implication, isLogicalAxiomOf, unpairLeft_pair, unpairRight_pair]
+  repeat first | rw [unpairLeft_pair] | rw [unpairRight_pair]
+  exact eqb_self _
 
-theorem isLogicalAxiom_of_implicationDistribution : ∀ L A B C,
-    isLogicalAxiom L (Formula.imp (Formula.imp A (Formula.imp B C))
-      (Formula.imp (Formula.imp A B) (Formula.imp A C))) = 1 := by
+theorem isLogicalAxiomOf_implicationDistribution : ∀ L A B C,
+    isLogicalAxiomOf L (imp (imp A (imp B C)) (imp (imp A B) (imp A C)))
+      (LogicalAxiom.implicationDistribution A B C) = 1 := by
   intro L A B C
-  apply and_right (isLogicalAxiom_iff L _)
-  right; left
-  exact ⟨A, B, C, rfl⟩
+  rw [LogicalAxiom.implicationDistribution, isLogicalAxiomOf, unpairLeft_pair, unpairRight_pair]
+  repeat first | rw [unpairLeft_pair] | rw [unpairRight_pair]
+  exact eqb_self _
 
-theorem isLogicalAxiom_of_contraposition : ∀ L A B,
-    isLogicalAxiom L
-      (Formula.imp (Formula.imp (Formula.neg A) (Formula.neg B)) (Formula.imp B A)) = 1 := by
+theorem isLogicalAxiomOf_contraposition : ∀ L A B,
+    isLogicalAxiomOf L (imp (imp (neg A) (neg B)) (imp B A)) (LogicalAxiom.contraposition A B) =
+      1 := by
   intro L A B
-  apply and_right (isLogicalAxiom_iff L _)
-  right; right; left
-  exact ⟨A, B, rfl⟩
+  rw [LogicalAxiom.contraposition, isLogicalAxiomOf, unpairLeft_pair, unpairRight_pair]
+  repeat first | rw [unpairLeft_pair] | rw [unpairRight_pair]
+  exact eqb_self _
 
-theorem isLogicalAxiom_of_instantiation : ∀ L A t,
-    t ≤ Formula.imp (Formula.all A) (Formula.instantiate L A t) →
-    isLogicalAxiom L (Formula.imp (Formula.all A) (Formula.instantiate L A t)) = 1 := by
-  intro L A t h
-  apply and_right (isLogicalAxiom_iff L _)
-  right; right; right; left
-  exact ⟨A, t, h, rfl⟩
+theorem isLogicalAxiomOf_instantiation : ∀ L A t,
+    isLogicalAxiomOf L (imp (all A) (instantiate L A t)) (LogicalAxiom.instantiation A t) = 1 := by
+  intro L A t
+  rw [LogicalAxiom.instantiation, isLogicalAxiomOf, unpairLeft_pair, unpairRight_pair]
+  repeat first | rw [unpairLeft_pair] | rw [unpairRight_pair]
+  exact eqb_self _
 
-theorem isLogicalAxiom_of_quantifierImplication : ∀ L A B,
-    isLogicalAxiom L (Formula.imp (Formula.all (Formula.imp (Formula.shift L A) B))
-      (Formula.imp A (Formula.all B))) = 1 := by
+theorem isLogicalAxiomOf_quantifierImplication : ∀ L A B,
+    isLogicalAxiomOf L (imp (all (imp (shift L A) B)) (imp A (all B)))
+      (LogicalAxiom.quantifierImplication A B) = 1 := by
   intro L A B
-  apply and_right (isLogicalAxiom_iff L _)
-  right; right; right; right; left
-  exact ⟨A, B, rfl⟩
+  rw [LogicalAxiom.quantifierImplication, isLogicalAxiomOf, unpairLeft_pair, unpairRight_pair]
+  repeat first | rw [unpairLeft_pair] | rw [unpairRight_pair]
+  exact eqb_self _
 
-theorem isLogicalAxiom_of_reflexivity : ∀ L t,
-    isLogicalAxiom L (Formula.equal L t t) = 1 := by
+theorem isLogicalAxiomOf_reflexivity : ∀ L t,
+    isLogicalAxiomOf L (equal L t t) (LogicalAxiom.reflexivity t) = 1 := by
   intro L t
-  apply and_right (isLogicalAxiom_iff L _)
-  right; right; right; right; right; left
-  exact ⟨t, rfl⟩
+  rw [LogicalAxiom.reflexivity, isLogicalAxiomOf, unpairLeft_pair, unpairRight_pair]
+  exact eqb_self _
 
-theorem isLogicalAxiom_of_symmetry : ∀ L s t,
-    isLogicalAxiom L (Formula.imp (Formula.equal L s t) (Formula.equal L t s)) = 1 := by
+theorem isLogicalAxiomOf_symmetry : ∀ L s t,
+    isLogicalAxiomOf L (imp (equal L s t) (equal L t s)) (LogicalAxiom.symmetry s t) = 1 := by
   intro L s t
-  apply and_right (isLogicalAxiom_iff L _)
-  right; right; right; right; right; right; left
-  exact ⟨s, t, rfl⟩
+  rw [LogicalAxiom.symmetry, isLogicalAxiomOf, unpairLeft_pair, unpairRight_pair]
+  repeat first | rw [unpairLeft_pair] | rw [unpairRight_pair]
+  exact eqb_self _
 
-theorem isLogicalAxiom_of_transitivity : ∀ L s t u,
-    isLogicalAxiom L (Formula.imp (Formula.equal L s t)
-      (Formula.imp (Formula.equal L t u) (Formula.equal L s u))) = 1 := by
+theorem isLogicalAxiomOf_transitivity : ∀ L s t u,
+    isLogicalAxiomOf L (imp (equal L s t) (imp (equal L t u) (equal L s u)))
+      (LogicalAxiom.transitivity s t u) = 1 := by
   intro L s t u
-  apply and_right (isLogicalAxiom_iff L _)
-  right; right; right; right; right; right; right; left
-  exact ⟨s, t, u, rfl⟩
+  rw [LogicalAxiom.transitivity, isLogicalAxiomOf, unpairLeft_pair, unpairRight_pair]
+  repeat first | rw [unpairLeft_pair] | rw [unpairRight_pair]
+  exact eqb_self _
 
-theorem isLogicalAxiom_of_functionCongruence : ∀ L j xs ys,
+theorem isLogicalAxiomOf_functionCongruence : ∀ L j xs ys,
     Language.IsFunction L j →
-    isLogicalAxiom L (Formula.equalPremises L (Language.functionSymbolArity L j) xs ys
-      (Formula.equal L (Term.app L j xs) (Term.app L j ys))) = 1 := by
+    isLogicalAxiomOf L (equalPremises L (Language.functionSymbolArity L j) xs ys
+      (equal L (Term.app L j xs) (Term.app L j ys))) (LogicalAxiom.functionCongruence j xs ys) =
+        1 := by
   intro L j xs ys h
-  apply and_right (isLogicalAxiom_iff L _)
-  right; right; right; right; right; right; right; right; left
-  exact ⟨j, xs, ys, h, rfl⟩
+  rw [LogicalAxiom.functionCongruence, isLogicalAxiomOf, unpairLeft_pair, unpairRight_pair]
+  repeat first | rw [unpairLeft_pair] | rw [unpairRight_pair]
+  apply band_eq_one_of_eq_one
+  · exact and_right (ltb_eq_one _ _) h
+  · exact eqb_self _
 
-theorem isLogicalAxiom_of_relationCongruence : ∀ L j xs ys,
+theorem isLogicalAxiomOf_relationCongruence : ∀ L j xs ys,
     Language.IsRelation L j →
-    isLogicalAxiom L (Formula.equalPremises L (Language.relationSymbolArity L j) xs ys
-      (Formula.imp (Formula.rel L j xs) (Formula.rel L j ys))) = 1 := by
+    isLogicalAxiomOf L (equalPremises L (Language.relationSymbolArity L j) xs ys
+      (imp (rel L j xs) (rel L j ys))) (LogicalAxiom.relationCongruence j xs ys) = 1 := by
   intro L j xs ys h
-  apply and_right (isLogicalAxiom_iff L _)
-  right; right; right; right; right; right; right; right; right
-  exact ⟨j, xs, ys, h, rfl⟩
+  rw [LogicalAxiom.relationCongruence, isLogicalAxiomOf, unpairLeft_pair, unpairRight_pair]
+  repeat first | rw [unpairLeft_pair] | rw [unpairRight_pair]
+  apply band_eq_one_of_eq_one
+  · exact and_right (ltb_eq_one _ _) h
+  · exact eqb_self _
 
 end FOL
 

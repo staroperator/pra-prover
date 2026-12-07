@@ -27,7 +27,7 @@ namespace Evaluation
 
 open FOL
 
-theorem refl : ∀ a, (PRA ⊢ ${a} = a) := fun a => FOL.Provable.reflexivity language isAxiom a
+theorem refl : ∀ a, (PRA ⊢ ${a} = a) := fun a => FOL.Provable.reflexivity language isAxiomOf a
 
 theorem num_zero : (PRA ⊢ ${num 0} = 0) := by
   rw [_root_.FOL.PRA.num_zero]
@@ -40,37 +40,37 @@ theorem num_succ : ∀ n, (PRA ⊢ ${num (S n)} = succ(${num n})) := by
 
 theorem symm : ∀ a b, (PRA ⊢ ${a} = b) → (PRA ⊢ ${b} = a) := by
   intro a b h
-  exact FOL.Provable.mp language isAxiom _ _ (FOL.Provable.symmetry language isAxiom a b) h
+  exact FOL.Provable.mp language isAxiomOf _ _ (FOL.Provable.symmetry language isAxiomOf a b) h
 
 theorem trans : ∀ a b c,
     (PRA ⊢ ${a} = b) → (PRA ⊢ ${b} = c) → (PRA ⊢ ${a} = c) := by
   intro a b c h₁ h₂
-  have p := FOL.Provable.transitivity language isAxiom a b c
-  exact FOL.Provable.mp language isAxiom _ _ (FOL.Provable.mp language isAxiom _ _ p h₁) h₂
+  have p := FOL.Provable.transitivity language isAxiomOf a b c
+  exact FOL.Provable.mp language isAxiomOf _ _ (FOL.Provable.mp language isAxiomOf _ _ p h₁) h₂
 
 theorem congr_succ : ∀ x y, (PRA ⊢ ${x} = y) →
     (PRA ⊢ succ(${x}) = succ(${y})) := by
   intro x y h
-  have p := FOL.Provable.functionCongruence language isAxiom language.succ x y
+  have p := FOL.Provable.functionCongruence language isAxiomOf language.succ x y
     FOL.PRA.isFunction_succ
   rw [FOL.PRA.succ_arity, Formula.equalPremises_one] at p
-  exact FOL.Provable.mp language isAxiom _ _ p h
+  exact FOL.Provable.mp language isAxiomOf _ _ p h
 
 theorem congr_pair : ∀ x y u v, (PRA ⊢ ${x} = u) → (PRA ⊢ ${y} = v) →
     (PRA ⊢ pair(${x}, ${y}) = pair(${u}, ${v})) := by
   intro x y u v h₁ h₂
-  have p := FOL.Provable.functionCongruence language isAxiom language.pair (pair x y) (pair u v)
+  have p := FOL.Provable.functionCongruence language isAxiomOf language.pair (pair x y) (pair u v)
     FOL.PRA.isFunction_pair
   rw [FOL.PRA.pair_arity, Formula.equalPremises_two] at p
-  exact FOL.Provable.mp language isAxiom _ _ (FOL.Provable.mp language isAxiom _ _ p h₁) h₂
+  exact FOL.Provable.mp language isAxiomOf _ _ (FOL.Provable.mp language isAxiomOf _ _ p h₁) h₂
 
 theorem congr_eval : ∀ e x y, (PRA ⊢ ${x} = y) →
     (PRA ⊢ (eval e)(${x}) = (eval e)(${y})) := by
   intro e x y h
-  have p := FOL.Provable.functionCongruence language isAxiom
+  have p := FOL.Provable.functionCongruence language isAxiomOf
     (language.eval e) x y (FOL.PRA.isFunction_eval e)
   rw [FOL.PRA.eval_arity, Formula.equalPremises_one] at p
-  exact FOL.Provable.mp language isAxiom _ _ p h
+  exact FOL.Provable.mp language isAxiomOf _ _ p h
 
 theorem eval_comp_of_values (f g x y z : Nat) :
     (PRA ⊢ (eval g)(${x}) = y) → (PRA ⊢ (eval f)(${y}) = z) →
@@ -112,7 +112,7 @@ theorem constant_value : ∀ n x,
   intro n x
   let proof := fun i =>
     primrec (constant_value_zero.witness x) (fun k p => constant_value_step.witness k x p) i
-  have checked : IsProofOf language isAxiom
+  have checked : IsProofOf language isAxiomOf
       (Formula.equal language fol_term[PRA | (eval (Primrec.Code.const n))(${x})] (num n))
       (proof n) := by
     induction n with k ih
@@ -168,7 +168,7 @@ extract_witness pair_num_zero pair_num_zero_succ pair_num_succ
 /-- The proof code `p` shows that pairing `num (unpairLeft i)` and `num (unpairRight i)` gives
 `num i`. -/
 def PairNumProofOf : Nat → Nat → QFProp := fun i p =>
-  IsProofOf language isAxiom
+  IsProofOf language isAxiomOf
     fol_formula[PRA | pair(num (unpairLeft i), num (unpairRight i)) = num i] p
 
 /-- Extend the pairing proof at index `i` by advancing one step or starting the next diagonal. -/
@@ -186,7 +186,7 @@ theorem pairNumProofStep_correct : ∀ i p,
   rcases zero_or_succ_pred b with hb | hb
   · rw [hb] at h
     rw [hb] at code
-    have prev := eq_subst (fun n => IsProofOf language isAxiom
+    have prev := eq_subst (fun n => IsProofOf language isAxiomOf
       (Formula.equal language fol_term[PRA | pair(${num a}, ${num 0})]
         (num n)) p) (eq_symm code) h
     have next : pair 0 (S a) = S i := by rw [pair_zero_succ_eq, code]
@@ -196,7 +196,7 @@ theorem pairNumProofStep_correct : ∀ i p,
   · let c := pred b
     rw [hb] at h
     rw [hb] at code
-    have prev := eq_subst (fun n => IsProofOf language isAxiom
+    have prev := eq_subst (fun n => IsProofOf language isAxiomOf
       (Formula.equal language fol_term[PRA | pair(${num a}, ${num (S c)})]
         (num n)) p) (eq_symm code) h
     have next : pair (S a) c = S i := by rw [pair_succ_eq, code]
@@ -678,7 +678,7 @@ private def formulaAll (a : Term) : Term :=
   applyDefinition `FOL.Formula.all [a]
 
 private def innerRule (name : Name) (args : List Term) (premises : List Proof := []) : Proof :=
-  applyTheorem name args [language, applyDefinition `FOL.PRA.isAxiom] premises
+  applyTheorem name args [language, applyDefinition `FOL.PRA.isAxiomOf] premises
 
 def instanceEquality (body argument target : Term) : CommandElabM Proof := do
   let source := applyDefinition `FOL.Formula.instantiate [language, body, argument]
@@ -688,7 +688,7 @@ def instanceEquality (body argument target : Term) : CommandElabM Proof := do
 
 private def specializeInner (body argument target : Term) (proof : Proof) : CommandElabM Proof := do
   let source := applyDefinition `FOL.Formula.instantiate [language, body, argument]
-  let theory := applyDefinition `FOL.PRA.isAxiom
+  let theory := applyDefinition `FOL.PRA.isAxiomOf
   let step := applyTheorem `FOL.Provable.instantiate [] [language, theory, body, argument]
   let specialized := innerRule `FOL.Provable.mp [formulaAll body, source] [step, proof]
   let motive := Predicate.lam `A (provable language theory (.bvar 0))

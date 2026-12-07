@@ -353,7 +353,7 @@ theorem substitution_succ : ∀ m n j,
 def generalize : Nat → Nat → Nat → Nat := fun n A p =>
   primrec p (fun i q => Proof.gen (allN i A) q) n
 
-theorem generalize_correct (T : Nat → Nat) : ∀ A p,
+theorem generalize_correct (T : Nat → Nat → Nat) : ∀ A p,
     IsProofOf language T A p → ∀ n,
     IsProofOf language T (allN n A) (generalize n A p) := by
   intro A p hp n
@@ -363,18 +363,18 @@ theorem generalize_correct (T : Nat → Nat) : ∀ A p,
 
 def instantiateOne : Nat → Nat → Nat → Nat := fun A t p =>
   let B := instantiate language A t;
-  Proof.mp B (Proof.axiom (imp (all A) B)) p
+  Proof.mp B (Proof.axiom (imp (all A) B) (LogicalAxiom.instantiation A t)) p
 
-theorem instantiateOne_correct (T : Nat → Nat) : ∀ A t p,
+theorem instantiateOne_correct (T : Nat → Nat → Nat) : ∀ A t p,
     IsProofOf language T (all A) p →
     IsProofOf language T (instantiate language A t) (instantiateOne A t p) := by
   intro A t p hp
   let B := instantiate language A t
   let I := imp (all A) B
-  have ax : IsProofOf language T I (Proof.axiom I) :=
-    ⟨isProof_axiom language T I (isLogicalAxiom_of_instantiate language A t),
-      Proof.conclusion_axiom I⟩
-  exact IsProofOf.mp language T (all A) B (Proof.axiom I) p ax hp
+  have ax : IsProofOf language T I (Proof.axiom I (LogicalAxiom.instantiation A t)) :=
+    ⟨isProof_axiom language T I _ (isLogicalAxiomOf_instantiation language A t),
+      Proof.conclusion_axiom I (LogicalAxiom.instantiation A t)⟩
+  exact IsProofOf.mp language T (all A) B (Proof.axiom I (LogicalAxiom.instantiation A t)) p ax hp
 
 def applyArguments : Nat → Nat → Nat → Nat → Nat := fun m A p n =>
   primrec p (fun i q =>
@@ -382,7 +382,7 @@ def applyArguments : Nat → Nat → Nat → Nat → Nat := fun m A p n =>
     let D := subst (liftSubst (substitution m i) language 1) language B;
     instantiateOne D (argument m i) q) n
 
-theorem applyArguments_correct (T : Nat → Nat) : ∀ m A p,
+theorem applyArguments_correct (T : Nat → Nat → Nat) : ∀ m A p,
     IsProofOf language T (allN (S m) A) p → ∀ n, n ≤ S m →
     IsProofOf language T (subst (substitution m n) language (allN (S m - n) A))
       (applyArguments m A p n) := by
@@ -435,7 +435,7 @@ theorem guardRotate_below : ∀ m i, i < m → guardRotate m i = Term.var langua
 def guardRotateProof : Nat → Nat → Nat → Nat := fun m A p =>
   GuardRotation.applyArguments m A (GuardRotation.generalize (S m) A p) (S m)
 
-theorem guardRotateProof_correct (T : Nat → Nat) : ∀ m A p,
+theorem guardRotateProof_correct (T : Nat → Nat → Nat) : ∀ m A p,
     IsProofOf language T A p →
     IsProofOf language T (subst (guardRotate m) language A) (guardRotateProof m A p) := by
   intro m A p hp
@@ -490,9 +490,9 @@ def guardOpenExtend : Nat → Nat → Nat → Nat → Nat → Nat := fun C m k A
     let i := m + j;
     let B := guardOpen C i A;
     let D := imp (classAt C i) B;
-    Proof.mp D (Proof.axiom (imp B D)) q) k
+    Proof.mp D (Proof.axiom (imp B D) (LogicalAxiom.implication B (classAt C i))) q) k
 
-theorem guardOpenExtend_correct (T : Nat → Nat) : ∀ C m k A p,
+theorem guardOpenExtend_correct (T : Nat → Nat → Nat) : ∀ C m k A p,
     IsProofOf language T (guardOpen C m A) p →
     IsProofOf language T (guardOpen C (m + k) A) (guardOpenExtend C m k A p) := by
   intro C m k A p proof
@@ -501,16 +501,18 @@ theorem guardOpenExtend_correct (T : Nat → Nat) : ∀ C m k A p,
   · let i := m + j
     let B := guardOpen C i A
     let D := imp (classAt C i) B
-    have ax : IsProofOf language T (imp B D) (Proof.axiom (imp B D)) :=
-      ⟨isProof_axiom language T (imp B D) (isLogicalAxiom_of_implication language B (classAt C i)),
-        Proof.conclusion_axiom (imp B D)⟩
-    exact IsProofOf.mp language T B D (Proof.axiom (imp B D)) (guardOpenExtend C m j A p) ax ih
+    have ax : IsProofOf language T (imp B D) (Proof.axiom (imp B D) (LogicalAxiom.implication B
+      (classAt C i))) :=
+      ⟨isProof_axiom language T (imp B D) _ (isLogicalAxiomOf_implication language B (classAt C i)),
+        Proof.conclusion_axiom (imp B D) (LogicalAxiom.implication B (classAt C i))⟩
+    exact IsProofOf.mp language T B D (Proof.axiom (imp B D) (LogicalAxiom.implication B (classAt C
+      i))) (guardOpenExtend C m j A p) ax ih
 
 /-- Add all the class premises to a proof of `A`. -/
 def guardOpenLift : Nat → Nat → Nat → Nat → Nat := fun C n A p =>
   guardOpenExtend C 0 n A p
 
-theorem guardOpenLift_correct (T : Nat → Nat) : ∀ C n A p,
+theorem guardOpenLift_correct (T : Nat → Nat → Nat) : ∀ C n A p,
     IsProofOf language T A p →
     IsProofOf language T (guardOpen C n A) (guardOpenLift C n A p) := by
   intro C n A p hp
@@ -522,7 +524,7 @@ theorem guardOpenLift_correct (T : Nat → Nat) : ∀ C n A p,
 def guardOpenWeaken : Nat → Nat → Nat → Nat → Nat → Nat := fun C m n A p =>
   guardOpenExtend C m (n - m) A p
 
-theorem guardOpenWeaken_correct (T : Nat → Nat) : ∀ C m n A p,
+theorem guardOpenWeaken_correct (T : Nat → Nat → Nat) : ∀ C m n A p,
     m ≤ n → IsProofOf language T (guardOpen C m A) p →
     IsProofOf language T (guardOpen C n A) (guardOpenWeaken C m n A p) := by
   intro C m n A p hmn hp
@@ -535,14 +537,14 @@ fol_def guardOpenDistribution over SetTheory : Nat → Nat → formula → formu
   fun C n A B => guardOpen C n (A → B) → guardOpen C n A → guardOpen C n B
 
 /-- Build a proof of the distribution formula by adding one class premise at a time. -/
-def guardOpenDistributionProof (T : Nat → Nat) : Nat → Nat → Nat → Nat → Nat :=
+def guardOpenDistributionProof (T : Nat → Nat → Nat) : Nat → Nat → Nat → Nat → Nat :=
   fun C n A B =>
     primrec (Provable.imp_refl.witness language T (imp A B))
       (fun i p => Proof.mp (guardOpenDistribution C (S i) A B)
         (Provable.imp_distrib.witness language T (guardOpen C i (imp A B)) (guardOpen C i A)
           (guardOpen C i B) (classAt C i)) p) n
 
-theorem guardOpenDistributionProof_correct (T : Nat → Nat) : ∀ C n A B,
+theorem guardOpenDistributionProof_correct (T : Nat → Nat → Nat) : ∀ C n A B,
     IsProofOf language T (guardOpenDistribution C n A B)
       (guardOpenDistributionProof T C n A B) := by
   intro C n A B
@@ -558,13 +560,13 @@ theorem guardOpenDistributionProof_correct (T : Nat → Nat) : ∀ C n A B,
       (Provable.imp_distrib.witness_correct language T U V W X) ih
 
 /-- Apply modus ponens to relativized proofs with a common list of class premises. -/
-def guardedMp (T : Nat → Nat) : Nat → Nat → Nat → Nat → Nat → Nat → Nat :=
+def guardedMp (T : Nat → Nat → Nat) : Nat → Nat → Nat → Nat → Nat → Nat → Nat :=
   fun C n A B p q =>
     Proof.mp (guarded C n B)
       (Proof.mp (imp (guarded C n A) (guarded C n B))
         (guardOpenDistributionProof T C n (relativize C A) (relativize C B)) p) q
 
-theorem guardedMp_correct (T : Nat → Nat) : ∀ C n A B p q,
+theorem guardedMp_correct (T : Nat → Nat → Nat) : ∀ C n A B p q,
     IsProofOf language T (guarded C n (imp A B)) p →
     IsProofOf language T (guarded C n A) q →
     IsProofOf language T (guarded C n B) (guardedMp T C n A B p q) := by
@@ -589,7 +591,7 @@ open Formula
 
 /-- Prove that a universal quantifier outside the whole guarded premise can move past
 the first `n` surrounding variables. The resulting bound variable has guard `C`. -/
-def guardAllProof (T : Nat → Nat) : Nat → Nat → Nat → Nat := fun C n A =>
+def guardAllProof (T : Nat → Nat → Nat) : Nat → Nat → Nat → Nat := fun C n A =>
   primrec (Provable.imp_refl.witness language T (relativize C (all A))) (fun i p =>
     let G := classAt C i;
     let body := guarded C (S i) A;
@@ -600,7 +602,7 @@ def guardAllProof (T : Nat → Nat) : Nat → Nat → Nat → Nat := fun C n A =
     Proof.mp (imp U (imp G B))
       (Proof.mp (imp (imp (all body) B) (imp U (imp G B))) compose move) p) n
 
-theorem guardAllProof_correct (T : Nat → Nat) : ∀ C A, classAt C 0 = C →
+theorem guardAllProof_correct (T : Nat → Nat → Nat) : ∀ C A, classAt C 0 = C →
     (∀ i, classAt C (S i) = shift language (classAt C i)) →
     ∀ n, IsProofOf language T (imp (all (guarded C (S n) A)) (guarded C n (all A)))
       (guardAllProof T C n A) := by
@@ -633,14 +635,14 @@ theorem guardAllProof_correct (T : Nat → Nat) : ∀ C A, classAt C 0 = C →
 
 /-- Generalize a guarded proof at its own free-variable bound. If the premise is closed,
 weakening first introduces the unused variable's guard. -/
-def guardedGen (T : Nat → Nat) : Nat → Nat → Nat → Nat := fun C A p =>
+def guardedGen (T : Nat → Nat → Nat) : Nat → Nat → Nat → Nat := fun C A p =>
   let m := bound language A;
   let n := pred m;
   let premise := guarded C (S n) A;
   let widened := guardOpenWeaken C m (S n) (relativize C A) p;
   Proof.mp (guarded C n (all A)) (guardAllProof T C n A) (Proof.gen premise widened)
 
-theorem guardedGen_correct (T : Nat → Nat) : ∀ C, classAt C 0 = C →
+theorem guardedGen_correct (T : Nat → Nat → Nat) : ∀ C, classAt C 0 = C →
     (∀ i, classAt C (S i) = shift language (classAt C i)) →
     ∀ A p, IsProofOf language T (guarded C (bound language A) A) p →
     IsProofOf language T (guarded C (bound language (all A)) (all A)) (guardedGen T C A p) := by
@@ -674,7 +676,7 @@ open Formula
 
 /-- Move the quantifier through `n` surrounding class premises in an already interpreted
 formula. -/
-def guardOpenAllProof (T : Nat → Nat) : Nat → Nat → Nat → Nat := fun C n A =>
+def guardOpenAllProof (T : Nat → Nat → Nat) : Nat → Nat → Nat → Nat := fun C n A =>
   primrec (Provable.imp_refl.witness language T (all (imp C A))) (fun i p =>
     let G := classAt C i;
     let B := guardOpen C (S i) A;
@@ -685,7 +687,7 @@ def guardOpenAllProof (T : Nat → Nat) : Nat → Nat → Nat → Nat := fun C n
     Proof.mp (imp U (imp G D))
       (Proof.mp (imp (imp (all B) D) (imp U (imp G D))) compose move) p) n
 
-theorem guardOpenAllProof_correct (T : Nat → Nat) : ∀ C A, classAt C 0 = C →
+theorem guardOpenAllProof_correct (T : Nat → Nat → Nat) : ∀ C A, classAt C 0 = C →
     (∀ i, classAt C (S i) = shift language (classAt C i)) →
     ∀ n, IsProofOf language T
       (imp (all (guardOpen C (S n) A)) (guardOpen C n (all (imp C A))))
@@ -712,7 +714,7 @@ theorem guardOpenAllProof_correct (T : Nat → Nat) : ∀ C A, classAt C 0 = C �
       (IsProofOf.mp language T moved (imp previous goal) compose move
         (Provable.imp_trans_under.witness_correct language T U G (all B) D) hmove) ih
 
-theorem provable_guardOpenAll (T : Nat → Nat) : ∀ C A, classAt C 0 = C →
+theorem provable_guardOpenAll (T : Nat → Nat → Nat) : ∀ C A, classAt C 0 = C →
     (∀ i, classAt C (S i) = shift language (classAt C i)) → ∀ n,
     Provable language T (guardOpen C (S n) A) →
     Provable language T (guardOpen C n (all (imp C A))) := by
@@ -802,11 +804,11 @@ theorem subst_guardOpen_shift (f : Nat → Nat) : ∀ C m A,
 /-- Use an inhabitance proof and an implication from the class predicate to the shifted
 conclusion to prove the conclusion. The premise about the shifted conclusion has one
 additional variable, at position zero. -/
-def guardDischarge (T : Nat → Nat) : Nat → Nat → Nat → Nat → Nat :=
+def guardDischarge (T : Nat → Nat → Nat) : Nat → Nat → Nat → Nat → Nat :=
   fun C A inhabited branch =>
     Sequent.ex_elim.witness language T Sequence.nil C A inhabited branch
 
-theorem guardDischarge_correct (T : Nat → Nat) : ∀ C A inhabited branch,
+theorem guardDischarge_correct (T : Nat → Nat → Nat) : ∀ C A inhabited branch,
     IsProofOf language T (ex C) inhabited →
     IsProofOf language T (imp C (shift language A)) branch →
     IsProofOf language T A (guardDischarge T C A inhabited branch) := by
@@ -821,12 +823,12 @@ theorem guardDischarge_correct (T : Nat → Nat) : ∀ C A inhabited branch,
     hInhabited branch premise
 
 /-- Remove the premise for position `m` using a proof that the class is inhabited. -/
-def guardOpenDischarge (T : Nat → Nat) : Nat → Nat → Nat → Nat → Nat → Nat :=
+def guardOpenDischarge (T : Nat → Nat → Nat) : Nat → Nat → Nat → Nat → Nat → Nat :=
   fun C m A inhabited p =>
     guardDischarge T C (guardOpen C m A) inhabited
       (guardRotateProof m (guardOpen C (S m) A) p)
 
-theorem guardOpenDischarge_correct (T : Nat → Nat) : ∀ C m A inhabited p,
+theorem guardOpenDischarge_correct (T : Nat → Nat → Nat) : ∀ C m A inhabited p,
     bound language C ≤ 1 → bound language A ≤ m →
     IsProofOf language T (ex C) inhabited →
     IsProofOf language T (guardOpen C (S m) A) p →
@@ -844,11 +846,11 @@ theorem guardOpenDischarge_correct (T : Nat → Nat) : ∀ C m A inhabited p,
 
 namespace GuardDischarge
 
-def contractSteps (T : Nat → Nat) : Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat :=
+def contractSteps (T : Nat → Nat → Nat) : Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat :=
   fun C m k A inhabited p count =>
     primrec p (fun i q => guardOpenDischarge T C (m + (k - S i)) A inhabited q) count
 
-theorem contractSteps_correct (T : Nat → Nat) : ∀ C m k A inhabited p,
+theorem contractSteps_correct (T : Nat → Nat → Nat) : ∀ C m k A inhabited p,
     bound language C ≤ 1 → bound language A ≤ m →
     IsProofOf language T (ex C) inhabited →
     IsProofOf language T (guardOpen C (m + k) A) p →
@@ -875,10 +877,10 @@ end GuardDischarge
 
 /-- Reduce the class premises from `n` to `m` when the conclusion uses only positions below
 `m` and the class is inhabited. -/
-def guardOpenContract (T : Nat → Nat) : Nat → Nat → Nat → Nat → Nat → Nat → Nat :=
+def guardOpenContract (T : Nat → Nat → Nat) : Nat → Nat → Nat → Nat → Nat → Nat → Nat :=
   fun C m n A inhabited p => GuardDischarge.contractSteps T C m (n - m) A inhabited p (n - m)
 
-theorem guardOpenContract_correct (T : Nat → Nat) : ∀ C m n A inhabited p,
+theorem guardOpenContract_correct (T : Nat → Nat → Nat) : ∀ C m n A inhabited p,
     bound language C ≤ 1 → bound language A ≤ m → m ≤ n →
     IsProofOf language T (ex C) inhabited →
     IsProofOf language T (guardOpen C n A) p →
@@ -939,7 +941,7 @@ def applyArguments (terms : Nat → Nat) : Nat → Nat → Nat → Nat → Nat :
     let D := subst (liftSubst (substitution terms i) language 1) language B;
     GuardRotation.instantiateOne D (terms i) q) n
 
-theorem applyArguments_correct (T terms : Nat → Nat) : ∀ m A p,
+theorem applyArguments_correct (T : Nat → Nat → Nat) (terms : Nat → Nat) : ∀ m A p,
     IsProofOf language T (allN m A) p → ∀ n, n ≤ m →
     IsProofOf language T (subst (substitution terms n) language (allN (m - n) A))
       (applyArguments terms m A p n) := by
@@ -975,7 +977,7 @@ def substProof (f : Nat → Nat) : Nat → Nat → Nat → Nat := fun n A p =>
   ProofSubstitution.applyArguments (fun i => f (n - S i)) n A
     (GuardRotation.generalize n A p) n
 
-theorem substProof_correct (T f : Nat → Nat) : ∀ n A p,
+theorem substProof_correct (T : Nat → Nat → Nat) (f : Nat → Nat) : ∀ n A p,
     bound language A ≤ n → IsProofOf language T A p →
     IsProofOf language T (subst f language A) (substProof f n A p) := by
   intro n A p within hp
@@ -987,7 +989,7 @@ theorem substProof_correct (T f : Nat → Nat) : ∀ n A p,
     (ProofSubstitution.reverseArguments f n) A within] at h
   exact h
 
-theorem provable_subst (T f : Nat → Nat) : ∀ A, Provable language T A →
+theorem provable_subst (T : Nat → Nat → Nat) (f : Nat → Nat) : ∀ A, Provable language T A →
     Provable language T (subst f language A) := by
   intro A proof
   rcases proof with ⟨p, hp⟩
@@ -1022,9 +1024,9 @@ theorem relativize_all_instantiate : ∀ C A t, bound language C ≤ 1 →
 the guard at `t` to the relativization of the instance of `A`. -/
 def guardedInstantiation : Nat → Nat → Nat → Nat := fun C A t =>
   let body := imp C (relativize C A);
-  Proof.axiom (imp (all body) (instantiate language body t))
+  Proof.axiom (imp (all body) (instantiate language body t)) (LogicalAxiom.instantiation body t)
 
-theorem guardedInstantiation_correct (T : Nat → Nat) : ∀ C A t, bound language C ≤ 1 →
+theorem guardedInstantiation_correct (T : Nat → Nat → Nat) : ∀ C A t, bound language C ≤ 1 →
     IsProofOf language T
       (imp (relativize C (all A))
         (imp (instantiate language C t) (relativize C (instantiate language A t))))
@@ -1033,8 +1035,8 @@ theorem guardedInstantiation_correct (T : Nat → Nat) : ∀ C A t, bound langua
   let body := imp C (relativize C A)
   let axiomFormula := imp (all body) (instantiate language body t)
   have checked : IsProofOf language T axiomFormula (guardedInstantiation C A t) :=
-    ⟨isProof_axiom language T axiomFormula (isLogicalAxiom_of_instantiate language body t),
-      Proof.conclusion_axiom axiomFormula⟩
+    ⟨isProof_axiom language T axiomFormula _ (isLogicalAxiomOf_instantiation language body t),
+      Proof.conclusion_axiom axiomFormula (LogicalAxiom.instantiation body t)⟩
   rw [relativize_all C A, ← relativize_all_instantiate C A t hC]
   exact checked
 
@@ -1045,7 +1047,7 @@ def guardedInstantiate : Nat → Nat → Nat → Nat → Nat → Nat := fun C A 
   Proof.mp instanceFormula
     (Proof.mp (imp (instantiate language C t) instanceFormula) (guardedInstantiation C A t) p) q
 
-theorem guardedInstantiate_correct (T : Nat → Nat) : ∀ C A t p q, bound language C ≤ 1 →
+theorem guardedInstantiate_correct (T : Nat → Nat → Nat) : ∀ C A t p q, bound language C ≤ 1 →
     IsProofOf language T (relativize C (all A)) p →
     IsProofOf language T (instantiate language C t) q →
     IsProofOf language T (relativize C (instantiate language A t))
@@ -1065,7 +1067,7 @@ formula. The premise already expresses the guard as an implication. -/
 def guardedGeneralize : Nat → Nat → Nat → Nat := fun C A p =>
   Proof.gen (imp C (relativize C A)) p
 
-theorem guardedGeneralize_correct (T : Nat → Nat) : ∀ C A p,
+theorem guardedGeneralize_correct (T : Nat → Nat → Nat) : ∀ C A p,
     IsProofOf language T (imp C (relativize C A)) p →
     IsProofOf language T (relativize C (all A)) (guardedGeneralize C A p) := by
   intro C A p hp
@@ -1074,7 +1076,7 @@ theorem guardedGeneralize_correct (T : Nat → Nat) : ∀ C A p,
 
 /-- Relativization preserves the axiom that moves a universal quantifier across an implication
 when the bound variable is fresh for its antecedent. -/
-theorem relativize_quantifierImplication (T : Nat → Nat) : ∀ C A B, bound language C ≤ 1 →
+theorem relativize_quantifierImplication (T : Nat → Nat → Nat) : ∀ C A B, bound language C ≤ 1 →
     Provable language T
       (relativize C (imp (all (imp (shift language A) B)) (imp A (all B)))) := by
   intro C A B hC
@@ -1111,14 +1113,14 @@ theorem relativize_quantifierImplication (T : Nat → Nat) : ∀ C A B, bound la
     relativize_imp C (shift L A) B, shiftRel]
   exact discharged
 
-def guardUnderPremises (T : Nat → Nat) : Nat → Nat → Nat → Nat := fun C A n =>
+def guardUnderPremises (T : Nat → Nat → Nat) : Nat → Nat → Nat → Nat := fun C A n =>
   primrec (Provable.imp_refl.witness language T A)
     (fun i p =>
       let B := guardOpen C i A;
       let D := imp A (guardOpen C (S i) A);
       Proof.mp D (Provable.imp_imp_right.witness language T A B (classAt C i)) p) n
 
-theorem guardUnderPremises_correct (T : Nat → Nat) : ∀ C A n,
+theorem guardUnderPremises_correct (T : Nat → Nat → Nat) : ∀ C A n,
     IsProofOf language T (imp A (guardOpen C n A)) (guardUnderPremises T C A n) := by
   intro C A n
   induction n with i ih
@@ -1129,17 +1131,17 @@ theorem guardUnderPremises_correct (T : Nat → Nat) : ∀ C A n,
     exact IsProofOf.mp language T (imp A B) D p (guardUnderPremises T C A i)
       (Provable.imp_imp_right.witness_correct language T A B (classAt C i)) ih
 
-def guardProjection (T : Nat → Nat) : Nat → Nat → Nat → Nat := fun C n i =>
+def guardProjection (T : Nat → Nat → Nat) : Nat → Nat → Nat → Nat := fun C n i =>
   let A := classAt C i;
   guardOpenWeaken C (S i) n A (guardUnderPremises T C A i)
 
-theorem guardProjection_correct (T : Nat → Nat) : ∀ C n i, i < n →
+theorem guardProjection_correct (T : Nat → Nat → Nat) : ∀ C n i, i < n →
     IsProofOf language T (guardOpen C n (classAt C i)) (guardProjection T C n i) := by
   intro C n i hi
   exact guardOpenWeaken_correct T C (S i) n (classAt C i)
     (guardUnderPremises T C (classAt C i) i) hi (guardUnderPremises_correct T C (classAt C i) i)
 
-theorem guardedInstantiation_swap (T : Nat → Nat) : ∀ C A i, bound language C ≤ 1 →
+theorem guardedInstantiation_swap (T : Nat → Nat → Nat) : ∀ C A i, bound language C ≤ 1 →
     Provable language T (imp (classAt C i)
       (imp (relativize C (all A)) (relativize C (instantiate language A (Term.var language i))))) :=
   fun C A i hC => Provable.imp_swap language T
@@ -1150,7 +1152,7 @@ extract_witness guardedInstantiation_swap
 
 /-- Build a proof of the relativized instantiation axiom with the first `n` free-variable
 guards. The guard for variable `i` supplies the premise needed to instantiate at that variable. -/
-def guardedInstantiationAt (T : Nat → Nat) : Nat → Nat → Nat → Nat → Nat := fun C n A i =>
+def guardedInstantiationAt (T : Nat → Nat → Nat) : Nat → Nat → Nat → Nat → Nat := fun C n A i =>
   let B := classAt C i;
   let D := imp (relativize C (all A)) (relativize C (instantiate language A (Term.var language i)));
   let p := guardOpenLift C n (imp B D) (guardedInstantiation_swap.witness T C A i);
@@ -1158,7 +1160,7 @@ def guardedInstantiationAt (T : Nat → Nat) : Nat → Nat → Nat → Nat → N
     (Proof.mp (imp (guardOpen C n B) (guardOpen C n D))
       (guardOpenDistributionProof T C n B D) p) (guardProjection T C n i)
 
-theorem guardedInstantiationAt_correct (T : Nat → Nat) : ∀ C n A i,
+theorem guardedInstantiationAt_correct (T : Nat → Nat → Nat) : ∀ C n A i,
     bound language C ≤ 1 → i < n →
     IsProofOf language T
       (guarded C n (imp (all A) (instantiate language A (Term.var language i))))
@@ -1191,14 +1193,7 @@ axiom.
 
 namespace FOL.SetTheory
 
-open Formula LogicalAxiom
-
-theorem isFunctionCongruence_eq_zero : ∀ F, isFunctionCongruence language F = 0 := by
-  intro F
-  rcases isFunctionCongruence_bool language F with hz | ho
-  · exact hz
-  · rcases and_left (isFunctionCongruence_iff language F) ho with ⟨j, xs, ys, hj, e⟩
-    exact false_elim (not_isFunction j hj)
+open Formula
 
 theorem relativize_relationCongruence : ∀ C j xs ys, Language.IsRelation language j →
     relativize C (equalPremises language (Language.relationSymbolArity language j) xs ys
@@ -1221,138 +1216,161 @@ theorem relativize_relationCongruence : ∀ C j xs ys, Language.IsRelation langu
     relativize_imp C r s, relativize_equal C x u, relativize_equal C y v,
     relativize_rel_of_isRelation C j (pair x y) hj, relativize_rel_of_isRelation C j (pair u v) hj]
 
-/-- An accepted logical axiom whose two quantified schema tests return zero
-relativizes to an accepted logical axiom. -/
-theorem isLogicalAxiom_relativize : ∀ C F,
-    isLogicalAxiom language F = 1 →
-    isInstantiation language F = 0 → isQuantifierImplication language F = 0 →
-    isLogicalAxiom language (relativize C F) = 1 := by
-  intro C F h hi hq
-  let L := language
-  rcases and_left (isLogicalAxiom_iff L F) h with
-    hImp | hDist | hContra | hInst | hQuant | hRefl | hSymm | hTrans | hFun | hRel
-  · rcases hImp with ⟨A, B, e⟩
-    rw [e, relativize_imp C A (imp B A), relativize_imp C B A]
-    exact isLogicalAxiom_of_implication L (relativize C A) (relativize C B)
-  · rcases hDist with ⟨A, B, D, e⟩
-    rw [e, relativize_imp C (imp A (imp B D)) (imp (imp A B) (imp A D)),
-      relativize_imp C A (imp B D), relativize_imp C B D, relativize_imp C (imp A B) (imp A D),
-      relativize_imp C A B, relativize_imp C A D]
-    exact isLogicalAxiom_of_implicationDistribution L
-      (relativize C A) (relativize C B) (relativize C D)
-  · rcases hContra with ⟨A, B, e⟩
-    rw [e, relativize_imp C (imp (neg A) (neg B)) (imp B A),
-      relativize_imp C (neg A) (neg B), relativize_imp C B A, relativize_neg C A,
-      relativize_neg C B]
-    exact isLogicalAxiom_of_contraposition L (relativize C A) (relativize C B)
-  · rw [← isInstantiation_iff L F, hi] at hInst
-    exact false_elim (zero_ne_succ 0 hInst)
-  · rw [← isQuantifierImplication_iff L F, hq] at hQuant
-    exact false_elim (zero_ne_succ 0 hQuant)
-  · rcases hRefl with ⟨t, e⟩
-    rw [e, relativize_equal C]
-    exact isLogicalAxiom_of_reflexivity L t
-  · rcases hSymm with ⟨s, t, e⟩
-    rw [e, relativize_imp C, relativize_equal C, relativize_equal C]
-    exact isLogicalAxiom_of_symmetry L s t
-  · rcases hTrans with ⟨s, t, u, e⟩
-    rw [e, relativize_imp C, relativize_imp C, relativize_equal C, relativize_equal C,
-      relativize_equal C]
-    exact isLogicalAxiom_of_transitivity L s t u
-  · rw [← isFunctionCongruence_iff L F, isFunctionCongruence_eq_zero F] at hFun
-    exact false_elim (zero_ne_succ 0 hFun)
-  · rcases hRel with ⟨j, xs, ys, hj, e⟩
-    rw [e, relativize_relationCongruence C j xs ys hj]
-    exact isLogicalAxiom_of_relationCongruence L j xs ys hj
-
-theorem isProofOf_relativize_logicalAxiom (T : Nat → Nat) : ∀ C F,
-    isLogicalAxiom language F = 1 →
-    isInstantiation language F = 0 → isQuantifierImplication language F = 0 →
-    IsProofOf language T (relativize C F) (Proof.axiom (relativize C F)) := by
-  intro C F h hi hq
-  exact ⟨isProof_axiom language T (relativize C F) (isLogicalAxiom_relativize C F h hi hq),
-    Proof.conclusion_axiom (relativize C F)⟩
-
-/-- Read the quantified body in the antecedent of an instantiation axiom. -/
-def instantiationBody : Nat → Nat :=
-  fun F => arg language (unpairLeft (arg language F))
-
-/-- Test whether variable `i` gives the instance in a logical axiom code `F`. -/
-def instantiatesAt : Nat → Nat → Nat := fun F i =>
-  let A := instantiationBody F;
-  eqb F (imp (all A) (instantiate language A (Term.var language i)))
-
-/-- Build a translated logical axiom proof under the first `n` class premises. The
-instantiation case searches these premises for a variable whose instance matches the axiom. -/
-def guardedLogicalAxiom (T : Nat → Nat) : Nat → Nat → Nat → Nat := fun C n F =>
+/-- For a logical axiom leaf with conclusion `F` and witness `w`, `guardedLogicalAxiom T C n F w`
+constructs a proof of `F` relativized to the class `C`, with premises asserting that the first
+`n` variables belong to `C`. Every term in the language of set theory is a variable, so the
+substitution term in an instantiation witness identifies the required class-membership premise. -/
+def guardedLogicalAxiom (T : Nat → Nat → Nat) : Nat → Nat → Nat → Nat → Nat := fun C n F w =>
+  let tag := unpairLeft w;
+  let args := unpairRight w;
+  let A := unpairLeft args;
+  let B := unpairRight args;
   let translated := relativize C F;
-  let consequent := arg language (unpairRight (arg language F));
-  let A := unpairLeft consequent;
-  let B := arg language (unpairRight consequent);
-  ite (isQuantifierImplication language F)
-    (guardOpenLift C n translated (relativize_quantifierImplication.witness T C A B))
-    (ite (isInstantiation language F)
-      (guardedInstantiationAt T C n (instantiationBody F) (findBelow (instantiatesAt F) n))
-      (guardOpenLift C n translated (Proof.axiom translated)))
+  let leaf := fun v => guardOpenLift C n translated (Proof.axiom translated v);
+  ite (eqb tag 0) (leaf (LogicalAxiom.implication (relativize C A) (relativize C B)))
+  (ite (eqb tag 1) (leaf (LogicalAxiom.implicationDistribution (relativize C A)
+    (relativize C (unpairLeft B)) (relativize C (unpairRight B))))
+  (ite (eqb tag 2) (leaf (LogicalAxiom.contraposition (relativize C A) (relativize C B)))
+  (ite (eqb tag 3) (guardedInstantiationAt T C n A B)
+  (ite (eqb tag 4) (guardOpenLift C n translated
+    (relativize_quantifierImplication.witness T C A B))
+    (leaf w)))))
 
-theorem guardedLogicalAxiom_correct (T : Nat → Nat) : ∀ C n F, bound language C ≤ 1 →
-    isLogicalAxiom language F = 1 →
-    (isInstantiation language F = 1 → ∃ i, i < n ∧ instantiatesAt F i = 1) →
-    IsProofOf language T (guarded C n F) (guardedLogicalAxiom T C n F) := by
-  intro C n F hC hF hasInstance
-  let consequent := arg language (unpairRight (arg language F))
-  let A := unpairLeft consequent
-  let B := arg language (unpairRight consequent)
-  let quantifier := imp (all (imp (shift language A) B)) (imp A (all B))
+theorem guardedLogicalAxiom_correct (T : Nat → Nat → Nat) : ∀ C n F w, bound language C ≤ 1 →
+    unpairRight (unpairRight w) < n → isLogicalAxiomOf language F w = 1 →
+    IsProofOf language T (guarded C n F) (guardedLogicalAxiom T C n F w) := by
+  intro C n F w hC within h
+  let L := language
+  let args := unpairRight w
+  let A := unpairLeft args
+  let B := unpairRight args
+  let D := unpairLeft B
+  let E := unpairRight B
+  rw [isLogicalAxiomOf] at h
   rw [guardedLogicalAxiom]
-  rcases isQuantifierImplication_bool language F with hq | hq
-  · rw [hq, ite_zero]
-    rcases isInstantiation_bool language F with hi | hi
-    · rw [hi, ite_zero]
-      exact guardOpenLift_correct T C n (relativize C F) (Proof.axiom (relativize C F))
-        (isProofOf_relativize_logicalAxiom T C F hF hi hq)
-    · rw [hi, ite_succ]
-      let f := instantiatesAt F
-      let i := findBelow f n
-      rcases hasInstance hi with ⟨j, hj, e⟩
-      have hiLt : i < n := and_right (findBelow_lt_iff f n)
-        ⟨j, hj, fun hz => zero_ne_succ 0 (eq_trans (eq_symm hz) e)⟩
-      have matchAt : F = imp (all (instantiationBody F))
-          (instantiate language (instantiationBody F) (Term.var language i)) :=
-        and_left (decidedBy_eqb _ _) (findBelow_spec f n hiLt)
-      have proofAt := guardedInstantiationAt_correct T C n (instantiationBody F) i hC hiLt
-      rw [← matchAt] at proofAt
-      exact proofAt
-  · rw [hq, ite_succ]
-    have matchFormula : F = quantifier := and_left (eqb_eq_one F quantifier) hq
-    have proofAt := relativize_quantifierImplication.witness_correct T C A B hC
-    rw [← matchFormula] at proofAt
-    exact guardOpenLift_correct T C n (relativize C F)
-      (relativize_quantifierImplication.witness T C A B) proofAt
-
-/-- Testing all variable indices up through the source formula code finds an instantiation
-whenever the logical axiom checker accepts the formula as an instance. -/
-theorem instantiatesAt_exists : ∀ F, isInstantiation language F = 1 →
-    ∃ i, i ≤ F ∧ instantiatesAt F i = 1 := by
-  intro F hi
-  rcases and_left (isInstantiation_iff language F) hi with ⟨A, t, ht, e⟩
-  have body : instantiationBody F = A := by
-    rw [e, instantiationBody, arg_imp, unpairLeft_pair, arg_all]
-  have matchAt : instantiatesAt F t = 1 := by
-    rw [instantiatesAt, body, var_eq_index t]
-    exact and_right (eqb_eq_one _ _) e
-  exact ⟨t, ht, matchAt⟩
-
-/-- A prefix wider than the source formula code always covers a witness for
-an accepted instantiation axiom. -/
-theorem guardedLogicalAxiom_correct_of_lt (T : Nat → Nat) : ∀ C n F, bound language C ≤ 1 →
-    F < n → isLogicalAxiom language F = 1 →
-    IsProofOf language T (guarded C n F) (guardedLogicalAxiom T C n F) := by
-  intro C n F hC hn hF
-  apply guardedLogicalAxiom_correct T C n F hC hF
-  intro hi
-  rcases instantiatesAt_exists F hi with ⟨i, hiF, e⟩
-  exact ⟨i, lt_of_le_of_lt i F n hiF hn, e⟩
+  by_cases tag : unpairLeft w = 0
+  · rw [tag, eqb_self 0, ite_succ] at h
+    rw [tag, eqb_self 0, ite_succ]
+    have shape := and_left (eqb_eq_one _ _) h
+    apply guardOpenLift_correct T C n
+    refine ⟨isProof_axiom L T _ _ ?_, Proof.conclusion_axiom _ _⟩
+    rw [shape, relativize_imp C A (imp B A), relativize_imp C B A]
+    exact isLogicalAxiomOf_implication L _ _
+  rw [and_right (eqb_eq_zero _ 0) tag, ite_zero] at h
+  rw [and_right (eqb_eq_zero _ 0) tag, ite_zero]
+  by_cases tag : unpairLeft w = 1
+  · rw [tag, eqb_self 1, ite_succ] at h
+    rw [tag, eqb_self 1, ite_succ]
+    have shape := and_left (eqb_eq_one _ _) h
+    apply guardOpenLift_correct T C n
+    refine ⟨isProof_axiom L T _ _ ?_, Proof.conclusion_axiom _ _⟩
+    rw [shape, relativize_imp C (imp A (imp D E)) (imp (imp A D) (imp A E)),
+      relativize_imp C A (imp D E), relativize_imp C D E, relativize_imp C (imp A D) (imp A E),
+      relativize_imp C A D, relativize_imp C A E]
+    exact isLogicalAxiomOf_implicationDistribution L _ _ _
+  rw [and_right (eqb_eq_zero _ 1) tag, ite_zero] at h
+  rw [and_right (eqb_eq_zero _ 1) tag, ite_zero]
+  by_cases tag : unpairLeft w = 2
+  · rw [tag, eqb_self 2, ite_succ] at h
+    rw [tag, eqb_self 2, ite_succ]
+    have shape := and_left (eqb_eq_one _ _) h
+    apply guardOpenLift_correct T C n
+    refine ⟨isProof_axiom L T _ _ ?_, Proof.conclusion_axiom _ _⟩
+    rw [shape, relativize_imp C (imp (neg A) (neg B)) (imp B A),
+      relativize_imp C (neg A) (neg B), relativize_neg C A, relativize_neg C B,
+        relativize_imp C B A]
+    exact isLogicalAxiomOf_contraposition L _ _
+  rw [and_right (eqb_eq_zero _ 2) tag, ite_zero] at h
+  rw [and_right (eqb_eq_zero _ 2) tag, ite_zero]
+  by_cases tag : unpairLeft w = 3
+  · rw [tag, eqb_self 3, ite_succ] at h
+    rw [tag, eqb_self 3, ite_succ]
+    have shape := and_left (eqb_eq_one _ _) h
+    have proofAt := guardedInstantiationAt_correct T C n A B hC within
+    rw [var_eq_index B] at proofAt
+    rw [shape]
+    exact proofAt
+  rw [and_right (eqb_eq_zero _ 3) tag, ite_zero] at h
+  rw [and_right (eqb_eq_zero _ 3) tag, ite_zero]
+  by_cases tag : unpairLeft w = 4
+  · rw [tag, eqb_self 4, ite_succ] at h
+    rw [tag, eqb_self 4, ite_succ]
+    have shape := and_left (eqb_eq_one _ _) h
+    rw [shape]
+    exact guardOpenLift_correct T C n _ _ (relativize_quantifierImplication.witness_correct T C A B
+      hC)
+  rw [and_right (eqb_eq_zero _ 4) tag, ite_zero] at h
+  rw [and_right (eqb_eq_zero _ 4) tag, ite_zero]
+  by_cases tag : unpairLeft w = 5
+  · rw [tag, eqb_self 5, ite_succ] at h
+    have shape := and_left (eqb_eq_one _ _) h
+    apply guardOpenLift_correct T C n
+    refine ⟨isProof_axiom L T _ _ ?_, Proof.conclusion_axiom _ _⟩
+    have code := pair_unpair w
+    rw [tag] at code
+    have witness : w = (pair 5 args) := by
+      exact eq_symm code
+    apply eq_subst (fun v => isLogicalAxiomOf L (relativize C F) v = 1) (eq_symm witness)
+    rw [shape, relativize_equal C]
+    exact isLogicalAxiomOf_reflexivity L _
+  rw [and_right (eqb_eq_zero _ 5) tag, ite_zero] at h
+  by_cases tag : unpairLeft w = 6
+  · rw [tag, eqb_self 6, ite_succ] at h
+    have shape := and_left (eqb_eq_one _ _) h
+    apply guardOpenLift_correct T C n
+    refine ⟨isProof_axiom L T _ _ ?_, Proof.conclusion_axiom _ _⟩
+    have code := pair_unpair w
+    rw [tag] at code
+    have payload := pair_unpair args
+    have witness : w = (pair 6 (pair A B)) := by
+      rw [pair_unpair]
+      exact eq_symm code
+    apply eq_subst (fun v => isLogicalAxiomOf L (relativize C F) v = 1) (eq_symm witness)
+    rw [shape, relativize_imp C, relativize_equal C, relativize_equal C]
+    exact isLogicalAxiomOf_symmetry L _ _
+  rw [and_right (eqb_eq_zero _ 6) tag, ite_zero] at h
+  by_cases tag : unpairLeft w = 7
+  · rw [tag, eqb_self 7, ite_succ] at h
+    have shape := and_left (eqb_eq_one _ _) h
+    apply guardOpenLift_correct T C n
+    refine ⟨isProof_axiom L T _ _ ?_, Proof.conclusion_axiom _ _⟩
+    have code := pair_unpair w
+    rw [tag] at code
+    have payload := pair_unpair args
+    have tail := pair_unpair B
+    have witness : w = (pair 7 (pair A (pair D E))) := by
+      rw [pair_unpair, pair_unpair]
+      exact eq_symm code
+    apply eq_subst (fun v => isLogicalAxiomOf L (relativize C F) v = 1) (eq_symm witness)
+    rw [shape, relativize_imp C, relativize_imp C, relativize_equal C, relativize_equal C,
+      relativize_equal C]
+    exact isLogicalAxiomOf_transitivity L _ _ _
+  rw [and_right (eqb_eq_zero _ 7) tag, ite_zero] at h
+  by_cases tag : unpairLeft w = 8
+  · rw [tag, eqb_self 8, ite_succ] at h
+    have checks := and_left (band_eq_one_of_bool _ _ (ltb_bool _ _) (eqb_bool _ _)) h
+    have hj := and_left (ltb_eq_one _ _) (and_left checks)
+    exact false_elim (not_isFunction A hj)
+  rw [and_right (eqb_eq_zero _ 8) tag, ite_zero] at h
+  by_cases tag : unpairLeft w = 9
+  · rw [tag, eqb_self 9, ite_succ] at h
+    have checks := and_left (band_eq_one_of_bool _ _ (ltb_bool _ _) (eqb_bool _ _)) h
+    have hj := and_left (ltb_eq_one _ _) (and_left checks)
+    have shape := and_left (eqb_eq_one _ _) (and_right checks)
+    apply guardOpenLift_correct T C n
+    refine ⟨isProof_axiom L T _ _ ?_, Proof.conclusion_axiom _ _⟩
+    have code := pair_unpair w
+    rw [tag] at code
+    have payload := pair_unpair args
+    have tail := pair_unpair B
+    have witness : w = (pair 9 (pair A (pair D E))) := by
+      rw [pair_unpair, pair_unpair]
+      exact eq_symm code
+    apply eq_subst (fun v => isLogicalAxiomOf L (relativize C F) v = 1) (eq_symm witness)
+    rw [shape, relativize_relationCongruence C A D E hj]
+    exact isLogicalAxiomOf_relationCongruence L _ _ _ hj
+  rw [and_right (eqb_eq_zero _ 9) tag, ite_zero] at h
+  exact false_elim (zero_ne_succ 0 h)
 
 end FOL.SetTheory
 
@@ -1362,10 +1380,11 @@ namespace FOL
 
 /-- If each builder proves the image of its node's conclusion from the translated premises,
 then the recursion proves the image of the conclusion of every accepted source proof. -/
-theorem isProofOf_rec_map (L M : Nat) (T U map onAxiom onHypothesis : Nat → Nat)
+theorem isProofOf_rec_map (L M : Nat) (T U : Nat → Nat → Nat) (map : Nat → Nat)
+    (onAxiom onHypothesis : Nat → Nat → Nat)
     (onMp : Nat → Nat → Nat → Nat → Nat → Nat) (onGen : Nat → Nat → Nat → Nat) :
-    (∀ A, isLogicalAxiom L A = 1 → IsProofOf M U (map A) (onAxiom A)) →
-    (∀ A, T A = 1 → IsProofOf M U (map A) (onHypothesis A)) →
+    (∀ A w, isLogicalAxiomOf L A w = 1 → IsProofOf M U (map A) (onAxiom A w)) →
+    (∀ A w, T A w = 1 → IsProofOf M U (map A) (onHypothesis A w)) →
     (∀ A q r x y, isProof L T q = 1 → isProof L T r = 1 →
       Proof.conclusion q = Formula.imp (Proof.conclusion r) A →
       IsProofOf M U (map (Proof.conclusion q)) x →
@@ -1377,104 +1396,6 @@ theorem isProofOf_rec_map (L M : Nat) (T U map onAxiom onHypothesis : Nat → Na
     ∀ p, isProof L T p = 1 →
       IsProofOf M U (map (Proof.conclusion p)) (Proof.rec onAxiom onHypothesis onMp onGen p) := by
   intro axiomCase hypothesisCase mpCase genCase
-  have accepted : ∀ p, isProof L T p = 1 →
-      (∃ A, p = Proof.axiom A ∧ isLogicalAxiom L A = 1) ∨
-      (∃ A, p = Proof.hypothesis A ∧ T A = 1) ∨
-      (∃ A q r, p = Proof.mp A q r ∧ isProof L T q = 1 ∧ isProof L T r = 1 ∧
-        Proof.conclusion q = Formula.imp (Proof.conclusion r) A) ∨
-      (∃ q, p = Proof.gen (Proof.conclusion q) q ∧ isProof L T q = 1) := by
-    intro p hp
-    have hz : ¬ p = 0 := by
-      intro h0
-      rw [h0, isProof_zero L T] at hp
-      exact zero_ne_succ 0 hp
-    have reconstruct :
-        S (pair (Proof.rule p) (pair (Proof.conclusion p) (Proof.premises p))) = p := by
-      rw [Proof.rule, Proof.conclusion, Proof.premises, pair_unpair, pair_unpair]
-      exact succ_pred p hz
-    have node := isProof_node_eq L T (Proof.rule p) (Proof.conclusion p) (Proof.premises p)
-    rw [reconstruct] at node
-    rw [node] at hp
-    by_cases h0 : Proof.rule p = 0
-    · rw [and_right (eqb_eq_one (Proof.rule p) 0) h0, ite_succ] at hp
-      have hp : ite (eqb (Proof.premises p) 0) (isLogicalAxiom L (Proof.conclusion p)) 0 = 1 := hp
-      by_cases hc : Proof.premises p = 0
-      · rw [and_right (eqb_eq_one (Proof.premises p) 0) hc, ite_succ] at hp
-        have hax : isLogicalAxiom L (Proof.conclusion p) = 1 := hp
-        left
-        exists Proof.conclusion p
-        constructor
-        · have form : S (pair (Proof.rule p) (pair (Proof.conclusion p) (Proof.premises p))) =
-              Proof.axiom (Proof.conclusion p) := by
-            rw [h0, hc]
-            rfl
-          exact eq_trans (eq_symm reconstruct) form
-        · exact hax
-      · rw [and_right (eqb_eq_zero (Proof.premises p) 0) hc, ite_zero] at hp
-        exact false_elim (zero_ne_succ 0 hp)
-    rw [and_right (eqb_eq_zero (Proof.rule p) 0) h0, ite_zero] at hp
-    by_cases h1 : Proof.rule p = 1
-    · rw [and_right (eqb_eq_one (Proof.rule p) 1) h1, ite_succ] at hp
-      have hp : ite (eqb (Proof.premises p) 0) (eqb (T (Proof.conclusion p)) 1) 0 = 1 := hp
-      by_cases hc : Proof.premises p = 0
-      · rw [and_right (eqb_eq_one (Proof.premises p) 0) hc, ite_succ] at hp
-        have ht : eqb (T (Proof.conclusion p)) 1 = 1 := hp
-        right
-        left
-        exists Proof.conclusion p
-        constructor
-        · have form : S (pair (Proof.rule p) (pair (Proof.conclusion p) (Proof.premises p))) =
-              Proof.hypothesis (Proof.conclusion p) := by
-            rw [h1, hc]
-            rfl
-          exact eq_trans (eq_symm reconstruct) form
-        · exact and_left (eqb_eq_one _ _) ht
-      · rw [and_right (eqb_eq_zero (Proof.premises p) 0) hc, ite_zero] at hp
-        exact false_elim (zero_ne_succ 0 hp)
-    rw [and_right (eqb_eq_zero (Proof.rule p) 1) h1, ite_zero] at hp
-    by_cases h2 : Proof.rule p = 2
-    · rw [and_right (eqb_eq_one (Proof.rule p) 2) h2, ite_succ] at hp
-      let q := unpairLeft (Proof.premises p)
-      let r := unpairRight (Proof.premises p)
-      have hp : band (band (isProof L T q) (isProof L T r))
-          (eqb (Proof.conclusion q) (Formula.imp (Proof.conclusion r) (Proof.conclusion p))) = 1 :=
-        hp
-      have parts := and_left (band_eq_one _ _) hp
-      have both := and_left (band_eq_one _ _)
-        (and_right (bool_eq_one _ (band_bool _ _)) (and_left parts))
-      right
-      right
-      left
-      exists Proof.conclusion p
-      exists q
-      exists r
-      have form : S (pair (Proof.rule p) (pair (Proof.conclusion p) (Proof.premises p))) =
-          Proof.mp (Proof.conclusion p) q r := by
-        rw [h2, Proof.mp, pair_unpair]
-      exact ⟨eq_trans (eq_symm reconstruct) form,
-        and_right (bool_eq_one _ (isProof_bool L T q)) (and_left both),
-        and_right (bool_eq_one _ (isProof_bool L T r)) (and_right both),
-        and_left (decidedBy_eqb _ _) (and_right parts)⟩
-    rw [and_right (eqb_eq_zero (Proof.rule p) 2) h2, ite_zero] at hp
-    by_cases h3 : Proof.rule p = 3
-    · rw [and_right (eqb_eq_one (Proof.rule p) 3) h3, ite_succ] at hp
-      let q := Proof.premises p
-      have hp : band (isProof L T q)
-          (eqb (Proof.conclusion p) (Formula.all (Proof.conclusion q))) = 1 := hp
-      have parts := and_left (band_eq_one _ _) hp
-      have he := and_left (decidedBy_eqb _ _) (and_right parts)
-      right
-      right
-      right
-      exists q
-      have form : S (pair (Proof.rule p) (pair (Proof.conclusion p) (Proof.premises p))) =
-          Proof.gen (Proof.conclusion q) q := by
-        rw [h3, he]
-        rfl
-      exact ⟨eq_trans (eq_symm reconstruct) form,
-        and_right (bool_eq_one _ (isProof_bool L T q)) (and_left parts)⟩
-    rw [and_right (eqb_eq_zero (Proof.rule p) 3) h3, ite_zero] at hp
-    exact false_elim (zero_ne_succ 0 hp)
   let translate := Proof.rec onAxiom onHypothesis onMp onGen
   let expected := fun p => pair 1 (map (Proof.conclusion p))
   let actual := fun p => ite (isProof L T p)
@@ -1499,13 +1420,14 @@ theorem isProofOf_rec_map (L M : Nat) (T U map onAxiom onHypothesis : Nat → Na
     have valid := and_right (bool_eq_one _ (isProof_bool L T p)) hv
     have mapped : IsProofOf M U (map (Proof.conclusion p)) (translate p) := by
       change IsProofOf M U (map (Proof.conclusion p)) (Proof.rec onAxiom onHypothesis onMp onGen p)
-      rcases accepted p valid with ha | hh | hm | hg
-      · rcases ha with ⟨A, hp, hax⟩
-        rw [hp, Proof.rec_axiom onAxiom onHypothesis onMp onGen, Proof.conclusion_axiom A]
-        exact axiomCase A hax
-      · rcases hh with ⟨A, hp, ht⟩
-        rw [hp, Proof.rec_hypothesis onAxiom onHypothesis onMp onGen, Proof.conclusion_hypothesis A]
-        exact hypothesisCase A ht
+      rcases isProof_cases L T p valid with ha | hh | hm | hg
+      · rcases ha with ⟨A, w, hp, hax⟩
+        rw [hp, Proof.rec_axiom onAxiom onHypothesis onMp onGen, Proof.conclusion_axiom A w]
+        exact axiomCase A w hax
+      · rcases hh with ⟨A, w, hp, ht⟩
+        rw [hp, Proof.rec_hypothesis onAxiom onHypothesis onMp onGen, Proof.conclusion_hypothesis A
+          w]
+        exact hypothesisCase A w ht
       · rcases hm with ⟨A, q, r, hp, hq, hr, hc⟩
         have hql : q < p := by
           rw [hp]
@@ -1542,25 +1464,26 @@ open Formula
 /-- Guard exactly the free-variable positions counted by the source formula's bound. -/
 def guardedFormula : Nat → Nat → Nat := fun C A => guarded C (bound language A) A
 
-def guardedAxiom (U : Nat → Nat) : Nat → Nat → Nat → Nat := fun C inhabited A =>
+def guardedAxiom (U : Nat → Nat → Nat) : Nat → Nat → Nat → Nat → Nat := fun C inhabited A w =>
   let m := bound language A;
-  let n := max m (S A);
-  guardOpenContract U C m n (relativize C A) inhabited (guardedLogicalAxiom U C n A)
+  let n := max m (S (unpairRight (unpairRight w)));
+  guardOpenContract U C m n (relativize C A) inhabited (guardedLogicalAxiom U C n A w)
 
-theorem guardedAxiom_correct (U : Nat → Nat) : ∀ C inhabited A, bound language C ≤ 1 →
-    IsProofOf language U (ex C) inhabited → isLogicalAxiom language A = 1 →
-    IsProofOf language U (guardedFormula C A) (guardedAxiom U C inhabited A) := by
-  intro C inhabited A hc hi ha
+theorem guardedAxiom_correct (U : Nat → Nat → Nat) : ∀ C inhabited A w, bound language C ≤ 1 →
+    IsProofOf language U (ex C) inhabited → isLogicalAxiomOf language A w = 1 →
+    IsProofOf language U (guardedFormula C A) (guardedAxiom U C inhabited A w) := by
+  intro C inhabited A w hc hi ha
   let m := bound language A
-  let n := max m (S A)
+  let n := max m (S (unpairRight (unpairRight w)))
   have within : bound language (relativize C A) ≤ m := by
     rw [bound_relativize C hc A]
     exact le_refl m
-  exact guardOpenContract_correct U C m n (relativize C A) inhabited (guardedLogicalAxiom U C n A)
-    hc within (le_max_left m (S A)) hi
-    (guardedLogicalAxiom_correct_of_lt U C n A hc (le_max_right m (S A)) ha)
+  exact guardOpenContract_correct U C m n (relativize C A) inhabited (guardedLogicalAxiom U C n A w)
+    hc within (le_max_left m (S (unpairRight (unpairRight w)))) hi
+    (guardedLogicalAxiom_correct U C n A w hc
+      (lt_of_lt_of_le _ _ _ (lt_succ_self _) (le_max_right m _)) ha)
 
-def guardedModusPonens (U : Nat → Nat) : Nat → Nat → Nat → Nat → Nat → Nat → Nat :=
+def guardedModusPonens (U : Nat → Nat → Nat) : Nat → Nat → Nat → Nat → Nat → Nat → Nat :=
   fun C inhabited A B p q =>
     let a := bound language A;
     let b := bound language B;
@@ -1568,7 +1491,7 @@ def guardedModusPonens (U : Nat → Nat) : Nat → Nat → Nat → Nat → Nat �
     let q' := guardOpenWeaken C a n (relativize C A) q;
     guardOpenContract U C b n (relativize C B) inhabited (guardedMp U C n A B p q')
 
-theorem guardedModusPonens_correct (U : Nat → Nat) : ∀ C inhabited A B p q,
+theorem guardedModusPonens_correct (U : Nat → Nat → Nat) : ∀ C inhabited A B p q,
     bound language C ≤ 1 → IsProofOf language U (ex C) inhabited →
     IsProofOf language U (guardedFormula C (imp A B)) p →
     IsProofOf language U (guardedFormula C A) q →
@@ -1590,14 +1513,14 @@ theorem guardedModusPonens_correct (U : Nat → Nat) : ∀ C inhabited A B p q,
 
 /-- Recursively translate the logical and theory axiom leaves, modus ponens, and generalization.
 `hyp A` supplies the proof for a source theory axiom `A`. -/
-def translateProof (U hyp : Nat → Nat) : Nat → Nat → Nat → Nat := fun C inhabited =>
+def translateProof (U hyp : Nat → Nat → Nat) : Nat → Nat → Nat → Nat := fun C inhabited =>
   Proof.rec (guardedAxiom U C inhabited) hyp
     (fun B _ r x y => guardedModusPonens U C inhabited (Proof.conclusion r) B x y)
     (fun _ q x => guardedGen U C (Proof.conclusion q) x)
 
-theorem translateProof_correct (T U hyp : Nat → Nat) : ∀ C inhabited, bound language C ≤ 1 →
+theorem translateProof_correct (T U hyp : Nat → Nat → Nat) : ∀ C inhabited, bound language C ≤ 1 →
     IsProofOf language U (ex C) inhabited →
-    (∀ A, T A = 1 → IsProofOf language U (guardedFormula C A) (hyp A)) →
+    (∀ A w, T A w = 1 → IsProofOf language U (guardedFormula C A) (hyp A w)) →
     ∀ A p, IsProofOf language T A p →
       IsProofOf language U (guardedFormula C A) (translateProof U hyp C inhabited p) := by
   intro C inhabited hc hi axioms A p hp
@@ -1605,7 +1528,7 @@ theorem translateProof_correct (T U hyp : Nat → Nat) : ∀ C inhabited, bound 
   let gen := fun A q x => guardedGen U C (Proof.conclusion q) x
   have check := isProofOf_rec_map language language T U (guardedFormula C)
     (guardedAxiom U C inhabited) hyp mp gen
-    (fun B h => guardedAxiom_correct U C inhabited B hc hi h)
+    (fun B w h => guardedAxiom_correct U C inhabited B w hc hi h)
     axioms
     (by
       intro B q r x y hq hr eq px py
@@ -1629,13 +1552,13 @@ namespace FOL.SetTheory
 open Formula
 
 /-- Apply a proved implication to a proof of its premise under n free-variable guards. -/
-def guardOpenConsequence (T : Nat → Nat) : Nat → Nat → Nat → Nat → Nat → Nat → Nat :=
+def guardOpenConsequence (T : Nat → Nat → Nat) : Nat → Nat → Nat → Nat → Nat → Nat → Nat :=
   fun C n A B rule premise =>
     let first := Proof.mp (imp (guardOpen C n A) (guardOpen C n B))
       (guardOpenDistributionProof T C n A B) (guardOpenLift C n (imp A B) rule);
     Proof.mp (guardOpen C n B) first premise
 
-theorem guardOpenConsequence_correct (T : Nat → Nat) : ∀ C n A B rule premise,
+theorem guardOpenConsequence_correct (T : Nat → Nat → Nat) : ∀ C n A B rule premise,
     IsProofOf language T (imp A B) rule → IsProofOf language T (guardOpen C n A) premise →
     IsProofOf language T (guardOpen C n B) (guardOpenConsequence T C n A B rule premise) := by
   intro C n A B rule premise hr hp
@@ -1650,7 +1573,7 @@ theorem guardOpenConsequence_correct (T : Nat → Nat) : ∀ C n A B rule premis
 
 /-- Apply a relativized implication to a guarded premise. Give both proofs a common list of
 class premises for modus ponens, then discharge the guards for variables absent from the result. -/
-def guardedConsequence (T : Nat → Nat) : Nat → Nat → Nat → Nat → Nat → Nat → Nat :=
+def guardedConsequence (T : Nat → Nat → Nat) : Nat → Nat → Nat → Nat → Nat → Nat → Nat :=
   fun C inhabited A B p q =>
     let a := bound language A;
     let b := bound language B;
@@ -1659,7 +1582,7 @@ def guardedConsequence (T : Nat → Nat) : Nat → Nat → Nat → Nat → Nat �
     let hq := guardOpenWeaken C a n (relativize C A) q;
     guardOpenContract T C b n (relativize C B) inhabited (guardedMp T C n A B hp hq)
 
-theorem guardedConsequence_correct (T : Nat → Nat) : ∀ C inhabited A B p q,
+theorem guardedConsequence_correct (T : Nat → Nat → Nat) : ∀ C inhabited A B p q,
     bound language C ≤ 1 → IsProofOf language T (ex C) inhabited →
     IsProofOf language T (imp (relativize C A) (relativize C B)) p →
     IsProofOf language T (guardedFormula C A) q →

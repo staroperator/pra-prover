@@ -7,22 +7,23 @@ public meta import PRAProver.Library.FOL.DSL.Schema
 # Language and theory declarations
 
 Source declarations produce numerical PRA definitions. Frontend metadata records symbol names,
-axiom templates and their syntax parameters for subsequent proof elaboration.
+axiom templates, and their syntax parameters for subsequent proof elaboration.
 Relation declarations require positive arity; `relation P of 0` is rejected.
 A fixed axiom given by a named sentence uses that sentence's PRA code directly. A compound
 axiom gets a `.formula` declaration whose body refers to the definitions used in the axiom.
-An extension tests the parent's membership function together with its new axioms.
-`T.isAxiom_of_parent` is a checked PRA proof of inclusion of the parent axiom set.
+An extension tests the parent's witness checker `Parent.isAxiomOf` together with its new axioms.
+`T.isAxiomOf_of_parent` is a checked PRA proof that any formula and witness accepted by the parent
+checker are also accepted by `T.isAxiomOf`.
 The docstring of an axiom ends with the axiom as written in first-order syntax. It documents the
-formula and the membership test of the axiom, in the declaring theory and in each extension.
+axiom theorem `T.ax` and, for a compound axiom, the formula constructor `T.ax.formula`.
 
-- `TheoryInfo` stores the language, named axioms and formula schemas used by the frontend.
+- `TheoryInfo` stores the language, named axioms, and formula schemas used by the frontend.
 - `declareLanguage` elaborates symbol declarations into the numerical language definition and
   proves the symbol counts, memberships, and arities of the language: `constants_language`,
   `functionCount_language`, `relationCount_language`, the three family counts,
   `isConstant_c`, `isFunction_f` with `f_arity`, `isRelation_R` with `R_arity`, and for a
   family `F`, `isFunction_F` and `F_arity` quantified over the member.
-- `declareTheory` elaborates axioms and formula schemas into a numerical membership test, and
+- `declareTheory` elaborates axioms and formula schemas into the witness checker `T.isAxiomOf`, and
   proves each axiom `ax` of the theory as the theorem `T.ax : ∀ ps, r → T ⊢ A`, where `ps` are
   the parameters of the axiom and `r` its restriction. Tactics apply axioms through these
   theorems, like any other theorem with first-order parameters.
@@ -66,16 +67,16 @@ def findTheoryByName (name : Name) : CommandElabM TheoryInfo := do
 def findTheory (name : Name) : CommandElabM TheoryInfo := do
   let name := name.eraseMacroScopes
   let resolved ← PRAProver.Surface.resolveDeclaration?
-    (PRAProver.Surface.CoreEnvironment.getState (← getEnv)) (name ++ `isAxiom)
+    (PRAProver.Surface.CoreEnvironment.getState (← getEnv)) (name ++ `isAxiomOf)
   match (theories.getState (← getEnv)).find? (fun T =>
-      resolved.any (·.name == T.name ++ `isAxiom)) with
+      resolved.any (·.name == T.name ++ `isAxiomOf)) with
   | some T => pure T
   | none => throwError "unknown first-order theory `{name}`"
 
 /-- The numerical axiom test used in a provability goal. -/
 def TheoryInfo.axiomTest (T : TheoryInfo) : Term :=
   T.addedAxioms.foldl (fun test a => applyDefinition `FOL.withAxiom [a] [test])
-    (applyDefinition (T.name ++ `isAxiom))
+    (applyDefinition (T.name ++ `isAxiomOf))
 
 /-- Read the named theory and its successive additional axioms from a numerical test. -/
 partial def theoryOfTest? (L test : Term) : CommandElabM (Option TheoryInfo) := do
@@ -103,7 +104,7 @@ private def registerSubtheory (id : Ident) : CommandElabM Unit := do
   let some (.theoremE thm) ← Surface.resolveDeclaration? env id.getId.eraseMacroScopes |
     throwErrorAt id "expected a checked PRA subtheory theorem"
   let .definition `FOL.Subtheory [L, src, dst] [] := thm.type |
-    throwErrorAt id "expected a theorem of the form Subtheory L S.isAxiom T.isAxiom"
+    throwErrorAt id "expected a theorem of the form Subtheory L S.isAxiomOf T.isAxiomOf"
   let some S ← theoryOfTest? L src | throwErrorAt id "unknown source theory"
   let some T ← theoryOfTest? L dst | throwErrorAt id "unknown target theory"
   unless thm.parameters.isEmpty && S.addedAxioms.isEmpty && T.addedAxioms.isEmpty do
@@ -355,19 +356,19 @@ private def publishAxiomTheorem (T : TheoryInfo) (index : Nat) (source : Syntax)
     CommandElabM Unit := do
   let info := T.axioms[index]!
   let L := languageTerm T.language
-  let theory := applyDefinition (T.name ++ `isAxiom)
+  let theory := applyDefinition (T.name ++ `isAxiomOf)
   let axiomName := T.name ++ info.name
   let values := (List.range info.parameters.size).map Term.parameter
   let statement ← encodeTemplate L values.toArray [] info.template
   let type : Predicate := .app (.definition `FOL.Provable [L, theory] []) statement
   let instanceCode := applyDefinition (info.formulaName T.name) values
-  let mut membership := applyTheorem (axiomName ++ `isAxiom_of_instance) values
-  if info.guard?.isSome then membership := .impElim membership (.hyp 0)
-  let mut branches := (T.axioms.toList.drop T.inherited).toArray.map fun info =>
-    applyDefinition (T.name ++ info.name ++ `isAxiom) [instanceCode]
+  let witness := tupleCode [numeral index, tupleCode values]
+  let membership ← proveAxiomBranch T.name info index values
+  let mut branches := (List.range T.axioms.size).drop T.inherited |>.toArray.map fun i =>
+    axiomBranch T.name T.axioms[i]! i instanceCode witness
   let mut branchIndex := index - T.inherited
   if let some parent := T.parent then
-    branches := #[applyDefinition (parent ++ `isAxiom) [instanceCode]] ++ branches
+    branches := #[applyDefinition (parent ++ `isAxiomOf) [instanceCode, witness]] ++ branches
     branchIndex := branchIndex + 1
   let tail (start : Nat) := (branches.toList.drop start).foldr
     (fun a b => applyDefinition `bor [a, b]) (numeral 0)
@@ -376,14 +377,14 @@ private def publishAxiomTheorem (T : TheoryInfo) (index : Nat) (source : Syntax)
   for j in (List.range branchIndex).reverse do
     accepted := applyTheorem `bor_eq_one_of_right_eq_one [branches[j]!, tail (j + 1)] []
       [accepted]
-  let proof := applyTheorem `FOL.Provable.hypothesis [instanceCode] [L, theory] [accepted]
+  let proof := applyTheorem `FOL.Provable.hypothesis [instanceCode, witness] [L, theory] [accepted]
   let (type, proof) := match info.guard? with
     | none => (type, proof)
     | some guard =>
       let premise := Predicate.equal (applyGuard guard values) (numeral 1)
       (.imp premise type, .impIntro `h premise proof)
   let parameters := info.parameters.toList.map fun p => Parameter.function p.name 0
-  publishChecked (.theoremE ⟨axiomName, parameters, type, proof⟩) source
+  publishChecked (.theoremE ⟨axiomName, parameters, type, proof⟩) source info.doc?
   modifyEnv (theoremParameters.addEntry · (axiomName, info.parameters))
 
 def declareTheory (name lang : Name) (parent : Option Name) (entries : Array Syntax)
@@ -421,21 +422,24 @@ def declareTheory (name lang : Name) (parent : Option Name) (entries : Array Syn
       T := { T with
         axioms := T.axioms.push { name := axiomName, parameters, template, guard?, doc? } }
     | _ => throwUnsupportedSyntax
-  for info in T.axioms do compileAxiom T.name L info source
-  let body := (T.axioms.toList.drop T.inherited).foldr (fun info rest => applyDefinition `bor
-    [applyDefinition (T.name ++ info.name ++ `isAxiom) [.bvar 0], rest]) (numeral 0)
+  let A := Term.bvar 1
+  let w := Term.bvar 0
+  let indices := (List.range T.axioms.size).drop T.inherited
+  for i in indices do compileAxiomFormula T.name (languageTerm L) T.axioms[i]! source
+  let branches := indices.foldr (fun i rest =>
+    applyDefinition `bor [axiomBranch T.name T.axioms[i]! i A w, rest]) (numeral 0)
   let body := if let some parent := T.parent then
-    applyDefinition `bor [applyDefinition (parent ++ `isAxiom) [.bvar 0], body] else body
-  publishChecked (.function ⟨T.name ++ `isAxiom, [], 1, .lam `A body⟩) source doc?
+    applyDefinition `bor [applyDefinition (parent ++ `isAxiomOf) [A, w], branches] else branches
+  publishChecked (.function ⟨T.name ++ `isAxiomOf, [], 2, .lam `A (.lam `w body)⟩) source doc?
   if let some parent := T.parent then
-    let parentTest := applyDefinition (parent ++ `isAxiom) [.bvar 0]
+    let parentTest := applyDefinition (parent ++ `isAxiomOf) [A, w]
     let premise := Predicate.equal parentTest (numeral 1)
-    let conclusion := Predicate.equal (applyDefinition (T.name ++ `isAxiom) [.bvar 0]) (numeral 1)
-    let branches := (getAppFnArgs body).2
-    let proof := applyTheorem `bor_eq_one_of_left_eq_one branches [] [.hyp 0]
-    publishChecked (.theoremE ⟨T.name ++ `isAxiom_of_parent, [],
-      .all (.lam `A (.imp premise conclusion)),
-      .forallIntro `A (.lam `A (.imp premise conclusion)) (.impIntro `h premise proof)⟩) source
+    let conclusion := Predicate.equal (applyDefinition (T.name ++ `isAxiomOf) [A, w]) (numeral 1)
+    let proof := applyTheorem `bor_eq_one_of_left_eq_one [parentTest, branches] [] [.hyp 0]
+    let inner := Predicate.lam `w (.imp premise conclusion)
+    let outer := Predicate.lam `A (.all inner)
+    publishChecked (.theoremE ⟨T.name ++ `isAxiomOf_of_parent, [], .all outer,
+      .forallIntro `A outer (.forallIntro `w inner (.impIntro `h premise proof))⟩) source
   for index in [T.inherited:T.axioms.size] do publishAxiomTheorem T index source
   modifyEnv (theories.addEntry · T)
 

@@ -54,18 +54,18 @@ theorem coordinateGuard_succ : ∀ t n,
   fun t n => rfl
 
 /-- A tuple with fixed coordinates also has its initial coordinates fixed. -/
-theorem coordinateGuard_prefix : ∀ t m k, Provable language ZF.isAxiom
+theorem coordinateGuard_prefix : ∀ t m k, Provable language ZF.isAxiomOf
     (imp (coordinateGuard t (m + k)) (coordinateGuard t m)) := by
   intro t m k
   sigma_induction k with k ih
   · rw [add_zero]
-    exact Provable.imp_refl language ZF.isAxiom (coordinateGuard t m)
+    exact Provable.imp_refl language ZF.isAxiomOf (coordinateGuard t m)
   · rw [add_succ, coordinateGuard_succ]
-    exact Provable.imp_trans_of_provable language ZF.isAxiom
-      (Provable.conj_right language ZF.isAxiom (coordinateAt t (m + k))
+    exact Provable.imp_trans_of_provable language ZF.isAxiomOf
+      (Provable.conj_right language ZF.isAxiomOf (coordinateAt t (m + k))
         (coordinateGuard t (m + k))) ih
 
-theorem coordinateGuard_of_le : ∀ t m n, m ≤ n → Provable language ZF.isAxiom
+theorem coordinateGuard_of_le : ∀ t m n, m ≤ n → Provable language ZF.isAxiomOf
     (imp (coordinateGuard t n) (coordinateGuard t m)) := by
   intro t m n h
   have included := coordinateGuard_prefix t m (n - m)
@@ -73,13 +73,13 @@ theorem coordinateGuard_of_le : ∀ t m n, m ≤ n → Provable language ZF.isAx
   exact included
 
 /-- The guard supplies the value at each index below its length. -/
-theorem coordinateAt_of_lt : ∀ t i n, i < n → Provable language ZF.isAxiom
+theorem coordinateAt_of_lt : ∀ t i n, i < n → Provable language ZF.isAxiomOf
     (imp (coordinateGuard t n) (coordinateAt t i)) := by
   intro t i n h
   have included := coordinateGuard_of_le t (S i) n h
   rw [coordinateGuard_succ t i] at included
-  exact Provable.imp_trans_of_provable language ZF.isAxiom included
-    (Provable.conj_left language ZF.isAxiom (coordinateAt t i) (coordinateGuard t i))
+  exact Provable.imp_trans_of_provable language ZF.isAxiomOf included
+    (Provable.conj_left language ZF.isAxiomOf (coordinateAt t i) (coordinateGuard t i))
 
 /-- Under agreement of the coordinates, the two formulas have the same truth value. The
 relativized formula's free slots are shifted one place to make room for the tuple. -/
@@ -221,12 +221,12 @@ theorem inL_atomDescription : ∀ p, inL (atomDescription p) = p := by
   intro p
   rw [inL, atomDescription, description, unpairRight_pair, unpairLeft_pair]
 
-theorem classAdequacy_falsum : Provable language ZF.isAxiom (classAdequacy falsum) := by
+theorem classAdequacy_falsum : Provable language ZF.isAxiomOf (classAdequacy falsum) := by
   rw [classAdequacy, bound_falsum, formulaDescription_falsum, inL_atomDescription,
     relativize_falsum, shift_falsum]
-  have identity := Provable.imp_refl language ZF.isAxiom falsum
-  exact Provable.imp_of_provable language ZF.isAxiom
-    (Provable.conj' language ZF.isAxiom _ _ identity identity)
+  have identity := Provable.imp_refl language ZF.isAxiomOf falsum
+  exact Provable.imp_of_provable language ZF.isAxiomOf
+    (Provable.conj' language ZF.isAxiomOf _ _ identity identity)
 
 theorem shiftSubst_one : ∀ i, shiftSubst language 1 i = Term.var language (S i) := by
   intro i
@@ -280,9 +280,9 @@ theorem inL_allDescription : ∀ A, inL (allDescription A) = allInL (inL A) := b
   intro A
   rw [allDescription, inL_description]
 
-theorem classAdequacy_imp : ∀ A B, Provable language ZF.isAxiom (classAdequacy A) →
-    Provable language ZF.isAxiom (classAdequacy B) →
-    Provable language ZF.isAxiom (classAdequacy (imp A B)) := by
+theorem classAdequacy_imp : ∀ A B, Provable language ZF.isAxiomOf (classAdequacy A) →
+    Provable language ZF.isAxiomOf (classAdequacy B) →
+    Provable language ZF.isAxiomOf (classAdequacy (imp A B)) := by
   intro A B left right
   let C := L
   let m := bound language A
@@ -292,31 +292,32 @@ theorem classAdequacy_imp : ∀ A B, Provable language ZF.isAxiom (classAdequacy
   let q := shift language (relativize C A)
   let r := inL (formulaDescription B)
   let s := shift language (relativize C B)
-  have leftAtMax : Provable language ZF.isAxiom (imp g (ZF.separation.iffCode p q)) :=
-    Provable.imp_trans_of_provable language ZF.isAxiom
+  have leftAtMax : Provable language ZF.isAxiomOf (imp g (ZF.separation.iffCode p q)) :=
+    Provable.imp_trans_of_provable language ZF.isAxiomOf
       (coordinateGuard_of_le 0 m (max m n) (le_max_left m n)) left
-  have rightAtMax : Provable language ZF.isAxiom (imp g (ZF.separation.iffCode r s)) :=
-    Provable.imp_trans_of_provable language ZF.isAxiom
+  have rightAtMax : Provable language ZF.isAxiomOf (imp g (ZF.separation.iffCode r s)) :=
+    Provable.imp_trans_of_provable language ZF.isAxiomOf
       (coordinateGuard_of_le 0 n (max m n) (le_max_right m n)) right
-  have rule : Provable language ZF.isAxiom
+  have rule : Provable language ZF.isAxiomOf
       (imp (imp g (ZF.separation.iffCode p q)) (imp (imp g (ZF.separation.iffCode r s))
         (imp g (ZF.separation.iffCode (imp p r) (imp q s))))) :=
     ZF.packed_imp_iff g p q r s
-  change Provable language ZF.isAxiom (imp (coordinateGuard 0 (bound language (imp A B)))
+  change Provable language ZF.isAxiomOf (imp (coordinateGuard 0 (bound language (imp A B)))
     (ZF.separation.iffCode (inL (formulaDescription (imp A B)))
       (shift language (relativize C (imp A B)))))
   rw [bound_imp, formulaDescription_imp A B, relativize_imp C A B, shift_imp]
   have packed : inL (impDescription (formulaDescription A) (formulaDescription B)) = imp p r := by
     rw [impDescription, inL, description, unpairRight_pair, unpairLeft_pair, impInL_eq p r]
   rw [packed]
-  exact Provable.mp language ZF.isAxiom _ _
-    (Provable.mp language ZF.isAxiom _ _ rule leftAtMax) rightAtMax
+  exact Provable.mp language ZF.isAxiomOf _ _
+    (Provable.mp language ZF.isAxiomOf _ _ rule leftAtMax) rightAtMax
 
-theorem provable_all_under : ∀ G B, Provable language ZF.isAxiom (imp (shift language G) B) →
-    Provable language ZF.isAxiom (imp G (all B)) := by
+theorem provable_all_under : ∀ G B, Provable language ZF.isAxiomOf (imp (shift language G) B) →
+    Provable language ZF.isAxiomOf (imp G (all B)) := by
   intro G B h
-  exact Provable.mp language ZF.isAxiom _ _ (Provable.quantifierImplication language ZF.isAxiom G B)
-    (Provable.gen language ZF.isAxiom (imp (shift language G) B) h)
+  exact Provable.mp language ZF.isAxiomOf _ _ (Provable.quantifierImplication language ZF.isAxiomOf
+    G B)
+    (Provable.gen language ZF.isAxiomOf (imp (shift language G) B) h)
 
 end FOL.SetTheory.Reflection
 
@@ -375,26 +376,27 @@ namespace FOL.SetTheory.Reflection
 
 open Formula
 
-theorem provable_subst_of_all_three : ∀ A t x y, Provable language ZF.isAxiom (all (all (all A))) →
-    Provable language ZF.isAxiom
+theorem provable_subst_of_all_three : ∀ A t x y, Provable language ZF.isAxiomOf (all (all (all
+    A))) →
+    Provable language ZF.isAxiomOf
       (subst (consSubst y (consSubst x (consSubst t (shiftSubst language 0)))) language A) := by
   intro A t x y proof
   let ft := consSubst t (shiftSubst language 0)
   let fx := consSubst x ft
   let first := subst (liftSubst ft language 1) language (all A)
   let second := subst (liftSubst fx language 1) language A
-  have p : Provable language ZF.isAxiom (all first) := by
-    have h := Provable.mp language ZF.isAxiom _ _
-      (Provable.instantiate language ZF.isAxiom (all (all A)) t) proof
+  have p : Provable language ZF.isAxiomOf (all first) := by
+    have h := Provable.mp language ZF.isAxiomOf _ _
+      (Provable.instantiate language ZF.isAxiomOf (all (all A)) t) proof
     rw [instantiate_eq_subst, subst_all ft] at h
     exact h
-  have q : Provable language ZF.isAxiom (all second) := by
-    have h := Provable.mp language ZF.isAxiom _ _
-      (Provable.instantiate language ZF.isAxiom first x) p
+  have q : Provable language ZF.isAxiomOf (all second) := by
+    have h := Provable.mp language ZF.isAxiomOf _ _
+      (Provable.instantiate language ZF.isAxiomOf first x) p
     rw [instantiate_subst_liftSubst ft language (all A) x, subst_all fx] at h
     exact h
-  have r := Provable.mp language ZF.isAxiom _ _
-    (Provable.instantiate language ZF.isAxiom second y) q
+  have r := Provable.mp language ZF.isAxiomOf _ _
+    (Provable.instantiate language ZF.isAxiomOf second y) q
   rw [instantiate_subst_liftSubst fx language A y] at r
   exact r
 
@@ -482,8 +484,8 @@ theorem coordinateSubst_two : ∀ i j, coordinateSubst i j 2 = Term.var language
 theorem coordinateRule_provable : ∀ i j n R, i < n → j < n → bound language R ≤ 2 →
     let P := PackedCoordinates.coordinateTestCode (packedCoordinate i) (packedCoordinate j) R
       (Term.var language 2);
-    Provable language ZF.isAxiom (all (all (all (coordinateRule i j P R)))) →
-    Provable language ZF.isAxiom
+    Provable language ZF.isAxiomOf (all (all (all (coordinateRule i j P R)))) →
+    Provable language ZF.isAxiomOf
       (imp (coordinateGuard 0 n) (ZF.separation.iffCode P (subst (coordinateSubst i j) language R)))
     := by
   intro i j n R hi hj hR proof
@@ -494,7 +496,7 @@ theorem coordinateRule_provable : ∀ i j n R, i < n → j < n → bound languag
   let right := coordinateValue j (v 2) (v 0)
   let packed := subst (consSubst (v 2) (shiftSubst language 0)) language P
   let tail := ZF.separation.iffCode packed R
-  have withSlots : Provable language ZF.isAxiom (subst f language (imp left (imp right tail))) :=
+  have withSlots : Provable language ZF.isAxiomOf (subst f language (imp left (imp right tail))) :=
     provable_subst_of_all_three (coordinateRule i j P R) (v 0) (v (S i)) (v (S j)) proof
   have atTuple : f 2 = v 0 := coordinateSubst_two i j
   have atLeft : f 1 = v (S i) := coordinateSubst_one i j
@@ -511,10 +513,10 @@ theorem coordinateRule_provable : ∀ i j n R, i < n → j < n → bound languag
         (subst_consSubst_coordinateTestCode f i j R atTuple hR))
   have restEq := eq_trans (subst_imp f language right tail) (eq_congr₂ imp pr tailEq)
   have same := eq_trans (subst_imp f language left (imp right tail)) (eq_congr₂ imp pl restEq)
-  have step : Provable language ZF.isAxiom (imp (coordinateAt 0 i) (imp (coordinateAt 0 j)
+  have step : Provable language ZF.isAxiomOf (imp (coordinateAt 0 i) (imp (coordinateAt 0 j)
       (ZF.separation.iffCode P (subst f language R)))) :=
-    eq_subst (fun A => Provable language ZF.isAxiom A) same withSlots
-  let T := ZF.isAxiom
+    eq_subst (fun A => Provable language ZF.isAxiomOf A) same withSlots
+  let T := ZF.isAxiomOf
   let G := coordinateGuard 0 n
   let conclusion := ZF.separation.iffCode P (subst f language R)
   have lifted : Provable language T (imp G
@@ -525,7 +527,7 @@ theorem coordinateRule_provable : ∀ i j n R, i < n → j < n → bound languag
   exact Provable.mp_under language T applied (coordinateAt_of_lt 0 j n hj)
 
 theorem classAdequacy_equal : ∀ i j,
-    Provable language ZF.isAxiom (classAdequacy (equal language (Term.var language i)
+    Provable language ZF.isAxiomOf (classAdequacy (equal language (Term.var language i)
       (Term.var language j))) := by
   intro i j
   let v := Term.var language
@@ -540,8 +542,8 @@ theorem classAdequacy_equal : ∀ i j,
     rw [equalPacked_eq i j, PackedCoordinates.coordinateTestCode_eq
       (packedCoordinate i) (packedCoordinate j) 0]
     rfl
-  have rule : Provable language ZF.isAxiom (all (all (all (coordinateRule i j P R)))) := by
-    have ax : Provable language ZF.isAxiom (all (all (all
+  have rule : Provable language ZF.isAxiomOf (all (all (all (coordinateRule i j P R)))) := by
+    have ax : Provable language ZF.isAxiomOf (all (all (all
         (coordinateRule i j (equalPacked i j) R)))) := by
       rw [coordinateRule_equal i j]
       exact ZF.equalPacked_iff i j
@@ -562,7 +564,7 @@ theorem classAdequacy_equal : ∀ i j,
   exact translated
 
 theorem classAdequacy_mem : ∀ i j,
-    Provable language ZF.isAxiom (classAdequacy (ZF.separation.member i j)) := by
+    Provable language ZF.isAxiomOf (classAdequacy (ZF.separation.member i j)) := by
   intro i j
   let v := Term.var language
   let C := L
@@ -576,8 +578,8 @@ theorem classAdequacy_mem : ∀ i j,
     rw [memPacked_eq i j, PackedCoordinates.coordinateTestCode_mem
       (packedCoordinate i) (packedCoordinate j) 0]
     rfl
-  have rule : Provable language ZF.isAxiom (all (all (all (coordinateRule i j P R)))) := by
-    have ax : Provable language ZF.isAxiom (all (all (all
+  have rule : Provable language ZF.isAxiomOf (all (all (all (coordinateRule i j P R)))) := by
+    have ax : Provable language ZF.isAxiomOf (all (all (all
         (coordinateRule i j (memPacked i j) R)))) := by
       rw [coordinateRule_mem i j]
       exact ZF.memPacked_iff i j
@@ -749,13 +751,13 @@ theorem prependGuardProof_succ (tailProof : Nat → Nat) (headProof : Nat) : ∀
   fun i => rfl
 
 theorem prependGuardProof_correct (tailProof : Nat → Nat) (headProof : Nat) :
-    IsProofOf language ZF.isAxiom
+    IsProofOf language ZF.isAxiomOf
       (imp prependPair (coordinateValue 0 (Term.var language 0) (Term.var language 1))) headProof →
-    (∀ i, IsProofOf language ZF.isAxiom (prependCoordinateRule i) (tailProof i)) →
-    ∀ n, IsProofOf language ZF.isAxiom (imp (prependGuard n) (prependConclusion n))
+    (∀ i, IsProofOf language ZF.isAxiomOf (prependCoordinateRule i) (tailProof i)) →
+    ∀ n, IsProofOf language ZF.isAxiomOf (imp (prependGuard n) (prependConclusion n))
       (prependGuardProof tailProof headProof n) := by
   intro headCorrect tailCorrect n
-  let T := ZF.isAxiom
+  let T := ZF.isAxiomOf
   let P := prependPair
   let v := Term.var language
   let head := coordinateValue 0 (v 0) (v 1)
@@ -792,10 +794,10 @@ theorem prependGuardProof_correct (tailProof : Nat → Nat) (headProof : Nat) :
 
 /-- Proofs that prepend preserves the individual coordinates give the new coordinate guard. -/
 theorem prependGuard_provable (tailProof : Nat → Nat) :
-    (∀ i, IsProofOf language ZF.isAxiom (prependCoordinateRule i) (tailProof i)) →
-    ∀ n, Provable language ZF.isAxiom (imp (prependGuard n) (prependConclusion n)) := by
+    (∀ i, IsProofOf language ZF.isAxiomOf (prependCoordinateRule i) (tailProof i)) →
+    ∀ n, Provable language ZF.isAxiomOf (imp (prependGuard n) (prependConclusion n)) := by
   intro tailCorrect n
-  have head : Provable language ZF.isAxiom
+  have head : Provable language ZF.isAxiomOf
       (imp prependPair (coordinateValue 0 (Term.var language 0) (Term.var language 1))) :=
     ZF.coordinateValue_zero_under_pair
   rcases head with ⟨headProof, headCorrect⟩
@@ -803,10 +805,10 @@ theorem prependGuard_provable (tailProof : Nat → Nat) :
     prependGuardProof_correct tailProof headProof headCorrect tailCorrect n⟩
 
 theorem prependCoordinate_provable : ∀ i,
-    Provable language ZF.isAxiom (prependCoordinateRule i) := by
+    Provable language ZF.isAxiomOf (prependCoordinateRule i) := by
   intro i
   let v := Term.var language
-  let T := ZF.isAxiom
+  let T := ZF.isAxiomOf
   let P := packedCoordinate i
   let Q := packedCoordinate (S i)
   let t := Term.shift language 1 (v 0)
@@ -980,14 +982,14 @@ theorem shift_guardOpen_eq_tailClassGuards : ∀ C A, bound language C ≤ 1 →
 fol_def tailClassDistribution over SetTheory (C n : Nat) (A B : formula) : formula :=
   tailClassGuards C n (A → B) → tailClassGuards C n A → tailClassGuards C n B
 
-def tailClassDistributionProof (T : Nat → Nat) : Nat → Nat → Nat → Nat → Nat :=
+def tailClassDistributionProof (T : Nat → Nat → Nat) : Nat → Nat → Nat → Nat → Nat :=
   fun C n A B =>
     primrec (Provable.imp_refl.witness language T (imp A B))
       (fun i p => Proof.mp (tailClassDistribution C (S i) A B)
         (Provable.imp_distrib.witness language T (tailClassGuards C i (imp A B))
           (tailClassGuards C i A) (tailClassGuards C i B) (classAt C (S i))) p) n
 
-theorem tailClassDistributionProof_correct (T : Nat → Nat) : ∀ C n A B,
+theorem tailClassDistributionProof_correct (T : Nat → Nat → Nat) : ∀ C n A B,
     IsProofOf language T (tailClassDistribution C n A B)
       (tailClassDistributionProof T C n A B) := by
   intro C n A B
@@ -1002,13 +1004,13 @@ theorem tailClassDistributionProof_correct (T : Nat → Nat) : ∀ C n A B,
       (tailClassDistribution C (S i) A B) p (tailClassDistributionProof T C i A B)
       (Provable.imp_distrib.witness_correct language T U V W X) ih
 
-def tailClassLift (T : Nat → Nat) : Nat → Nat → Nat → Nat → Nat := fun C n A p =>
+def tailClassLift (T : Nat → Nat → Nat) : Nat → Nat → Nat → Nat → Nat := fun C n A p =>
   primrec p (fun i q =>
     let B := tailClassGuards C i A;
     let D := imp (classAt C (S i)) B;
     Proof.mp D (Provable.implication.witness language T B (classAt C (S i))) q) n
 
-theorem tailClassLift_correct (T : Nat → Nat) : ∀ C A p,
+theorem tailClassLift_correct (T : Nat → Nat → Nat) : ∀ C A p,
     IsProofOf language T A p → ∀ n,
     IsProofOf language T (tailClassGuards C n A) (tailClassLift T C n A p) := by
   intro C A p hp n
@@ -1029,7 +1031,7 @@ fol_def tuplePackingStep over SetTheory (k : Nat) : formula :=
 /-- Build tuples by repeatedly inserting one more class assumption and one more coordinate. -/
 def tuplePackingProof (stepProof : Nat → Nat) (emptyProof : Nat) : Nat → Nat :=
   primrec emptyProof (fun i p =>
-    let T := ZF.isAxiom;
+    let T := ZF.isAxiomOf;
     let C := L;
     let A := shift language (tupleExists i);
     let B := imp C (tupleExists (S i));
@@ -1042,14 +1044,14 @@ def tuplePackingProof (stepProof : Nat → Nat) (emptyProof : Nat) : Nat → Nat
     Proof.mp after (Proof.mp (imp before after) dist step) old)
 
 theorem tuplePackingProof_correct (stepProof : Nat → Nat) (emptyProof : Nat) :
-    IsProofOf language ZF.isAxiom (tupleExists 0) emptyProof →
-    (∀ i, IsProofOf language ZF.isAxiom (tuplePackingStep i) (stepProof i)) →
-    ∀ k, IsProofOf language ZF.isAxiom (tuplePacking k) (tuplePackingProof stepProof emptyProof k)
+    IsProofOf language ZF.isAxiomOf (tupleExists 0) emptyProof →
+    (∀ i, IsProofOf language ZF.isAxiomOf (tuplePackingStep i) (stepProof i)) →
+    ∀ k, IsProofOf language ZF.isAxiomOf (tuplePacking k) (tuplePackingProof stepProof emptyProof k)
     := by
   intro base steps k
   induction k with i ih
   · exact base
-  · let T := ZF.isAxiom
+  · let T := ZF.isAxiomOf
     let C := L
     let A := shift language (tupleExists i)
     let B := imp C (tupleExists (S i))
@@ -1080,12 +1082,12 @@ theorem tuplePackingProof_correct (stepProof : Nat → Nat) (emptyProof : Nat) :
 /-- The initial value names the Separation domain. Keep its class guard inside the
 quantifier and leave only the other parameter guards outside. -/
 theorem sectionPacking_of_tuplePacking : ∀ n,
-    Provable language ZF.isAxiom (tuplePacking (S n)) →
-    Provable language ZF.isAxiom (guardOpen L n
+    Provable language ZF.isAxiomOf (tuplePacking (S n)) →
+    Provable language ZF.isAxiomOf (guardOpen L n
       (sectionPacking (coordinateGuard 0 (S n)))) := by
   intro n packed
   let C := L
-  exact provable_guardOpenAll ZF.isAxiom C (tupleExists (S n)) (classAt_zero C bound_L)
+  exact provable_guardOpenAll ZF.isAxiomOf C (tupleExists (S n)) (classAt_zero C bound_L)
     (fun i => eq_symm (shift_classAt C i bound_L)) n packed
 
 end FOL.SetTheory.Reflection
@@ -1125,12 +1127,12 @@ theorem subst_insertAtTwo_shift : ∀ A,
     (fun i => Term.subst g language (h i)) language same A
 
 theorem classAdequacy_all (tailProof : Nat → Nat) :
-    (∀ i, IsProofOf language ZF.isAxiom (prependCoordinateRule i) (tailProof i)) →
-    ∀ A, Provable language ZF.isAxiom (classAdequacy A) →
-      Provable language ZF.isAxiom (classAdequacy (all A)) := by
+    (∀ i, IsProofOf language ZF.isAxiomOf (prependCoordinateRule i) (tailProof i)) →
+    ∀ A, Provable language ZF.isAxiomOf (classAdequacy A) →
+      Provable language ZF.isAxiomOf (classAdequacy (all A)) := by
   intro tailCorrect A child
   let v := Term.var language
-  let T := ZF.isAxiom
+  let T := ZF.isAxiomOf
   let C := L
   let m := bound language A
   let n := pred m
@@ -1270,21 +1272,21 @@ theorem classAdequacyRec_source (zeroProof : Nat) (eqProof memProof : Nat → Na
 
 theorem classAdequacyRec_correct (zeroProof : Nat) (eqProof memProof : Nat → Nat → Nat)
     (impProof : Nat → Nat → Nat → Nat → Nat) (allProof : Nat → Nat → Nat) :
-    IsProofOf language ZF.isAxiom (classAdequacy falsum) zeroProof →
-    (∀ i j, IsProofOf language ZF.isAxiom (classAdequacy (equal language
+    IsProofOf language ZF.isAxiomOf (classAdequacy falsum) zeroProof →
+    (∀ i j, IsProofOf language ZF.isAxiomOf (classAdequacy (equal language
       (Term.var language i) (Term.var language j))) (eqProof i j)) →
-    (∀ i j, IsProofOf language ZF.isAxiom (classAdequacy (ZF.separation.member i j))
+    (∀ i j, IsProofOf language ZF.isAxiomOf (classAdequacy (ZF.separation.member i j))
       (memProof i j)) →
-    (∀ A B p q, IsProofOf language ZF.isAxiom (classAdequacy A) p →
-      IsProofOf language ZF.isAxiom (classAdequacy B) q →
-      IsProofOf language ZF.isAxiom (classAdequacy (imp A B)) (impProof A B p q)) →
-    (∀ A p, IsProofOf language ZF.isAxiom (classAdequacy A) p →
-      IsProofOf language ZF.isAxiom (classAdequacy (all A)) (allProof A p)) →
-    ∀ A, IsProofOf language ZF.isAxiom (classAdequacy A)
+    (∀ A B p q, IsProofOf language ZF.isAxiomOf (classAdequacy A) p →
+      IsProofOf language ZF.isAxiomOf (classAdequacy B) q →
+      IsProofOf language ZF.isAxiomOf (classAdequacy (imp A B)) (impProof A B p q)) →
+    (∀ A p, IsProofOf language ZF.isAxiomOf (classAdequacy A) p →
+      IsProofOf language ZF.isAxiomOf (classAdequacy (all A)) (allProof A p)) →
+    ∀ A, IsProofOf language ZF.isAxiomOf (classAdequacy A)
       (unpairRight (classAdequacyRec zeroProof eqProof memProof impProof allProof A)) := by
   intro zeroCorrect eqCorrect memCorrect impCorrect allCorrect
   let rec := classAdequacyRec zeroProof eqProof memProof impProof allProof
-  let T := ZF.isAxiom
+  let T := ZF.isAxiomOf
   have code := classAdequacyRec_source zeroProof eqProof memProof impProof allProof
   intro A
   induction A using Formula.induction_of_bool _ language (by decide)
@@ -1320,8 +1322,8 @@ theorem classAdequacyRec_correct (zeroProof : Nat) (eqProof memProof : Nat → N
     rw [code A]
     exact allCorrect A (unpairRight (rec A)) hA
 
-theorem classAdequacy_all_provable : ∀ A, Provable language ZF.isAxiom (classAdequacy A) →
-    Provable language ZF.isAxiom (classAdequacy (all A)) := by
+theorem classAdequacy_all_provable : ∀ A, Provable language ZF.isAxiomOf (classAdequacy A) →
+    Provable language ZF.isAxiomOf (classAdequacy (all A)) := by
   obtain_witness
     tailRule, tailCorrect from prependCoordinate_provable
   exact classAdequacy_all tailRule tailCorrect
@@ -1330,16 +1332,16 @@ extract_scoped_witness classAdequacy_falsum classAdequacy_equal classAdequacy_me
   classAdequacy_imp classAdequacy_all_provable
 
 /-- For every formula code, ZF proves class agreement under the coordinate premises. -/
-theorem classAdequacy_provable : ∀ A, Provable language ZF.isAxiom (classAdequacy A) := by
+theorem classAdequacy_provable : ∀ A, Provable language ZF.isAxiomOf (classAdequacy A) := by
   obtain_witness
     zeroProof, zeroCorrect from classAdequacy_falsum
     eqProof, eqCorrect from classAdequacy_equal
     memProof, memCorrect from classAdequacy_mem
     impProof, impCorrect from classAdequacy_imp
     allProof, allCorrect from classAdequacy_all_provable
-  have impChecked : ∀ A B p q, IsProofOf language ZF.isAxiom (classAdequacy A) p →
-      IsProofOf language ZF.isAxiom (classAdequacy B) q →
-      IsProofOf language ZF.isAxiom (classAdequacy (imp A B)) (impProof A B p q) := by
+  have impChecked : ∀ A B p q, IsProofOf language ZF.isAxiomOf (classAdequacy A) p →
+      IsProofOf language ZF.isAxiomOf (classAdequacy B) q →
+      IsProofOf language ZF.isAxiomOf (classAdequacy (imp A B)) (impProof A B p q) := by
     intro A B p q hp hq
     exact impCorrect A B p hp q hq
   intro A

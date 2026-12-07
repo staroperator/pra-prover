@@ -6,19 +6,15 @@ public import PRAProver.Library.FOL.DSL.Numeral
 /-!
 # The first-order theory of PRA
 
-- `FOL.PRA.language` has zero, successor, Cantor pairing, and one unary function `(eval e)` for
-  each program code `e`.
-- `FOL.PRA.isAxiom` checks the successor and pairing laws, the program equations, and induction
-  with quantifier-free bodies.
-- Each axiom `ax` is also the theorem `FOL.PRA.ax`, as for every declared theory. For a
-  quantified axiom `ax`, the theorem `ax'` states its instance at arbitrary term codes, for use
-  from Lean proofs that combine provability facts.
+- `FOL.PRA.language` has the constant `zero`, the unary function `succ`, the binary Cantor pairing
+  function `pair`, and one unary evaluation symbol `(eval e)` for each program code `e`.
+- `FOL.PRA.isAxiomOf A w` checks whether the witness `w` certifies that the formula code `A` is an
+  instance of the successor or pairing laws, the defining equations of primitive recursive program
+  codes, or the induction schema for quantifier-free formulas.
+- Each axiom declaration also gives a theorem of the same name. For example, `FOL.PRA.eval_succ`
+  states the successor program's equation for all inputs. The derived theorem `FOL.PRA.eval_succ'`
+  specializes that equation to any given term.
 -/
-
-open PRAProver.Library.FOL.DSL in
-run_cmd do
-  registerAxiomIndexProjection `Primrec.Code.rec `Primrec.Code.left_rec
-  registerAxiomIndexProjection `Primrec.Code.rec `Primrec.Code.right_rec
 
 pra
 
@@ -79,27 +75,10 @@ namespace PRA
 
 derive_primrec language language.zero language.succ language.pair language.eval
 
-derive_primrec succ_ne_zero.formula succ_ne_zero.isAxiom succ_injective.formula
-
-derive_primrec succ_injective.isAxiom pair_zero_zero.formula pair_zero_zero.isAxiom
-
-derive_primrec pair_zero_succ.formula pair_zero_succ.isAxiom pair_succ.formula pair_succ.isAxiom
-
-derive_primrec pair_eval_left_right.formula pair_eval_left_right.isAxiom eval_zero.formula
-
-derive_primrec eval_zero.isAxiom eval_succ.formula eval_succ.isAxiom eval_left.formula
-
-derive_primrec eval_left.isAxiom eval_right.formula eval_right.isAxiom eval_pair.formula
-
-derive_primrec eval_pair.isInstance eval_pair.isAxiom eval_comp.formula eval_comp.isInstance
-
-derive_primrec eval_comp.isAxiom eval_rec_zero.formula eval_rec_zero.isInstance
-
-derive_primrec eval_rec_zero.isAxiom eval_rec_succ.formula eval_rec_succ.isInstance
-
-derive_primrec eval_rec_succ.isAxiom induction.formula induction.isInstance induction.isAxiom
-
-derive_primrec isAxiom
+derive_primrec succ_ne_zero.formula succ_injective.formula pair_zero_zero.formula
+  pair_zero_succ.formula pair_succ.formula pair_eval_left_right.formula eval_zero.formula
+  eval_succ.formula eval_left.formula eval_right.formula eval_pair.formula eval_comp.formula
+  eval_rec_zero.formula eval_rec_succ.formula induction.formula isAxiomOf
 
 fol_theorem pair_zero_succ' (y : Nat) : PRA ⊢
     pair(0, succ(${y})) = succ(pair(${y}, 0)) := by

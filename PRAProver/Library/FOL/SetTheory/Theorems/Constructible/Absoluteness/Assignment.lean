@@ -129,7 +129,7 @@ fol_theorem ordinal_iff_in_L : ZF ⊢ free a |
 /-- For a constructible set the actual relativization of the ordinal formula is equivalent
 to the ordinary ordinal formula. The set is named by free variable zero. -/
 theorem ordinal_iff_relativize :
-    Provable language isAxiom
+    Provable language isAxiomOf
       (imp L
         (conj (imp (ordinal (Term.var language 0))
           (relativize L (ordinal (Term.var language 0))))
@@ -152,7 +152,7 @@ theorem ordinal_iff_relativize :
     rw [ordinalInL, Term.shift_var language 2 0, Term.shift_var language 1 0, zero_add 2,
       zero_add 1, transitiveFormula_eq C 0, zero_add 2]
     rfl
-  let inClass := fun f => Provable language isAxiom (imp C (conj (imp A f) (imp f A)))
+  let inClass := fun f => Provable language isAxiomOf (imp C (conj (imp A f) (imp f A)))
   exact eq_subst inClass (eq_trans guardedCode (eq_symm translated)) ordinal_iff_in_L
 
 end FOL.ZF
@@ -332,7 +332,7 @@ theorem valueAt_iff_relativize :
     let y := Term.var language 2;
     let A := valueAt f x y;
     let B := relativize L A;
-    Provable language isAxiom
+    Provable language isAxiomOf
       (imp L (imp (Formula.subst (consSubst x (shiftSubst language 0)) language L)
         (imp (Formula.subst (consSubst y (shiftSubst language 0)) language L)
           (conj (imp A B) (imp B A))))) := by
@@ -510,7 +510,7 @@ theorem functionOn_iff_relativize :
     let d := Term.var language 1;
     let A := functionOn f d;
     let B := relativize L A;
-    Provable language isAxiom
+    Provable language isAxiomOf
       (imp L (imp (Formula.subst (consSubst d (shiftSubst language 0)) language L)
         (conj (imp A B) (imp B A)))) := by
   rw [relativize_functionOn 0 1]
@@ -541,7 +541,7 @@ theorem assignment_iff_relativize :
     let s := Term.var language 2;
     let A := assignment a n s;
     let B := relativize L A;
-    Provable language isAxiom
+    Provable language isAxiomOf
       (imp L (imp (Formula.subst (consSubst n (shiftSubst language 0)) language L)
         (imp (Formula.subst (consSubst s (shiftSubst language 0)) language L)
           (conj (imp A B) (imp B A))))) := by
@@ -765,7 +765,7 @@ theorem prependAssignment_iff_relativize :
     let s := Term.var language 2;
     let A := prependAssignment p x s;
     let B := relativize L A;
-    Provable language isAxiom
+    Provable language isAxiomOf
       (imp L (imp (Formula.subst (consSubst x (shiftSubst language 0)) language L)
         (imp (Formula.subst (consSubst s (shiftSubst language 0)) language L)
           (conj (imp A B) (imp B A))))) := by

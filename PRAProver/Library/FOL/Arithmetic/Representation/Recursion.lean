@@ -570,7 +570,7 @@ fol_theorem betaBounded_num_unique (b c i : Nat) : Q ⊢
   prw [and_left[represented(y), hy], and_left[represented(z), hz]]
 
 theorem sequenceEntryEq_zero_of_isProofOf (p q b c n x r proof : Nat) :
-    IsProofOf language isAxiom (representsAt p x r) proof →
+    IsProofOf language isAxiomOf (representsAt p x r) proof →
     (Q ⊢ sequenceEntryEq ${p} ${q} b c n x 0 r) := by
   intro hb
   have base : Q ⊢ representsAt ${p} x (r) := ⟨proof, hb⟩
@@ -586,8 +586,8 @@ theorem sequenceEntryEq_zero_of_isProofOf (p q b c n x r proof : Nat) :
   · pexact and_left[seq]
 
 theorem sequenceEntryEq_succ_of_isProofOf (p q b c n x k r s previous proof : Nat) :
-    k < n → IsProofOf language isAxiom (sequenceEntryEq p q b c n x k r) previous → IsProofOf
-    language isAxiom (stepRepresentsAt q x k r s) proof → (Q ⊢ ${sequenceEntryEq p q b c n x (S k)
+    k < n → IsProofOf language isAxiomOf (sequenceEntryEq p q b c n x k r) previous → IsProofOf
+    language isAxiomOf (stepRepresentsAt q x k r s) proof → (Q ⊢ ${sequenceEntryEq p q b c n x (S k)
         s}) := by
   intro hk hp hs
   have previous : Q ⊢ sequenceEntryEq ${p} ${q} b c n x k r := ⟨previous, hp⟩
@@ -618,9 +618,9 @@ def sequenceEntryEqProof (values proofs : Nat → Nat) (p q b c n x base : Nat) 
       previous (proofs k))
 
 theorem sequenceEntryEqProof_isProofOf (values proofs : Nat → Nat) (p q b c n x base k : Nat) :
-    IsProofOf language isAxiom (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
-    language isAxiom (stepRepresentsAt q x i (values i) (values (S i))) (proofs i)) → k ≤ n →
-    IsProofOf language isAxiom (sequenceEntryEq p q b c n x k (values k))
+    IsProofOf language isAxiomOf (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
+    language isAxiomOf (stepRepresentsAt q x i (values i) (values (S i))) (proofs i)) → k ≤ n →
+    IsProofOf language isAxiomOf (sequenceEntryEq p q b c n x k (values k))
     (sequenceEntryEqProof values proofs p q b c n x base k) := by
   intro hb hs
   induction k with k ih
@@ -634,8 +634,8 @@ theorem sequenceEntryEqProof_isProofOf (values proofs : Nat → Nat) (p q b c n 
 
 /-- Checked base and step representations determine every entry of a numeral-length sequence. -/
 theorem sequenceEntryEq_of_isProofOf (values proofs : Nat → Nat) (p q b c n x base k : Nat) :
-    IsProofOf language isAxiom (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
-    language isAxiom (stepRepresentsAt q x i (values i) (values (S i))) (proofs i)) → k ≤ n →
+    IsProofOf language isAxiomOf (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
+    language isAxiomOf (stepRepresentsAt q x i (values i) (values (S i))) (proofs i)) → k ≤ n →
     (Q ⊢ sequenceEntryEq ${p} ${q} b c n x k (values k)) := by
   intro hb hs hk
   exact ⟨sequenceEntryEqProof values proofs p q b c n x base k,
@@ -682,7 +682,7 @@ fol_theorem recWitness_intro (p q : Nat) : Q ⊢
       inputPair, codePair, ⟨sequence, last⟩]
 
 theorem exists_betaBounded_of_isProofOf (q b c x i u v proof : Nat) :
-    _root_.beta b c i = u → _root_.beta b c (S i) = v → IsProofOf language isAxiom
+    _root_.beta b c i = u → _root_.beta b c (S i) = v → IsProofOf language isAxiomOf
     (stepRepresentsAt q x i u v) proof →
     (Q ⊢ ${Formula.instantiate language (fol_formula[Arithmetic |
       ∃ u v, betaBounded u ${num b} ${num c} ${Term.var language 0} ∧
@@ -704,8 +704,8 @@ extract_witness exists_betaBounded_of_isProofOf
 
 /-- Construct a Q proof of the sequence from checked base and step instances and a beta code. -/
 theorem betaSequence_of_isProofOf (values proofs : Nat → Nat) (p q b c n x base : Nat) :
-    IsProofOf language isAxiom (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
-    language isAxiom (stepRepresentsAt q x i (values i) (values (S i))) (proofs i)) →
+    IsProofOf language isAxiomOf (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
+    language isAxiomOf (stepRepresentsAt q x i (values i) (values (S i))) (proofs i)) →
     (∀ i, i ≤ n → _root_.beta b c i = values i) →
     (Q ⊢ betaSequence ${p} ${q} ${num b} ${num c} ${num n} ${num x}) := by
   intro hb hs encoded
@@ -733,8 +733,9 @@ fol_theorem forall_imp_of_and (p : formula) (q r s : formula of 1) : Q ⊢
   pexact output[hp](y)[hq]
 
 theorem eq_num_of_recWitness_of_isProofOf (values proofs : Nat → Nat) (p q x n w base : Nat) :
-    IsProofOf language isAxiom (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
-    language isAxiom (stepRepresentsAt (recStepFormula q) x i (values i) (values (S i))) (proofs i))
+    IsProofOf language isAxiomOf (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
+    language isAxiomOf (stepRepresentsAt (recStepFormula q) x i (values i) (values (S i)))
+      (proofs i))
         →
     (Q ⊢ ∀ y, recWitness ${p} ${q} y ${num (pair x n)} ${num w} → y = ${num (values
     n)}) := by
@@ -789,8 +790,9 @@ fol_theorem recStepGraph_num_iff (q : formula of 2) (x i u v : Nat) : Q ⊢
 
 theorem eq_num_of_recWitness_instantiate_of_isProofOf (values proofs : Nat → Nat)
     (p q x n w base : Nat) :
-    IsProofOf language isAxiom (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
-    language isAxiom (stepRepresentsAt (recStepFormula q) x i (values i) (values (S i))) (proofs i))
+    IsProofOf language isAxiomOf (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
+    language isAxiomOf (stepRepresentsAt (recStepFormula q) x i (values i) (values (S i)))
+      (proofs i))
         →
     (Q ⊢ ${Formula.instantiate language (fol_formula[Arithmetic |
       ∀ y, (recWitness ${Formula.subst (liftSubst (shiftSubst language 1) language 2) language p}
@@ -808,8 +810,9 @@ fol_theorem forall_le_of_lt_succ (p : formula of 2) (w r : Nat) : Q ⊢
   pexact bounded(t)[and_right[lt_succ_iff_le(t, ${num w}), ht]](y)[witness]
 
 theorem eq_num_of_recWitness_of_le_of_isProofOf (values proofs : Nat → Nat) (p q x n w base : Nat) :
-    IsProofOf language isAxiom (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
-    language isAxiom (stepRepresentsAt (recStepFormula q) x i (values i) (values (S i))) (proofs i))
+    IsProofOf language isAxiomOf (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
+    language isAxiomOf (stepRepresentsAt (recStepFormula q) x i (values i) (values (S i)))
+      (proofs i))
         →
     (Q ⊢ ∀ t y, t ≤ ${num w} → recWitness ${p} ${q} y ${num (pair x n)} t → y =
     ${num (values n)}) := by
@@ -830,8 +833,9 @@ theorem eq_num_of_recWitness_of_le_of_isProofOf (values proofs : Nat → Nat) (p
   pexact (forall_le_of_lt_succ ${graph} w (values n))[all]
 
 theorem recWitness_of_isProofOf (values proofs : Nat → Nat) (p q b c x n base : Nat) :
-    IsProofOf language isAxiom (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
-    language isAxiom (stepRepresentsAt (recStepFormula q) x i (values i) (values (S i))) (proofs i))
+    IsProofOf language isAxiomOf (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
+    language isAxiomOf (stepRepresentsAt (recStepFormula q) x i (values i) (values (S i)))
+      (proofs i))
         →
     (∀ i, i ≤ n → _root_.beta b c i = values i) →
     (Q ⊢ recWitness ${p} ${q} ${num (values n)} ${num (pair x n)} ${num (pair b c)}) := by
@@ -847,8 +851,9 @@ theorem recWitness_of_isProofOf (values proofs : Nat → Nat) (p q b c x n base 
 /-- At a numeral input, Q determines the last value of the recursive sequence from
 checked numeral-instance proofs for its base and steps. -/
 theorem leastRecursionGraph_num_iff_of_isProofOf (values proofs : Nat → Nat) (p q x n base : Nat) :
-    IsProofOf language isAxiom (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
-    language isAxiom (stepRepresentsAt (recStepFormula q) x i (values i) (values (S i))) (proofs i))
+    IsProofOf language isAxiomOf (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
+    language isAxiomOf (stepRepresentsAt (recStepFormula q) x i (values i) (values (S i)))
+      (proofs i))
         →
     (Q ⊢ ∀ y, leastRecursionGraph ${p} ${q} y ${num (pair x n)} ↔ y =
     ${num (values n)}) := by

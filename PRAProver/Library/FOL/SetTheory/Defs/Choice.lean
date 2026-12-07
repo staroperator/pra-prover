@@ -151,8 +151,8 @@ end ZFC
 namespace ZF
 
 /-- Every theorem of `ZF` is a theorem of `ZFC`. -/
-theorem subtheory_ZFC : Subtheory SetTheory.language isAxiom ZFC.isAxiom :=
-  subtheory_of_axiom_inclusion SetTheory.language isAxiom ZFC.isAxiom ZFC.isAxiom_of_parent
+theorem subtheory_ZFC : Subtheory SetTheory.language isAxiomOf ZFC.isAxiomOf :=
+  subtheory_of_axiom_inclusion SetTheory.language isAxiomOf ZFC.isAxiomOf ZFC.isAxiomOf_of_parent
 
 end ZF
 

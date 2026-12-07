@@ -6,15 +6,18 @@ public import PRAProver.Library.FOL.Common.Proof
 /-!
 # Shared programs for first-order proof checkers
 
-The derivations here give numerical programs, computation trees, and correctness proofs that
-checkers for different theories can import.
+The derivations here produce numerical programs, computation trees, and correctness proofs for the
+syntax and proof functions shared by first-order proof checkers.
 
-- `FOL.isLogicalAxiom` tests for instances of the logical axiom schemas.
-- `FOL.Formula.successorInstance` supplies the substitution used in induction axioms.
-- `FOL.Formula.isQuantifierFree` checks the restriction on a quantifier-free induction schema.
-- `FOL.Proof.rule`, `FOL.Proof.conclusion`, and `FOL.Proof.premises` read proof tree nodes.
-- `FOL.isProof.code L e` fixes the language and axiom test of a unary proof checker.
-- `FOL.isProof.computedBy` certifies its computation trees.
+- `FOL.isLogicalAxiomOf` tests whether a witness produces a given formula code as an instance of a
+  logical axiom schema.
+- `FOL.Formula.successorInstance` computes the successor substitution used in induction axioms.
+- `FOL.Formula.isQuantifierFree` tests whether a formula contains no universal quantifiers.
+- `FOL.Proof.rule`, `FOL.Proof.conclusion`, and `FOL.Proof.premises` extract the fields of an
+  encoded proof tree node.
+- `FOL.isProof.code L e` builds the program code of a unary proof checker for language code `L` and
+  axiom test program `e`.
+- `FOL.isProof.computedBy` produces verified computation trees for `FOL.isProof`.
 -/
 
 namespace FOL
@@ -39,10 +42,13 @@ derive_primrec Formula.falsum Formula.equal Formula.rel Formula.imp Formula.all 
 
 derive_primrec consSubst shiftSubst liftSubst Formula.subst
 
-derive_primrec LogicalAxiom.isImplication LogicalAxiom.isImplicationDistribution
-  LogicalAxiom.isContraposition LogicalAxiom.isQuantifierImplication LogicalAxiom.isReflexivity
-  LogicalAxiom.isSymmetry LogicalAxiom.isTransitivity LogicalAxiom.isInstantiation
-  LogicalAxiom.isFunctionCongruence LogicalAxiom.isRelationCongruence isLogicalAxiom
+derive_primrec LogicalAxiom.implication LogicalAxiom.implicationDistribution
+  LogicalAxiom.contraposition
+  LogicalAxiom.instantiation LogicalAxiom.quantifierImplication LogicalAxiom.reflexivity
+  LogicalAxiom.symmetry LogicalAxiom.transitivity LogicalAxiom.functionCongruence
+  LogicalAxiom.relationCongruence
+
+derive_primrec isLogicalAxiomOf
 
 derive_primrec Proof.axiom Proof.mp Proof.rule Proof.conclusion Proof.premises Proof.rec isProof
 

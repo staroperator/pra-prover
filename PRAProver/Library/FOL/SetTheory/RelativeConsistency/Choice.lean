@@ -23,9 +23,9 @@ namespace ZFC
 
 /-- Consistency of ZF implies consistency of ZFC. -/
 theorem consistent_of_ZF :
-    Consistent SetTheory.language ZF.isAxiom → Consistent SetTheory.language isAxiom := by
+    Consistent SetTheory.language ZF.isAxiomOf → Consistent SetTheory.language isAxiomOf := by
   intro consistent
-  exact Consistent.of_subtheory SetTheory.language isAxiom ZFL.isAxiom subtheory_ZFL
+  exact Consistent.of_subtheory SetTheory.language isAxiomOf ZFL.isAxiomOf subtheory_ZFL
     (ZFL.consistent_of_ZF consistent)
 
 end ZFC
@@ -34,10 +34,10 @@ namespace ZF
 
 /-- If ZF is consistent, ZF cannot prove the negation of choice. -/
 theorem not_provable_neg_AC_of_consistent :
-    Consistent SetTheory.language isAxiom →
-    ¬ Provable SetTheory.language isAxiom (Formula.neg SetTheory.AC) := by
+    Consistent SetTheory.language isAxiomOf →
+    ¬ Provable SetTheory.language isAxiomOf (Formula.neg SetTheory.AC) := by
   intro consistent refutation
-  exact Consistent.not_both SetTheory.language ZFC.isAxiom (ZFC.consistent_of_ZF consistent)
+  exact Consistent.not_both SetTheory.language ZFC.isAxiomOf (ZFC.consistent_of_ZF consistent)
     SetTheory.AC ZFC.AC (subtheory_ZFC _ refutation)
 
 end ZF

@@ -565,7 +565,7 @@ def stepRule (P : Nat) : Nat :=
   fol_formula[SetTheory | ${existsClaim P} →
     ${existsClaim (finiteOrdinalNumeralStep pred (v 0))}]
 
-theorem stepRule_provable : ∀ P, Provable language isAxiom (stepRule P) := by
+theorem stepRule_provable : ∀ P, Provable language isAxiomOf (stepRule P) := by
   intro P
   exact finiteOrdinalNumeralStep_exists P
 
@@ -578,7 +578,7 @@ def finiteStepRule (P : Nat) : Nat :=
   fol_formula[SetTheory | ${finiteClaim P} →
     ${finiteClaim (finiteOrdinalNumeralStep pred (v 0))}]
 
-theorem finiteStepRule_provable : ∀ P, Provable language isAxiom (finiteStepRule P) := by
+theorem finiteStepRule_provable : ∀ P, Provable language isAxiomOf (finiteStepRule P) := by
   intro P
   exact finiteOrdinalNumeralStep_finite P
 
@@ -611,13 +611,13 @@ open OrdinalNumerals Formula
 
 /-- Every numeral formula has a ZF derivation of a finite ordinal satisfying it. -/
 theorem finiteOrdinalNumeral_exists : ∀ k,
-    Provable language isAxiom (existsClaim (finiteOrdinalNumeral k)) := by
+    Provable language isAxiomOf (existsClaim (finiteOrdinalNumeral k)) := by
   obtain_witness
     rule, checkedRule from stepRule_provable
     base, checkedBase from finiteOrdinalNumeral_zero_exists
   let proof := primrec base (fun k p =>
     Proof.mp (existsClaim (finiteOrdinalNumeral (S k))) (rule (finiteOrdinalNumeral k)) p)
-  have checked : ∀ k, IsProofOf language isAxiom
+  have checked : ∀ k, IsProofOf language isAxiomOf
       (existsClaim (finiteOrdinalNumeral k)) (proof k) := by
     intro k
     induction k with k ih
@@ -625,20 +625,20 @@ theorem finiteOrdinalNumeral_exists : ∀ k,
       exact checkedBase
     · have step := checkedRule (finiteOrdinalNumeral k)
       rw [stepRule_eq k] at step
-      exact IsProofOf.mp language isAxiom (existsClaim (finiteOrdinalNumeral k))
+      exact IsProofOf.mp language isAxiomOf (existsClaim (finiteOrdinalNumeral k))
         (existsClaim (finiteOrdinalNumeral (S k))) _ _ step ih
   intro k
   exact ⟨proof k, checked k⟩
 
 /-- ZF proves that every set satisfying a numeral formula is a finite ordinal. -/
 theorem finiteOrdinalNumeral_finite : ∀ k,
-    Provable language isAxiom (finiteClaim (finiteOrdinalNumeral k)) := by
+    Provable language isAxiomOf (finiteClaim (finiteOrdinalNumeral k)) := by
   obtain_witness
     rule, checkedRule from finiteStepRule_provable
     base, checkedBase from finiteOrdinal_empty
   let proof := primrec base (fun k p =>
     Proof.mp (finiteClaim (finiteOrdinalNumeral (S k))) (rule (finiteOrdinalNumeral k)) p)
-  have checked : ∀ k, IsProofOf language isAxiom
+  have checked : ∀ k, IsProofOf language isAxiomOf
       (finiteClaim (finiteOrdinalNumeral k)) (proof k) := by
     intro k
     induction k with k ih
@@ -646,7 +646,7 @@ theorem finiteOrdinalNumeral_finite : ∀ k,
       exact checkedBase
     · have step := checkedRule (finiteOrdinalNumeral k)
       rw [finiteStepRule_eq k] at step
-      exact IsProofOf.mp language isAxiom (finiteClaim (finiteOrdinalNumeral k))
+      exact IsProofOf.mp language isAxiomOf (finiteClaim (finiteOrdinalNumeral k))
         (finiteClaim (finiteOrdinalNumeral (S k))) _ _ step ih
   intro k
   exact ⟨proof k, checked k⟩
@@ -768,28 +768,28 @@ namespace FOL.ZF
 
 open SetTheory SetTheory.IndexedRows Formula
 
-theorem indexedRowBase_provable : ∀ M, Provable language isAxiom (baseRule M) := by
+theorem indexedRowBase_provable : ∀ M, Provable language isAxiomOf (baseRule M) := by
   intro M
   exact extendedRowTuple_agrees_at_zero M
 
-theorem indexedRowStep_provable : ∀ M P N, Provable language isAxiom (stepRule M P N) := by
+theorem indexedRowStep_provable : ∀ M P N, Provable language isAxiomOf (stepRule M P N) := by
   intro M P N
   exact extendedRowTuple_agrees_at_succ M P N
 
 extract_scoped_witness indexedRowBase_provable indexedRowStep_provable
 
 /-- ZF proves lookup agreement when the numerical coordinate is below the row length. -/
-theorem rowTuple_lookup : ∀ k i, i < k → Provable language isAxiom (rowLookup k i) := by
+theorem rowTuple_lookup : ∀ k i, i < k → Provable language isAxiomOf (rowLookup k i) := by
   obtain_witness
     base, checkedBase from indexedRowBase_provable
     step, checkedStep from indexedRowStep_provable
-  have offset : ∀ d i, Provable language isAxiom (rowLookup (S (d + i)) i) := by
+  have offset : ∀ d i, Provable language isAxiomOf (rowLookup (S (d + i)) i) := by
     intro d
     let proof := primrec (base (rowTuple d)) (fun i p =>
       let k := S (d + i);
       Proof.mp (rowLookup (S k) (S i))
         (step (rowTuple k) (packedCoordinate i) (finiteOrdinalNumeral i)) p)
-    have checked : ∀ i, IsProofOf language isAxiom (rowLookup (S (d + i)) i) (proof i) := by
+    have checked : ∀ i, IsProofOf language isAxiomOf (rowLookup (S (d + i)) i) (proof i) := by
       intro i
       induction i with i ih
       · rw [add_zero d]
@@ -800,7 +800,7 @@ theorem rowTuple_lookup : ∀ k i, i < k → Provable language isAxiom (rowLooku
         have rule := checkedStep (rowTuple k) (packedCoordinate i) (finiteOrdinalNumeral i)
         rw [stepRule_eq k i] at rule
         rw [add_succ d i]
-        exact IsProofOf.mp language isAxiom (rowLookup k i) (rowLookup (S k) (S i)) _ _ rule ih
+        exact IsProofOf.mp language isAxiomOf (rowLookup k i) (rowLookup (S k) (S i)) _ _ rule ih
     intro i
     exact ⟨proof i, checked i⟩
   intro k i less
@@ -940,12 +940,12 @@ fol_def numeralMemBaseRule over SetTheory (N : formula of 1) : formula :=
 fol_def numeralMemStepRule over SetTheory (P N : formula of 1) : formula :=
   finiteClaim N → ${stepAntecedent P N} → ${stepConclusion P N}
 
-theorem numeralMemBaseRule_provable : ∀ N, Provable language isAxiom (numeralMemBaseRule N) := by
+theorem numeralMemBaseRule_provable : ∀ N, Provable language isAxiomOf (numeralMemBaseRule N) := by
   intro N
   exact numeralMem_base N
 
 theorem numeralMemStepRule_provable : ∀ P N,
-    Provable language isAxiom (numeralMemStepRule P N) := by
+    Provable language isAxiomOf (numeralMemStepRule P N) := by
   intro P N
   exact numeralMem_step P N
 
@@ -954,12 +954,12 @@ extract_scoped_witness numeralMemBaseRule_provable numeralMemStepRule_provable
 
 /-- ZF proves membership of the numeral for i in the numeral for k whenever i < k. -/
 theorem finiteOrdinalNumeral_mem : ∀ k i,
-    i < k → Provable language isAxiom (numeralMem i k) := by
+    i < k → Provable language isAxiomOf (numeralMem i k) := by
   obtain_witness
     base, checkedBase from numeralMemBaseRule_provable
     step, checkedStep from numeralMemStepRule_provable
     finite, checkedFinite from finiteOrdinalNumeral_finite
-  have offset : ∀ d i, Provable language isAxiom (numeralMem i (S (d + i))) := by
+  have offset : ∀ d i, Provable language isAxiomOf (numeralMem i (S (d + i))) := by
     intro d
     let baseProof := Proof.mp (numeralMem 0 (S d)) (base (finiteOrdinalNumeral d)) (finite d)
     let proof := primrec baseProof (fun i p =>
@@ -967,24 +967,24 @@ theorem finiteOrdinalNumeral_mem : ∀ k i,
       let A := numeralMem (S i) (S k);
       let rule := step (finiteOrdinalNumeral i) (finiteOrdinalNumeral k);
       Proof.mp A (Proof.mp (imp (numeralMem i k) A) rule (finite k)) p)
-    have checked : ∀ i, IsProofOf language isAxiom (numeralMem i (S (d + i))) (proof i) := by
+    have checked : ∀ i, IsProofOf language isAxiomOf (numeralMem i (S (d + i))) (proof i) := by
       intro i
       induction i with i ih
       · rw [add_zero d]
         have rule := checkedBase (finiteOrdinalNumeral d)
         rw [numeralMemBaseRule,
           baseConclusion_eq d] at rule
-        exact IsProofOf.mp language isAxiom (finiteClaim (finiteOrdinalNumeral d))
+        exact IsProofOf.mp language isAxiomOf (finiteClaim (finiteOrdinalNumeral d))
           (numeralMem 0 (S d)) _ _ rule (checkedFinite d)
       · let k := S (d + i)
         let A := numeralMem (S i) (S k)
         have rule := checkedStep (finiteOrdinalNumeral i) (finiteOrdinalNumeral k)
         rw [numeralMemStepRule,
           stepAntecedent_eq i k, stepConclusion_eq i k] at rule
-        have middle := IsProofOf.mp language isAxiom (finiteClaim (finiteOrdinalNumeral k))
+        have middle := IsProofOf.mp language isAxiomOf (finiteClaim (finiteOrdinalNumeral k))
           (imp (numeralMem i k) A) _ _ rule (checkedFinite k)
         rw [add_succ d i]
-        exact IsProofOf.mp language isAxiom (numeralMem i k) A _ _ middle ih
+        exact IsProofOf.mp language isAxiomOf (numeralMem i k) A _ _ middle ih
     intro i
     exact ⟨proof i, checked i⟩
   intro k i less
@@ -1100,12 +1100,12 @@ fol_theorem indexedRows_false_rule (M : formula of 2) (N : formula of 1) : ZF �
 open Formula SetTheory.AtomicRows SetTheory.IndexedRows SetTheory.NumeralOrder OrdinalNumerals
 
 theorem indexedAtomRule_equal : ∀ M U V N I J,
-    Provable language isAxiom (indexedAtomRule equalTest M U V N I J) := by
+    Provable language isAxiomOf (indexedAtomRule equalTest M U V N I J) := by
   intro M U V N I J
   exact indexedRows_equal_rule M U V N I J
 
 theorem indexedAtomRule_mem : ∀ M U V N I J,
-    Provable language isAxiom (indexedAtomRule memTest M U V N I J) := by
+    Provable language isAxiomOf (indexedAtomRule memTest M U V N I J) := by
   intro M U V N I J
   exact indexedRows_mem_rule M U V N I J
 
@@ -1138,10 +1138,10 @@ theorem indexedAtomRule_eq (T : Nat → Nat → Nat) : ∀ k i j,
     unarySlot_eq 2 N (bound_finiteOrdinalNumeral k), indexedAtomPremises]
 
 theorem indexedAtomRule_apply (T : Nat → Nat → Nat) : ∀ k i j, i < k → j < k →
-    Provable language isAxiom (indexedAtomRule T (rowTuple k) (packedCoordinate i)
+    Provable language isAxiomOf (indexedAtomRule T (rowTuple k) (packedCoordinate i)
       (packedCoordinate j) (finiteOrdinalNumeral k) (finiteOrdinalNumeral i)
       (finiteOrdinalNumeral j)) →
-    Provable language isAxiom (indexedRowsClaim (rowTuple k)
+    Provable language isAxiomOf (indexedRowsClaim (rowTuple k)
       (packedAtomLevel (T (packedCoordinate i) (packedCoordinate j))
         (Term.var language 1) (Term.var language 0)) (finiteOrdinalNumeral k)) := by
   intro k i j hi hj derivation
@@ -1161,22 +1161,22 @@ theorem indexedAtomRule_apply (T : Nat → Nat → Nat) : ∀ k i j, i < k → j
   let E2 := existsClaim J
   let F := finiteClaim N
   rw [indexedAtomRule_eq T k i j, indexedAtomPremises] at derivation
-  have p1 := Provable.mp language isAxiom F _ derivation (finiteOrdinalNumeral_finite k)
-  have p2 := Provable.mp language isAxiom E1 _ p1 (finiteOrdinalNumeral_exists i)
-  have p3 := Provable.mp language isAxiom E2 _ p2 (finiteOrdinalNumeral_exists j)
-  have p4 := Provable.mp language isAxiom O1 _ p3 (finiteOrdinalNumeral_mem k i hi)
-  have p5 := Provable.mp language isAxiom O2 _ p4 (finiteOrdinalNumeral_mem k j hj)
-  have p6 := Provable.mp language isAxiom L1 (imp L2 result) p5 (rowTuple_lookup k i hi)
-  exact Provable.mp language isAxiom L2 result p6 (rowTuple_lookup k j hj)
+  have p1 := Provable.mp language isAxiomOf F _ derivation (finiteOrdinalNumeral_finite k)
+  have p2 := Provable.mp language isAxiomOf E1 _ p1 (finiteOrdinalNumeral_exists i)
+  have p3 := Provable.mp language isAxiomOf E2 _ p2 (finiteOrdinalNumeral_exists j)
+  have p4 := Provable.mp language isAxiomOf O1 _ p3 (finiteOrdinalNumeral_mem k i hi)
+  have p5 := Provable.mp language isAxiomOf O2 _ p4 (finiteOrdinalNumeral_mem k j hj)
+  have p6 := Provable.mp language isAxiomOf L1 (imp L2 result) p5 (rowTuple_lookup k i hi)
+  exact Provable.mp language isAxiomOf L2 result p6 (rowTuple_lookup k j hj)
 
-theorem indexedFalseRule : ∀ M N, Provable language isAxiom
+theorem indexedFalseRule : ∀ M N, Provable language isAxiomOf
     (imp (finiteClaim N)
       (indexedRowsClaim (binarySlots 4 1 0 M) falsum (unarySlot 2 N))) := by
   intro M N
   exact indexedRows_false_rule M N
 
 /-- The false tuple predicate has a coded truth set at every indexed row length. -/
-theorem indexedRows_false : ∀ k, Provable language isAxiom (indexedRowsClaim (rowTuple k)
+theorem indexedRows_false : ∀ k, Provable language isAxiomOf (indexedRowsClaim (rowTuple k)
     (packedAtomLevel falsum (Term.var language 1) (Term.var language 0))
     (finiteOrdinalNumeral k)) := by
   intro k
@@ -1187,12 +1187,12 @@ theorem indexedRows_false : ∀ k, Provable language isAxiom (indexedRowsClaim (
   rw [unarySlot_eq 2 N finite, binarySlots_id 4 M (bound_rowTuple k)]
     at rule
   rw [packedAtomLevel, subst_falsum (consSubst (Term.var language 0) (shiftSubst language 0))]
-  exact Provable.mp language isAxiom (finiteClaim N) (indexedRowsClaim M falsum N)
+  exact Provable.mp language isAxiomOf (finiteClaim N) (indexedRowsClaim M falsum N)
     rule (finiteOrdinalNumeral_finite k)
 
 /-- Equality of two coordinates below k has a coded truth set for matching rows of length k. -/
 theorem indexedRows_equal : ∀ k i j, i < k → j < k →
-    Provable language isAxiom (indexedRowsClaim (rowTuple k)
+    Provable language isAxiomOf (indexedRowsClaim (rowTuple k)
       (packedAtomLevel (equalPacked i j) (Term.var language 1) (Term.var language 0))
       (finiteOrdinalNumeral k)) := by
   intro k i j hi hj
@@ -1203,7 +1203,7 @@ theorem indexedRows_equal : ∀ k i j, i < k → j < k →
 
 /-- Membership between coordinates below k has a coded truth set for matching rows of length k. -/
 theorem indexedRows_mem : ∀ k i j, i < k → j < k →
-    Provable language isAxiom (indexedRowsClaim (rowTuple k)
+    Provable language isAxiomOf (indexedRowsClaim (rowTuple k)
       (packedAtomLevel (memPacked i j) (Term.var language 1) (Term.var language 0))
       (finiteOrdinalNumeral k)) := by
   intro k i j hi hj
@@ -1373,22 +1373,22 @@ fol_theorem rowExistence_step_rule (M P : formula of 2) (N : formula of 1) : ZF 
 open Formula SetTheory.RowExistence OrdinalNumerals
 
 /-- The empty graph is a matching assignment at row length zero. -/
-theorem rowTuple_exists_zero : Provable language isAxiom rowExistenceZero := by
+theorem rowTuple_exists_zero : Provable language isAxiomOf rowExistenceZero := by
   rw [rowExistenceZero_eq]
   exact rowExistence_zero_rule
 
-theorem rowExistenceBase_provable : Provable language isAxiom baseOne := by
+theorem rowExistenceBase_provable : Provable language isAxiomOf baseOne := by
   exact rowExistence_one_rule
 
 theorem rowExistenceStep_provable : ∀ M P N,
-    Provable language isAxiom (stepCode M P N) := by
+    Provable language isAxiomOf (stepCode M P N) := by
   intro M P N
   exact rowExistence_step_rule M P N
 
 extract_scoped_witness rowExistenceBase_provable rowExistenceStep_provable
 
 /-- At row length `S k`, a tuple whose position k is defined has a matching assignment. -/
-theorem rowTuple_exists_succ : ∀ k, Provable language isAxiom (rowExistence k) := by
+theorem rowTuple_exists_succ : ∀ k, Provable language isAxiomOf (rowExistence k) := by
   obtain_witness
     base, checkedBase from rowExistenceBase_provable
     step, checkedStep from rowExistenceStep_provable
@@ -1399,7 +1399,7 @@ theorem rowTuple_exists_succ : ∀ k, Provable language isAxiom (rowExistence k)
     let rule := step M (packedCoordinate k) N;
     Proof.mp (rowExistence (S k)) (Proof.mp (imp (rowExistence k) (rowExistence (S k)))
       rule (finite (S k))) p)
-  have checked : ∀ k, IsProofOf language isAxiom (rowExistence k) (proof k) := by
+  have checked : ∀ k, IsProofOf language isAxiomOf (rowExistence k) (proof k) := by
     intro k
     induction k with k ih
     · rw [← baseOne_eq]
@@ -1407,9 +1407,9 @@ theorem rowTuple_exists_succ : ∀ k, Provable language isAxiom (rowExistence k)
     · let N := finiteOrdinalNumeral (S k)
       have rule := checkedStep (rowTuple (S k)) (packedCoordinate k) N
       rw [stepCode_eq k] at rule
-      have next := IsProofOf.mp language isAxiom (finiteClaim N)
+      have next := IsProofOf.mp language isAxiomOf (finiteClaim N)
         (imp (rowExistence k) (rowExistence (S k))) _ _ rule (checkedFinite (S k))
-      exact IsProofOf.mp language isAxiom (rowExistence k) (rowExistence (S k)) _ _ next ih
+      exact IsProofOf.mp language isAxiomOf (rowExistence k) (rowExistence (S k)) _ _ next ih
   intro k
   exact ⟨proof k, checked k⟩
 

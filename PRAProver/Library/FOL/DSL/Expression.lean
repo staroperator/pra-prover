@@ -590,7 +590,7 @@ private def theoryExpression (ref : TSyntax ``folTheoryRef)
     (parameters : Array SyntaxParameter := #[]) : CommandElabM (TheoryInfo × TSyntax `praExpr) := do
   let `(folTheoryRef| $T:ident $[+ $axioms:ident]*) := ref | throwUnsupportedSyntax
   let theory ← withRef T <| findTheory T.getId
-  let mut test ← expressionCall (theory.name ++ `isAxiom) []
+  let mut test ← expressionCall (theory.name ++ `isAxiomOf) []
   for a in axioms do
     let code ← formulaExpression theory.language [] (← `(folFormula| $a:ident)) parameters
     test ← expressionCall `FOL.withAxiom [test, code]

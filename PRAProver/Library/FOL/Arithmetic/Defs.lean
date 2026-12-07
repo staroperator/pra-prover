@@ -12,8 +12,10 @@ terms and order formulas.
 - `Arithmetic.language` has the constant `zero` and the functions `succ`, `add`, and `mul`.
 - Arithmetic terms use numerals, `+`, and `*`; `Arithmetic.le` and `Arithmetic.lt` define `≤`
   and `<`.
-- `Q.isAxiom` checks the seven axioms of Robinson arithmetic.
-- `PA.isAxiom` extends `Q` with the full first-order induction schema `PA.induction`.
+- `Q.isAxiomOf A w` checks whether the witness `w` identifies `A` as one of the seven axioms of
+  Robinson arithmetic.
+- `PA.isAxiomOf A w` extends `Q.isAxiomOf` with the full first-order induction schema
+  `PA.induction`.
 - `Q.subtheory_PA` transfers `Q` derivations to `PA`, and `Q.consistent_of_PA` transfers
   consistency from `PA` to `Q`.
 
@@ -106,17 +108,14 @@ namespace Q
 
 open Arithmetic
 
-theorem isAxiom_implies_PA : ∀ A, Q.isAxiom A = 1 → PA.isAxiom A = 1 :=
-  PA.isAxiom_of_parent
-
 /-- Every theorem of `Q` is a theorem of `PA`. -/
-theorem subtheory_PA : Subtheory language Q.isAxiom PA.isAxiom :=
-  subtheory_of_axiom_inclusion language Q.isAxiom PA.isAxiom isAxiom_implies_PA
+theorem subtheory_PA : Subtheory language Q.isAxiomOf PA.isAxiomOf :=
+  subtheory_of_axiom_inclusion language Q.isAxiomOf PA.isAxiomOf PA.isAxiomOf_of_parent
 
 /-- If `PA` is consistent, then `Q` is consistent. -/
 theorem consistent_of_PA :
-    Consistent language PA.isAxiom → Consistent language Q.isAxiom :=
-  Consistent.of_subtheory language Q.isAxiom PA.isAxiom subtheory_PA
+    Consistent language PA.isAxiomOf → Consistent language Q.isAxiomOf :=
+  Consistent.of_subtheory language Q.isAxiomOf PA.isAxiomOf subtheory_PA
 
 end Q
 

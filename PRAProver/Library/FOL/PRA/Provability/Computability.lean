@@ -32,11 +32,7 @@ derive_primrec Formula.falsum.code Formula.equal.code Formula.rel.code Formula.i
   Formula.recWithDepth.internal.code Formula.substWithDepth.internal.code Formula.instantiateAt.code
   Formula.instantiate.code Formula.shift.code
 
-derive_primrec LogicalAxiom.isImplication.code LogicalAxiom.isImplicationDistribution.code
-  LogicalAxiom.isContraposition.code LogicalAxiom.isQuantifierImplication.code
-  LogicalAxiom.isReflexivity.code LogicalAxiom.isSymmetry.code LogicalAxiom.isTransitivity.code
-  LogicalAxiom.isInstantiation.code LogicalAxiom.isFunctionCongruence.code
-  LogicalAxiom.isRelationCongruence.code isLogicalAxiom.code
+derive_primrec isLogicalAxiomOf.code
 
 derive_primrec Proof.rule.code Proof.conclusion.code Proof.premises.code Proof.rec.internal.code
   isProof.internal.code
