@@ -144,9 +144,11 @@ def delabPredicateType (s : Core.PredicateSignature) : CommandElabM (TSyntax `pr
   for _ in [:s.arity] do result ← `(praExpr| Nat → $result)
   return result
 
-private def numeralValue? : Core.Term → Option Nat
+private def numeralValue? (names : Names) : Core.Term → Option Nat
   | .zero => some 0
-  | .app .succ t | .app (.definition `S []) t => (· + 1) <$> numeralValue? t
+  | .app f@(.succ) t | .app f@(.definition `S []) t => do
+    guard (!names.termAliases.any fun (_, value) => value == f || value == t)
+    return (← numeralValue? names t) + 1
   | _ => none
 
 /-- A display function of a library. It returns the notation in which a statement is shown, or
@@ -165,8 +167,8 @@ unsafe initialize predicateDisplayAttribute : KeyedDeclsAttribute PredicateDispl
     evalKey := fun _ stx => return (← Attribute.Builtin.getIdent stx).getId.eraseMacroScopes
   }
 
-private def predicateHead : Predicate → Option Name
-  | .app p _ => predicateHead p
+private def predicateHead (names : Names) : Predicate → Option Name
+  | .app p _ => if names.predicateAliases.any (·.2 == p) then none else predicateHead names p
   | .definition name _ _ => some name
   | _ => none
 
@@ -260,10 +262,7 @@ partial def delabTermTree (names : Names) (term : Core.Term)
     let body ← inner body
     node (← lambda x ⟨body.stx⟩) (lambdaChildren binder body)
   | .app f a =>
-    let isSuccessor := match f with | .succ | .definition `S [] => true | _ => false
-    if isSuccessor then
-      if !names.termAliases.any (·.2 == Core.Term.succ) then
-        if let some n := numeralValue? a then return ← node (← numeral (n + 1))
+    if let some n := numeralValue? names term then return ← node (← numeral n)
     let parameterHead := match f with
       | .definition _ (_ :: _) => true
       | _ => false
@@ -303,12 +302,12 @@ partial def delabTermTree (names : Names) (term : Core.Term)
 partial def delabPredicateTree (names : Names) (predicate : Predicate)
     (typing : Option DelabContext := none) : CommandElabM DelabTree := do
   let type ← predicateType typing predicate
-  if let some head := predicateHead predicate then
+  if let some (name, _) := names.predicateAliases.find? (·.2 == predicate) then
+    return ⟨← identExpr name, type, #[]⟩
+  if let some head := predicateHead names predicate then
     for display in predicateDisplayAttribute.getEntries (← getEnv) head do
       let shown ← try display.value names predicate catch _ => pure none
       if let some stx := shown then return ⟨stx, type, #[]⟩
-  if let some (name, _) := names.predicateAliases.find? (·.2 == predicate) then
-    return ⟨← identExpr name, type, #[]⟩
   let pred := fun p => delabPredicateTree names p typing
   let term := fun t => delabTermTree names t typing
   let node (stx : TSyntax `praExpr) (children : Array DelabTree := #[]) :=
@@ -350,16 +349,15 @@ partial def delabPredicateTree (names : Names) (predicate : Predicate)
     let a ← term a
     let b ← term b
     node (← `(praExpr| $(⟨a.stx⟩):praExpr = $(⟨b.stx⟩):praExpr)) #[a, b]
-  | .imp a .false | .imp a (.definition `False [] []) =>
-    let a ← pred a
-    node (← `(praExpr| ¬ $(⟨a.stx⟩):praExpr)) #[a]
   | .imp a b =>
     let a ← pred a
+    if (b matches .false | .definition `False [] []) && !names.predicateAliases.any (·.2 == b) then
+      return ← node (← `(praExpr| ¬ $(⟨a.stx⟩):praExpr)) #[a]
     let b ← pred b
     node (← `(praExpr| $(⟨a.stx⟩):praExpr → $(⟨b.stx⟩):praExpr)) #[a, b]
   | .and a b =>
     if let (.imp p q, .imp q' p') := (a, b) then
-      if p == p' && q == q' then
+      if p == p' && q == q' && !names.predicateAliases.any (fun (_, v) => v == a || v == b) then
         let p ← pred p
         let q ← pred q
         return ← node (← `(praExpr| $(⟨p.stx⟩):praExpr ↔ $(⟨q.stx⟩):praExpr)) #[p, q]
@@ -370,10 +368,12 @@ partial def delabPredicateTree (names : Names) (predicate : Predicate)
     let a ← pred a
     let b ← pred b
     node (← `(praExpr| $(⟨a.stx⟩):praExpr ∨ $(⟨b.stx⟩):praExpr)) #[a, b]
-  | .all (.lam hint p) => bind hint p 1
-  | .ex (.lam hint p) => bind hint p 2
-  | .all p => bind .anonymous (.app p.shift (.bvar 0)) 1
-  | .ex p => bind .anonymous (.app p.shift (.bvar 0)) 2
+  | .all p | .ex p =>
+    let kind := if predicate matches .all _ then 1 else 2
+    if let .lam hint body := p then
+      if !names.predicateAliases.any (·.2 == p) then return ← bind hint body kind
+      return ← bind hint (.app p.shift (.bvar 0)) kind
+    bind .anonymous (.app p.shift (.bvar 0)) kind
   | .parameter i =>
     if let some (_, id) := names.unknownPredicates.find? (·.1 == i) then
       node (← `(praExpr| ?$(Syntax.mkNumLit (toString id)):num))

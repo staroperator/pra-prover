@@ -111,6 +111,15 @@ private structure Names where
   functions : List Name := []
   predicates : List Name := []
   used : List Name := []
+  -- Predicate let bodies contain the expanded values. Match them to names in scope.
+  termAliases : List (Name × Core.Term) := []
+  predicateAliases : List (Name × Predicate) := []
+
+private def Names.termAlias? (names : Names) (t : Core.Term) : Option Name :=
+  (names.termAliases.find? (·.2 == t)).map Prod.fst
+
+private def Names.predicateAlias? (names : Names) (p : Predicate) : Option Name :=
+  (names.predicateAliases.find? (·.2 == p)).map Prod.fst
 
 private def fresh (names : Names) (hint : Name) : Name := Id.run do
   let base := if hint.isAnonymous || hint == `_ then `x else hint.eraseMacroScopes
@@ -121,7 +130,10 @@ private def fresh (names : Names) (hint : Name) : Name := Id.run do
   return base.appendAfter (toString index)
 
 private def localNames (names : Names) (n : Name) : Names :=
-  { names with locals := n :: names.locals, used := n :: names.used }
+  { names with
+    locals := n :: names.locals, used := n :: names.used
+    termAliases := names.termAliases.map fun (name, value) => (name, value.shift)
+    predicateAliases := names.predicateAliases.map fun (name, value) => (name, value.shift) }
 
 private def indexed (names : List Name) (i : Nat) : Format :=
   (names[i]?.getD (.mkSimple s!"unbound{i}")).toString
@@ -175,18 +187,23 @@ private def actuals (context : Context) (name : Name) (fs ps : List Format) : Li
       result := result ++ [value]
     return result ++ fs ++ ps
 
-private def numeral? : Core.Term → Option Nat
+private def numeral? (names : Names) : Core.Term → Option Nat
   | .zero => some 0
-  | .app .succ n => (· + 1) <$> numeral? n
+  | .app .succ n => do
+    guard ((names.termAlias? .succ).isNone && (names.termAlias? n).isNone)
+    return (← numeral? names n) + 1
   | _ => none
 
-private def termArguments : Core.Term → List Core.Term → Core.Term × List Core.Term
-  | .app f a, args => termArguments f (a :: args)
+private def termArguments (names : Names) :
+    Core.Term → List Core.Term → Core.Term × List Core.Term
+  | t@(.app f a), args =>
+    if (names.termAlias? t).isSome then (t, args) else termArguments names f (a :: args)
   | f, args => (f, args)
 
 private partial def term (context : Context) (names : Names) (t : Core.Term)
     (prec : Nat := 0) : Format :=
-  if let some n := numeral? t then toString n else
+  if let some alias := names.termAlias? t then alias.toString else
+  if let some n := numeral? names t then toString n else
   match t with
   | .bvar i => indexed names.locals i
   | .parameter i => indexed names.functions i
@@ -197,16 +214,16 @@ private partial def term (context : Context) (names : Names) (t : Core.Term)
     atPrec prec 0 ("fun " ++ n.toString ++ " =>" ++
       Format.nest 2 (Format.line ++ term context (localNames names n) body))
   | .app f a =>
-    let (head, args) := termArguments f [a]
-    match head, args with
-    | .definition n [], [left, right] =>
+    let (head, args) := termArguments names f [a]
+    match head, args, names.termAlias? head with
+    | .definition n [], [left, right], none =>
       if let some rule := context.infixes.find? n then
         atPrec prec rule.precedence (term context names left rule.leftPrecedence ++ " " ++
           reference context n rule.token ++ Format.nest 2
             (Format.line ++ term context names right rule.rightPrecedence))
       else application (term context names head Parser.leadPrec)
         (args.map (term context names · Parser.argPrec)) prec
-    | _, _ => application (term context names head Parser.leadPrec)
+    | _, _, _ => application (term context names head Parser.leadPrec)
         (args.map (term context names · Parser.argPrec)) prec
   | .letE hint value body =>
     let n := fresh names hint
@@ -216,12 +233,15 @@ private partial def term (context : Context) (names : Names) (t : Core.Term)
   | .definition n fs => application (global context names n)
       (actuals context n (fs.map (term context names · Parser.argPrec)) []) prec
 
-private def predicateArguments : Predicate → List Core.Term → Predicate × List Core.Term
-  | .app p a, args => predicateArguments p (a :: args)
+private def predicateArguments (names : Names) :
+    Predicate → List Core.Term → Predicate × List Core.Term
+  | t@(.app p a), args =>
+    if (names.predicateAlias? t).isSome then (t, args) else predicateArguments names p (a :: args)
   | p, args => (p, args)
 
 private partial def predicate (context : Context) (names : Names) (p : Predicate)
     (prec : Nat := 0) : Format := Id.run do
+  if let some alias := names.predicateAlias? p then return alias.toString
   let pred := fun p level => predicate context names p level
   let tm := fun t level => term context names t level
   let binary (left : Predicate) (op : String) (right : Predicate) (level : Nat) :=
@@ -231,7 +251,9 @@ private partial def predicate (context : Context) (names : Names) (p : Predicate
   | .false => return "False"
   | .true => return "True"
   | .equal a b => return atPrec prec 50 (tm a 51 ++ " = " ++ tm b 51)
-  | .imp a .false => return atPrec prec 40 ("¬ " ++ pred a 40)
+  | .imp a .false =>
+    if (names.predicateAlias? .false).isSome then return binary a "→" .false 25
+    return atPrec prec 40 ("¬ " ++ pred a 40)
   | .imp a b => return binary a "→" b 25
   | .and a b => return binary a "∧" b 35
   | .or a b => return binary a "∨" b 30
@@ -243,15 +265,19 @@ private partial def predicate (context : Context) (names : Names) (p : Predicate
     let symbol := if matchesAll then "∀ " else "∃ "
     let b := if hint.isImplicit && matchesAll then "{" ++ n.toString ++ " : Nat}"
       else n.toString ++ " : Nat"
-    return atPrec prec 0 (symbol ++ b ++ "," ++
-      Format.nest 2 (Format.line ++ predicate context (localNames names n) body))
+    let printed := match names.predicateAlias? p with
+      | some alias => application alias.toString [n.toString] 0
+      | none => predicate context (localNames names n) body
+    return atPrec prec 0 (symbol ++ b ++ "," ++ Format.nest 2 (Format.line ++ printed))
   | .parameter i => return indexed names.predicates i
   | .lam hint body =>
     let n := fresh names hint.name
     return atPrec prec 0 ("fun " ++ n.toString ++ " =>" ++
       Format.nest 2 (Format.line ++ predicate context (localNames names n) body))
   | .app p a =>
-    let (head, args) := predicateArguments p [a]
+    let (head, args) := predicateArguments names p [a]
+    if let some alias := names.predicateAlias? head then
+      return application alias.toString (args.map (tm · Parser.argPrec)) prec
     if let .definition n [] [] := head then
       if let [left, right] := args then
         if let some rule := context.infixes.find? n then
@@ -261,12 +287,18 @@ private partial def predicate (context : Context) (names : Names) (p : Predicate
     return application (pred head Parser.leadPrec) (args.map (tm · Parser.argPrec)) prec
   | .letTerm hint value body =>
     let n := fresh names hint
+    let inner := { names with
+      used := n :: names.used
+      termAliases := (n, value) :: names.termAliases }
     return atPrec prec 0 ("let " ++ n.toString ++ " := " ++ tm value 0 ++ ";" ++
-      Format.line ++ predicate context { names with used := n :: names.used } body)
+      Format.line ++ predicate context inner body)
   | .letPredicate hint value body =>
     let n := fresh names hint
+    let inner := { names with
+      used := n :: names.used
+      predicateAliases := (n, value) :: names.predicateAliases }
     return atPrec prec 0 ("let " ++ n.toString ++ " := " ++ pred value 0 ++ ";" ++
-      Format.line ++ predicate context { names with used := n :: names.used } body)
+      Format.line ++ predicate context inner body)
   | .definition n fs ps =>
     return application (global context names n)
       (actuals context n (fs.map (tm · Parser.argPrec)) (ps.map (pred · Parser.argPrec))) prec
