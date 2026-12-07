@@ -746,6 +746,116 @@ fol_theorem DC_of_ACWO : ZF ⊢ ACWO → DC := by
 - `DC_of_PP` concludes that the partition principle gives dependent choice.
 -/
 
+/-- A selector reaching at least each index gives a choice function at a limit ordinal. -/
+fol_theorem exists_indexedChoiceFunction_of_selector : ZF ⊢ ∀ h d sel,
+    limitOrdinal d → functionOn sel d →
+    (∀ i s, i ∈ d → valueAt sel i s →
+      ∃ j, indexedChoiceFunction(h, j, s) ∧ j ∈ d ∧ j ∉ i) →
+    ∃ s, indexedChoiceFunction(h, d, s) := by
+  pintro h d sel limit selGraph selected
+  phave od : ordinal d := and_left[limit]
+  phave covers : ∀ i n s, i ∈ d → successor i n → valueAt sel n s →
+      ∃ j, indexedChoiceFunction(h, j, s) ∧ i ∈ j
+  · pintro i n s hi succ selS
+    phave nd : n ∈ d := successor_mem_of_mem_limitOrdinal(d, i, n)[limit, hi, succ]
+    pcases selected(n, s)[nd, selS] with ⟨j, chosen, hj, outside⟩
+    phave oj : ordinal j := ordinal_of_mem(d, j)[od, hj]
+    phave ij : i ∈ j
+    · pcases ordinal_trichotomy(j, n)[oj, ordinal_of_mem(d, n)[od, nd]] with lt | eq | gt
+      · pexact false_elim[outside[lt]]
+      · prw [eq]
+        pexact successor_mem_self(i, n)[succ]
+      · pexact mem_of_mem_of_ordinal(j, n, i)[oj, gt, successor_mem_self(i, n)[succ]]
+    pexact ⟨j, chosen, ij⟩
+  phave graph : ∃ f, functionOn f d ∧ ∀ i y, valueAt f i y ↔
+      (∃ n s, successor i n ∧ valueAt sel n s ∧ valueAt s i y) ∧ i ∈ d
+  · papply (functionGraph_exists (fun i y => ∃ n s, successor i n ∧ valueAt sel n s ∧
+      valueAt s i y))(d)
+    pintro i hi
+    pcases successor_exists(i) with ⟨n, succ⟩
+    phave nd : n ∈ d := successor_mem_of_mem_limitOrdinal(d, i, n)[limit, hi, succ]
+    pcases and_right[selGraph](n)[nd] with ⟨s, selS, _⟩
+    pcases covers(i, n, s)[hi, succ, selS] with ⟨j, ⟨sGraph, _⟩, ij⟩
+    pcases and_right[sGraph](i)[ij] with ⟨y, sy, _⟩
+    pexists y
+    pconstructor
+    · pexact ⟨n, s, succ, selS, sy⟩
+    pintro z ⟨n2, s2, succ2, selS2, sz⟩
+    prw [successor_unique(i, n2, n)[succ2, succ]] at selS2
+    prw [valueAt_unique(sel, d, n, s2, s)[selGraph, nd, selS2, selS]] at sz
+    pexact valueAt_unique(s, j, i, z, y)[sGraph, ij, sz, sy]
+  pcases graph with ⟨f, fGraph, fValues⟩
+  pexists f
+  pconstructor
+  · pexact fGraph
+  · pintro i x hi hx
+    pcases successor_exists(i) with ⟨n, succ⟩
+    phave nd : n ∈ d := successor_mem_of_mem_limitOrdinal(d, i, n)[limit, hi, succ]
+    pcases and_right[selGraph](n)[nd] with ⟨s, selS, _⟩
+    pcases covers(i, n, s)[hi, succ, selS] with ⟨j, ⟨_, chooses⟩, ij⟩
+    pcases chooses(i, x)[ij, hx] with ⟨y, sy, yx⟩
+    pexact ⟨y, and_right[fValues(i, y), ⟨⟨n, s, succ, selS, sy⟩, hi⟩], yx⟩
+
+/-- Select a partial choice function at each index using the least weight that reaches it. -/
+fol_theorem exists_choiceSelector_of_weight : ZF ⊢ ∀ h d lam jm m,
+    functionOn lam d → iSum(lam, d, m) → functionOn jm m →
+    (∀ i l, i ∈ d → valueAt lam i l → ordinal l ∧ ∃ n, n ∈ l ∧ ∃ b q t v j,
+      orderedPair i n b ∧ valueAt jm b q ∧ orderedPair t v q ∧
+        indexedChoiceFunction(h, j, t) ∧ j ∈ d ∧ j ∉ i) →
+    ∃ sel, functionOn sel d ∧ (∀ i s, i ∈ d → valueAt sel i s →
+      ∃ j, indexedChoiceFunction(h, j, s) ∧ j ∈ d ∧ j ∉ i) := by
+  pintro h d lam jm m lamGraph hm jGraph reach
+  phave selection : ∃ sel, functionOn sel d ∧ ∀ i s, valueAt sel i s ↔
+      (∃ l n b q v, valueAt lam i l ∧ (leastOrdinal (fun n => n ∈ l ∧ ∃ b q t v j,
+        orderedPair i n b ∧ valueAt jm b q ∧ orderedPair t v q ∧
+          indexedChoiceFunction(h, j, t) ∧ j ∈ d ∧ j ∉ i))(n) ∧
+        orderedPair i n b ∧ valueAt jm b q ∧ orderedPair s v q) ∧ i ∈ d
+  · papply (functionGraph_exists (fun i s => ∃ l n b q v, valueAt lam i l ∧
+      (leastOrdinal (fun n => n ∈ l ∧ ∃ b q t v j,
+        orderedPair i n b ∧ valueAt jm b q ∧ orderedPair t v q ∧
+          indexedChoiceFunction(h, j, t) ∧ j ∈ d ∧ j ∉ i))(n) ∧
+      orderedPair i n b ∧ valueAt jm b q ∧ orderedPair s v q))(d)
+    pintro i hi
+    pcases and_right[lamGraph](i)[hi] with ⟨l, lamL, _⟩
+    pcases reach(i, l)[hi, lamL] with ⟨ol, n0, n0l, good0⟩
+    pcases (exists_least_ordinal (fun n => n ∈ l ∧ ∃ b q t v j,
+        orderedPair i n b ∧ valueAt jm b q ∧ orderedPair t v q ∧
+          indexedChoiceFunction(h, j, t) ∧ j ∈ d ∧ j ∉ i))[
+        ⟨n0, ordinal_of_mem(l, n0)[ol, n0l], n0l, good0⟩]
+      with ⟨n, on, ⟨nl, b, q, t, v, j, pairB, jq, pairQ, chosen, hj, outside⟩, minimal⟩
+    phave bm : b ∈ m := and_right[hm(b), ⟨i, l, n, hi, lamL, nl, pairB⟩]
+    pexists t
+    pconstructor
+    · pexact ⟨l, n, b, q, v, lamL,
+          ⟨on, ⟨nl, b, q, t, v, j, pairB, jq, pairQ, chosen, hj, outside⟩, minimal⟩,
+          pairB, jq, pairQ⟩
+    pintro s ⟨l2, n2, b2, q2, v2, lamL2, least2, pairB2, jq2, pairQ2⟩
+    prw [valueAt_unique(lam, d, i, l2, l)[lamGraph, hi, lamL2, lamL]] at least2
+    phave sameN : n2 = n := (leastOrdinal_unique (fun n => n ∈ l ∧ ∃ b q t v j,
+        orderedPair i n b ∧ valueAt jm b q ∧ orderedPair t v q ∧
+          indexedChoiceFunction(h, j, t) ∧ j ∈ d ∧ j ∉ i))(n2, n)[least2,
+        ⟨on, ⟨nl, b, q, t, v, j, pairB, jq, pairQ, chosen, hj, outside⟩, minimal⟩]
+    prw [sameN] at pairB2
+    prw [orderedPair_unique(i, n, b2, b)[pairB2, pairB]] at jq2
+    prw [valueAt_unique(jm, m, b, q2, q)[jGraph, bm, jq2, jq]] at pairQ2
+    pexact and_left[orderedPair_inj(s, v2, t, v, q)[pairQ2, pairQ]]
+  pcases selection with ⟨sel, selGraph, selValues⟩
+  phave selected : ∀ i s, i ∈ d → valueAt sel i s →
+      ∃ j, indexedChoiceFunction(h, j, s) ∧ j ∈ d ∧ j ∉ i
+  · pintro i s hi selS
+    pcases and_left[and_left[selValues(i, s), selS]]
+      with ⟨l, n, b, q, v, _, ⟨_, ⟨_, b2, q2, t, v2, j, pairB2, jq2, pairQ2, chosen, hj,
+        outside⟩, _⟩, pairB, jq, pairQ⟩
+    prw [orderedPair_unique(i, n, b2, b)[pairB2, pairB]] at jq2
+    pcases and_right[jGraph](b)[mem_of_valueAt(jm, m, b, q)[jGraph, jq]]
+      with ⟨q3, jq3, onlyQ⟩
+    prw [onlyQ(q2)[jq2]] at pairQ2
+    prw [onlyQ(q)[jq]] at pairQ
+    pcases orderedPair_inj(t, v2, s, v, q3)[pairQ2, pairQ] with ⟨sameS, _⟩
+    prw [sameS] at chosen
+    pexact ⟨j, chosen, hj, outside⟩
+  pexact ⟨sel, selGraph, selected⟩
+
 /-- Under the partition principle, let `h` be a family on `e`, and `d` a limit ordinal inside
 `e` such that every `i` in `d` has a choice function for the members with index in `i`. Then
 `d` has one. Let `xs` be the set of all these choice functions, and give level `i` the weight
@@ -897,96 +1007,9 @@ fol_theorem exists_indexedChoiceFunction_of_limitOrdinal : ZF ⊢ ∀ h e d, PP 
       phave same : c = c2 := jInjective(c, c2, p)[cm, c2m, jc, jc2]
       prw [same] at pairC
       pexact and_right[orderedPair_inj(i, z, i, y, c2)[pairC, pairC2]]
-  phave selection : ∃ sel, functionOn sel d ∧ ∀ i s, valueAt sel i s ↔
-      (∃ l n b q v, valueAt lam i l ∧ (leastOrdinal (fun n => n ∈ l ∧ ∃ b q t v j,
-        orderedPair i n b ∧ valueAt jm b q ∧ orderedPair t v q ∧
-          indexedChoiceFunction(h, j, t) ∧ j ∈ d ∧ j ∉ i))(n) ∧
-        orderedPair i n b ∧ valueAt jm b q ∧ orderedPair s v q) ∧ i ∈ d
-  · papply (functionGraph_exists (fun i s => ∃ l n b q v, valueAt lam i l ∧
-      (leastOrdinal (fun n => n ∈ l ∧ ∃ b q t v j,
-        orderedPair i n b ∧ valueAt jm b q ∧ orderedPair t v q ∧
-          indexedChoiceFunction(h, j, t) ∧ j ∈ d ∧ j ∉ i))(n) ∧
-      orderedPair i n b ∧ valueAt jm b q ∧ orderedPair s v q))(d)
-    pintro i hi
-    pcases and_right[lamGraph](i)[hi] with ⟨l, lamL, _⟩
-    pcases reach(i, l)[hi, lamL] with ⟨ol, n0, n0l, good0⟩
-    pcases (exists_least_ordinal (fun n => n ∈ l ∧ ∃ b q t v j,
-        orderedPair i n b ∧ valueAt jm b q ∧ orderedPair t v q ∧
-          indexedChoiceFunction(h, j, t) ∧ j ∈ d ∧ j ∉ i))[
-        ⟨n0, ordinal_of_mem(l, n0)[ol, n0l], n0l, good0⟩]
-      with ⟨n, on, ⟨nl, b, q, t, v, j, pairB, jq, pairQ, chosen, hj, outside⟩, minimal⟩
-    phave bm : b ∈ m := and_right[hm(b), ⟨i, l, n, hi, lamL, nl, pairB⟩]
-    pexists t
-    pconstructor
-    · pexact ⟨l, n, b, q, v, lamL,
-          ⟨on, ⟨nl, b, q, t, v, j, pairB, jq, pairQ, chosen, hj, outside⟩, minimal⟩,
-          pairB, jq, pairQ⟩
-    pintro s ⟨l2, n2, b2, q2, v2, lamL2, least2, pairB2, jq2, pairQ2⟩
-    prw [valueAt_unique(lam, d, i, l2, l)[lamGraph, hi, lamL2, lamL]] at least2
-    phave sameN : n2 = n := (leastOrdinal_unique (fun n => n ∈ l ∧ ∃ b q t v j,
-        orderedPair i n b ∧ valueAt jm b q ∧ orderedPair t v q ∧
-          indexedChoiceFunction(h, j, t) ∧ j ∈ d ∧ j ∉ i))(n2, n)[least2,
-        ⟨on, ⟨nl, b, q, t, v, j, pairB, jq, pairQ, chosen, hj, outside⟩, minimal⟩]
-    prw [sameN] at pairB2
-    prw [orderedPair_unique(i, n, b2, b)[pairB2, pairB]] at jq2
-    prw [valueAt_unique(jm, m, b, q2, q)[jGraph, bm, jq2, jq]] at pairQ2
-    pexact and_left[orderedPair_inj(s, v2, t, v, q)[pairQ2, pairQ]]
-  pcases selection with ⟨sel, selGraph, selValues⟩
-  phave selected : ∀ i s, i ∈ d → valueAt sel i s →
-      ∃ j, indexedChoiceFunction(h, j, s) ∧ j ∈ d ∧ j ∉ i
-  · pintro i s hi selS
-    pcases and_left[and_left[selValues(i, s), selS]]
-      with ⟨l, n, b, q, v, _, ⟨_, ⟨_, b2, q2, t, v2, j, pairB2, jq2, pairQ2, chosen, hj,
-        outside⟩, _⟩, pairB, jq, pairQ⟩
-    prw [orderedPair_unique(i, n, b2, b)[pairB2, pairB]] at jq2
-    pcases and_right[jGraph](b)[mem_of_valueAt(jm, m, b, q)[jGraph, jq]]
-      with ⟨q3, jq3, onlyQ⟩
-    prw [onlyQ(q2)[jq2]] at pairQ2
-    prw [onlyQ(q)[jq]] at pairQ
-    pcases orderedPair_inj(t, v2, s, v, q3)[pairQ2, pairQ] with ⟨sameS, _⟩
-    prw [sameS] at chosen
-    pexact ⟨j, chosen, hj, outside⟩
-  phave covers : ∀ i n s, i ∈ d → successor i n → valueAt sel n s →
-      ∃ j, indexedChoiceFunction(h, j, s) ∧ i ∈ j
-  · pintro i n s hi succ selS
-    phave nd : n ∈ d := successor_mem_of_mem_limitOrdinal(d, i, n)[limit, hi, succ]
-    pcases selected(n, s)[nd, selS] with ⟨j, chosen, hj, outside⟩
-    phave oj : ordinal j := ordinal_of_mem(d, j)[od, hj]
-    phave ij : i ∈ j
-    · pcases ordinal_trichotomy(j, n)[oj, ordinal_of_mem(d, n)[od, nd]] with lt | eq | gt
-      · pexact false_elim[outside[lt]]
-      · prw [eq]
-        pexact successor_mem_self(i, n)[succ]
-      · pexact mem_of_mem_of_ordinal(j, n, i)[oj, gt, successor_mem_self(i, n)[succ]]
-    pexact ⟨j, chosen, ij⟩
-  phave graph : ∃ f, functionOn f d ∧ ∀ i y, valueAt f i y ↔
-      (∃ n s, successor i n ∧ valueAt sel n s ∧ valueAt s i y) ∧ i ∈ d
-  · papply (functionGraph_exists (fun i y => ∃ n s, successor i n ∧ valueAt sel n s ∧
-      valueAt s i y))(d)
-    pintro i hi
-    pcases successor_exists(i) with ⟨n, succ⟩
-    phave nd : n ∈ d := successor_mem_of_mem_limitOrdinal(d, i, n)[limit, hi, succ]
-    pcases and_right[selGraph](n)[nd] with ⟨s, selS, _⟩
-    pcases covers(i, n, s)[hi, succ, selS] with ⟨j, ⟨sGraph, _⟩, ij⟩
-    pcases and_right[sGraph](i)[ij] with ⟨y, sy, _⟩
-    pexists y
-    pconstructor
-    · pexact ⟨n, s, succ, selS, sy⟩
-    pintro z ⟨n2, s2, succ2, selS2, sz⟩
-    prw [successor_unique(i, n2, n)[succ2, succ]] at selS2
-    prw [valueAt_unique(sel, d, n, s2, s)[selGraph, nd, selS2, selS]] at sz
-    pexact valueAt_unique(s, j, i, z, y)[sGraph, ij, sz, sy]
-  pcases graph with ⟨f, fGraph, fValues⟩
-  pexists f
-  pconstructor
-  · pexact fGraph
-  · pintro i x hi hx
-    pcases successor_exists(i) with ⟨n, succ⟩
-    phave nd : n ∈ d := successor_mem_of_mem_limitOrdinal(d, i, n)[limit, hi, succ]
-    pcases and_right[selGraph](n)[nd] with ⟨s, selS, _⟩
-    pcases covers(i, n, s)[hi, succ, selS] with ⟨j, ⟨_, chooses⟩, ij⟩
-    pcases chooses(i, x)[ij, hx] with ⟨y, sy, yx⟩
-    pexact ⟨y, and_right[fValues(i, y), ⟨⟨n, s, succ, selS, sy⟩, hi⟩], yx⟩
+  pcases exists_choiceSelector_of_weight(h, d, lam, jm, m)[lamGraph, hm, jGraph, reach]
+    with ⟨sel, selGraph, selected⟩
+  pexact exists_indexedChoiceFunction_of_selector(h, d, sel)[limit, selGraph, selected]
 
 /-- Under the partition principle, every family `h` of nonempty sets indexed by an ordinal `d`
 has a choice function. The proof is an induction on the ordinals `i` inside `d`: the empty
