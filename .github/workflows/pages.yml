@@ -27,14 +27,36 @@ jobs:
         # The exports alone take about 18 GiB on the hosted runner.
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/local/.ghcup
 
-      - name: Build the Lean library and its PRA exports
+      - name: Set up Lean
         uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
         with:
           auto-config: 'false'
-          build: 'true'
-          build-args: --wfail -R PRAProver
+          build: 'false'
           use-github-cache: 'false'
           use-mathlib-cache: 'false'
+
+      - name: Build the Lean library and its PRA exports
+        shell: bash
+        run: |
+          # MemAvailable accounts for the OS and services already running. Leave another
+          # 1,200 MiB for the runner and for changes in host memory use during the build.
+          available_kib=$(awk '$1 == "MemAvailable:" {print $2}' /proc/meminfo)
+          reserve_kib=$((1200 * 1024))
+          if (( available_kib <= reserve_kib )); then
+            echo "Too little memory available to start Lake ($available_kib KiB)" >&2
+            exit 1
+          fi
+          limit=$(( (available_kib - reserve_kib) * 1024 ))
+          unit="pra-build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.service"
+          group="/sys/fs/cgroup/system.slice/$unit"
+          echo "Lake build memory limit: $limit bytes"
+          sudo systemd-run --unit="$unit" --slice=system.slice --wait --pipe --collect \
+            --service-type=exec --uid="$(id -u)" --gid="$(id -g)" --working-directory="$PWD" \
+            --setenv="HOME=$HOME" --setenv="PATH=$PATH" --setenv="LEAN_NUM_THREADS=$(nproc)" \
+            --property="MemoryMax=$limit" --property=MemorySwapMax=0 --property=OOMPolicy=kill \
+            --property="ExecStartPre=/usr/bin/grep -Fxq $limit $group/memory.max" \
+            --property="ExecStopPost=/usr/bin/tail -v -n +1 $group/memory.peak $group/memory.events" \
+            "$(command -v lake)" --wfail -R build PRAProver
 
       - name: Check the Lean export driver
         run: lake env lean -DwarningAsError=true PRAProver/Export/Main.lean
