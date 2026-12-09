@@ -90,10 +90,13 @@ inductive Term where
   | succ
   | lam (binderName : Lean.Name) (body : Term)
   | app (function argument : Term)
-  | letE (binderName : Lean.Name) (value body : Term)
   | primrec (base step : Term)
   | definition (name : Lean.Name) (functions : List Term)
   deriving Repr, Inhabited, Hashable
+
+/-- Bind a number by applying a numerical lambda to its value. -/
+@[match_pattern] abbrev Term.letE (name : Lean.Name) (value body : Term) : Term :=
+  .app (.lam name body) value
 
 mutual
 
@@ -104,8 +107,6 @@ def Term.beq (t u : Term) : Bool :=
   | .zero, .zero | .succ, .succ => Bool.true
   | .lam n t, .lam m u => n == m && Term.beq t u
   | .app f a, .app g b => Term.beq f g && Term.beq a b
-  | .letE n f a, .letE m g b =>
-    n == m && Term.beq f g && Term.beq a b
   | .primrec b s, .primrec c t => Term.beq b c && Term.beq s t
   | .definition n fs, .definition m gs => n == m && Term.beqList fs gs
   | _, _ => Bool.false
@@ -135,10 +136,13 @@ inductive Predicate where
   | parameter (index : Nat)
   | lam (binderName : BinderInfo) (body : Predicate)
   | app (predicate : Predicate) (argument : Term)
-  | letTerm (binderName : Lean.Name) (value : Term) (body : Predicate)
-  | letPredicate (binderName : Lean.Name) (value body : Predicate)
   | definition (name : Lean.Name) (functions : List Term) (predicates : List Predicate)
   deriving Repr, Inhabited, Hashable
+
+/-- Bind a number in a predicate. Applying the numerical lambda checks the value and substitutes
+it for local variable zero when the predicate reduces. -/
+abbrev Predicate.letE (name : Lean.Name) (value : Term) (body : Predicate) : Predicate :=
+  .app (.lam ⟨name, Bool.false⟩ body) value
 
 mutual
 
@@ -153,10 +157,6 @@ def Predicate.beq (P Q : Predicate) : Bool :=
   | .lam n P, .lam m Q => n == m && Predicate.beq P Q
   | .parameter i, .parameter j => i == j
   | .app P a, .app Q b => Predicate.beq P Q && a == b
-  | .letTerm n a P, .letTerm m b Q =>
-    n == m && a == b && Predicate.beq P Q
-  | .letPredicate n P R, .letPredicate m Q S =>
-    n == m && Predicate.beq P Q && Predicate.beq R S
   | .definition n fs ps, .definition m gs qs =>
     n == m && fs == gs && Predicate.beqList ps qs
   | _, _ => Bool.false
@@ -194,9 +194,6 @@ inductive Proof where
   | forallElim (proof : Proof) (argument : Term)
   | existsIntro (motive : Predicate) (witness : Term) (proof : Proof)
   | existsElim (motive target : Predicate)
-  | letE (binderName : Lean.Name) (type : Predicate) (value body : Proof)
-  | letTerm (binderName : Lean.Name) (value : Term) (body : Proof)
-  | letPredicate (binderName : Lean.Name) (value : Predicate) (body : Proof)
   | ascribe (type : Predicate) (proof : Proof)
   | eqRefl
   | eqSubst (motive : Predicate)
@@ -205,6 +202,10 @@ inductive Proof where
   | lem (formula : Predicate)
   | induction (motive : Predicate)
   deriving Repr, BEq, Inhabited, Hashable
+
+/-- Bind a proof once and refer to it by hypothesis index in the body. -/
+@[match_pattern] abbrev Proof.letE (name : Lean.Name) (type : Predicate) (value body : Proof) :
+    Proof := .impElim (.impIntro name type body) value
 
 /-- A function parameter of a `FunctionDefinition`, with its arity and a binder name for printing.
 -/
@@ -276,7 +277,7 @@ abbrev Environment := Std.ExtHashMap Lean.Name Declaration
 `locals` and `proofs` are indexed from `0` for the innermost binder; `functions` and `predicates`
 follow declaration order. Pushing a local variable shifts variable indices in `proofs`. -/
 structure Context where
-  locals : List Arity := []
+  locals : List Unit := []
   functions : List Arity := []
   predicates : List PredicateSignature := []
   proofs : List Predicate := []

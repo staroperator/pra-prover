@@ -60,16 +60,13 @@ private theorem proof_regularity {E Ξ Γ H p A} (valid : EnvironmentWF E)
   | existsIntro motive witness proof ih => exact .ex motive
   | existsElim motive target =>
       exact .imp (.ex motive) (.imp (.all (.lam (.imp
-        (.app (PredicateTyping.shift valid motive 0) (.bvar rfl))
-        (PredicateTyping.shift valid target 0)))) target)
-  | letE type value body ihv ihb => exact ihb (.cons type context)
-  | letTerm value body ih => exact ih context
-  | letPredicate value body ih => exact ih context
+        (.app (PredicateTyping.shift valid motive) (.bvar rfl))
+        (PredicateTyping.shift valid target)))) target)
   | ascribe type proof ih => exact type
   | eqRefl =>
       exact .all (.lam (.subsumption (.equal (.bvar rfl) (.bvar rfl)) .lift))
   | eqSubst motive =>
-      have shifted := PredicateTyping.rename valid motive (Δ := 0 :: 0 :: _)
+      have shifted := PredicateTyping.rename valid motive (Δ := () :: () :: _)
         (fun i => i + 2) (by intro i k h; exact h)
       exact .all (.lam (.all (.lam (.imp
         (.subsumption (.equal (.bvar rfl) (.bvar rfl)) .lift)
@@ -84,7 +81,7 @@ private theorem proof_regularity {E Ξ Γ H p A} (valid : EnvironmentWF E)
   | lem formula => exact .or formula (.imp formula (.subsumption .false .lift))
   | induction motive =>
       have motive := PredicateTyping.subsumption motive PredicateSubtyping.lift
-      have shifted := PredicateTyping.shift valid motive 0
+      have shifted := PredicateTyping.shift valid motive
       exact .imp (.app motive .zero) (.imp (.all (.lam (.imp
         (.app shifted (.bvar rfl)) (.app shifted (.app .succ (.bvar rfl)))))) (.all motive))
   | conversion proof type ih => exact (PredicateEq.regularity valid type).2
@@ -95,8 +92,8 @@ public theorem ContextWF.lookup {E Ξ Γ H} (h : ContextWF E Ξ Γ H) {i : Nat} 
 
 /-- Introducing a term local shifts all hypotheses without changing their validity. -/
 public theorem ContextWF.shift {E Ξ Γ H} (valid : EnvironmentWF E)
-    (h : ContextWF E Ξ Γ H) (j : Arity) :
-    ContextWF E Ξ (j :: Γ) (H.map Predicate.shift) := by
+    (h : ContextWF E Ξ Γ H) :
+    ContextWF E Ξ (() :: Γ) (H.map Predicate.shift) := by
   simpa only [Predicate.shift, Nat.not_lt_zero, ↓reduceIte] using
     ContextWF.rename valid h (fun i => i + 1) (by intro i k hi; exact hi)
 

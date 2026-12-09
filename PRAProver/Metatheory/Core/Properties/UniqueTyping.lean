@@ -108,14 +108,6 @@ private theorem unique {n m E c P σ τ} (left : inferPredicate n E c P = .ok σ
               pure, Except.pure, Except.ok.injEq] at left right
           case false => exact left.symm.trans right
           case true => exact left.symm.trans right
-          case letTerm =>
-              obtain ⟨_, _, hb⟩ := left
-              obtain ⟨_, _, hc⟩ := right
-              exact ih hb hc
-          case letPredicate =>
-              obtain ⟨_, _, hb⟩ := left
-              obtain ⟨_, _, hc⟩ := right
-              exact ih hb hc
           case equal a b =>
               obtain ⟨_, _, _, _, rfl⟩ := left
               obtain ⟨_, _, _, _, rfl⟩ := right

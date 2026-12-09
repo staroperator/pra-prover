@@ -25,12 +25,11 @@ private partial def varint (n : Nat) (out : ByteArray) : ByteArray :=
 -- The object format assigns consecutive bytes starting at 16 in this order.
 private inductive Atom where
   | name | binder | sig | qf | prop | funparam | predparam
-  | tvar | tparam | zero | succ | tlam | tapp | tlet | recursor | tdef
-  | falseE | trueE | eq | imp | and | or | all | ex | pparam | plam | papp | pletTerm
-  | pletPred | pdef | hyp | trueIntro | thm | impIntro | impElim | andIntro | andLeft | andRight
+  | tvar | tparam | zero | succ | tlam | tapp | recursor | tdef
+  | falseE | trueE | eq | imp | and | or | all | ex | pparam | plam | papp | pdef
+  | hyp | trueIntro | thm | impIntro | impElim | andIntro | andLeft | andRight
   | orLeft | orRight | orElim | falseElim | forallIntro | forallElim | existsIntro | existsElim
-  | hlet | hletTerm | hletPred | ascribe
-  | refl | subst | succNeZero | succInj | lem | ind | function | predicate | theoremE
+  | ascribe | refl | subst | succNeZero | succInj | lem | ind | function | predicate | theoremE
 
 private def Atom.byte (atom : Atom) : UInt8 := (16 + atom.ctorIdx).toUInt8
 
@@ -72,7 +71,6 @@ private partial def term : Core.Term → Put
   | .succ, buf => node .succ 0 buf
   | .lam n b, buf => node .tlam 2 buf |> name n |> term b
   | .app f a, buf => node .tapp 2 buf |> term f |> term a
-  | .letE n v b, buf => node .tlet 3 buf |> name n |> term v |> term b
   | .primrec b s, buf => node .recursor 2 buf |> term b |> term s
   | .definition n fs, buf => node .tdef 2 buf |> name n |> list term fs
 
@@ -88,8 +86,6 @@ private partial def pred : Predicate → Put
   | .parameter i, buf => node .pparam 1 buf |> num i
   | .lam b p, buf => node .plam 2 buf |> binder b |> pred p
   | .app p a, buf => node .papp 2 buf |> pred p |> term a
-  | .letTerm n v b, buf => node .pletTerm 3 buf |> name n |> term v |> pred b
-  | .letPredicate n v b, buf => node .pletPred 3 buf |> name n |> pred v |> pred b
   | .definition n fs ps, buf => node .pdef 3 buf |> name n |> list term fs |> list pred ps
 
 private partial def proof : Proof → Put
@@ -109,9 +105,6 @@ private partial def proof : Proof → Put
   | .forallElim p t, buf => node .forallElim 2 buf |> proof p |> term t
   | .existsIntro m w p, buf => node .existsIntro 3 buf |> pred m |> term w |> proof p
   | .existsElim a b, buf => node .existsElim 2 buf |> pred a |> pred b
-  | .letE n t v b, buf => node .hlet 4 buf |> name n |> pred t |> proof v |> proof b
-  | .letTerm n v b, buf => node .hletTerm 3 buf |> name n |> term v |> proof b
-  | .letPredicate n v b, buf => node .hletPred 3 buf |> name n |> pred v |> proof b
   | .ascribe t p, buf => node .ascribe 2 buf |> pred t |> proof p
   | .eqRefl, buf => node .refl 0 buf
   | .eqSubst a, buf => node .subst 1 buf |> pred a

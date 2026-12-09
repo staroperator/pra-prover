@@ -83,18 +83,17 @@ private unsafe def termReferences (t : Core.Term) : Walk Unit :=
   match t with
   | .bvar _ | .parameter _ | .zero | .succ => pure ()
   | .lam _ body => once t (termReferences body)
-  | .app f a | .letE _ f a | .primrec f a => once t do termReferences f; termReferences a
+  | .app f a | .primrec f a => once t do termReferences f; termReferences a
   | .definition name functions => once t do record name; functions.forM termReferences
 
 private unsafe def predicateReferences (p : Core.Predicate) : Walk Unit :=
   match p with
   | .false | .true | .parameter _ => pure ()
   | .equal a b => once p do termReferences a; termReferences b
-  | .imp a b | .and a b | .or a b | .letPredicate _ a b => once p do
+  | .imp a b | .and a b | .or a b => once p do
     predicateReferences a; predicateReferences b
   | .all body | .ex body | .lam _ body => once p (predicateReferences body)
   | .app head argument => once p do predicateReferences head; termReferences argument
-  | .letTerm _ value body => once p do termReferences value; predicateReferences body
   | .definition name functions predicates => once p do
     record name; functions.forM termReferences; predicates.forM predicateReferences
 
@@ -103,8 +102,8 @@ private unsafe def proofReferences (proof : Core.Proof) : Walk Unit :=
   | .hyp _ | .trueIntro | .eqRefl | .succNeZero | .succInj => pure ()
   | .theoremE name functions predicates => once proof do
     record name; functions.forM termReferences; predicates.forM predicateReferences
-  | .impIntro _ type body | .forallIntro _ type body | .letPredicate _ type body
-  | .ascribe type body => once proof do predicateReferences type; proofReferences body
+  | .impIntro _ type body | .forallIntro _ type body | .ascribe type body => once proof do
+    predicateReferences type; proofReferences body
   | .impElim a b | .andIntro a b => once proof do proofReferences a; proofReferences b
   | .andLeft a b | .andRight a b | .orLeft a b | .orRight a b | .existsElim a b =>
     once proof do predicateReferences a; predicateReferences b
@@ -114,9 +113,6 @@ private unsafe def proofReferences (proof : Core.Proof) : Walk Unit :=
   | .forallElim body argument => once proof do proofReferences body; termReferences argument
   | .existsIntro motive witness body => once proof do
     predicateReferences motive; termReferences witness; proofReferences body
-  | .letE _ type value body => once proof do
-    predicateReferences type; proofReferences value; proofReferences body
-  | .letTerm _ value body => once proof do termReferences value; proofReferences body
 
 /-- The declarations named by `d`: first those in the statement of a theorem or the body of a
 definition, then those that only the proof of a theorem names. -/
@@ -158,7 +154,9 @@ public unsafe def writeModule (directory : System.FilePath) (owner : Name) : IO 
     if seen.contains declaration.name then
       throw (IO.userError s!"duplicate PRA declaration: {declaration.name}")
     seen := seen.insert declaration.name
-    let (signature, body) := Pretty.declaration context declaration
+    let info := (metadata.find? declaration.name).getD {}
+    let (signature, body) := Pretty.declaration context declaration info.lets
+      info.hasSurfaceExpression
     let signatureCode := Pretty.render context signature
     let bodyCode := body.map (Pretty.render context)
     let plain := fun code => String.join (code.toList.map Pretty.CodeSpan.text)
@@ -166,7 +164,6 @@ public unsafe def writeModule (directory : System.FilePath) (owner : Name) : IO 
       | .function _ => "function"
       | .predicate _ => "predicate"
       | .theoremE _ => "theorem"
-    let info := (metadata.find? declaration.name).getD {}
     let start := info.location?.bind fun loc =>
       if loc.module == owner then some loc.range.pos else none
     starts := starts.push start

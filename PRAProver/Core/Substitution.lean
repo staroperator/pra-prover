@@ -39,9 +39,6 @@ def Term.rename (rename : Renaming) : Term → Term
     .lam hint (t.rename (Renaming.lift
       1 rename))
   | .app f a => .app (f.rename rename) (a.rename rename)
-  | .letE hint a t =>
-    .letE hint (a.rename rename)
-      (t.rename (Renaming.lift 1 rename))
   | .primrec b s => .primrec (b.rename rename) (s.rename rename)
   | .definition name fs => .definition name (fs.map (Term.rename rename))
 
@@ -63,9 +60,6 @@ def Term.subst (subst : Subst) : Term → Term
     .lam hint (t.subst (Subst.lift 1
       subst))
   | .app f a => .app (f.subst subst) (a.subst subst)
-  | .letE hint a t =>
-    .letE hint (a.subst subst)
-      (t.subst (Subst.lift 1 subst))
   | .primrec b s => .primrec (b.subst subst) (s.subst subst)
   | .definition name fs => .definition name (fs.map (Term.subst subst))
 
@@ -84,9 +78,6 @@ def Term.instantiate (actuals : List Term) (depth : Nat := 0) : Term → Term
     .lam hint (t.instantiate actuals
       (depth + 1))
   | .app f a => .app (f.instantiate actuals depth) (a.instantiate actuals depth)
-  | .letE hint a t =>
-    .letE hint (a.instantiate actuals depth) (t.instantiate actuals (depth +
-        1))
   | .primrec b s => .primrec (b.instantiate actuals depth) (s.instantiate actuals depth)
   | .definition name fs =>
     .definition name (fs.map (Term.instantiate actuals depth))
@@ -106,12 +97,6 @@ def Predicate.rename (rename : Renaming) : Predicate → Predicate
     .lam hint (p.rename (Renaming.lift
       1 rename))
   | .app p a => .app (p.rename rename) (a.rename rename)
-  | .letTerm hint a p =>
-    .letTerm hint (a.rename
-      rename) (p.rename rename)
-  | .letPredicate hint p q =>
-    .letPredicate hint
-      (p.rename rename) (q.rename rename)
   | .definition name fs ps =>
     .definition name (fs.map (Term.rename rename)) (ps.map (Predicate.rename rename))
 
@@ -134,12 +119,6 @@ def Predicate.subst (subst : Subst) : Predicate → Predicate
     .lam hint (p.subst (Subst.lift 1
       subst))
   | .app p a => .app (p.subst subst) (a.subst subst)
-  | .letTerm hint a p =>
-    .letTerm hint (a.subst subst)
-      (p.subst subst)
-  | .letPredicate hint p q =>
-    .letPredicate hint
-      (p.subst subst) (q.subst subst)
   | .definition name fs ps =>
     .definition name (fs.map (Term.subst subst)) (ps.map (Predicate.subst subst))
 
@@ -169,27 +148,19 @@ def Predicate.instantiate (functions : List Term) (predicates : List Predicate)
       predicates (depth + 1))
   | .app p a => .app (p.instantiate functions predicates depth)
       (a.instantiate functions depth)
-  | .letTerm hint a p =>
-    .letTerm hint (a.instantiate
-      functions depth)
-      (p.instantiate functions predicates depth)
-  | .letPredicate hint p q =>
-    .letPredicate hint
-      (p.instantiate functions predicates depth)
-      (q.instantiate functions predicates depth)
   | .definition name fs ps =>
     .definition name (fs.map (Term.instantiate functions depth))
       (ps.map (Predicate.instantiate functions predicates depth))
 
-/-- Push a local variable of `arity` and shift variable indices in `proofs`. -/
-def Context.pushLocal (context : Context) (arity : Arity) : Context :=
-  { context with locals := arity :: context.locals, proofs := context.proofs.map Predicate.shift }
+/-- Push a numerical variable and shift variable indices in `proofs`. -/
+def Context.pushLocal (context : Context) : Context :=
+  { context with locals := () :: context.locals, proofs := context.proofs.map Predicate.shift }
 
-/-- Push a local variable of `arity` for checking a term or predicate beneath a binder.
+/-- Push a numerical variable for checking a term or predicate beneath a binder.
 Term and predicate typing reads only the variables and parameters, so the proof hypotheses
 are dropped. -/
-def Context.pushExpressionLocal (context : Context) (arity : Arity) : Context :=
-  { context with locals := arity :: context.locals, proofs := [] }
+def Context.pushExpressionLocal (context : Context) : Context :=
+  { context with locals := () :: context.locals, proofs := [] }
 
 /-- Push a proof hypothesis. -/
 def Context.pushProof (context : Context) (predicate : Predicate) : Context :=

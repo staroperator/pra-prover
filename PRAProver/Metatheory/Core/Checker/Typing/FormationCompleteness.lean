@@ -60,7 +60,8 @@ private theorem term_complete {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k) :
       intro m hm c hc hl
       cases m with
       | zero => omega
-      | succ m => simp [inferTerm, hl, lookup, pure, Except.pure]
+      | succ m =>
+          simp [inferTerm, hl, lookup, pure, Except.pure]
   | parameter lookup =>
       refine ⟨1, ?_⟩
       intro m hm c hc hl
@@ -88,7 +89,7 @@ private theorem term_complete {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k) :
       | zero => omega
       | succ m =>
           simp only [inferTerm, CheckResult.withSite_eq_ok, CheckResult.bind_eq_ok]
-          exact ⟨_, ih m (by omega) (c.pushExpressionLocal 0) hc
+          exact ⟨_, ih m (by omega) c.pushExpressionLocal hc
             (by simp [Context.pushExpressionLocal, hl]), rfl⟩
   | app f a ihf iha =>
       obtain ⟨n, ihf⟩ := ihf
@@ -103,18 +104,6 @@ private theorem term_complete {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k) :
           refine ⟨_, ihf m (by omega) c hc hl, ?_⟩
           simp only [CheckResult.bind_eq_ok]
           exact ⟨_, iha m (by omega) c hc hl, (), arity_refl _, rfl⟩
-  | letE value body ihv ihb =>
-      obtain ⟨n, ihv⟩ := ihv
-      obtain ⟨j, ihb⟩ := ihb
-      refine ⟨max n j + 1, ?_⟩
-      intro m hm c hc hl
-      cases m with
-      | zero => omega
-      | succ m =>
-          simp only [inferTerm, CheckResult.withSite_eq_ok, CheckResult.bind_eq_ok]
-          refine ⟨_, ihv m (by omega) c hc hl, ?_⟩
-          exact ihb m (by omega) (c.pushExpressionLocal _) hc
-            (by simp [Context.pushExpressionLocal, hl])
   | primrec b s ihb ihs =>
       obtain ⟨n, ihb⟩ := ihb
       obtain ⟨j, ihs⟩ := ihs
@@ -290,7 +279,7 @@ private theorem predicate_complete {E Ξ Γ P σ} (h : PredicateTyping E Ξ Γ P
       | zero => omega
       | succ m =>
           simp only [inferPredicate, CheckResult.withSite_eq_ok, CheckResult.bind_eq_ok]
-          exact ⟨_, hn m (by omega) (c.pushExpressionLocal 0) hc
+          exact ⟨_, hn m (by omega) c.pushExpressionLocal hc
             (by simp [Context.pushExpressionLocal, hl]), rfl⟩
   | @app Γ P k s a function argument ih =>
       obtain ⟨⟨j, t⟩, sub, n, hn⟩ := ih
@@ -307,26 +296,6 @@ private theorem predicate_complete {E Ξ Γ P σ} (h : PredicateTyping E Ξ Γ P
           refine ⟨_, hn m (by omega) c hc hlocals, ?_⟩
           simp only [CheckResult.bind_eq_ok, checkTerm, CheckResult.withSite_eq_ok]
           exact ⟨(), ⟨_, hl m (by omega) c hc hlocals, arity_refl _⟩, rfl⟩
-  | letTerm value body ih =>
-      obtain ⟨τ, sub, n, hn⟩ := ih
-      obtain ⟨j, hj⟩ := term_complete value
-      refine ⟨τ, sub, max n j + 1, ?_⟩
-      intro m hm c hc hl
-      cases m with
-      | zero => omega
-      | succ m =>
-          simp only [inferPredicate, CheckResult.withSite_eq_ok, CheckResult.bind_eq_ok]
-          exact ⟨_, hj m (by omega) c hc hl, hn m (by omega) c hc hl⟩
-  | letPredicate value body ihv ihb =>
-      obtain ⟨τ, sub, n, hn⟩ := ihb
-      obtain ⟨υ, below, j, hj⟩ := ihv
-      refine ⟨τ, sub, max n j + 1, ?_⟩
-      intro m hm c hc hl
-      cases m with
-      | zero => omega
-      | succ m =>
-          simp only [inferPredicate, CheckResult.withSite_eq_ok, CheckResult.bind_eq_ok]
-          exact ⟨υ, hj m (by omega) c hc hl, hn m (by omega) c hc hl⟩
   | definition lookup functions predicates ihp =>
       obtain ⟨j, hj⟩ := function_arguments_depth functions
       obtain ⟨l, hl⟩ := ihp

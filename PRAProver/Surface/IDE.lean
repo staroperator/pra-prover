@@ -175,6 +175,10 @@ def makeGoalInfo (stx : Syntax) (environment : Core.Environment) (context : Core
 structure DeclarationMetadata where
   location? : Option DeclarationLocation := none
   doc? : Option String := none
+  lets : Option LetAnnotations := none
+  /-- Surface elaborated the expression printed for this declaration. Generated declarations
+  can also have a source location, which points to the command that produced them. -/
+  hasSurfaceExpression : Bool := false
 
 /-- Editor metadata for local and imported PRA declarations, indexed by fully qualified name. -/
 initialize declarationMetadata :

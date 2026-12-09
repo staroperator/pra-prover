@@ -6,8 +6,8 @@ public meta import PRAProver.Core.Syntax
 # Name markers
 
 A name marker attaches a name to a numerical term without changing its meaning. The marked form
-of a term `t` is `let h := t; h`. The Core checker unfolds a `let` when it compares two terms, so
-a marked term can stand wherever `t` can, and it stays in a goal while a proof is built.
+of a term `t` is `let h := t; h`. The Core checker reduces this identity lambda application when
+comparing terms. A marked term can stand wherever `t` can and keep its name in a goal.
 
 A tactic library uses markers to keep names inside a goal. A later tactic and the goal display
 read the names back from the goal itself, so they are also present in goals that another tactic

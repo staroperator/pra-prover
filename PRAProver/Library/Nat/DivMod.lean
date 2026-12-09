@@ -371,7 +371,6 @@ theorem ite_ltb_mod_mul_add_of_lt : ∀ p d r q, r < d →
   have hd := ne_zero_of_pos d (lt_of_le_of_lt 0 r d (zero_le r) hr)
   rw [ltb_eq_zero_of_ge _ _ (le_add_right p (d * q + r)), ite_zero, add_sub_self_left,
     mod_mul_add_of_lt d q r hd hr]
-  rfl
 
 theorem ite_ltb_mod_eq_self_of_lt_add : ∀ p d r q, r < p + d →
     let j := ite (ltb r p) r (p + (d * q + (r - p)));
@@ -380,7 +379,6 @@ theorem ite_ltb_mod_eq_self_of_lt_add : ∀ p d r q, r < p + d →
   by_cases hr : r < p
   · rw [and_right (ltb_eq_one r p) hr, ite_succ,
       and_right (ltb_eq_one r p) hr, ite_succ]
-    rfl
   · have hle := le_of_not_lt p r hr
     have hd := and_right (sub_lt_iff r p d hle) h
     rw [ltb_eq_zero_of_ge r p hle, ite_zero]
@@ -394,7 +392,6 @@ theorem ite_ltb_apply_mod_mod (initial periodic : Nat → Nat) : ∀ p d j,
   intro p d j
   by_cases h : j < p
   · rw [and_right (ltb_eq_one j p) h, ite_succ, and_right (ltb_eq_one j p) h, ite_succ]
-    rfl
   · rw [ltb_eq_zero_of_ge _ _ (le_of_not_lt _ _ h), ite_zero,
       ltb_eq_zero_of_ge _ _ (le_add_right p _), ite_zero, add_sub_self_left, mod_mod]
     rfl

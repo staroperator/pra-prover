@@ -47,13 +47,6 @@ namespace PRAProver.Core
   | .existsIntro P a p =>
       .existsIntro (P.instantiate fs ps depth) (a.instantiate fs depth) (p.instantiate fs ps depth)
   | .existsElim a b => .existsElim (a.instantiate fs ps depth) (b.instantiate fs ps depth)
-  | .letE binderName A p q =>
-      .letE binderName (A.instantiate fs ps depth) (p.instantiate fs ps depth)
-        (q.instantiate fs ps depth)
-  | .letTerm binderName a p =>
-      .letTerm binderName (a.instantiate fs depth) (p.instantiate fs ps depth)
-  | .letPredicate binderName P p =>
-      .letPredicate binderName (P.instantiate fs ps depth) (p.instantiate fs ps depth)
   | .ascribe A p => .ascribe (A.instantiate fs ps depth) (p.instantiate fs ps depth)
   | .eqRefl => .eqRefl
   | .eqSubst a => .eqSubst (a.instantiate fs ps depth)
@@ -111,9 +104,6 @@ private theorem instantiate_rename (t : Term) (fs : List Term) (d e : Nat) (r : 
   | lam _ t ih =>
       simp only [Term.rename, Term.instantiate]
       exact congrArg (fun t => Term.lam _ t) (ih _ _ _ (lift_compatible hr))
-  | letE _ a t iha iht =>
-      simp only [Term.rename, Term.instantiate]
-      rw [iha _ _ _ hr, iht _ _ _ (lift_compatible hr)]
   | bvar | zero | succ => simp [Term.rename, Term.instantiate]
   | app f a ihf iha => simp only [Term.rename, Term.instantiate]; rw [ihf _ _ _ hr, iha _ _ _ hr]
   | primrec b s ihb ihs =>
@@ -148,10 +138,6 @@ private theorem predicate_instantiate_rename (P : Predicate) (fs : List Term)
       exact congrArg (fun t => Predicate.lam _ t) (ih _ _ _ (lift_compatible hr))
   | app P a ih => simp [Predicate.rename, Predicate.instantiate, ih _ _ _ hr,
       instantiate_rename a fs d e r hr]
-  | letTerm _ a P ih =>
-      simp [Predicate.rename, Predicate.instantiate, instantiate_rename a fs d e r hr, ih _ _ _ hr]
-  | letPredicate _ Q P ihQ ihP =>
-      simp only [Predicate.rename, Predicate.instantiate]; rw [ihQ _ _ _ hr, ihP _ _ _ hr]
   | definition name ts qs ih =>
       simp only [Predicate.rename, Predicate.instantiate, List.map_map]
       congr 1
@@ -197,11 +183,6 @@ private theorem instantiate_comp (t : Term) (fs gs : List Term) (n d : Nat)
       simp only [TermScope] at scope
       simp only [Term.instantiate]
       rw [instantiate_comp f fs gs n d scope.1, instantiate_comp a fs gs n d scope.2]
-  | letE _ a t =>
-      simp only [TermScope] at scope
-      simp only [Term.instantiate]
-      rw [instantiate_comp a fs gs n d scope.1, show d + n + 1 = d + (n + 1) by omega,
-        instantiate_comp t fs gs (n + 1) d scope.2]
   | primrec b s =>
       simp only [TermScope] at scope
       simp only [Term.instantiate]
@@ -251,16 +232,6 @@ private theorem predicate_instantiate_comp (P : Predicate) (fs gs : List Term)
       simp only [Predicate.instantiate]
       rw [predicate_instantiate_comp P fs gs ps qs n d scope.1,
         instantiate_comp a fs gs n d scope.2]
-  | letTerm _ a P =>
-      simp only [PredicateScope] at scope
-      simp only [Predicate.instantiate]
-      rw [instantiate_comp a fs gs n d scope.1,
-        predicate_instantiate_comp P fs gs ps qs n d scope.2]
-  | letPredicate _ Q P =>
-      simp only [PredicateScope] at scope
-      simp only [Predicate.instantiate]
-      rw [predicate_instantiate_comp Q fs gs ps qs n d scope.1,
-        predicate_instantiate_comp P fs gs ps qs n d scope.2]
   | definition name ts rs =>
       simp only [PredicateScope] at scope
       simp only [Predicate.instantiate, List.map_map]
@@ -309,10 +280,6 @@ private theorem instantiate_subst (t : Term) (fs : List Term) (d e : Nat) (s u :
   | app f a =>
       simp only [Term.subst, Term.instantiate]
       rw [instantiate_subst f fs d e s u hs hu, instantiate_subst a fs d e s u hs hu]
-  | letE _ a t =>
-      simp only [Term.subst, Term.instantiate]
-      rw [instantiate_subst a fs d e s u hs hu,
-        instantiate_subst t fs (d + 1) (e + 1) _ _ hslift hulift]
   | primrec b step =>
       simp only [Term.subst, Term.instantiate]
       rw [instantiate_subst b fs d e s u hs hu, instantiate_subst step fs d e s u hs hu]
@@ -362,14 +329,6 @@ private theorem predicate_instantiate_subst (P : Predicate) (fs : List Term)
       simp only [Predicate.subst, Predicate.instantiate]
       rw [predicate_instantiate_subst P fs ps d e s u hs hu hp,
         instantiate_subst a fs d e s u hs hu]
-  | letTerm _ a P =>
-      simp only [Predicate.subst, Predicate.instantiate]
-      rw [instantiate_subst a fs d e s u hs hu,
-        predicate_instantiate_subst P fs ps d e s u hs hu hp]
-  | letPredicate _ Q P =>
-      simp only [Predicate.subst, Predicate.instantiate]
-      rw [predicate_instantiate_subst Q fs ps d e s u hs hu hp,
-        predicate_instantiate_subst P fs ps d e s u hs hu hp]
   | definition name ts qs =>
       simp only [Predicate.subst, Predicate.instantiate, List.map_map]
       congr 1
@@ -409,9 +368,10 @@ private theorem term_shift_prefix {E Ω Γ t k} (h : TermTyping E Ω Γ t k) (L 
   simpa only [Term.shift, Nat.not_lt_zero, ↓reduceIte] using
     TermTyping.rename h (fun i => i + L.length) (by
       intro i j hi
-      change (L ++ Γ)[i + L.length]? = some j
-      rw [List.getElem?_append_right (by omega)]
-      simpa using hi)
+      change (LocalContext.arities (L ++ Γ))[i + L.length]? = some j
+      simp only [LocalContext.arities, List.map_append]
+      rw [List.getElem?_append_right (by simp)]
+      simpa [LocalContext.arities] using hi)
 
 private theorem predicate_shift_prefix {E Ω Γ P σ} (valid : EnvironmentWF E)
     (h : PredicateTyping E Ω Γ P σ) (L : LocalContext) :
@@ -419,9 +379,10 @@ private theorem predicate_shift_prefix {E Ω Γ P σ} (valid : EnvironmentWF E)
   simpa only [Predicate.shift, Nat.not_lt_zero, ↓reduceIte] using
     PredicateTyping.rename valid h (fun i => i + L.length) (by
       intro i j hi
-      change (L ++ Γ)[i + L.length]? = some j
-      rw [List.getElem?_append_right (by omega)]
-      simpa using hi)
+      change (LocalContext.arities (L ++ Γ))[i + L.length]? = some j
+      simp only [LocalContext.arities, List.map_append]
+      rw [List.getElem?_append_right (by simp)]
+      simpa [LocalContext.arities] using hi)
 
 private theorem term_instantiate {E Ξ L t k} (h : TermTyping E Ξ L t k)
     {Ω Γ fs} (actuals : FunctionArguments E Ω Γ fs Ξ.functions) :
@@ -430,9 +391,10 @@ private theorem term_instantiate {E Ξ L t k} (h : TermTyping E Ξ L t k)
     (motive_2 := fun L ts ks _ => ∀ {Ω Γ fs}, FunctionArguments E Ω Γ fs Ξ.functions →
       FunctionArguments E Ω (L ++ Γ) (ts.map (Term.instantiate fs L.length)) ks)
     generalizing Ω Γ fs with
-  | @bvar L i k lookup =>
+  | @bvar L i lookup =>
       simp only [Term.instantiate]
-      exact .bvar
+      apply TermTyping.bvar
+      exact
         ((List.getElem?_append_left (List.getElem?_eq_some_iff.mp lookup).choose).trans lookup)
   | @parameter i k L lookup =>
       obtain ⟨a, ha, typing⟩ := FunctionArguments.lookup actuals lookup
@@ -442,7 +404,6 @@ private theorem term_instantiate {E Ξ L t k} (h : TermTyping E Ξ L t k)
   | succ => simp only [Term.instantiate]; exact .succ
   | lam body ih => simp only [Term.instantiate]; exact .lam (ih actuals)
   | app f a ihf iha => simp only [Term.instantiate]; exact .app (ihf actuals) (iha actuals)
-  | letE a t iha iht => simp only [Term.instantiate]; exact .letE (iha actuals) (iht actuals)
   | primrec b s ihb ihs =>
       simp only [Term.instantiate]; exact .primrec (ihb actuals) (ihs actuals)
   | definition lookup args ih => simp only [Term.instantiate]; exact .definition lookup (ih actuals)
@@ -486,11 +447,6 @@ private theorem predicate_instantiate {E Ξ L P σ} (valid : EnvironmentWF E)
   | app P a ih =>
       simp only [Predicate.instantiate]
       exact .app (ih actuals) (term_instantiate a actuals.functions)
-  | letTerm a P ih =>
-      simp only [Predicate.instantiate]
-      exact .letTerm (term_instantiate a actuals.functions) (ih actuals)
-  | letPredicate Q P ihQ ihP =>
-      simp only [Predicate.instantiate]; exact .letPredicate (ihQ actuals) (ihP actuals)
   | definition lookup functions predicates ihp =>
       simp only [Predicate.instantiate]
       exact .definition lookup (functions_instantiate functions actuals.functions) (ihp actuals)
@@ -527,9 +483,6 @@ private theorem term_eq_instantiate {E Ξ L t u k} (valid : EnvironmentWF E)
   | eta function =>
       simp only [Term.instantiate, instantiate_shift]
       exact .eta (term_instantiate function actuals)
-  | zeta value body =>
-      simp only [Term.instantiate, instantiate_subst0]
-      exact .zeta (term_instantiate value actuals) (term_instantiate body actuals)
   | @delta name L ts d lookup arguments body =>
       have scope := EnvironmentWF.function_scope valid lookup
       rw [←FunctionArguments.length_eq arguments] at scope
@@ -549,7 +502,6 @@ private theorem term_eq_instantiate {E Ξ L t u k} (valid : EnvironmentWF E)
         (term_instantiate argument actuals)
   | lam body ih => simp only [Term.instantiate]; exact .lam (ih actuals)
   | app f a ihf iha => simp only [Term.instantiate]; exact .app (ihf actuals) (iha actuals)
-  | letE a t iha iht => simp only [Term.instantiate]; exact .letE (iha actuals) (iht actuals)
   | primrec b s ihb ihs =>
       simp only [Term.instantiate]; exact .primrec (ihb actuals) (ihs actuals)
   | definition lookup arguments ih =>
@@ -589,13 +541,6 @@ private theorem predicate_eq_instantiate {E Ξ L P Q σ} (valid : EnvironmentWF 
   | eta function =>
       simp only [Predicate.instantiate, Term.instantiate, predicate_instantiate_shift]
       exact .eta (predicate_instantiate valid function actuals)
-  | zetaTerm a P =>
-      simp only [Predicate.instantiate]
-      exact .zetaTerm (term_instantiate a actuals.functions) (predicate_instantiate valid P actuals)
-  | zetaPredicate Q P =>
-      simp only [Predicate.instantiate]
-      exact .zetaPredicate (predicate_instantiate valid Q actuals)
-        (predicate_instantiate valid P actuals)
   | @delta name L ts qs σ d lookup functions predicates body bound =>
       have scope := EnvironmentWF.predicate_scope valid lookup
       rw [←FunctionArguments.length_eq functions, ←PredicateArguments.length_eq predicates] at scope
@@ -731,15 +676,6 @@ private theorem proof_instantiate {E Ξ L H p A} (valid : EnvironmentWF E)
         (ProofTyping.existsElim (predicate_instantiate valid a actuals)
           (predicate_instantiate valid b actuals)
           (E := E) (Ξ := Ω) (Γ := _) (H := _))
-  | letE type value body ihv ihb =>
-      simp only [Proof.instantiate]
-      exact .letE (predicate_instantiate valid type actuals) (ihv actuals) (ihb actuals)
-  | letTerm a p ih =>
-      simp only [Proof.instantiate]
-      exact .letTerm (term_instantiate a actuals.functions) (ih actuals)
-  | letPredicate P p ih =>
-      simp only [Proof.instantiate]
-      exact .letPredicate (predicate_instantiate valid P actuals) (ih actuals)
   | ascribe type proof ih =>
       simp only [Proof.instantiate]
       exact .ascribe (predicate_instantiate valid type actuals) (ih actuals)

@@ -33,36 +33,44 @@ structure Projection where
   predicates : Nat
 
 /-- Encode a term as a `Core.Term`, mapping `.mvar i` to `.parameter (view.functions + i)`. -/
-def Projection.encodeTerm (view : Projection) : Term → Core.Term
+def Projection.projectTerm (view : Projection) (display : Bool) : Term → Core.Term
+  | .annotated slot t =>
+    if display then .parameter (view.functions + slot) else view.projectTerm display t
   | .mvar i => .parameter (view.functions + i)
   | .bvar i => .bvar i
   | .parameter i => .parameter i
   | .zero => .zero
   | .succ => .succ
-  | .lam n b => .lam n (view.encodeTerm b)
-  | .app f a => .app (view.encodeTerm f) (view.encodeTerm a)
-  | .letE n a b => .letE n (view.encodeTerm a) (view.encodeTerm b)
-  | .primrec b s => .primrec (view.encodeTerm b) (view.encodeTerm s)
-  | .definition n fs => .definition n (fs.map (view.encodeTerm))
+  | .lam n b => .lam n (view.projectTerm display b)
+  | .app f a => .app (view.projectTerm display f) (view.projectTerm display a)
+  | .primrec b s => .primrec (view.projectTerm display b) (view.projectTerm display s)
+  | .definition n fs => .definition n (fs.map (view.projectTerm display))
 
 /-- Encode a predicate as a `Core.Predicate`, mapping `.mvar i` to
 `.parameter (view.predicates + i)`. -/
-def Projection.encodePredicate (view : Projection) : Predicate → Core.Predicate
+def Projection.projectPredicate (view : Projection) (display : Bool) : Predicate → Core.Predicate
+  | .annotated slot p =>
+    if display then .parameter (view.predicates + slot) else view.projectPredicate display p
   | .mvar i => .parameter (view.predicates + i)
   | .false => .false
   | .true => .true
-  | .equal a b => .equal (view.encodeTerm a) (view.encodeTerm b)
-  | .imp a b => .imp (view.encodePredicate a) (view.encodePredicate b)
-  | .and a b => .and (view.encodePredicate a) (view.encodePredicate b)
-  | .or a b => .or (view.encodePredicate a) (view.encodePredicate b)
-  | .all p => .all (view.encodePredicate p)
-  | .ex p => .ex (view.encodePredicate p)
+  | .equal a b => .equal (view.projectTerm display a) (view.projectTerm display b)
+  | .imp a b => .imp (view.projectPredicate display a) (view.projectPredicate display b)
+  | .and a b => .and (view.projectPredicate display a) (view.projectPredicate display b)
+  | .or a b => .or (view.projectPredicate display a) (view.projectPredicate display b)
+  | .all p => .all (view.projectPredicate display p)
+  | .ex p => .ex (view.projectPredicate display p)
   | .parameter i => .parameter i
-  | .lam n p => .lam n (view.encodePredicate p)
-  | .app p a => .app (view.encodePredicate p) (view.encodeTerm a)
-  | .letTerm n a p => .letTerm n (view.encodeTerm a) (view.encodePredicate p)
-  | .letPredicate n p q => .letPredicate n (view.encodePredicate p) (view.encodePredicate q)
-  | .definition n fs ps => .definition n (fs.map (view.encodeTerm)) (ps.map (view.encodePredicate))
+  | .lam n p => .lam n (view.projectPredicate display p)
+  | .app p a => .app (view.projectPredicate display p) (view.projectTerm display a)
+  | .definition n fs ps =>
+    .definition n (fs.map (view.projectTerm display)) (ps.map (view.projectPredicate display))
+
+/-- Project a numerical expression for checking, erasing display annotations. -/
+abbrev Projection.encodeTerm (view : Projection) := view.projectTerm false
+
+/-- Project a predicate for checking, erasing display annotations. -/
+abbrev Projection.encodePredicate (view : Projection) := view.projectPredicate false
 
 /-- Decode a `Core.Term`, mapping parameter indices at or above `view.functions` back to `.mvar`. -/
 def Projection.decodeTerm (view : Projection) : Core.Term → Term
@@ -72,7 +80,6 @@ def Projection.decodeTerm (view : Projection) : Core.Term → Term
   | .succ => .succ
   | .lam n b => .lam n (view.decodeTerm b)
   | .app f a => .app (view.decodeTerm f) (view.decodeTerm a)
-  | .letE n a b => .letE n (view.decodeTerm a) (view.decodeTerm b)
   | .primrec b s => .primrec (view.decodeTerm b) (view.decodeTerm s)
   | .definition n fs => .definition n (fs.map (view.decodeTerm))
 
@@ -90,8 +97,6 @@ def Projection.decodePredicate (view : Projection) : Core.Predicate → Predicat
   | .parameter i => if i < view.predicates then .parameter i else .mvar (i - view.predicates)
   | .lam n p => .lam n (view.decodePredicate p)
   | .app p a => .app (view.decodePredicate p) (view.decodeTerm a)
-  | .letTerm n a p => .letTerm n (view.decodeTerm a) (view.decodePredicate p)
-  | .letPredicate n p q => .letPredicate n (view.decodePredicate p) (view.decodePredicate q)
   | .definition n fs ps => .definition n (fs.map (view.decodeTerm)) (ps.map (view.decodePredicate))
 
 /-- Encode a proof as a `Core.Proof`, rejecting unresolved proof metavariables.
@@ -128,15 +133,6 @@ def Projection.encodeProof (view : Projection) : Proof → Except String Core.Pr
     return .existsIntro (view.encodePredicate motive)
         (view.encodeTerm witness) (← view.encodeProof proof)
   | .existsElim a b => return .existsElim (view.encodePredicate a) (view.encodePredicate b)
-  | .letE binderName type value body => do
-    return .letE binderName (view.encodePredicate type)
-        (← view.encodeProof value) (← view.encodeProof body)
-  | .letTerm binderName value body => do
-    return .letTerm binderName (view.encodeTerm value)
-        (← view.encodeProof body)
-  | .letPredicate binderName value body => do
-    return .letPredicate binderName (view.encodePredicate value)
-        (← view.encodeProof body)
   | .ascribe type proof => do
     return .ascribe (view.encodePredicate type) (← view.encodeProof proof)
   | .eqRefl => return .eqRefl
@@ -179,15 +175,6 @@ def Projection.decodeProof (view : Projection) : Core.Proof → Proof
     .existsIntro (view.decodePredicate motive)
         (view.decodeTerm witness) (view.decodeProof proof)
   | .existsElim a b => .existsElim (view.decodePredicate a) (view.decodePredicate b)
-  | .letE binderName type value body =>
-    .letE binderName (view.decodePredicate type)
-        (view.decodeProof value) (view.decodeProof body)
-  | .letTerm binderName value body =>
-    .letTerm binderName (view.decodeTerm value)
-        (view.decodeProof body)
-  | .letPredicate binderName value body =>
-    .letPredicate binderName (view.decodePredicate value)
-        (view.decodeProof body)
   | .ascribe type proof =>
     .ascribe (view.decodePredicate type) (view.decodeProof proof)
   | .eqRefl => .eqRefl
@@ -218,7 +205,6 @@ def Term.ofCore : Core.Term → Term
   | .succ => .succ
   | .lam n b => .lam n (Term.ofCore b)
   | .app f a => .app (Term.ofCore f) (Term.ofCore a)
-  | .letE n a b => .letE n (Term.ofCore a) (Term.ofCore b)
   | .primrec b s => .primrec (Term.ofCore b) (Term.ofCore s)
   | .definition n fs => .definition n (fs.map (Term.ofCore))
 
@@ -236,8 +222,6 @@ def Predicate.ofCore : Core.Predicate → Predicate
   | .parameter i => .parameter i
   | .lam n p => .lam n (Predicate.ofCore p)
   | .app p a => .app (Predicate.ofCore p) (Term.ofCore a)
-  | .letTerm n a p => .letTerm n (Term.ofCore a) (Predicate.ofCore p)
-  | .letPredicate n p q => .letPredicate n (Predicate.ofCore p) (Predicate.ofCore q)
   | .definition n fs ps => .definition n (fs.map (Term.ofCore)) (ps.map (Predicate.ofCore))
 
 /-- Specialize a primitive proof head with the supplied declaration arguments. -/
@@ -284,7 +268,6 @@ private def termHeadStep : Nat → Core.Environment → Core.Term → Core.Check
     | .app (.lam _ body) argument => pure (body.subst0 argument)
     | .app (.primrec ..) _ => Core.whnfTerm (depth + 1) env t
     | .app f a => return .app (← termHeadStep depth env f) a
-    | .letE _ value body => pure (body.subst0 value)
     | _ => pure t
 
 /-- Unfold one head definition or reduce one head step in `t`, leaving other subterms unchanged. -/
@@ -310,7 +293,6 @@ private def predicateHeadStep : Nat → Core.Environment → Core.Predicate →
       | _ => Core.whnfPredicate (depth + 1) env p
     | .app (.lam _ body) argument => pure (body.subst0 argument)
     | .app f a => return .app (← predicateHeadStep depth env f) a
-    | .letTerm _ _ body | .letPredicate _ _ body => pure body
     | _ => pure p
 
 /-- Unfold one head predicate definition or reduce one head step in `p`. -/

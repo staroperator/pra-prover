@@ -35,10 +35,6 @@ private theorem term_whnf_correct {n E Ξ Γ t u k} (valid : EnvironmentWF E)
           have instantiated := body.instantiate actuals
           simp only [List.nil_append, List.length_nil] at instantiated
           exact .trans (.delta lookup actuals instantiated) (ih instantiated run)
-      | letE value body =>
-          obtain ⟨j, hv, hb⟩ := typed.inv_let
-          simp only [whnfTerm] at run
-          exact .trans (.zeta hv hb) (ih (hb.subst0 hv) run)
       | app f a =>
           obtain ⟨hf, ha⟩ := typed.inv_app
           simp only [whnfTerm, CheckResult.bind_eq_ok] at run
@@ -105,7 +101,7 @@ private theorem term_reduce_correct (n : Nat) (E : Environment) (valid : Environ
               Except.ok.injEq] at run
             obtain ⟨body, hb, rfl⟩ := run
             exact .trans (.symm (.eta (binderName := .anonymous) typed))
-              (.lam (ih.1 (.app (typed.shift 0) (.bvar rfl)) hb))
+              (.lam (ih.1 (.app (typed.shift) (.bvar rfl)) hb))
         | zero =>
             simp only [reduceTerm, CheckResult.bind_eq_ok] at run
             obtain ⟨m, hm, run⟩ := run
@@ -174,12 +170,6 @@ private theorem predicate_whnf_correct {n E Ξ Γ P Q σ} (valid : EnvironmentWF
           have body := (valid.predicate_instance lookup functions predicates).subsumption sub
           simp only [whnfPredicate, Environment.lookup, lookup] at run
           exact .trans (.delta lookup functions predicates body sub) (ih body run)
-      | letTerm a P =>
-          obtain ⟨⟨j, value⟩, body⟩ := typed.inv_letTerm
-          exact .trans (.zetaTerm value body) (ih body run)
-      | letPredicate R P =>
-          obtain ⟨⟨τ, value⟩, body⟩ := typed.inv_letPredicate
-          exact .trans (.zetaPredicate value body) (ih body run)
       | app f a =>
           obtain ⟨k, s, hf, ha, sub⟩ := typed.inv_app
           simp only [whnfPredicate, CheckResult.bind_eq_ok] at run
@@ -219,7 +209,7 @@ private theorem predicate_reduce_correct (n : Nat) (E : Environment) (valid : En
               Except.ok.injEq] at run
             obtain ⟨body, hb, rfl⟩ := run
             exact .trans (.symm (.eta (binderName := .anonymous) typed))
-              (.lam (ih.1 (.app (typed.shift valid 0) (.bvar rfl)) hb))
+              (.lam (ih.1 (.app (typed.shift valid) (.bvar rfl)) hb))
         | zero =>
             simp only [reducePredicate, CheckResult.bind_eq_ok] at run
             obtain ⟨R, hR, run⟩ := run

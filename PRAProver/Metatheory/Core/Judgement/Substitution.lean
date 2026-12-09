@@ -43,9 +43,6 @@ declaration parameters are unchanged. Numerical proof binders lift the local sub
   | .forallElim p a => .forallElim (p.subst s) (a.subst s)
   | .existsIntro P a p => .existsIntro (P.subst s) (a.subst s) (p.subst s)
   | .existsElim a b => .existsElim (a.subst s) (b.subst s)
-  | .letE binderName A p q => .letE binderName (A.subst s) (p.subst s) (q.subst s)
-  | .letTerm binderName a p => .letTerm binderName (a.subst s) (p.subst s)
-  | .letPredicate binderName P p => .letPredicate binderName (P.subst s) (p.subst s)
   | .ascribe A p => .ascribe (A.subst s) (p.subst s)
   | .eqRefl => .eqRefl
   | .eqSubst a => .eqSubst (a.subst s)
@@ -237,8 +234,8 @@ private theorem predicate_rename_as_subst (P : Predicate) (r : Renaming) :
     generalizing r <;> simp_all [Predicate.rename, Predicate.subst, rename_as_subst]
 
 private theorem renaming_lift {Γ Δ : LocalContext} {r : Renaming}
-    (h : RenamingTyping Γ Δ r) (k : Arity) :
-    RenamingTyping (k :: Γ) (k :: Δ) (Renaming.lift 1 r) := by
+    (h : RenamingTyping Γ Δ r) :
+    RenamingTyping (() :: Γ) (() :: Δ) (Renaming.lift 1 r) := by
   intro i j hi
   cases i with
   | zero => simpa [lift_succ_zero] using hi
@@ -250,14 +247,14 @@ private theorem term_rename {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k)
   induction h using TermTyping.rec
     (motive_2 := fun Γ fs ks _ => ∀ {Δ} (r : Renaming), RenamingTyping Γ Δ r →
       FunctionArguments E Ξ Δ (fs.map (Term.rename r)) ks) generalizing Δ r with
-  | bvar lookup => simp only [Term.rename]; exact .bvar (hr _ _ lookup)
+  | bvar lookup =>
+      simp only [Term.rename]
+      exact .ofLocalArity (hr _ _ (LocalContext.arityOfBound lookup))
   | parameter lookup => simp only [Term.rename]; exact .parameter lookup
   | zero => simp only [Term.rename]; exact .zero
   | succ => simp only [Term.rename]; exact .succ
-  | lam body ih => simp only [Term.rename]; exact .lam (ih _ (renaming_lift hr 0))
+  | lam body ih => simp only [Term.rename]; exact .lam (ih _ (renaming_lift hr))
   | app f a ihf iha => simp only [Term.rename]; exact .app (ihf _ hr) (iha _ hr)
-  | letE a body iha ihb =>
-      simp only [Term.rename]; exact .letE (iha _ hr) (ihb _ (renaming_lift hr _))
   | primrec b s ihb ihs =>
       simp only [Term.rename]; exact .primrec (ihb _ hr) (ihs _ hr)
   | definition lookup args ih => simp only [Term.rename]; exact .definition lookup (ih _ hr)
@@ -266,19 +263,19 @@ private theorem term_rename {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k)
       rename_i Δ r hr
       exact .cons (ihh _ hr) (iht _ hr)
 
-private theorem term_shift {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k) (j : Arity) :
-    TermTyping E Ξ (j :: Γ) t.shift k := by
+private theorem term_shift {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k) :
+    TermTyping E Ξ (() :: Γ) t.shift k := by
   simpa only [Term.shift, Nat.not_lt_zero, ↓reduceIte] using
     term_rename h (fun i => i + 1) (by intro i a hi; exact hi)
 
 private theorem substitution_lift {E Ξ Γ Δ s}
-    (h : SubstitutionTyping E Ξ Γ Δ s) (k : Arity) :
-    SubstitutionTyping E Ξ (k :: Γ) (k :: Δ) (Subst.lift 1 s) := by
+    (h : SubstitutionTyping E Ξ Γ Δ s) :
+    SubstitutionTyping E Ξ (() :: Γ) (() :: Δ) (Subst.lift 1 s) := by
   intro i j hi
   cases i with
-  | zero => simpa [Subst.lift, Term.subst] using (TermTyping.bvar hi :
-      TermTyping E Ξ (k :: Δ) (.bvar 0) j)
-  | succ i => simpa [Subst.lift] using term_shift (h i j hi) k
+  | zero => simpa [Subst.lift, Term.subst] using (TermTyping.ofLocalArity hi :
+      TermTyping E Ξ (() :: Δ) (.bvar 0) j)
+  | succ i => simpa [Subst.lift] using term_shift (h i j hi)
 
 private theorem term_subst {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k)
     {Δ : LocalContext} (s : Subst) (hs : SubstitutionTyping E Ξ Γ Δ s) :
@@ -286,14 +283,12 @@ private theorem term_subst {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k)
   induction h using TermTyping.rec
     (motive_2 := fun Γ fs ks _ => ∀ {Δ} (s : Subst), SubstitutionTyping E Ξ Γ Δ s →
       FunctionArguments E Ξ Δ (fs.map (Term.subst s)) ks) generalizing Δ s with
-  | bvar lookup => simp only [Term.subst]; exact hs _ _ lookup
+  | bvar lookup => simp only [Term.subst]; exact hs _ _ (LocalContext.arityOfBound lookup)
   | parameter lookup => simp only [Term.subst]; exact .parameter lookup
   | zero => simp only [Term.subst]; exact .zero
   | succ => simp only [Term.subst]; exact .succ
-  | lam body ih => simp only [Term.subst]; exact .lam (ih _ (substitution_lift hs 0))
+  | lam body ih => simp only [Term.subst]; exact .lam (ih _ (substitution_lift hs))
   | app f a ihf iha => simp only [Term.subst]; exact .app (ihf _ hs) (iha _ hs)
-  | letE a body iha ihb =>
-      simp only [Term.subst]; exact .letE (iha _ hs) (ihb _ (substitution_lift hs _))
   | primrec b s ihb ihs =>
       simp only [Term.subst]; exact .primrec (ihb _ hs) (ihs _ hs)
   | definition lookup args ih => simp only [Term.subst]; exact .definition lookup (ih _ hs)
@@ -308,7 +303,6 @@ private def TermScoped : Nat → Term → Prop
   | _, .parameter _ | _, .zero | _, .succ => True
   | n, .lam _ t => TermScoped (n + 1) t
   | n, .app f a => TermScoped n f ∧ TermScoped n a
-  | n, .letE _ a t => TermScoped n a ∧ TermScoped (n + 1) t
   | n, .primrec b s => TermScoped n b ∧ TermScoped n s
   | n, .definition _ fs => ∀ t ∈ fs, TermScoped n t
 
@@ -319,8 +313,6 @@ private def PredicateScoped : Nat → Predicate → Prop
   | n, .all P | n, .ex P => PredicateScoped n P
   | n, .lam _ P => PredicateScoped (n + 1) P
   | n, .app P a => PredicateScoped n P ∧ TermScoped n a
-  | n, .letTerm _ a P => TermScoped n a ∧ PredicateScoped n P
-  | n, .letPredicate _ Q P => PredicateScoped n Q ∧ PredicateScoped n P
   | n, .definition _ fs ps =>
       (∀ t ∈ fs, TermScoped n t) ∧ (∀ P ∈ ps, PredicateScoped n P)
 
@@ -329,10 +321,10 @@ private theorem term_scoped {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k) :
   induction h using TermTyping.rec
     (motive_2 := fun Γ fs _ _ => ∀ t ∈ fs, TermScoped Γ.length t) <;>
     try simp only [TermScoped, List.length_cons] at *
-  case bvar lookup => exact (List.getElem?_eq_some_iff.mp lookup).choose
+  case bvar lookup =>
+    exact (List.getElem?_eq_some_iff.mp lookup).choose
   case lam body ih => exact ih
   case app f a ihf iha => exact ⟨ihf, iha⟩
-  case letE a body iha ihb => exact ⟨iha, ihb⟩
   case primrec b s ihb ihs => exact ⟨ihb, ihs⟩
   case definition lookup args ih => exact ih
   case nil => contradiction
@@ -365,8 +357,6 @@ private theorem predicate_scoped {E Ξ Γ P σ} (h : PredicateTyping E Ξ Γ P �
   case ex P ih => exact ih
   case lam P ih => exact ih
   case app P a ih => exact ⟨ih, term_scoped a⟩
-  case letTerm a P ih => exact ⟨term_scoped a, ih⟩
-  case letPredicate Q P ihQ ihP => exact ⟨ihQ, ihP⟩
   case definition lookup fs ps ihps =>
       exact ⟨arguments_scoped fs, ihps⟩
   case subsumption h sub ih => exact ih
@@ -422,10 +412,6 @@ private theorem instantiate_subst (t : Term) (n : Nat) (h : TermScoped n t)
       simp only [TermScoped] at h
       simp only [Term.instantiate, Term.subst]
       rw [instantiate_subst f n h.1 fs s, instantiate_subst a n h.2 fs s]
-  | letE _ a t =>
-      simp only [TermScoped] at h
-      simp only [Term.instantiate, Term.subst, subst_lift_add, Nat.add_comm 1 n]
-      rw [instantiate_subst a n h.1 fs s, instantiate_subst t (n + 1) h.2 fs s]
   | primrec b step =>
       simp only [TermScoped] at h
       simp only [Term.instantiate, Term.subst]
@@ -481,15 +467,6 @@ private theorem predicate_instantiate_subst (P : Predicate) (n : Nat) (h : Predi
       simp only [PredicateScoped] at h
       simp only [Predicate.instantiate, Predicate.subst]
       rw [predicate_instantiate_subst P n h.1 fs ps s, instantiate_subst a n h.2 fs s]
-  | letTerm _ a P =>
-      simp only [PredicateScoped] at h
-      simp only [Predicate.instantiate, Predicate.subst]
-      rw [instantiate_subst a n h.1 fs s, predicate_instantiate_subst P n h.2 fs ps s]
-  | letPredicate _ Q P =>
-      simp only [PredicateScoped] at h
-      simp only [Predicate.instantiate, Predicate.subst]
-      rw [predicate_instantiate_subst Q n h.1 fs ps s,
-        predicate_instantiate_subst P n h.2 fs ps s]
   | definition name ts qs =>
       simp only [PredicateScoped] at h
       simp only [Predicate.instantiate, Predicate.subst, List.map_map]
@@ -528,12 +505,8 @@ private theorem predicate_subst {E Ξ Γ P σ} (_valid : EnvironmentWF E)
   | all P ih => simp only [Predicate.subst]; exact .all (ih _ hs)
   | ex P ih => simp only [Predicate.subst]; exact .ex (ih _ hs)
   | parameter lookup => simp only [Predicate.subst]; exact .parameter lookup
-  | lam P ih => simp only [Predicate.subst]; exact .lam (ih _ (substitution_lift hs 0))
+  | lam P ih => simp only [Predicate.subst]; exact .lam (ih _ (substitution_lift hs))
   | app P a ih => simp only [Predicate.subst]; exact .app (ih _ hs) (term_subst a s hs)
-  | letTerm a P ih =>
-      simp only [Predicate.subst]; exact .letTerm (term_subst a s hs) (ih _ hs)
-  | letPredicate Q P ihQ ihP =>
-      simp only [Predicate.subst]; exact .letPredicate (ihQ _ hs) (ihP _ hs)
   | definition lookup functions predicates ihps =>
       simp only [Predicate.subst]
       exact .definition lookup (arguments_subst functions s hs) (ihps _ hs)
@@ -547,7 +520,7 @@ private theorem predicate_rename {E Ξ Γ P σ} (valid : EnvironmentWF E)
     (h : PredicateTyping E Ξ Γ P σ) {Δ : LocalContext} (r : Renaming)
     (hr : RenamingTyping Γ Δ r) : PredicateTyping E Ξ Δ (P.rename r) σ := by
   rw [predicate_rename_as_subst]
-  exact predicate_subst valid h _ (fun i k hi => .bvar (hr i k hi))
+  exact predicate_subst valid h _ (fun i k hi => .ofLocalArity (hr i k hi))
 
 private theorem predicates_subst {E Ξ Γ ps signatures} (valid : EnvironmentWF E)
     (h : PredicateArguments E Ξ Γ ps signatures) {Δ : LocalContext} (s : Subst)
@@ -602,13 +575,10 @@ private theorem term_eq_subst {E Ξ Γ t u k} (valid : EnvironmentWF E)
   | trans h g ihh ihg => exact .trans (ihh _ hs) (ihg _ hs)
   | beta body arg =>
       simp only [Term.subst, subst0_subst]
-      exact .beta (term_subst body _ (substitution_lift hs 0)) (term_subst arg _ hs)
+      exact .beta (term_subst body _ (substitution_lift hs)) (term_subst arg _ hs)
   | eta function =>
       simp only [Term.subst, subst_lift_head, subst_shift]
       exact .eta (term_subst function _ hs)
-  | zeta value body =>
-      simp only [Term.subst, subst0_subst]
-      exact .zeta (term_subst value _ hs) (term_subst body _ (substitution_lift hs _))
   | @delta name Γ fs d lookup args body =>
       have closed : TermScoped 0 d.body := environment_scoped valid name _ lookup
       have commute := instantiate_subst d.body 0 closed fs s
@@ -624,10 +594,8 @@ private theorem term_eq_subst {E Ξ Γ t u k} (valid : EnvironmentWF E)
   | primrecSucc base step arg =>
       simp only [Term.subst]
       exact .primrecSucc (term_subst base _ hs) (term_subst step _ hs) (term_subst arg _ hs)
-  | lam body ih => simp only [Term.subst]; exact .lam (ih _ (substitution_lift hs 0))
+  | lam body ih => simp only [Term.subst]; exact .lam (ih _ (substitution_lift hs))
   | app f a ihf iha => simp only [Term.subst]; exact .app (ihf _ hs) (iha _ hs)
-  | letE a body iha ihb =>
-      simp only [Term.subst]; exact .letE (iha _ hs) (ihb _ (substitution_lift hs _))
   | primrec b step ihb ihs =>
       simp only [Term.subst]; exact .primrec (ihb _ hs) (ihs _ hs)
   | definition lookup args ih => simp only [Term.subst]; exact .definition lookup (ih _ hs)
@@ -660,16 +628,10 @@ private theorem predicate_eq_subst {E Ξ Γ P Q σ} (valid : EnvironmentWF E)
   | subsumption h sub ih => exact .subsumption (ih _ hs) sub
   | beta body arg =>
       simp only [Predicate.subst, predicate_subst0_subst]
-      exact .beta (predicate_subst valid body _ (substitution_lift hs 0)) (term_subst arg _ hs)
+      exact .beta (predicate_subst valid body _ (substitution_lift hs)) (term_subst arg _ hs)
   | eta function =>
       simp only [Predicate.subst, Term.subst, subst_lift_head, predicate_subst_shift]
       exact .eta (predicate_subst valid function _ hs)
-  | zetaTerm a P =>
-      simp only [Predicate.subst]
-      exact .zetaTerm (term_subst a _ hs) (predicate_subst valid P _ hs)
-  | zetaPredicate Q P =>
-      simp only [Predicate.subst]
-      exact .zetaPredicate (predicate_subst valid Q _ hs) (predicate_subst valid P _ hs)
   | @delta name Γ fs ps σ d lookup functions predicates body bound =>
       have closed : PredicateScoped 0 d.body := environment_scoped valid name _ lookup
       have commute := predicate_instantiate_subst d.body 0 closed fs ps s
@@ -688,7 +650,7 @@ private theorem predicate_eq_subst {E Ξ Γ P Q σ} (valid : EnvironmentWF E)
   | or A B ihA ihB => simp only [Predicate.subst]; exact .or (ihA _ hs) (ihB _ hs)
   | all P ih => simp only [Predicate.subst]; exact .all (ih _ hs)
   | ex P ih => simp only [Predicate.subst]; exact .ex (ih _ hs)
-  | lam P ih => simp only [Predicate.subst]; exact .lam (ih _ (substitution_lift hs 0))
+  | lam P ih => simp only [Predicate.subst]; exact .lam (ih _ (substitution_lift hs))
   | app P a ih =>
       simp only [Predicate.subst]; exact .app (ih _ hs) (term_eq_subst valid a _ hs)
   | definition lookup functions predicates left right ih =>
@@ -765,7 +727,7 @@ private theorem proof_subst {E Ξ Γ H p A} (valid : EnvironmentWF E)
       simp only [Proof.subst, Predicate.subst]
       apply ProofTyping.forallIntro (predicate_subst valid motive _ hs)
       simpa only [Predicate.subst, Term.subst, subst_lift_head, predicate_subst_shift,
-        hypotheses_subst_shift] using ih (Subst.lift 1 s) (substitution_lift hs 0)
+        hypotheses_subst_shift] using ih (Subst.lift 1 s) (substitution_lift hs)
   | forallElim proof argument ih =>
       simp only [Proof.subst, Predicate.subst]
       exact .forallElim (by simpa only [Predicate.subst] using ih s hs) (term_subst argument _ hs)
@@ -778,13 +740,6 @@ private theorem proof_subst {E Ξ Γ H p A} (valid : EnvironmentWF E)
         Term.subst, subst_lift_add, predicate_subst_shift, Subst.lift] using
         (ProofTyping.existsElim (predicate_subst valid a s hs) (predicate_subst valid b s hs)
           (E := E) (Ξ := Ξ) (Γ := Δ) (H := _))
-  | letE type value body ihv ihb =>
-      simp only [Proof.subst]
-      exact .letE (predicate_subst valid type _ hs) (ihv _ hs) (ihb _ hs)
-  | letTerm a p ih =>
-      simp only [Proof.subst]; exact .letTerm (term_subst a _ hs) (ih _ hs)
-  | letPredicate P p ih =>
-      simp only [Proof.subst]; exact .letPredicate (predicate_subst valid P _ hs) (ih _ hs)
   | ascribe type proof ih =>
       simp only [Proof.subst]; exact .ascribe (predicate_subst valid type _ hs) (ih _ hs)
   | eqRefl =>
@@ -817,24 +772,24 @@ public theorem TermTyping.rename {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k)
     {Δ : LocalContext} (r : Renaming) (hr : RenamingTyping Γ Δ r) :
     TermTyping E Ξ Δ (t.rename r) k := term_rename h r hr
 
-/-- Simultaneous local substitution preserves term typing, also for function-valued locals. -/
+/-- Simultaneous substitution of the local numerical variables preserves term typing. -/
 public theorem TermTyping.subst {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k)
     {Δ : LocalContext} (s : Subst) (hs : SubstitutionTyping E Ξ Γ Δ s) :
     TermTyping E Ξ Δ (t.subst s) k := term_subst h s hs
 
 /-- Introducing a local variable shifts a term without changing its numerical arity. -/
-public theorem TermTyping.shift {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k) (j : Arity) :
-    TermTyping E Ξ (j :: Γ) t.shift k := term_shift h j
+public theorem TermTyping.shift {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k) :
+    TermTyping E Ξ (() :: Γ) t.shift k := term_shift h
 
 /-- Removing a let or lambda binder preserves typing at its original arity. -/
-public theorem TermTyping.subst0 {E Ξ Γ t k a j}
-    (body : TermTyping E Ξ (j :: Γ) t k) (argument : TermTyping E Ξ Γ a j) :
+public theorem TermTyping.subst0 {E Ξ Γ t k a}
+    (body : TermTyping E Ξ (() :: Γ) t k) (argument : TermTyping E Ξ Γ a 0) :
     TermTyping E Ξ Γ (t.subst0 a) k := by
   apply term_subst body
   intro i l hi
   cases i with
-  | zero => have hj : j = l := Option.some.inj hi; subst l; exact argument
-  | succ i => exact .bvar hi
+  | zero => have hj : 0 = l := Option.some.inj hi; subst l; exact argument
+  | succ i => exact .ofLocalArity hi
 
 /-- A valid environment permits substitution through transparent predicates at the same full
 signature. In particular, a QF result remains QF. -/
@@ -851,20 +806,20 @@ public theorem PredicateTyping.rename {E Ξ Γ P σ} (valid : EnvironmentWF E)
 
 /-- Introducing a local variable shifts a predicate while preserving its full signature. -/
 public theorem PredicateTyping.shift {E Ξ Γ P σ} (valid : EnvironmentWF E)
-    (h : PredicateTyping E Ξ Γ P σ) (j : Arity) :
-    PredicateTyping E Ξ (j :: Γ) P.shift σ := by
+    (h : PredicateTyping E Ξ Γ P σ) :
+    PredicateTyping E Ξ (() :: Γ) P.shift σ := by
   simpa only [Predicate.shift, Nat.not_lt_zero, ↓reduceIte] using
     predicate_rename valid h (fun i => i + 1) (by intro i k hi; exact hi)
 
 /-- Numerical substitution into a predicate lambda preserves its result signature. -/
 public theorem PredicateTyping.subst0 {E Ξ Γ P σ a} (valid : EnvironmentWF E)
-    (body : PredicateTyping E Ξ (0 :: Γ) P σ) (argument : TermTyping E Ξ Γ a 0) :
+    (body : PredicateTyping E Ξ (() :: Γ) P σ) (argument : TermTyping E Ξ Γ a 0) :
     PredicateTyping E Ξ Γ (P.subst0 a) σ := by
   apply predicate_subst valid body
   intro i k hi
   cases i with
   | zero => have hk : 0 = k := Option.some.inj hi; subst k; exact argument
-  | succ i => exact .bvar hi
+  | succ i => exact .ofLocalArity hi
 
 /-- Substitution preserves typed computational conversion throughout its full rule set. -/
 public theorem TermEq.subst {E Ξ Γ t u k} (valid : EnvironmentWF E)
@@ -877,7 +832,7 @@ public theorem TermEq.rename {E Ξ Γ t u k} (valid : EnvironmentWF E)
     (h : TermEq E Ξ Γ t u k) {Δ : LocalContext} (r : Renaming)
     (hr : RenamingTyping Γ Δ r) : TermEq E Ξ Δ (t.rename r) (u.rename r) k := by
   rw [rename_as_subst, rename_as_subst]
-  exact term_eq_subst valid h _ (fun i k hi => .bvar (hr i k hi))
+  exact term_eq_subst valid h _ (fun i k hi => .ofLocalArity (hr i k hi))
 
 /-- Substitution preserves predicate conversion at the same full signature. -/
 public theorem PredicateEq.subst {E Ξ Γ P Q σ} (valid : EnvironmentWF E)
@@ -890,12 +845,12 @@ public theorem PredicateEq.rename {E Ξ Γ P Q σ} (valid : EnvironmentWF E)
     (h : PredicateEq E Ξ Γ P Q σ) {Δ : LocalContext} (r : Renaming)
     (hr : RenamingTyping Γ Δ r) : PredicateEq E Ξ Δ (P.rename r) (Q.rename r) σ := by
   rw [predicate_rename_as_subst, predicate_rename_as_subst]
-  exact predicate_eq_subst valid h _ (fun i k hi => .bvar (hr i k hi))
+  exact predicate_eq_subst valid h _ (fun i k hi => .ofLocalArity (hr i k hi))
 
 /-- Shifting both sides of a predicate equality preserves its full signature. -/
 public theorem PredicateEq.shift {E Ξ Γ P Q σ} (valid : EnvironmentWF E)
-    (h : PredicateEq E Ξ Γ P Q σ) (j : Arity) :
-    PredicateEq E Ξ (j :: Γ) P.shift Q.shift σ := by
+    (h : PredicateEq E Ξ Γ P Q σ) :
+    PredicateEq E Ξ (() :: Γ) P.shift Q.shift σ := by
   simpa only [Predicate.shift, Nat.not_lt_zero, ↓reduceIte] using
     PredicateEq.rename valid h (fun i => i + 1) (by intro i k hi; exact hi)
 
@@ -931,7 +886,7 @@ public theorem ProofTyping.rename {E Ξ Γ H p A} (valid : EnvironmentWF E)
   have hp : Predicate.rename r = Predicate.subst (fun i => .bvar (r i)) :=
     funext fun P => predicate_rename_as_subst P r
   rw [hp, Proof.rename]
-  exact proof_subst valid h _ (fun i k hi => .bvar (hr i k hi))
+  exact proof_subst valid h _ (fun i k hi => .ofLocalArity (hr i k hi))
 
 /-- Exact function actual lists are preserved by local substitution. -/
 public theorem FunctionArguments.subst {E Ξ Γ fs ks} (h : FunctionArguments E Ξ Γ fs ks)
@@ -947,13 +902,13 @@ public theorem PredicateArguments.subst {E Ξ Γ ps signatures} (valid : Environ
 
 /-- A typed local renaming extends under a binder of any permitted arity. -/
 public theorem RenamingTyping.lift {Γ Δ : LocalContext} {r : Renaming}
-    (h : RenamingTyping Γ Δ r) (k : Arity) :
-    RenamingTyping (k :: Γ) (k :: Δ) (Renaming.lift 1 r) := renaming_lift h k
+    (h : RenamingTyping Γ Δ r) :
+    RenamingTyping (() :: Γ) (() :: Δ) (Renaming.lift 1 r) := renaming_lift h
 
 /-- A typed local substitution extends under a binder, shifting its kept actuals. -/
 public theorem SubstitutionTyping.lift {E Ξ Γ Δ s}
-    (h : SubstitutionTyping E Ξ Γ Δ s) (k : Arity) :
-    SubstitutionTyping E Ξ (k :: Γ) (k :: Δ) (Subst.lift 1 s) := substitution_lift h k
+    (h : SubstitutionTyping E Ξ Γ Δ s) :
+    SubstitutionTyping E Ξ (() :: Γ) (() :: Δ) (Subst.lift 1 s) := substitution_lift h
 
 private theorem predicate_rename_comp (P : Predicate) (r s : Renaming) :
     (P.rename r).rename s = P.rename (fun i => s (r i)) := by

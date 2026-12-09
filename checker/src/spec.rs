@@ -333,8 +333,6 @@ impl Parser<'_> {
                     | "Exists"
                     | "fun"
                     | "let"
-                    | "check_term"
-                    | "check_predicate"
                     | "predarg"
                     | "Nat"
                     | "Prop"
@@ -405,19 +403,22 @@ impl Parser<'_> {
                 } else {
                     Expression::build("tlam", vec![Expression::leaf(name), body])?
                 }
-            } else if !predicate && self.lex.eat("let")? {
+            } else if self.lex.eat("let")? {
                 let name = self.lex.name()?;
                 self.lex.expect(":=")?;
                 let value = self.expression(false, depth)?;
                 self.lex.expect(";")?;
                 self.context.locals.insert(0, name.clone());
-                let body = self.expression(false, depth)?;
+                let body = self.expression(predicate, depth)?;
                 self.context.locals.remove(0);
-                Expression::build("tlet", vec![Expression::leaf(name), value, body])?
-            } else if predicate && self.lex.eat("check_term")? {
-                self.checked_value(false, depth)?
-            } else if predicate && self.lex.eat("check_predicate")? {
-                self.checked_value(true, depth)?
+                if predicate {
+                    let binder = Expression::leaf(node("binder", vec![name, num(0)]));
+                    let lambda = Expression::build("plam", vec![binder, body])?;
+                    Expression::build("papp", vec![lambda, value])?
+                } else {
+                    let lambda = Expression::build("tlam", vec![Expression::leaf(name), body])?;
+                    Expression::build("tapp", vec![lambda, value])?
+                }
             } else {
                 self.expression(predicate, depth)?
             };
@@ -511,17 +512,6 @@ impl Parser<'_> {
         }
     }
 
-    fn checked_value(&mut self, predicate: bool, depth: usize) -> Res<Expression> {
-        let name = self.lex.name()?;
-        self.lex.expect(":=")?;
-        let value = self.expression(predicate, depth)?;
-        self.lex.expect(";")?;
-        let body = self.expression(true, depth)?;
-        Expression::build(
-            if predicate { "pletPred" } else { "pletTerm" },
-            vec![Expression::leaf(name), value, body],
-        )
-    }
 }
 
 pub(crate) struct Specifications {

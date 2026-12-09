@@ -27,7 +27,6 @@ open Theory
     match E.lookup name with
     | some (.function d) => pure (some (d.body.instantiate fs))
     | _ => referenceError E name .function
-  | .letE _ value body => pure (some (body.subst0 value))
   | .app (.lam _ body) a => pure (some (body.subst0 a))
   | .app (.primrec b _) .zero => pure (some b)
   | .app (.primrec b s) (.app .succ n) => pure (some (.app (.app s n) (.app (.primrec b s) n)))
@@ -41,7 +40,6 @@ open Theory
     match E.lookup name with
     | some (.predicate d) => pure (some (d.body.instantiate fs ps))
     | _ => referenceError E name .predicate
-  | .letTerm _ _ body | .letPredicate _ _ body => pure (some body)
   | .app (.lam _ body) a => pure (some (body.subst0 a))
   | .app f a => (predicateStep E f).map (Option.map (fun g => .app g a))
   | _ => pure none
@@ -171,7 +169,6 @@ public theorem whnfTerm_trace {n E t u} (run : whnfTerm n E t = .ok u) :
       split at run
       next d lookup => exact .next (by simp [termStep, lookup, pure, Except.pure]) (ih run)
       next => simp [referenceError, fail] at run; split at run <;> contradiction
-    | letE name value body => exact .next rfl (ih run)
     | app f a =>
       simp only [whnfTerm, CheckResult.bind_eq_ok] at run
       obtain ⟨g, hg, run⟩ := run
@@ -217,7 +214,6 @@ public theorem whnfPredicate_trace {n E P Q} (run : whnfPredicate n E P = .ok Q)
       split at run
       next d lookup => exact .next (by simp [predicateStep, lookup, pure, Except.pure]) (ih run)
       next => simp [referenceError, fail] at run; split at run <;> contradiction
-    | letTerm | letPredicate => exact .next rfl (ih run)
     | app f a =>
       simp only [whnfPredicate, CheckResult.bind_eq_ok] at run
       obtain ⟨g, hg, run⟩ := run
@@ -286,7 +282,6 @@ public theorem exposeTerm_batch {n changed E a result}
   | zero => simp [exposeTerm, exhausted, fail] at run
   | succ n ih =>
     cases a with
-    | letE name value body => exact (ih run).next rfl
     | app f a =>
       by_cases zero : ∃ b s, f = .primrec b s ∧ a = .zero
       · obtain ⟨b, s, rfl, rfl⟩ := zero
@@ -328,7 +323,6 @@ public theorem exposePredicate_batch {n changed E a result}
   | zero => simp [exposePredicate, exhausted, fail] at run
   | succ n ih =>
     cases a with
-    | letTerm | letPredicate => exact (ih run).next rfl
     | app f a =>
       simp only [exposePredicate, CheckResult.bind_eq_ok] at run
       obtain ⟨g, hg, run⟩ := run
@@ -364,9 +358,6 @@ public theorem exposeTerm_terminates {n E t w} (run : whnfTerm n E t = .ok w)
   | zero => simp [whnfTerm, exhausted, fail] at run
   | succ n ih =>
     cases t with
-    | letE name value body =>
-      obtain ⟨result, h⟩ := ih run true
-      exact ⟨result, eventually_next (fun _ h => h) h⟩
     | app f a =>
       by_cases zero : ∃ b s, f = .primrec b s ∧ a = .zero
       · obtain ⟨b, s, rfl, rfl⟩ := zero
@@ -406,9 +397,6 @@ public theorem exposePredicate_terminates {n E t w} (run : whnfPredicate n E t =
   | zero => simp [whnfPredicate, exhausted, fail] at run
   | succ n ih =>
     cases t with
-    | letTerm | letPredicate =>
-      obtain ⟨result, h⟩ := ih run true
-      exact ⟨result, eventually_next (fun _ h => h) h⟩
     | app f a =>
       simp only [whnfPredicate, CheckResult.bind_eq_ok] at run
       obtain ⟨g, hg, run⟩ := run
@@ -714,10 +702,6 @@ public theorem term_ready {n E Ξ Γ t k} (typed : TermTyping E Ξ Γ t k)
   | definition name fs ih =>
     obtain ⟨d, lookup, _⟩ := typed.inv_definition
     simp [unfoldTermHead, Environment.lookup, lookup, pure, Except.pure] at unfolded
-  | letE name value body ihv ihb =>
-    cases n with
-    | zero => simp [exposeTerm, exhausted, fail] at exposed
-    | succ n => cases exposeTerm_batch (E := E) (n := n) (changed := true) exposed
   | app f a ihf iha =>
     obtain ⟨m, hf, notLam⟩ := exposeTerm_app_none exposed
     have stop := ihf typed.inv_app.1 hf (unfoldTermHead_app_none unfolded) (by
@@ -738,10 +722,6 @@ public theorem predicate_ready {n E t}
     (unfolded : unfoldPredicateHead E t = .ok none) : predicateStep E t = .ok none := by
   induction t using Predicate.rec (motive_2 := fun _ => True) generalizing n with
   | definition name fs ps ih => exact unfolded
-  | letTerm | letPredicate =>
-    cases n with
-    | zero => simp [exposePredicate, exhausted, fail] at exposed
-    | succ n => cases exposePredicate_batch (E := E) (n := n) (changed := true) exposed
   | app f a ih =>
     obtain ⟨m, hf, notLam⟩ := exposePredicate_app_none exposed
     have stop := ih hf (unfoldPredicateHead_app_none unfolded)

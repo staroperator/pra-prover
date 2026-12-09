@@ -62,14 +62,6 @@ private theorem infer_correct {n E c P σ} (run : inferPredicate n E c P = .ok �
         simp only [pure, Except.pure, Except.ok.injEq] at run
         subst σ
         exact .true
-      case letTerm a P =>
-        simp only [CheckResult.bind_eq_ok] at run
-        obtain ⟨j, hv, hb⟩ := run
-        exact .letTerm (inferTerm_sound hv) (ih hb)
-      case letPredicate Q P =>
-        simp only [CheckResult.bind_eq_ok] at run
-        obtain ⟨τ, hv, hb⟩ := run
-        exact .letPredicate (ih hv) (ih hb)
       case equal a b =>
         simp only [CheckResult.bind_eq_ok, pure, Except.pure, Except.ok.injEq] at run
         obtain ⟨⟨⟩, ha, ⟨⟩, hb, rfl⟩ := run

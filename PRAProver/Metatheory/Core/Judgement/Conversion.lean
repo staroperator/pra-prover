@@ -32,8 +32,7 @@ private theorem term_regular {E Ξ Γ t u k} (h : TermEq E Ξ Γ t u k) :
   | symm h ih => exact ih.symm
   | trans h g ihh ihg => exact ⟨ihh.1, ihg.2⟩
   | beta body argument => exact ⟨.app (.lam body) argument, TermTyping.subst0 body argument⟩
-  | eta function => exact ⟨.lam (.app (TermTyping.shift function 0) (.bvar rfl)), function⟩
-  | zeta value body => exact ⟨.letE value body, TermTyping.subst0 body value⟩
+  | eta function => exact ⟨.lam (.app (TermTyping.shift function) (.bvar rfl)), function⟩
   | delta lookup args body => exact ⟨.definition lookup args, body⟩
   | primrecZero base step => exact ⟨.app (.primrec base step) .zero, base⟩
   | primrecSucc base step argument =>
@@ -41,7 +40,6 @@ private theorem term_regular {E Ξ Γ t u k} (h : TermEq E Ξ Γ t u k) :
         .app (.app step argument) (.app (.primrec base step) argument)⟩
   | lam body ih => exact ⟨.lam ih.1, .lam ih.2⟩
   | app f a ihf iha => exact ⟨.app ihf.1 iha.1, .app ihf.2 iha.2⟩
-  | letE a body iha ihb => exact ⟨.letE iha.1 ihb.1, .letE iha.2 ihb.2⟩
   | primrec b s ihb ihs =>
       exact ⟨.primrec ihb.1 ihs.1, .primrec ihb.2 ihs.2⟩
   | definition lookup args ih => exact ⟨.definition lookup ih.1, .definition lookup ih.2⟩
@@ -60,9 +58,7 @@ private theorem predicate_regular {E Ξ Γ P Q σ} (valid : EnvironmentWF E)
   | beta body argument =>
       exact ⟨.app (.lam body) argument, PredicateTyping.subst0 valid body argument⟩
   | eta function =>
-      exact ⟨.lam (.app (PredicateTyping.shift valid function 0) (.bvar rfl)), function⟩
-  | zetaTerm value body => exact ⟨.letTerm value body, body⟩
-  | zetaPredicate value body => exact ⟨.letPredicate value body, body⟩
+      exact ⟨.lam (.app (PredicateTyping.shift valid function) (.bvar rfl)), function⟩
   | delta lookup functions predicates body bound =>
       exact ⟨.subsumption (.definition lookup functions predicates) bound, body⟩
   | equal a b =>
@@ -124,7 +120,7 @@ private theorem hypotheses_cons {E Ξ Γ H K} (h : HypothesisConversion E Ξ Γ 
 
 private theorem hypotheses_shift {E Ξ Γ H K} (valid : EnvironmentWF E)
     (h : HypothesisConversion E Ξ Γ H K) :
-    HypothesisConversion E Ξ (0 :: Γ) (H.map Predicate.shift) (K.map Predicate.shift) := by
+    HypothesisConversion E Ξ (() :: Γ) (H.map Predicate.shift) (K.map Predicate.shift) := by
   intro i A lookup
   rw [List.getElem?_map] at lookup
   cases hi : H[i]? with
@@ -137,7 +133,7 @@ private theorem hypotheses_shift {E Ξ Γ H K} (valid : EnvironmentWF E)
       · simp [List.getElem?_map, hQ]
       · rcases heq with rfl | heq
         · exact Or.inl rfl
-        · exact Or.inr (PredicateEq.shift valid heq 0)
+        · exact Or.inr (PredicateEq.shift valid heq)
 
 private theorem proof_context_conversion {E Ξ Γ H p A} (valid : EnvironmentWF E)
     (h : ProofTyping E Ξ Γ H p A) {K} (hc : HypothesisConversion E Ξ Γ H K) :
@@ -163,9 +159,6 @@ private theorem proof_context_conversion {E Ξ Γ H p A} (valid : EnvironmentWF 
   | forallElim proof argument ih => exact .forallElim (ih hc) argument
   | existsIntro motive witness proof ih => exact .existsIntro motive witness (ih hc)
   | existsElim a b => exact .existsElim a b
-  | letE type value body ihv ihb => exact .letE type (ihv hc) (ihb (hypotheses_cons hc _))
-  | letTerm value body ih => exact .letTerm value (ih hc)
-  | letPredicate value body ih => exact .letPredicate value (ih hc)
   | ascribe type proof ih => exact .ascribe type (ih hc)
   | eqRefl => exact .eqRefl
   | eqSubst a => exact .eqSubst a
@@ -244,11 +237,11 @@ public theorem ProofContextEq.length_eq {E Ξ Γ H K} (h : ProofContextEq E Ξ �
 
 /-- Conversion of assumptions is preserved when a numerical variable is introduced. -/
 public theorem ProofContextEq.shift {E Ξ Γ H K} (valid : EnvironmentWF E)
-    (h : ProofContextEq E Ξ Γ H K) (j : Arity) :
-    ProofContextEq E Ξ (j :: Γ) (H.map Predicate.shift) (K.map Predicate.shift) := by
+    (h : ProofContextEq E Ξ Γ H K) :
+    ProofContextEq E Ξ (() :: Γ) (H.map Predicate.shift) (K.map Predicate.shift) := by
   induction h with
   | nil => exact .nil
-  | cons head tail ih => exact .cons (PredicateEq.shift valid head j) ih
+  | cons head tail ih => exact .cons (PredicateEq.shift valid head) ih
 
 /-- Local substitution preserves pointwise conversion of proof assumptions. -/
 public theorem ProofContextEq.subst {E Ξ Γ H K} (valid : EnvironmentWF E)

@@ -23,12 +23,6 @@ public theorem exposeTerm_sound {n changed E Ξ Γ t u k}
   | zero => simp [exposeTerm, exhausted, fail] at run
   | succ n ih =>
     cases t with
-    | letE name value body =>
-      obtain ⟨j, hv, hb⟩ := typed.inv_let
-      have eq := ih (hb.subst0 hv) run
-      cases u with
-      | none => exact .refl typed
-      | some u => exact (TermEq.zeta hv hb).trans eq
     | app f a =>
       have application {f a : Term} {u : Option Term} (typed : TermTyping E Ξ Γ (.app f a) k)
           (run : (do
@@ -122,18 +116,6 @@ public theorem exposePredicate_sound {n changed E Ξ Γ P Q σ} (valid : Environ
   | zero => simp [exposePredicate, exhausted, fail] at run
   | succ n ih =>
     cases P with
-    | letTerm name value body =>
-      obtain ⟨⟨j, hv⟩, hb⟩ := typed.inv_letTerm
-      have eq := ih hb run
-      cases Q with
-      | none => exact .refl typed
-      | some Q => exact (PredicateEq.zetaTerm hv hb).trans eq
-    | letPredicate name value body =>
-      obtain ⟨⟨τ, hv⟩, hb⟩ := typed.inv_letPredicate
-      have eq := ih hb run
-      cases Q with
-      | none => exact .refl typed
-      | some Q => exact (PredicateEq.zetaPredicate hv hb).trans eq
     | app f a =>
       obtain ⟨hf, ha⟩ := typed.app_function
       simp only [exposePredicate, CheckResult.bind_eq_ok] at run

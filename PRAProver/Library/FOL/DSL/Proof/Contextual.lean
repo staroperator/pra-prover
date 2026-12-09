@@ -63,12 +63,20 @@ def foldImplications (Γ A : Core.Term) : Core.Term :=
 def sequent (L theory Γ A : Core.Term) : Predicate :=
   .app (.app (.definition `FOL.Sequent [L, theory] []) Γ) A
 
+-- Expose the head of a predicate while leaving its numerical arguments as they were written.
+-- The assumption list carries the local names the tactics and the goal display use.
+private def predicateHead : Nat → Predicate → Predicate
+  | k + 1, .app f a =>
+    match predicateHead k f with
+    | .lam _ body => predicateHead k (body.subst0 a)
+    | g => .app g a
+  | _, p => p
+
 /-- Read the language, theory, conclusion, and optional assumption list of a provability statement.
-Both `Sequent` and the expanded `Provable` form are accepted. `depth` bounds the beta reduction
-that exposes the statement. -/
+Both `Sequent` and the expanded `Provable` form are accepted. -/
 def provabilityParts? (depth : Nat) (type : Predicate) :
     Option (Core.Term × Core.Term × Core.Term × Option Core.Term) :=
-  match Core.betaReducePredicate depth type with
+  match predicateHead depth type with
   | .app (.app (.definition `FOL.Sequent [L, theory] []) Γ) A =>
     some (L, theory, A, some Γ)
   | .app (.definition `FOL.Provable [L, theory] []) code =>

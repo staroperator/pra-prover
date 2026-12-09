@@ -134,7 +134,21 @@ private structure GoalOrigin where
   infoHole : MVarId
   children : PersistentArray InfoTree := {}
 
+private inductive DraftLetExpression where
+  | term (value : Metavariable.Term)
+  | predicate (value : Predicate)
+  deriving Inhabited
+
+private inductive DraftLetSlot where
+  | reference
+  | binding (name : Name) (reference : Option Nat)
+      (type : Option (Sum Core.Arity Core.PredicateSignature))
+      (locals : List Nat) (value : DraftLetExpression) (bodyLocals : List Nat)
+      (body : DraftLetExpression)
+
 private structure ObjectState where
+  collectingLets : Bool := false
+  letSlots : Array DraftLetSlot := #[]
   origins : Array Origin := #[]
   proofOrigins : Array (Syntax × Scope × Predicate × MVarId) := #[]
   goals : Array GoalOrigin := #[]
@@ -206,7 +220,8 @@ private def resolvedTerm (t : Metavariable.Term) : ObjectElabM Metavariable.Term
   let state := (← get).unification
   if state.terms.isEmpty && state.predicates.isEmpty then return t
   let depth := pra.maxDepth.get (← getOptions)
-  match Metavariable.Frontend.resolveTerm (← get).unification (← read).localIds depth t with
+  match Metavariable.Frontend.resolveTerm (keepAnnotations := (← get).collectingLets)
+      state (← read).localIds depth t with
   | .ok t => return t
   | .error message => throwError "{message}"
 
@@ -214,7 +229,8 @@ private def resolvedPredicate (p : Predicate) : ObjectElabM Predicate := do
   let state := (← get).unification
   if state.terms.isEmpty && state.predicates.isEmpty then return p
   let depth := pra.maxDepth.get (← getOptions)
-  match Metavariable.Frontend.resolvePredicate (← get).unification (← read).localIds depth p with
+  match Metavariable.Frontend.resolvePredicate (keepAnnotations := (← get).collectingLets)
+      state (← read).localIds depth p with
   | .ok p => return p
   | .error message => throwError "{message}"
 
@@ -270,10 +286,10 @@ private def shiftProofBinding : DraftGoalBinding → DraftGoalBinding
   | .proof n i => .proof n (i + 1)
   | other => other
 
-private def Scope.pushLocal (s : Scope) (n : Name) (arity : Nat := 0)
+private def Scope.pushLocal (s : Scope) (n : Name)
     (ref : Syntax := .missing) : Scope :=
   { s with
-    context := s.context.pushLocal arity
+    context := s.context.pushLocal
     names := { s.names with locals := n :: s.names.locals }
     bindings := .local n 0 :: s.bindings.map shiftLocalBinding
     references := (n, ref) :: s.references
@@ -401,11 +417,11 @@ private def rejectHole (stx : Syntax) : ObjectElabM Unit := do
   if stx.isOfKind ``praHole || stx.isOfKind ``praSyntheticHole then
     throwErrorAt stx "incomplete PRA expression"
 
-private def withLocal (ref : Syntax) (n : Name) (arity : Nat) (action : ObjectElabM α) :
+private def withLocal (ref : Syntax) (n : Name) (action : ObjectElabM α) :
     ObjectElabM α :=
   do
     let id ← runSolver Metavariable.Frontend.freshLocal
-    withReader (fun s => { s.pushLocal n arity ref with localIds := id :: s.localIds }) do
+    withReader (fun s => { s.pushLocal n ref with localIds := id :: s.localIds }) do
       remember ref (.term (.bvar 0))
       action
 
@@ -419,16 +435,44 @@ private def withAnonymousProof (type : Predicate) (action : ObjectElabM α) : Ob
   withReader (·.pushAnonymousProof type) action
 
 private def withAlias (ref : Syntax) (value : Metavariable.Term) (action : ObjectElabM α) :
-    ObjectElabM α :=
+    ObjectElabM α := do
   withReader (·.addAlias (objectName ref) value ref) do
     remember ref (.term value)
     action
 
 private def withPredicateAlias (ref : Syntax) (value : Predicate) (action : ObjectElabM α) :
-    ObjectElabM α :=
+    ObjectElabM α := do
   withReader (·.addPredicateAlias (objectName ref) value ref) do
     remember ref (.predicate value)
     action
+
+private def addLetSlot (slot : DraftLetSlot) : ObjectElabM Nat := do
+  let i := (← get).letSlots.size
+  modify fun s => { s with letSlots := s.letSlots.push slot }
+  return i
+
+private def finishLetAnnotations (root : DraftLetExpression) :
+    ObjectElabM (Option LetAnnotations) := do
+  let draft := (← get).letSlots
+  if draft.isEmpty then return none
+  let state := (← get).unification
+  let depth := pra.maxDepth.get (← getOptions)
+  let view ← projection
+  let project (locals : List Nat) : DraftLetExpression → Option LetExpression
+    | .term t => do
+      let t ← (Metavariable.Frontend.resolveTerm state locals depth t true).toOption
+      guard t.isComplete
+      return .term (view.projectTerm true t)
+    | .predicate p => do
+      let p ← (Metavariable.Frontend.resolvePredicate state locals depth p true).toOption
+      guard p.isComplete
+      return .predicate (view.projectPredicate true p)
+  return do
+    let slots ← draft.mapM fun
+      | .reference => pure LetSlot.reference
+      | .binding n ref ty locals value bodyLocals body =>
+        return .binding n ref ty (← project locals value) (← project bodyLocals body)
+    return ⟨← project [] root, slots⟩
 
 private def checked (stx : Syntax) (result : Core.CheckResult α) : ObjectElabM α := do
   match result with
@@ -595,7 +639,9 @@ private partial def predicateSignature? (stx : Syntax) : Option Core.PredicateSi
 private def lookup (stx : Syntax) : ObjectElabM DeclarationSignature := do
   let n := objectName stx
   match ← resolveSignature? (← currentScope).environment n with
-  | some d => addDeclarationInfo stx d; return d
+  | some d =>
+    addDeclarationInfo stx d
+    return d
   | none =>
     addUnresolvedInfo stx
     throwErrorAt stx "unknown PRA name `{n}`"
@@ -656,9 +702,6 @@ private partial def abstractNumberTerm (argument : Metavariable.Term) (depth : N
     | .lam hint b => .lam hint (abstractNumberTerm argument (depth
         + 1) b)
     | .app f a => .app (abstractNumberTerm argument depth f) (abstractNumberTerm argument depth a)
-    | .letE hint a b => .letE hint (abstractNumberTerm argument
-        depth a)
-        (abstractNumberTerm argument (depth + 1) b)
     | .primrec b s => .primrec (abstractNumberTerm argument depth b)
         (abstractNumberTerm argument depth s)
     | .definition n fs => .definition n (fs.map (abstractNumberTerm argument depth))
@@ -673,11 +716,6 @@ private def abstractNumber (argument : Metavariable.Term) (depth : Nat) : Predic
   | .ex p => .ex (abstractNumber argument depth p)
   | .lam hint p => .lam hint (abstractNumber argument (depth + 1) p)
   | .app p n => .app (abstractNumber argument depth p) (abstractNumberTerm argument depth n)
-  | .letTerm hint a p => .letTerm hint (abstractNumberTerm
-      argument depth a) (abstractNumber argument depth p)
-  | .letPredicate hint q p =>
-      .letPredicate hint (abstractNumber argument depth q) (abstractNumber
-          argument depth p)
   | .definition n fs ps => .definition n (fs.map (abstractNumberTerm argument depth))
       (ps.map (abstractNumber argument depth))
   | p => p
@@ -765,20 +803,11 @@ private partial def termBody (stx : Syntax) (expected : Option Nat) : ObjectElab
     let (n, type, b, ref) ← plainLambdaBody stx
     numericalBinder type
     let bodyArity := expected.bind fun k => if k == 0 then none else some (k - 1)
-    return .lam n (← withLocal ref n 0 (term b bodyArity))
+    return .lam n (← withLocal ref n (term b bodyArity))
   | `(praExpr| let $id:ident := $value:praExpr; $body:praExpr) =>
-    let value ← term value
-    let arity ← inferTerm stx value
-    return .letE (objectName id) value (← withLocal id (objectName id) arity (term
-        body expected))
+    termLet stx id none value body expected
   | `(praExpr| let $id:ident : $type:praExpr := $value:praExpr; $body:praExpr) =>
-    let some arity := numericalArity? type | throwErrorAt type "expected a numerical type"
-    let value ← term value arity
-    let s ← currentScope
-    checked stx (Bridge.checkTerm (← projection) (← getMaxDepth) s.environment (← currentContext)
-        value arity)
-    return .letE (objectName id) value (← withLocal id (objectName id) arity (term
-        body expected))
+    termLet stx id (some type) value body expected
   | `(praExpr| ($value:praExpr : $type:praExpr)) =>
     let some arity := numericalArity? type | throwErrorAt type "expected a numerical type"
     let value ← term value arity
@@ -830,6 +859,26 @@ private partial def termBody (stx : Syntax) (expected : Option Nat) : ObjectElab
     remember head (.term value)
     rest.foldlM (fun f a => return .app f (← term a (some 0))) value
 
+private partial def termLet (stx id : Syntax) (annotation : Option Syntax)
+    (value body : Syntax) (expected : Option Nat) : ObjectElabM Metavariable.Term := do
+  let declared ← annotation.mapM fun type => do
+    let some arity := numericalArity? type | throwErrorAt type "expected a numerical type"
+    return arity
+  let value ← term value declared
+  let arity ← inferTerm stx value
+  if let some k := declared then checked stx (Core.checkArity k arity)
+  let name := objectName id
+  let record := (← get).collectingLets
+  let ref ← if arity > 0 && record then some <$> addLetSlot .reference else pure none
+  let readBody := do return (← term body expected, (← read).localIds)
+  let (body, bodyLocals) ← if arity == 0 then withLocal id name readBody
+    else withAlias id (ref.elim value (.annotated · value)) readBody
+  let result := if arity == 0 then .letE name value body else body
+  unless record do return result
+  let slot ← addLetSlot (.binding name ref (declared.map Sum.inl)
+    (← read).localIds (.term value) bodyLocals (.term body))
+  return .annotated slot result
+
 private partial def predicate (stx : Syntax) (expected : Option Core.PredicateSignature := none) :
     ObjectElabM Predicate :=
   withGoal stx (expected.map .predicate)
@@ -877,7 +926,7 @@ private partial def predicateBody (stx : Syntax)
     let (n, type, b, ref) ← plainLambdaBody stx
     numericalBinder type
     let bodySignature := expected.map fun sig => { sig with arity := sig.arity - 1 }
-    return .lam n (← withLocal ref n 0 (predicate b bodySignature))
+    return .lam n (← withLocal ref n (predicate b bodySignature))
   | `(praExpr| let $id:ident := $value:praExpr; $body:praExpr) =>
     predicateLet stx id none value body expected
   | `(praExpr| let $id:ident : $type:praExpr := $value:praExpr; $body:praExpr) =>
@@ -938,28 +987,35 @@ private partial def predicateLet (stx id : Syntax) (annotation : Option Syntax)
   match kind with
   | .function =>
     let value ← term value (annotation.bind numericalArity?)
-    if let some type := annotation then
-      let some arity := numericalArity? type | throwErrorAt type "expected a numerical type"
-      let s ← currentScope
-      checked stx (Bridge.checkTerm (← projection) (← getMaxDepth) s.environment (←
-          currentContext) value arity)
-    else
-      let _ ← inferTerm stx value
-      pure ()
-    return .letTerm (objectName id) value (← withAlias id value (predicate body
-        expected))
+    let arity ← inferTerm stx value
+    if let some expectedArity := annotation.bind numericalArity? then
+      checked stx (Core.checkArity expectedArity arity)
+    let name := objectName id
+    let record := (← get).collectingLets
+    let ref ← if arity > 0 && record then some <$> addLetSlot .reference else pure none
+    let readBody := do return (← predicate body expected, (← read).localIds)
+    let (p, bodyLocals) ← if arity == 0 then withLocal id name readBody
+      else withAlias id (ref.elim value (.annotated · value)) readBody
+    let result := if arity == 0 then .letE name value p else p
+    unless record do return result
+    let slot ← addLetSlot (.binding name ref (annotation.map fun _ => .inl arity)
+      (← read).localIds (.term value) bodyLocals (.predicate p))
+    return .annotated slot result
   | .predicate =>
-    let value ← predicate value (annotation.bind predicateSignature?)
-    if let some type := annotation then
-      let some sig := predicateSignature? type | throwErrorAt type "expected a predicate type"
+    let declared := annotation.bind predicateSignature?
+    let value ← predicate value declared
+    if let some sig := declared then
       let s ← currentScope
-      checked stx (Bridge.checkPredicate (← projection) (← getMaxDepth) s.environment (←
-          currentContext) value sig)
+      checked stx (Bridge.checkPredicate (← projection) (← getMaxDepth) s.environment
+        (← currentContext) value sig)
     else
       let _ ← inferPredicate stx value
-      pure ()
-    return .letPredicate (objectName id) value (← withPredicateAlias id value
-        (predicate body expected))
+    unless (← get).collectingLets do return ← withPredicateAlias id value (predicate body expected)
+    let ref ← addLetSlot .reference
+    let p ← withPredicateAlias id (.annotated ref value) (predicate body expected)
+    let slot ← addLetSlot (.binding (objectName id) (some ref) (declared.map Sum.inr)
+      (← read).localIds (.predicate value) (← read).localIds (.predicate p))
+    return .annotated slot p
   | .theoremE => throwErrorAt stx "a predicate let cannot bind a proof"
 
 private partial def declarationArguments (stx : Syntax) (name : Name)
@@ -1024,7 +1080,7 @@ private partial def quantify (all : Bool) (xs : List (TSyntax `praBinder))
   match xs with
   | [] => predicate body (some ⟨0, .prop⟩)
   | x :: xs =>
-    let p ← withLocal x (binderName x) 0 (quantify all xs body implicit)
+    let p ← withLocal x (binderName x) (quantify all xs body implicit)
     let info : Core.BinderInfo := ⟨binderName x, implicit⟩
     return (if all then Predicate.all else Predicate.ex) (.lam info p)
 
@@ -1058,7 +1114,8 @@ private def attemptObject (action : ObjectElabM α) : ObjectElabM (Attempt α) :
     return .failed ex
 
 /-- Create a tactic goal for `type` in the current scope changed by `bindings`, in order, and
-return it with the proof metavariable that stands for it. A defined value must be a number. -/
+return it with the proof metavariable that stands for it. A variable binds a number and a
+definition introduces a surface alias. -/
 private def openTacticGoal (type : Predicate) :
     List Tactic.Binding → ObjectElabM (Nat × Proof)
   | [] => do
@@ -1067,12 +1124,10 @@ private def openTacticGoal (type : Predicate) :
     let .mvar goal _ _ := hole | throwError "expected a proof metavariable"
     modify fun s => { s with tacticGoals := s.tacticGoals.push (goal, scope) }
     return (goal, hole)
-  | .variable name arity ref :: rest =>
-    withLocal ref name arity (openTacticGoal type.shift rest)
+  | .variable name ref :: rest =>
+    withLocal ref name (openTacticGoal type.shift rest)
   | .definition name value ref :: rest => do
-    let s ← currentScope
-    checked (← getRef) (Bridge.checkTerm (← projection) (← getMaxDepth) s.environment
-      (← currentContext) value 0)
+    let _ ← inferTerm (← getRef) value
     withReader (·.addAlias name value ref) do
       remember ref (.term value)
       openTacticGoal type rest
@@ -1401,7 +1456,7 @@ private partial def proofLambda (stx : Syntax) (expected : Option Predicate) :
     | .all motive =>
       requirePlainBinder ref
       numericalBinder annotation
-      return (← withLocal ref n 0 (closeProof (proof body (Predicate.app motive.shift (.bvar 0)))))
+      return (← withLocal ref n (closeProof (proof body (Predicate.app motive.shift (.bvar 0)))))
         |>.map (.forallIntro n motive) (.all motive)
     | .parameter _ =>
       if annotation.isSome then return ← proofLambda stx none
@@ -1414,7 +1469,7 @@ private partial def proofLambda (stx : Syntax) (expected : Option Predicate) :
     | throwErrorAt stx "a proof lambda needs typed binders or an expected formula"
   if numericalArity? annotation == some 0 then
     requirePlainBinder ref
-    let (p, type) ← withLocal ref n 0 do
+    let (p, type) ← withLocal ref n do
       let p ← closeProof (proof body)
       return (p, ← resolvedProofType body p)
     return p.map (.forallIntro n (.lam n type)) (.all (.lam n type))
@@ -1466,8 +1521,7 @@ private partial def proofLet (stx id : Syntax) (annotation : Option Syntax)
     else
       let _ ← inferPredicate stx value
       pure ()
-    let p ← withPredicateAlias id value (proof body expected)
-    return p.map (.letPredicate (objectName id) value) p.type
+    withPredicateAlias id value (proof body expected)
   | .function =>
     let value ← term value (annotation.bind numericalArity?)
     if let some type := annotation then
@@ -1478,8 +1532,7 @@ private partial def proofLet (stx id : Syntax) (annotation : Option Syntax)
     else
       let _ ← inferTerm stx value
       pure ()
-    let p ← withAlias id value (proof body expected)
-    return p.map (.letTerm (objectName id) value) p.type
+    withAlias id value (proof body expected)
   | .theoremE =>
     let type ← annotation.mapM formula
     let p ← proof value type
@@ -1530,7 +1583,7 @@ private partial def bindPattern (pattern : Syntax) (value : ProofResult) (type :
     let name := binderName first
     let hypothesis := Predicate.app motive.shift (.bvar 0)
     let id ← runSolver Metavariable.Frontend.freshLocal
-    let extend s := { (s.pushLocal name 0 first).pushAnonymousProof hypothesis with
+    let extend s := { (s.pushLocal name first).pushAnonymousProof hypothesis with
       localIds := id :: s.localIds }
     let (body, target) ← withReader extend do
       remember first (.term (.bvar 0))
@@ -1728,7 +1781,7 @@ private partial def inferInductionMotive (stx step argument : Syntax)
         | `(praExpr| fun $_xs:praFunBinder* => $_body:praExpr)
         | `(praExpr| fun $_xs:praFunBinder* : $_type:praExpr => $_body:praExpr) =>
           let (_, annotation, _, _) ← lambdaBody rest
-          annotation.mapM fun annotation => withReader (·.pushLocal x 0 ref) do
+          annotation.mapM fun annotation => withReader (·.pushLocal x ref) do
             pure (Predicate.lam x (← predicate annotation))
         | _ => pure none
       | none =>
@@ -1741,7 +1794,7 @@ private partial def inferInductionMotive (stx step argument : Syntax)
           let p ← proof step
           let .all m ← exposeFormula step (← resolvedProofType step p)
             | throwErrorAt step "an induction step must prove a numerical universal formula"
-          withLocal .missing .anonymous 0 do
+          withLocal .missing .anonymous do
             let .imp hypothesis _ ← exposeFormula step (.app m.shift (.bvar 0))
               | throwErrorAt step "an induction step must take an induction hypothesis"
             pure (some (Predicate.lam .anonymous hypothesis))
@@ -2019,13 +2072,20 @@ def elaborateDeclaration (stx : Syntax) : CommandElabM Unit := withDeferredDispl
     shortName.replacePrefix `_root_ .anonymous else ns ++ shortName
   if isBuiltinName name then
     throwErrorAt id "reserved PRA name `{name}`"
-  let environment ← runObject s do
+  let (environment, lets) ← runObject s do
+    modify fun state => { state with collectingLets := true }
+    let mut lets := none
     let declaration ← if isTheorem then
       let type ← predicate type (some ⟨0, .prop⟩)
       finishPendingChecks
       let type ← resolvedPredicate type
       let _ ← checked stx (Bridge.formulaSort (← projection) (← getMaxDepth) environment (←
           currentContext) type)
+      lets ← finishLetAnnotations (.predicate type)
+      modify fun state => { state with collectingLets := false }
+      let view ← projection
+      let type := if (← get).letSlots.isEmpty then type else
+        view.decodePredicate (view.encodePredicate type)
       let draft ← proof body type
       finishPendingChecks
       pure (DraftDeclaration.theoremE type (← resolvedProof draft.value))
@@ -2036,7 +2096,12 @@ def elaborateDeclaration (stx : Syntax) : CommandElabM Unit := withDeferredDispl
     else if let some sig := predicateSignature? type then
       pure (DraftDeclaration.predicate sig (← predicate body sig))
     else throwErrorAt type "expected a first-order numerical or predicate result type"
-    unless isTheorem do finishPendingChecks
+    unless isTheorem do
+      finishPendingChecks
+      lets ← finishLetAnnotations (match declaration with
+        | .function _ t => .term t
+        | .predicate _ p => .predicate p
+        | .theoremE .. => unreachable!)
     let complete {α} (result : Except Metavariable.Failure α) : ObjectElabM α :=
       match result with
       | .ok value => pure value
@@ -2055,13 +2120,15 @@ def elaborateDeclaration (stx : Syntax) : CommandElabM Unit := withDeferredDispl
         pure (Core.Declaration.theoremE ⟨name, parameters, type, body⟩)
     -- Share repeated syntax before checking and storing the declaration.
     let declaration := ShareCommon.shareCommon' declaration
-    checked stx (Core.checkDeclaration (← getMaxDepth)
+    let env ← checked stx (Core.checkDeclaration (← getMaxDepth)
       (CoreEnvironment.getState (← getEnv)) declaration)
+    return (env, lets)
   -- Reject missing syntax only after elaboration so goal info is still recorded at the cursor.
   if stx.hasMissing then
     throwErrorAt stx "incomplete PRA declaration"
   modifyEnv (publishDeclaration · environment name)
-  let metadata : DeclarationMetadata := { location? := ← sourceLocation id, doc? }
+  let metadata : DeclarationMetadata := {
+    location? := ← sourceLocation id, doc?, lets, hasSurfaceExpression := true }
   modifyEnv (declarationMetadata.addEntry · (name, metadata))
   if let some d := environment.lookup name then addDeclarationInfo id d
 
@@ -2123,7 +2190,9 @@ def elaboratePrint (id : Syntax) : CommandElabM Unit := do
   let s : Scope := { environment := CoreEnvironment.getState (← getEnv) }
   let signature ← runObject s (lookup id)
   if let some d := s.environment.lookup signature.name then
-    logInfoAt id m!"{← formatSyntax `praDecl (← delabDeclaration d)}"
+    let info := ((declarationMetadata.getState (← getEnv)).find? d.name).getD {}
+    let printed ← delabDeclaration d info.lets info.hasSurfaceExpression
+    logInfoAt id m!"{← formatSyntax `praDecl printed}"
   else
     logInfoAt id m!"primitive {← delabSignature signature (fullName := true)}"
 

@@ -24,7 +24,6 @@ private theorem term_shape {n E t u} (run : whnfTerm n E t = .ok u) : TermWhnf u
         split at run
         next => exact ih run
         next => simp [referenceError, fail] at run; split at run <;> contradiction
-      case letE a body => exact ih run
       case app f a =>
         simp only [CheckResult.bind_eq_ok] at run
         obtain ⟨g, hg, run⟩ := run
@@ -152,8 +151,6 @@ private theorem predicate_shape {n E P Q} (run : whnfPredicate n E P = .ok Q) :
             simp only [pure, Except.pure, Except.ok.injEq] at run
             subst Q
             exact .app ng (by intro body name h; cases h)
-      case letTerm => exact ih run
-      case letPredicate => exact ih run
       all_goals
         simp only [pure, Except.pure, Except.ok.injEq] at run
         subst Q

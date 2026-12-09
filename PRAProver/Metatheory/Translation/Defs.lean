@@ -24,8 +24,7 @@ Relational translation from the typed PRA language to the first-order theory of 
 In `TermTranslation` and `PredicateTranslation`, the `k` remaining argument inputs precede the `n`
 local variables (ordered from innermost to outermost). Lambda abstraction moves the first argument
 input to local variable `0`, and application supplies the first argument input by composition or
-substitution. Let-bindings and global references unfold their bodies by source substitution and
-parameter instantiation.
+substitution. A global reference instantiates the parameters of the referenced declaration.
 -/
 
 @[expose] public section
@@ -88,9 +87,6 @@ inductive TermTranslation (E : Environment) (Ξ : ParameterContext)
         (.comp f (fun i => Fin.cases
           (Primrec.reindex g (Fin.addCases Fin.elim0 (Fin.natAdd k)))
           Primrec.proj (Fin.succAdd i)))
-  | letE (value : TermTranslation E Ξ ρ n t j g)
-      (body : TermTranslation E Ξ ρ n (u.subst0 t) k f) :
-      TermTranslation E Ξ ρ n (.letE name t u) k f
   | primrec (base : TermTranslation E Ξ ρ n b 0 f)
       (step : TermTranslation E Ξ ρ n s 2 g) :
       TermTranslation E Ξ ρ n (.primrec b s) 1
@@ -155,12 +151,6 @@ inductive PredicateTranslation (E : Environment) (Ξ : ParameterContext)
         (A.subst (fun i => Fin.cases
           (.app (Primrec.reindex f (Fin.addCases Fin.elim0 (Fin.natAdd k))) PRA.Term.var)
           PRA.Term.var (Fin.succAdd i)))
-  | letTerm (value : TermTranslation E Ξ ρ n t j f)
-      (body : PredicateTranslation E Ξ ρ π n P σ A) :
-      PredicateTranslation E Ξ ρ π n (.letTerm name t P) σ A
-  | letPredicate (value : PredicateTranslation E Ξ ρ π n Q τ B)
-      (body : PredicateTranslation E Ξ ρ π n P σ A) :
-      PredicateTranslation E Ξ ρ π n (.letPredicate name Q P) σ A
   | definition {n : Nat} {d : PredicateDefinition}
       {A : PRA.Formula (d.signature.arity + n)} (lookup : E[name]? = some (.predicate d))
       (functions : FunctionArgumentsTranslation E Ξ ρ n fs d.functions)

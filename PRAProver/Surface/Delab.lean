@@ -1,5 +1,6 @@
 module
 
+public meta import PRAProver.Surface.LetAnnotation
 public meta import PRAProver.Surface.Notation
 public meta import PRAProver.Surface.Metavariable.Frontend
 
@@ -28,6 +29,7 @@ open Core (Predicate Proof)
 /-- Binder names and local let-alias values in scope during delaboration, ordered to match
 `Core.Context` indices. -/
 structure Names where
+  lets : LetNames := {}
   locals : List Name := []
   functions : List Name := []
   predicates : List Name := []
@@ -41,7 +43,8 @@ structure Names where
 /-- All local, parameter, hypothesis, and alias names currently in scope. -/
 def Names.used (names : Names) : List Name :=
   names.locals ++ names.functions ++ names.predicates ++ names.proofs ++
-    names.termAliases.map (·.1) ++ names.predicateAliases.map (·.1)
+    names.termAliases.map (·.1) ++ names.predicateAliases.map (·.1) ++
+    names.lets.references.map (·.2)
 
 /-- Push a local variable name `n` and shift free variable indices in stored aliases. -/
 def Names.pushLocal (names : Names) (n : Name) : Names :=
@@ -211,8 +214,8 @@ structure DelabContext where
   environment : Core.Environment
   context : Core.Context
 
-private def DelabContext.pushLocal (c : DelabContext) (arity : Core.Arity) : DelabContext :=
-  { c with context := c.context.pushLocal arity }
+private def DelabContext.pushLocal (c : DelabContext) : DelabContext :=
+  { c with context := c.context.pushLocal }
 
 private def termType (typing : Option DelabContext) (t : Core.Term) :
     CommandElabM DelabType := do
@@ -233,6 +236,20 @@ private def declarationTree (names : Names) (n : Name) : CommandElabM DelabTree 
     | throwError "cannot find declaration for printing `{n}`"
   return ⟨← globalExpr names n, .declaration d, #[]⟩
 
+private def writtenLet (name : Name) (type : Option (Sum Core.Arity Core.PredicateSignature))
+    (value body : TSyntax `praExpr) : CommandElabM (TSyntax `praExpr) := do
+  if let some type := type then
+    let ty ← match type with
+      | .inl k => delabArity k
+      | .inr sig => delabPredicateType sig
+    `(praExpr| let $(mkIdent name):ident : $ty := $value; $body)
+  else `(praExpr| let $(mkIdent name):ident := $value; $body)
+
+private def Names.withLet (s : Names) (ref : Option Nat) (n : Name) : Names :=
+  match ref with
+  | some i => { s with lets := s.lets.bind i n }
+  | none => s.pushLocal n
+
 /-- Delaborate a term, using local aliases first. A caller that knows how a numerical code
 is used can supply notation for that code wherever it occurs inside the term. -/
 partial def delabTermTree (names : Names) (term : Core.Term)
@@ -247,21 +264,38 @@ partial def delabTermTree (names : Names) (term : Core.Term)
   let recur := fun t => delabTermTree names t typing display?
   let node (stx : TSyntax `praExpr) (children : Array DelabTree := #[]) :=
     notationTree names (⟨stx, type, children⟩ : DelabTree)
-  match term with
-  | .bvar i => node (← identExpr (names.locals[i]?.getD (.mkSimple s!"unbound{i}")))
-  | .parameter i =>
+  match names.lets.useCoreLets, term with
+  | _, .bvar i => node (← identExpr (names.locals[i]?.getD (.mkSimple s!"unbound{i}")))
+  | _, .parameter i =>
+    match names.lets.lookup names.functions.length i with
+    | some .reference => return ← node (← identExpr (names.lets.name names.functions.length i))
+    | some (.binding hint ref ty (.term value) (.term body)) =>
+      let x := names.freshName "x" hint
+      let value ← recur value
+      let body ← delabTermTree (names.withLet ref x) body
+      return ← node (← writtenLet x ty ⟨value.stx⟩ ⟨body.stx⟩) #[value, body]
+    | _ => pure ()
     if let some (_, id) := names.unknownFunctions.find? (·.1 == i) then
       node (← `(praExpr| ?$(Syntax.mkNumLit (toString id)):num))
     else node (← identExpr (names.functions[i]?.getD (.mkSimple s!"parameter{i}")))
-  | .zero => node (← numeral 0)
-  | .succ => notationTree names (← declarationTree names `S)
-  | .lam hint body =>
+  | _, .zero => node (← numeral 0)
+  | _, .succ => notationTree names (← declarationTree names `S)
+  | _, .lam hint body =>
     let x := names.freshName "x" hint
-    let inner := fun t => delabTermTree (names.pushLocal x) t (typing.map (·.pushLocal 0)) display?
+    let inner := fun t => delabTermTree (names.pushLocal x) t (typing.map (·.pushLocal)) display?
     let binder ← inner (.bvar 0)
     let body ← inner body
     node (← lambda x ⟨body.stx⟩) (lambdaChildren binder body)
-  | .app f a =>
+  | true, .letE hint value body =>
+    let x := names.freshName "x" hint
+    let value ← recur value
+    let inner := fun t =>
+      delabTermTree (names.pushLocal x) t (typing.map (·.pushLocal)) display?
+    let binder ← inner (.bvar 0)
+    let body ← inner body
+    node (← `(praExpr| let $(mkIdent x):ident := $(⟨value.stx⟩):praExpr;
+      $(⟨body.stx⟩):praExpr)) #[value, binder, body]
+  | _, .app f a =>
     if let some n := numeralValue? names term then return ← node (← numeral n)
     let parameterHead := match f with
       | .definition _ (_ :: _) => true
@@ -270,22 +304,12 @@ partial def delabTermTree (names : Names) (term : Core.Term)
     let a ← recur a
     let children := if parameterHead then f.children.push a else #[f, a]
     node (← applyExpr ⟨f.stx⟩ ⟨a.stx⟩) children
-  | .letE hint value body =>
-    let x := names.freshName "x" hint
-    let value ← recur value
-    let arity := match value.type with | .term arity => arity | _ => 0
-    let inner := fun t =>
-      delabTermTree (names.pushLocal x) t (typing.map (·.pushLocal arity)) display?
-    let binder ← inner (.bvar 0)
-    let body ← inner body
-    node (← `(praExpr| let $(mkIdent x):ident := $(⟨value.stx⟩):praExpr;
-      $(⟨body.stx⟩):praExpr)) #[value, binder, body]
-  | .primrec b s =>
+  | _, .primrec b s =>
     let b ← recur b
     let s ← recur s
     let head ← declarationTree names `primrec
     node (← call `primrec [⟨b.stx⟩, ⟨s.stx⟩]) #[head, b, s]
-  | .definition n fs =>
+  | _, .definition n fs =>
     let head ← declarationTree names n
     let args ← fs.mapM recur
     let mut headSyntax : TSyntax `praExpr := ⟨head.stx⟩
@@ -314,7 +338,7 @@ partial def delabPredicateTree (names : Names) (predicate : Predicate)
     notationTree names (⟨stx, type, children⟩ : DelabTree)
   let bind (hint : Core.BinderInfo) (body : Predicate) (kind : Nat) := do
     let x := names.freshName "x" hint
-    let innerTyping := typing.map (·.pushLocal 0)
+    let innerTyping := typing.map (·.pushLocal)
     let binder ← delabTermTree (names.pushLocal x) (.bvar 0) innerTyping
     let body ← delabPredicateTree (names.pushLocal x) body innerTyping
     let b ← `(praBinder| $(mkIdent x):ident)
@@ -326,36 +350,20 @@ partial def delabPredicateTree (names : Names) (predicate : Predicate)
         else `(praExpr| ∀ $b:praBinder : Nat, $(⟨body.stx⟩):praExpr)
       | _ => `(praExpr| ∃ $b:praBinder : Nat, $(⟨body.stx⟩):praExpr)
     node stx (if kind == 0 then lambdaChildren binder body else #[binder, body])
-  match predicate with
-  | .letTerm hint a p =>
-    let x := names.freshName "x" hint
-    let value ← term a
-    let body ← delabPredicateTree
-      { names with termAliases := (x, a) :: names.termAliases } p typing
-    let binder : DelabTree := ⟨← identExpr x, value.type, #[]⟩
-    node (← `(praExpr| let $(mkIdent x):ident := $(⟨value.stx⟩):praExpr;
-      $(⟨body.stx⟩):praExpr)) #[value, binder, body]
-  | .letPredicate hint q p =>
-    let x := names.freshName "P" hint
-    let value ← pred q
-    let body ← delabPredicateTree
-      { names with predicateAliases := (x, q) :: names.predicateAliases } p typing
-    let binder : DelabTree := ⟨← identExpr x, value.type, #[]⟩
-    node (← `(praExpr| let $(mkIdent x):ident := $(⟨value.stx⟩):praExpr;
-      $(⟨body.stx⟩):praExpr)) #[value, binder, body]
-  | .false => notationTree names (← declarationTree names `False)
-  | .true => notationTree names (← declarationTree names `True)
-  | .equal a b =>
+  match names.lets.useCoreLets, predicate with
+  | _, .false => notationTree names (← declarationTree names `False)
+  | _, .true => notationTree names (← declarationTree names `True)
+  | _, .equal a b =>
     let a ← term a
     let b ← term b
     node (← `(praExpr| $(⟨a.stx⟩):praExpr = $(⟨b.stx⟩):praExpr)) #[a, b]
-  | .imp a b =>
+  | _, .imp a b =>
     let a ← pred a
     if (b matches .false | .definition `False [] []) && !names.predicateAliases.any (·.2 == b) then
       return ← node (← `(praExpr| ¬ $(⟨a.stx⟩):praExpr)) #[a]
     let b ← pred b
     node (← `(praExpr| $(⟨a.stx⟩):praExpr → $(⟨b.stx⟩):praExpr)) #[a, b]
-  | .and a b =>
+  | _, .and a b =>
     if let (.imp p q, .imp q' p') := (a, b) then
       if p == p' && q == q' && !names.predicateAliases.any (fun (_, v) => v == a || v == b) then
         let p ← pred p
@@ -364,23 +372,41 @@ partial def delabPredicateTree (names : Names) (predicate : Predicate)
     let a ← pred a
     let b ← pred b
     node (← `(praExpr| $(⟨a.stx⟩):praExpr ∧ $(⟨b.stx⟩):praExpr)) #[a, b]
-  | .or a b =>
+  | _, .or a b =>
     let a ← pred a
     let b ← pred b
     node (← `(praExpr| $(⟨a.stx⟩):praExpr ∨ $(⟨b.stx⟩):praExpr)) #[a, b]
-  | .all p | .ex p =>
+  | _, .all p | _, .ex p =>
     let kind := if predicate matches .all _ then 1 else 2
     if let .lam hint body := p then
       if !names.predicateAliases.any (·.2 == p) then return ← bind hint body kind
       return ← bind hint (.app p.shift (.bvar 0)) kind
     bind .anonymous (.app p.shift (.bvar 0)) kind
-  | .parameter i =>
+  | _, .parameter i =>
+    match names.lets.lookup names.predicates.length i with
+    | some .reference => return ← node (← identExpr (names.lets.name names.predicates.length i))
+    | some (.binding hint ref ty value (.predicate body)) =>
+      let x := names.freshName "x" hint
+      let value ← match value with
+        | .term t => term t
+        | .predicate p => pred p
+      let body ← delabPredicateTree (names.withLet ref x) body
+      return ← node (← writtenLet x ty ⟨value.stx⟩ ⟨body.stx⟩) #[value, body]
+    | _ => pure ()
     if let some (_, id) := names.unknownPredicates.find? (·.1 == i) then
       node (← `(praExpr| ?$(Syntax.mkNumLit (toString id)):num))
     else
       node (← identExpr (names.predicates[i]?.getD (.mkSimple s!"predicate{i}")))
-  | .lam hint body => bind hint body 0
-  | .app p n =>
+  | _, .lam hint body => bind hint body 0
+  | true, .app (.lam ⟨hint, false⟩ body) value =>
+    let x := names.freshName "x" hint
+    let value ← term value
+    let inner := names.pushLocal x
+    let binder ← delabTermTree inner (.bvar 0) (typing.map (·.pushLocal))
+    let body ← delabPredicateTree inner body (typing.map (·.pushLocal))
+    node (← `(praExpr| let $(mkIdent x):ident := $(⟨value.stx⟩):praExpr;
+      $(⟨body.stx⟩):praExpr)) #[value, binder, body]
+  | _, .app p n =>
     let parameterHead := match p with
       | .definition _ fs ps => !fs.isEmpty || !ps.isEmpty
       | _ => false
@@ -388,7 +414,7 @@ partial def delabPredicateTree (names : Names) (predicate : Predicate)
     let n ← term n
     let children := if parameterHead then p.children.push n else #[p, n]
     node (← applyExpr ⟨p.stx⟩ ⟨n.stx⟩) children
-  | .definition n fs ps =>
+  | _, .definition n fs ps =>
     let head ← declarationTree names n
     let fs ← fs.mapM term
     let ps ← ps.mapM pred
@@ -429,16 +455,6 @@ partial def delabProof (names : Names) (p : Proof) (context : Core.Context := {}
     else pure result
   let result ← do
     match p with
-    | .letTerm hint a p =>
-      let x := names.freshName "x" hint
-      `(praExpr| let $(mkIdent x):ident := $(← delabTerm names a);
-        $(← delabProof { names with termAliases := (x, a) :: names.termAliases }
-          p context hasExpected))
-    | .letPredicate hint q p =>
-      let x := names.freshName "P" hint
-      `(praExpr| let $(mkIdent x):ident := $(← delabPredicate names q);
-        $(← delabProof { names with predicateAliases := (x, q) :: names.predicateAliases }
-          p context hasExpected))
     | .hyp i =>
       let result ← identExpr (names.proofs[i]?.getD (.mkSimple s!"hypothesis{i}"))
       let environment := CoreEnvironment.getState (← getEnv)
@@ -455,6 +471,12 @@ partial def delabProof (names : Names) (p : Proof) (context : Core.Context := {}
       typedLambda h (← delabPredicate names a)
         (← delabProof { names with proofs := h :: names.proofs } p
           (context.pushProof a) hasExpected)
+    | .letE hint type value body =>
+      let h := names.freshName "h" hint
+      `(praExpr| let $(mkIdent h):ident : $(← delabPredicate names type) :=
+        $(← delabProof names value context true);
+        $(← delabProof { names with proofs := h :: names.proofs } body
+          (context.pushProof type) hasExpected))
     | .impElim f a => do
       applyExpr (← delabProof names f context) (← delabProof names a context true)
     | .andIntro a b => do
@@ -475,19 +497,13 @@ partial def delabProof (names : Names) (p : Proof) (context : Core.Context := {}
     | .forallIntro hint _ p =>
       let x := names.freshName "x" hint
       typedLambda x (← identExpr `Nat)
-        (← delabProof (names.pushLocal x) p (context.pushLocal 0) hasExpected)
+        (← delabProof (names.pushLocal x) p context.pushLocal hasExpected)
     | .forallElim p n => do applyExpr (← delabProof names p context) (← delabTerm names n)
     | .existsIntro _ n p => do
       finish (← `(praExpr| ⟨$(← delabTerm names n), $(← delabProof names p context true)⟩)) true
     | .existsElim motive target =>
       applyParameters names `exists_elim []
         (← [motive, target].mapM (delabPredicate names))
-    | .letE hint type value body =>
-      let h := names.freshName "h" hint
-      `(praExpr| let $(mkIdent h):ident : $(← delabPredicate names type) :=
-        $(← delabProof names value context true);
-        $(← delabProof { names with proofs := h :: names.proofs } body
-          (context.pushProof type) hasExpected))
     | .ascribe type p =>
       let result ← `(praExpr|
         ($(← delabProof names p context true) : $(← delabPredicate names type)))
@@ -529,21 +545,32 @@ private def parameters (signature : List Core.Parameter) :
   return (names, binders)
 
 /-- Delaborate `d` to a `praDecl`. -/
-def delabDeclaration (d : Core.Declaration) : CommandElabM (TSyntax `praDecl) := do
+def delabDeclaration (d : Core.Declaration) (lets : Option LetAnnotations := none)
+    (authored : Bool := false) : CommandElabM (TSyntax `praDecl) := do
   let name := d.name
+  let presentation (names : Names) (e : LetExpression) :=
+    let (hints, view) := LetAnnotations.presentation lets names.functions.length
+      names.predicates.length e authored
+    ({ names with lets := hints }, view)
   match d with
   | .function d =>
     let (names, ps) ← parameters d.parameterSignature
+    let (names, body) := presentation names (.term d.body)
+    let .term body := body | throwError "invalid numerical presentation"
     `(praDecl| def $(mkIdent name):ident $ps:praParam* : $(← delabArity d.arity) :=
-      $(← delabTerm names d.body))
+      $(← delabTerm names body))
   | .predicate d =>
     let (names, ps) ← parameters d.parameters
+    let (names, body) := presentation names (.predicate d.body)
+    let .predicate body := body | throwError "invalid predicate presentation"
     `(praDecl| def $(mkIdent name):ident $ps:praParam* : $(← delabPredicateType d.signature) :=
-      $(← delabPredicate names d.body))
+      $(← delabPredicate names body))
   | .theoremE d =>
     let (names, ps) ← parameters d.parameters
+    let (statementNames, type) := presentation names (.predicate d.type)
+    let .predicate type := type | throwError "invalid statement presentation"
     `(praDecl| theorem $(mkIdent name):ident $ps:praParam* :
-      $(← delabPredicate names d.type) :=
+      $(← delabPredicate statementNames type) :=
       $(← delabProof names d.body { functions := d.functions, predicates := d.predicates } true))
 
 private def signatureParts (d : DeclarationSignature) :

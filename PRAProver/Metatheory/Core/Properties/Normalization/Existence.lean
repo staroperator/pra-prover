@@ -313,18 +313,6 @@ private theorem head_beta (E : Environment) (t a : Term) :
   simpa only [Term.rename, Term.rename_subst0] using
     (beta_runs (E := E) (t := t.rename (Renaming.lift 1 r)) (a := a.rename r) (v := v))
 
-private theorem head_zeta (E : Environment) (t a : Term) :
-    HeadEq E (.letE binderName a t) (t.subst0 a) := by
-  intro r v
-  simp only [Term.rename, Term.rename_subst0]
-  constructor
-  · rintro ⟨n, hn⟩
-    cases n with
-    | zero => simp [whnfTerm, exhausted, fail] at hn
-    | succ n => exact ⟨n, by simpa only [whnfTerm] using hn⟩
-  · rintro ⟨n, hn⟩
-    exact ⟨n + 1, by simpa only [whnfTerm] using hn⟩
-
 private theorem head_delta {E name d} (lookup : E[name]? = some (.function d))
     (body : TermTyping E { functions := d.functions } [] d.body d.arity) (fs : List Term) :
     HeadEq E (.definition name fs) (d.body.instantiate fs) := by
@@ -604,14 +592,15 @@ private abbrev IndexRelated (E : Environment) (ks : List Arity) (s u : Subst) : 
 
 private theorem term_fundamental {E F Ξ Γ t k} (valid : EnvironmentWF F)
     (globals : GlobalRelated E F) (typed : TermTyping E Ξ Γ t k) (s u p q : Subst)
-    (locals : IndexRelated F Γ s u) (parameters : IndexRelated F Ξ.functions p q) :
+    (locals : IndexRelated F (LocalContext.arities Γ) s u)
+    (parameters : IndexRelated F Ξ.functions p q) :
     Related F k (t.replace s p) (t.replace u q) := by
   induction typed using TermTyping.rec
     (motive_2 := fun Γ fs ks _ => ∀ s u p q : Subst,
-      IndexRelated F Γ s u → IndexRelated F Ξ.functions p q →
+      IndexRelated F (LocalContext.arities Γ) s u → IndexRelated F Ξ.functions p q →
       RelatedArguments F (fs.map (Term.replace s p)) (fs.map (Term.replace u q)) ks)
     generalizing s u p q with
-  | bvar lookup => simp only [Term.replace]; exact locals _ _ lookup
+  | bvar lookup => simp only [Term.replace]; exact locals _ _ (LocalContext.arityOfBound lookup)
   | parameter lookup => simp only [Term.replace]; exact parameters _ _ lookup
   | zero =>
       simp only [Term.replace]
@@ -647,20 +636,6 @@ private theorem term_fundamental {E F Ξ Γ t k} (valid : EnvironmentWF F)
       simp only [Term.replace]
       have result := (ihf s u p q locals parameters).2.2 id _ _ (iha s u p q locals parameters)
       simpa only [Term.rename_id] using result
-  | letE a body iha ihb =>
-      simp only [Term.replace]
-      apply related_head_left (head_zeta F _ _)
-      apply related_head_right (head_zeta F _ _)
-      rw [Term.replace_beta, Term.replace_beta]
-      apply ihb
-      · intro i j hi
-        cases i with
-        | zero =>
-            have hj := Option.some.inj hi
-            subst j
-            exact iha s u p q locals parameters
-        | succ i => exact locals i j hi
-      · exact parameters
   | primrec b f ihb ihf =>
       simp only [Term.replace]
       exact recursor_related valid (ihb s u p q locals parameters)
@@ -712,7 +687,8 @@ private theorem typed_related {E Ξ Γ t k} (valid : EnvironmentWF E)
   simpa only [Term.replace_id] using related
 
 private theorem typed_substitutions {E Ξ Γ t k} (valid : EnvironmentWF E)
-    (typed : TermTyping E Ξ Γ t k) (s u : Subst) (locals : IndexRelated E Γ s u) :
+    (typed : TermTyping E Ξ Γ t k) (s u : Subst)
+    (locals : IndexRelated E (LocalContext.arities Γ) s u) :
     Related E k (t.subst s) (t.subst u) := by
   have globals := globals_fundamental valid E valid (.refl E)
   have related := term_fundamental valid globals typed s u Term.parameter Term.parameter locals
@@ -761,10 +737,10 @@ private theorem eta_related {E k f g} (h : Related E (k + 1) f g) :
     exact h.2.2 r a b hab
 
 private theorem equality_fundamental {E Ξ Γ t v k} (valid : EnvironmentWF E)
-    (eq : TermEq E Ξ Γ t v k) : ∀ s u, IndexRelated E Γ s u →
+    (eq : TermEq E Ξ Γ t v k) : ∀ s u, IndexRelated E (LocalContext.arities Γ) s u →
     Related E k (t.subst s) (v.subst u) := by
   induction eq using TermEq.rec
-    (motive_2 := fun Γ ts us ks _ => ∀ s u, IndexRelated E Γ s u →
+    (motive_2 := fun Γ ts us ks _ => ∀ s u, IndexRelated E (LocalContext.arities Γ) s u →
       RelatedArguments E (ts.map (Term.subst s)) (us.map (Term.subst u)) ks) with
   | refl typing => exact typed_substitutions valid typing
   | symm eq ih =>
@@ -784,13 +760,6 @@ private theorem equality_fundamental {E Ξ Γ t v k} (valid : EnvironmentWF E)
       intro s u locals
       have h := eta_related (binderName := hint) (typed_substitutions valid function s u locals)
       simpa [Term.subst, Term.subst_shift, Subst.lift] using h
-  | zeta value body =>
-      intro s u locals
-      simp only [Term.subst, Term.subst0_subst]
-      apply related_head_left (head_zeta E _ _)
-      rw [Term.subst_lift_subst0, Term.subst_lift_subst0]
-      exact typed_substitutions valid body _ _
-        (index_cons locals (typed_substitutions valid value s u locals))
   | delta lookup arguments body =>
       intro s u locals
       have stored := (valid.lookup lookup).2
@@ -840,13 +809,6 @@ private theorem equality_fundamental {E Ξ Γ t v k} (valid : EnvironmentWF E)
       intro s u locals
       simp only [Term.subst]
       simpa only [Term.rename_id] using (ihf s u locals).2.2 id _ _ (iha s u locals)
-  | letE value body ihv ihb =>
-      intro s u locals
-      simp only [Term.subst]
-      apply related_head_left (head_zeta E _ _)
-      apply related_head_right (head_zeta E _ _)
-      rw [Term.subst_lift_subst0, Term.subst_lift_subst0]
-      exact ihb _ _ (index_cons locals (ihv s u locals))
   | primrec base step ihb ihs =>
       intro s u locals
       simp only [Term.subst]
@@ -1030,30 +992,6 @@ private theorem phead_beta (E : Environment) (P : Predicate) (a : Term) :
     cases h : max n 1 with
     | zero => have := Nat.le_max_right n 1; omega
     | succ m => simp [whnfPredicate, pure, Except.pure]
-
-private theorem phead_letTerm (E : Environment) (a : Term) (P : Predicate) :
-    PHeadEq E (.letTerm binderName a P) P := by
-  intro r R
-  simp only [Predicate.rename]
-  constructor
-  · rintro ⟨n, hn⟩
-    cases n with
-    | zero => simp [whnfPredicate, exhausted, fail] at hn
-    | succ n => exact ⟨n, hn⟩
-  · rintro ⟨n, hn⟩
-    exact ⟨n + 1, hn⟩
-
-private theorem phead_letPredicate (E : Environment) (Q P : Predicate) :
-    PHeadEq E (.letPredicate binderName Q P) P := by
-  intro r R
-  simp only [Predicate.rename]
-  constructor
-  · rintro ⟨n, hn⟩
-    cases n with
-    | zero => simp [whnfPredicate, exhausted, fail] at hn
-    | succ n => exact ⟨n, hn⟩
-  · rintro ⟨n, hn⟩
-    exact ⟨n + 1, hn⟩
 
 private theorem phead_delta {E name d} (lookup : E[name]? = some (.predicate d))
     (body : PredicateTyping E { functions := d.functions, predicates := d.predicates }
@@ -1245,7 +1183,8 @@ private theorem predicate_parameter_related (E : Environment) (valid : Environme
 
 private theorem term_arguments_related {E F Ξ Γ fs ks} (valid : EnvironmentWF F)
     (globals : GlobalRelated E F) (args : FunctionArguments E Ξ Γ fs ks) (s u p q : Subst)
-    (locals : IndexRelated F Γ s u) (functions : IndexRelated F Ξ.functions p q) :
+    (locals : IndexRelated F (LocalContext.arities Γ) s u)
+    (functions : IndexRelated F Ξ.functions p q) :
     RelatedArguments F (fs.map (Term.replace s p)) (fs.map (Term.replace u q)) ks := by
   induction args using FunctionArguments.rec (motive_1 := fun _ _ _ _ => True) with
   | nil => exact .nil
@@ -1257,12 +1196,12 @@ private theorem term_arguments_related {E F Ξ Γ fs ks} (valid : EnvironmentWF 
 private theorem predicate_full {E F Ξ Γ P σ} (valid : EnvironmentWF F)
     (globals : GlobalRelated E F) (pglobals : PGlobalRelated E F)
     (typed : PredicateTyping E Ξ Γ P σ) : ∀ s u p q pp qq,
-    IndexRelated F Γ s u → IndexRelated F Ξ.functions p q →
+    IndexRelated F (LocalContext.arities Γ) s u → IndexRelated F Ξ.functions p q →
     PIndexRelated F Ξ.predicates pp qq →
     PRelated F σ.arity (P.replace s p pp) (P.replace u q qq) := by
   induction typed using PredicateTyping.rec
     (motive_2 := fun Γ ps signatures _ => ∀ s u p q pp qq,
-      IndexRelated F Γ s u → IndexRelated F Ξ.functions p q →
+      IndexRelated F (LocalContext.arities Γ) s u → IndexRelated F Ξ.functions p q →
       PIndexRelated F Ξ.predicates pp qq → PRelatedArguments F
         (ps.map (Predicate.replace s p pp)) (ps.map (Predicate.replace u q qq)) signatures) with
   | false =>
@@ -1334,18 +1273,6 @@ private theorem predicate_full {E F Ξ Γ P σ} (valid : EnvironmentWF F)
       simpa only [Predicate.rename_id] using
         (ih s u p q pp qq locals functions predicates).2.2 id _ _
           (term_fundamental valid globals argument s u p q locals functions)
-  | letTerm value body ih =>
-      intro s u p q pp qq locals functions predicates
-      simp only [Predicate.replace]
-      apply prelated_head_left (phead_letTerm F _ _)
-      apply prelated_head_right (phead_letTerm F _ _)
-      exact ih s u p q pp qq locals functions predicates
-  | letPredicate value body ihv ihb =>
-      intro s u p q pp qq locals functions predicates
-      simp only [Predicate.replace]
-      apply prelated_head_left (phead_letPredicate F _ _)
-      apply prelated_head_right (phead_letPredicate F _ _)
-      exact ihb s u p q pp qq locals functions predicates
   | definition lookup args preds ihp =>
       intro s u p q pp qq locals functions predicates
       simp only [Predicate.replace]
@@ -1408,7 +1335,8 @@ private theorem pglobals_fundamental {E} (valid : EnvironmentWF E) :
         exact ih F vf previous name d old fs gs ps qs args pargs
 
 private theorem predicate_fundamental {E Ξ Γ P σ} (valid : EnvironmentWF E)
-    (typed : PredicateTyping E Ξ Γ P σ) (s u : Subst) (locals : IndexRelated E Γ s u) :
+    (typed : PredicateTyping E Ξ Γ P σ) (s u : Subst)
+    (locals : IndexRelated E (LocalContext.arities Γ) s u) :
     PRelated E σ.arity (P.subst s) (P.subst u) := by
   have rel := predicate_full valid (globals_fundamental valid E valid (.refl E))
     (pglobals_fundamental valid E valid (.refl E)) typed s u Term.parameter Term.parameter
@@ -1429,7 +1357,7 @@ private theorem predicate_related {E Ξ Γ P σ} (valid : EnvironmentWF E)
 
 private theorem equality_arguments {E Ξ Γ fs gs ks} (valid : EnvironmentWF E)
     (args : FunctionArgumentEq E Ξ Γ fs gs ks) (s u : Subst)
-    (locals : IndexRelated E Γ s u) :
+    (locals : IndexRelated E (LocalContext.arities Γ) s u) :
     RelatedArguments E (fs.map (Term.subst s)) (gs.map (Term.subst u)) ks := by
   induction args using FunctionArgumentEq.rec (motive_1 := fun _ _ _ _ _ => True) with
   | nil => exact .nil
@@ -1456,10 +1384,10 @@ private theorem peta_related {E k P Q} (h : PRelated E (k + 1) P Q) :
     exact h.2.2 r a b hab
 
 private theorem predicate_equality_fundamental {E Ξ Γ P Q σ} (valid : EnvironmentWF E)
-    (eq : PredicateEq E Ξ Γ P Q σ) : ∀ s u, IndexRelated E Γ s u →
+    (eq : PredicateEq E Ξ Γ P Q σ) : ∀ s u, IndexRelated E (LocalContext.arities Γ) s u →
     PRelated E σ.arity (P.subst s) (Q.subst u) := by
   induction eq using PredicateEq.rec
-    (motive_2 := fun Γ ps qs signatures _ => ∀ s u, IndexRelated E Γ s u →
+    (motive_2 := fun Γ ps qs signatures _ => ∀ s u, IndexRelated E (LocalContext.arities Γ) s u →
       PRelatedArguments E (ps.map (Predicate.subst s)) (qs.map (Predicate.subst u)) signatures) with
   | refl typing => exact predicate_fundamental valid typing
   | symm eq ih =>
@@ -1483,16 +1411,6 @@ private theorem predicate_equality_fundamental {E Ξ Γ P Q σ} (valid : Environ
       intro s u locals
       have h := peta_related (binderName := hint) (predicate_fundamental valid function s u locals)
       simpa [Predicate.subst, Predicate.subst_shift, Subst.lift, Term.subst] using h
-  | zetaTerm value body =>
-      intro s u locals
-      simp only [Predicate.subst]
-      exact prelated_head_left (phead_letTerm E _ _)
-        (predicate_fundamental valid body s u locals)
-  | zetaPredicate value body =>
-      intro s u locals
-      simp only [Predicate.subst]
-      exact prelated_head_left (phead_letPredicate E _ _)
-        (predicate_fundamental valid body s u locals)
   | delta lookup functions predicates body bound =>
       intro s u locals
       have stored := (valid.lookup lookup).2

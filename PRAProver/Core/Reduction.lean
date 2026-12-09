@@ -29,7 +29,6 @@ namespace PRAProver.Core
 inductive HeadReduction where
   | refl
   | beta
-  | letTerm
   | unfold
   | recZero
   | recSucc
@@ -91,7 +90,6 @@ end Reduced
       match env.lookup name with
       | some (.function d) => before (fun _ => .unfold) (again (d.body.instantiate functions))
       | _ => referenceError env name .function
-    | .letE _ value body => before (fun _ => .letTerm) (again (body.subst0 value))
     | .app f a =>
       let fn ← again f
       before (fun _ => (Reduced.steps record fn).lift .function) <| do
@@ -162,7 +160,6 @@ def whnfPredicate : Nat → Environment → Predicate → CheckResult Predicate
   | 0, _, _ => exhausted
   | maxDepth + 1, environment, expression => do
     match expression with
-    | .letTerm _ _ body | .letPredicate _ _ body => whnfPredicate maxDepth environment body
     | .definition name functions predicates =>
       match environment.lookup name with
       | some (.predicate declaration) =>
@@ -227,7 +224,7 @@ def reduceFormula (maxDepth : Nat) (environment : Environment) (expression : Pre
     CheckResult Predicate :=
   reducePredicate maxDepth environment 0 expression
 
-/-- Contract beta redexes in a term, keeping definitions, lets, and `primrec` intact. -/
+/-- Contract beta redexes in a term, keeping definitions and `primrec` intact. -/
 def betaReduceTerm : Nat → Term → Term
   | 0, t => t
   | k + 1, t => match t with
@@ -238,13 +235,11 @@ def betaReduceTerm : Nat → Term → Term
       | .lam _ body => betaReduceTerm k (body.subst0 a)
       | _ => .app f a
     | .lam n body => .lam n (betaReduceTerm k body)
-    | .letE n a body =>
-      .letE n (betaReduceTerm k a) (betaReduceTerm k body)
     | .primrec b s => .primrec (betaReduceTerm k b) (betaReduceTerm k s)
     | .definition n fs => .definition n (fs.map (betaReduceTerm k))
     | _ => t
 
-/-- Contract beta redexes in a predicate, keeping definitions, lets, and `primrec` intact. -/
+/-- Contract beta redexes in a predicate, keeping definitions and `primrec` intact. -/
 def betaReducePredicate : Nat → Predicate → Predicate
   | 0, p => p
   | k + 1, p => match p with
@@ -261,10 +256,6 @@ def betaReducePredicate : Nat → Predicate → Predicate
     | .or a b => .or (betaReducePredicate k a) (betaReducePredicate k b)
     | .all p => .all (betaReducePredicate k p)
     | .ex p => .ex (betaReducePredicate k p)
-    | .letTerm n t p =>
-      .letTerm n (betaReduceTerm k t) (betaReducePredicate k p)
-    | .letPredicate n q p =>
-      .letPredicate n (betaReducePredicate k q) (betaReducePredicate k p)
     | .definition n fs ps =>
       .definition n (fs.map (betaReduceTerm k)) (ps.map (betaReducePredicate k))
     | _ => p

@@ -18,9 +18,9 @@ These rules specify the full core language:
 - `EnvironmentExtends` preserves successful lookups; extensional map equality compares contents.
 
 The environment and parameter context are fixed throughout each judgement. Local term contexts
-change under numerical binders and function-valued lets. Only proof typing has proof hypotheses.
-All parameter and local types are intrinsically formed arities or predicate signatures. Proof
-hypotheses are formulas in the entire current local context.
+count the numerical binders in scope. Only proof typing has proof hypotheses.
+Declaration parameters carry function arities or predicate signatures. Each proof hypothesis
+is a formula in the current numerical context.
 
 Typing and equality rules can be stated over arbitrary maps; metatheorems about global bodies
 and proofs require `EnvironmentWF` and, where applicable, `ContextWF`. Equality regularity in a
@@ -49,8 +49,16 @@ structure ParameterContext where
 def _root_.PRAProver.Core.Context.parameters (c : Context) : ParameterContext :=
   { functions := c.functions, predicates := c.predicates }
 
-/-- Local term arities, with the newest variable first. Only lets can bind a nonzero arity. -/
-abbrev LocalContext := List Arity
+/-- Each entry represents one bound numerical variable, with the newest variable first. -/
+abbrev LocalContext := List Unit
+
+/-- Every numerical binder contributes arity zero. -/
+abbrev LocalContext.arities (Γ : LocalContext) : List Arity := Γ.map fun _ => 0
+
+/-- An in-scope numerical variable supplies arity zero to a substitution. -/
+theorem LocalContext.arityOfBound {Γ : LocalContext} {i : Nat} (bound : Γ[i]? = some ()) :
+    (LocalContext.arities Γ)[i]? = some 0 := by
+  simp [LocalContext.arities, bound]
 
 /-- Local proof hypotheses, newest first, expressed in the current local term context. -/
 abbrev ProofContext := List Predicate
@@ -66,15 +74,13 @@ mutual
 only a number. Function actuals belong to declaration and recursor interfaces. -/
 inductive TermTyping (E : Environment) (Ξ : ParameterContext) :
     LocalContext → Term → Arity → Prop where
-  | bvar (lookup : Γ[i]? = some k) : TermTyping E Ξ Γ (.bvar i) k
+  | bvar (bound : Γ[i]? = some ()) : TermTyping E Ξ Γ (.bvar i) 0
   | parameter (lookup : Ξ.functions[i]? = some k) : TermTyping E Ξ Γ (.parameter i) k
   | zero : TermTyping E Ξ Γ .zero 0
   | succ : TermTyping E Ξ Γ .succ 1
-  | lam (body : TermTyping E Ξ (0 :: Γ) t k) : TermTyping E Ξ Γ (.lam binderName t) (k + 1)
+  | lam (body : TermTyping E Ξ (() :: Γ) t k) : TermTyping E Ξ Γ (.lam binderName t) (k + 1)
   | app (function : TermTyping E Ξ Γ f (k + 1)) (argument : TermTyping E Ξ Γ a 0) :
       TermTyping E Ξ Γ (.app f a) k
-  | letE (value : TermTyping E Ξ Γ a j) (body : TermTyping E Ξ (j :: Γ) t k) :
-      TermTyping E Ξ Γ (.letE binderName a t) k
   | primrec (base : TermTyping E Ξ Γ b 0) (step : TermTyping E Ξ Γ s 2) :
       TermTyping E Ξ Γ (.primrec b s) 1
   | definition (lookup : E[name]? = some (.function d))
@@ -89,6 +95,13 @@ inductive FunctionArguments (E : Environment) (Ξ : ParameterContext) :
       FunctionArguments E Ξ Γ (t :: ts) (k :: ks)
 
 end
+
+/-- Read a numerical variable from the list of arities used by simultaneous substitutions. -/
+theorem TermTyping.ofLocalArity {E Ξ Γ i k} (lookup : (LocalContext.arities Γ)[i]? = some k) :
+    TermTyping E Ξ Γ (.bvar i) k := by
+  simp only [LocalContext.arities, List.getElem?_map, Option.map_eq_some_iff] at lookup
+  obtain ⟨u, bound, rfl⟩ := lookup
+  exact .bvar bound
 
 mutual
 
@@ -115,14 +128,10 @@ inductive PredicateTyping (E : Environment) (Ξ : ParameterContext) :
       PredicateTyping E Ξ Γ (.ex P) ⟨0, .prop⟩
   | parameter (lookup : Ξ.predicates[i]? = some σ) :
       PredicateTyping E Ξ Γ (.parameter i) σ
-  | lam (body : PredicateTyping E Ξ (0 :: Γ) P ⟨k, s⟩) :
+  | lam (body : PredicateTyping E Ξ (() :: Γ) P ⟨k, s⟩) :
       PredicateTyping E Ξ Γ (.lam binderName P) ⟨k + 1, s⟩
   | app (function : PredicateTyping E Ξ Γ P ⟨k + 1, s⟩)
       (argument : TermTyping E Ξ Γ a 0) : PredicateTyping E Ξ Γ (.app P a) ⟨k, s⟩
-  | letTerm (value : TermTyping E Ξ Γ a j) (body : PredicateTyping E Ξ Γ P σ) :
-      PredicateTyping E Ξ Γ (.letTerm binderName a P) σ
-  | letPredicate (value : PredicateTyping E Ξ Γ Q τ) (body : PredicateTyping E Ξ Γ P σ) :
-      PredicateTyping E Ξ Γ (.letPredicate binderName Q P) σ
   | definition (lookup : E[name]? = some (.predicate d))
       (functions : FunctionArguments E Ξ Γ fs d.functions)
       (predicates : PredicateArguments E Ξ Γ ps d.predicates) :
@@ -148,12 +157,10 @@ inductive TermEq (E : Environment) (Ξ : ParameterContext) :
   | refl (typing : TermTyping E Ξ Γ t k) : TermEq E Ξ Γ t t k
   | symm (equality : TermEq E Ξ Γ t u k) : TermEq E Ξ Γ u t k
   | trans (left : TermEq E Ξ Γ t u k) (right : TermEq E Ξ Γ u v k) : TermEq E Ξ Γ t v k
-  | beta (body : TermTyping E Ξ (0 :: Γ) t k) (argument : TermTyping E Ξ Γ a 0) :
+  | beta (body : TermTyping E Ξ (() :: Γ) t k) (argument : TermTyping E Ξ Γ a 0) :
       TermEq E Ξ Γ (.app (.lam binderName t) a) (t.subst0 a) k
   | eta (function : TermTyping E Ξ Γ f (k + 1)) :
       TermEq E Ξ Γ (.lam binderName (.app f.shift (.bvar 0))) f (k + 1)
-  | zeta (value : TermTyping E Ξ Γ a j) (body : TermTyping E Ξ (j :: Γ) t k) :
-      TermEq E Ξ Γ (.letE binderName a t) (t.subst0 a) k
   | delta (lookup : E[name]? = some (.function d))
       (arguments : FunctionArguments E Ξ Γ fs d.functions)
       (body : TermTyping E Ξ Γ (d.body.instantiate fs) d.arity) :
@@ -163,12 +170,10 @@ inductive TermEq (E : Environment) (Ξ : ParameterContext) :
   | primrecSucc (base : TermTyping E Ξ Γ b 0) (step : TermTyping E Ξ Γ s 2)
       (argument : TermTyping E Ξ Γ n 0) :
       TermEq E Ξ Γ (.app (.primrec b s) (.app .succ n)) (.app (.app s n) (.app (.primrec b s) n)) 0
-  | lam (body : TermEq E Ξ (0 :: Γ) t u k) :
+  | lam (body : TermEq E Ξ (() :: Γ) t u k) :
       TermEq E Ξ Γ (.lam binderName t) (.lam otherBinderName u) (k + 1)
   | app (function : TermEq E Ξ Γ f g (k + 1)) (argument : TermEq E Ξ Γ a b 0) :
       TermEq E Ξ Γ (.app f a) (.app g b) k
-  | letE (value : TermEq E Ξ Γ a b j) (body : TermEq E Ξ (j :: Γ) t u k) :
-      TermEq E Ξ Γ (.letE binderName a t) (.letE otherBinderName b u) k
   | primrec (base : TermEq E Ξ Γ a b 0) (step : TermEq E Ξ Γ s t 2) :
       TermEq E Ξ Γ (.primrec a s) (.primrec b t) 1
   | definition (lookup : E[name]? = some (.function d))
@@ -196,15 +201,11 @@ inductive PredicateEq (E : Environment) (Ξ : ParameterContext) :
       PredicateEq E Ξ Γ P R σ
   | subsumption (equality : PredicateEq E Ξ Γ P Q σ) (subtype : PredicateSubtyping σ τ) :
       PredicateEq E Ξ Γ P Q τ
-  | beta (body : PredicateTyping E Ξ (0 :: Γ) P ⟨k, s⟩)
+  | beta (body : PredicateTyping E Ξ (() :: Γ) P ⟨k, s⟩)
       (argument : TermTyping E Ξ Γ a 0) :
       PredicateEq E Ξ Γ (.app (.lam binderName P) a) (P.subst0 a) ⟨k, s⟩
   | eta (function : PredicateTyping E Ξ Γ P ⟨k + 1, s⟩) :
       PredicateEq E Ξ Γ (.lam binderName (.app P.shift (.bvar 0))) P ⟨k + 1, s⟩
-  | zetaTerm (value : TermTyping E Ξ Γ a j) (body : PredicateTyping E Ξ Γ P σ) :
-      PredicateEq E Ξ Γ (.letTerm binderName a P) P σ
-  | zetaPredicate (value : PredicateTyping E Ξ Γ Q τ) (body : PredicateTyping E Ξ Γ P σ) :
-      PredicateEq E Ξ Γ (.letPredicate binderName Q P) P σ
   | delta (lookup : E[name]? = some (.predicate d))
       (functions : FunctionArguments E Ξ Γ fs d.functions)
       (predicates : PredicateArguments E Ξ Γ ps d.predicates)
@@ -226,7 +227,7 @@ inductive PredicateEq (E : Environment) (Ξ : ParameterContext) :
       PredicateEq E Ξ Γ (.all P) (.all Q) ⟨0, .prop⟩
   | ex (body : PredicateEq E Ξ Γ P Q ⟨1, .prop⟩) :
       PredicateEq E Ξ Γ (.ex P) (.ex Q) ⟨0, .prop⟩
-  | lam (body : PredicateEq E Ξ (0 :: Γ) P Q ⟨k, s⟩) :
+  | lam (body : PredicateEq E Ξ (() :: Γ) P Q ⟨k, s⟩) :
       PredicateEq E Ξ Γ (.lam binderName P) (.lam otherBinderName Q) ⟨k + 1, s⟩
   | app (function : PredicateEq E Ξ Γ P Q ⟨k + 1, s⟩)
       (argument : TermEq E Ξ Γ a b 0) :
@@ -286,7 +287,7 @@ inductive ProofTyping (E : Environment) (Ξ : ParameterContext) :
   | falseElim (target : PredicateTyping E Ξ Γ A ⟨0, .prop⟩) :
       ProofTyping E Ξ Γ H (.falseElim A) (.imp .false A)
   | forallIntro (motive : PredicateTyping E Ξ Γ P ⟨1, .prop⟩)
-      (body : ProofTyping E Ξ (0 :: Γ) (H.map Predicate.shift) p (.app P.shift (.bvar 0))) :
+      (body : ProofTyping E Ξ (() :: Γ) (H.map Predicate.shift) p (.app P.shift (.bvar 0))) :
       ProofTyping E Ξ Γ H (.forallIntro binderName P p) (.all P)
   | forallElim (proof : ProofTyping E Ξ Γ H p (.all P)) (argument : TermTyping E Ξ Γ a 0) :
       ProofTyping E Ξ Γ H (.forallElim p a) (.app P a)
@@ -296,13 +297,6 @@ inductive ProofTyping (E : Environment) (Ξ : ParameterContext) :
   | existsElim (motive : PredicateTyping E Ξ Γ P ⟨1, .prop⟩)
       (target : PredicateTyping E Ξ Γ C ⟨0, .prop⟩) :
       ProofTyping E Ξ Γ H (.existsElim P C) (existentialEliminationType P C)
-  | letE (type : PredicateTyping E Ξ Γ A ⟨0, .prop⟩)
-      (value : ProofTyping E Ξ Γ H p A) (body : ProofTyping E Ξ Γ (A :: H) q B) :
-      ProofTyping E Ξ Γ H (.letE binderName A p q) B
-  | letTerm (value : TermTyping E Ξ Γ a j) (body : ProofTyping E Ξ Γ H p A) :
-      ProofTyping E Ξ Γ H (.letTerm binderName a p) A
-  | letPredicate (value : PredicateTyping E Ξ Γ P σ) (body : ProofTyping E Ξ Γ H p A) :
-      ProofTyping E Ξ Γ H (.letPredicate binderName P p) A
   | ascribe (type : PredicateTyping E Ξ Γ A ⟨0, .prop⟩)
       (proof : ProofTyping E Ξ Γ H p A) : ProofTyping E Ξ Γ H (.ascribe A p) A
   | eqRefl : ProofTyping E Ξ Γ H .eqRefl reflexivityType
@@ -357,15 +351,15 @@ public inductive DeclarationsWF : Environment → List Declaration → Environme
   | cons (fresh : E[d.name]? = none) (formed : DeclarationWF E d)
       (tail : DeclarationsWF (E.insert d.name d) ds F) : DeclarationsWF E (d :: ds) F
 
-/-- A local renaming preserves the arity of every in-scope variable. Parameters are unchanged. -/
+/-- A local renaming maps each bound numerical variable into the target scope. -/
 def RenamingTyping (source target : LocalContext) (rename : Renaming) : Prop :=
-  ∀ i k, source[i]? = some k → target[rename i]? = some k
+  ∀ i k, (LocalContext.arities source)[i]? = some k →
+    (LocalContext.arities target)[rename i]? = some k
 
-/-- A simultaneous local substitution replaces each variable by a term of its arity. This
-includes function-valued locals; declaration parameters remain unchanged. -/
+/-- A simultaneous local substitution supplies a numerical term for each variable in scope. -/
 def SubstitutionTyping (E : Environment) (Ξ : ParameterContext)
     (source target : LocalContext) (subst : Subst) : Prop :=
-  ∀ i k, source[i]? = some k → TermTyping E Ξ target (subst i) k
+  ∀ i k, (LocalContext.arities source)[i]? = some k → TermTyping E Ξ target (subst i) k
 
 /-- A complete simultaneous instantiation from source parameters to a caller's context.
 Local variables of the source expression are handled separately by local substitution. -/

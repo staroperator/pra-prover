@@ -28,7 +28,6 @@ private theorem whnf_term {n E t u} (valid : EnvironmentWF E)
             cases (valid.lookup lookup).2 with | function body => exact body
           simpa only [body.instantiate_rename] using ih run r
         next => simp [referenceError, fail] at run; split at run <;> contradiction
-      case letE a body => simpa only [Term.rename_subst0] using ih run r
       case app f a =>
         simp only [CheckResult.bind_eq_ok] at run ⊢
         obtain ⟨g, hg, run⟩ := run
@@ -137,8 +136,6 @@ private theorem whnf_predicate {n E P Q} (valid : EnvironmentWF E)
             simp only [pure, Except.pure, Except.ok.injEq] at run
             subst Q
             simp only [Predicate.rename, pure, Except.pure]
-      case letTerm => exact ih run r
-      case letPredicate => exact ih run r
       all_goals
         simp only [pure, Except.pure, Except.ok.injEq] at run
         subst Q

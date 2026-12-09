@@ -24,7 +24,6 @@ private theorem whnf_term_step {n E t u} (run : whnfTerm n E t = .ok u) :
         next =>
           simp [referenceError, fail] at run
           split at run <;> contradiction
-      case letE a body => exact ih run
       case app f a =>
         simp only [CheckResult.bind_eq_ok] at run ⊢
         obtain ⟨g, hg, run⟩ := run
@@ -102,8 +101,6 @@ private theorem whnf_predicate_step {n E P Q} (run : whnfPredicate n E P = .ok Q
         obtain ⟨g, hg, run⟩ := run
         refine ⟨g, ih hg, ?_⟩
         cases g <;> first | exact ih run | exact run
-      case letTerm => exact ih run
-      case letPredicate => exact ih run
       all_goals exact run
 
 private theorem predicate_step (n : Nat) :

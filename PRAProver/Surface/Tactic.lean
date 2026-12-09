@@ -77,9 +77,9 @@ display lists the name once. A `replacement` changes a hypothesis at its existin
 A `removal` drops a hypothesis and shifts the following proof indices. A `renaming` changes
 local names while preserving their values and context indices. -/
 inductive Binding where
-  /-- An abstract local of the given arity. Supply its value in the hole's context arguments
+  /-- A numerical variable. Supply its value in the hole's context arguments
   when using the new goal's proof in the original scope. -/
-  | variable (name : Name) (arity : Nat) (ref : Syntax := .missing)
+  | variable (name : Name) (ref : Syntax := .missing)
   | definition (name : Name) (value : Metavariable.Term) (ref : Syntax := .missing)
   | hypothesis (name : Name) (type : Metavariable.Predicate) (ref : Syntax := .missing)
   | redefinition (name : Name) (value : Metavariable.Term)
@@ -183,7 +183,7 @@ def define (name : Name) (value : Metavariable.Term) (ref : Syntax := .missing) 
   let context ← read
   let goal ← mainGoal
   let (new, hole) ← context.openGoal goal (← context.target goal) [.definition name value ref]
-  context.assign goal (.letTerm name value hole)
+  context.assign goal hole
   modify fun rest => new :: rest.drop 1
 
 /-- Give the local numerical definition `name` the new value `value` in the first goal. The goal
@@ -192,7 +192,7 @@ def redefine (name : Name) (value : Metavariable.Term) : TacticM Unit := do
   let context ← read
   let goal ← mainGoal
   let (new, hole) ← context.openGoal goal (← context.target goal) [.redefinition name value]
-  context.assign goal (.letTerm name value hole)
+  context.assign goal hole
   modify fun rest => new :: rest.drop 1
 
 /-- Give existing local bindings a fresh name, preserving their values and context indices. -/

@@ -66,7 +66,7 @@ public theorem TermApplications.rename {t} (h : TermApplications t) (r : Renamin
 
 mutual
 
-/-- Numerical syntax with all beta/delta/zeta/recursor redexes removed and all arities expanded. -/
+/-- Numerical normal forms with definitions unfolded and all arities expanded. -/
 inductive TermNormal : Arity → Term → Prop where
   | zero : TermNormal 0 .zero
   | bvar : TermNormal 0 (.bvar i)

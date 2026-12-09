@@ -28,19 +28,24 @@ inductive Term where
   | bvar (index : Nat)
   | parameter (index : Nat)
   | mvar (id : Nat)
+  | annotated (slot : Nat) (value : Term)
   | zero
   | succ
   | lam (binderName : Lean.Name) (body : Term)
   | app (function argument : Term)
-  | letE (binderName : Lean.Name) (value body : Term)
   | primrec (base step : Term)
   | definition (name : Lean.Name) (functions : List Term)
   deriving Repr, Inhabited, BEq
+
+/-- Bind a number by applying a numerical lambda to its value. -/
+@[match_pattern] abbrev Term.letE (name : Lean.Name) (value body : Term) : Term :=
+  .app (.lam name body) value
 
 /-- Formulas and predicates on `Nat`, with `mvar` for unknown predicate or formula arguments.
 A formula is a predicate of arity `0`. `lam` binds one `Nat` variable. The quantifiers `all` and
 `ex` take a unary predicate. Negation is `imp A false`. -/
 inductive Predicate where
+  | annotated (slot : Nat) (value : Predicate)
   | false
   | true
   | equal (left right : Term)
@@ -53,10 +58,12 @@ inductive Predicate where
   | mvar (id : Nat)
   | lam (binderName : BinderInfo) (body : Predicate)
   | app (predicate : Predicate) (argument : Term)
-  | letTerm (binderName : Lean.Name) (value : Term) (body : Predicate)
-  | letPredicate (binderName : Lean.Name) (value body : Predicate)
   | definition (name : Lean.Name) (functions : List Term) (predicates : List Predicate)
   deriving Repr, Inhabited, BEq
+
+/-- A numerical let in a predicate under elaboration. -/
+abbrev Predicate.letE (name : Lean.Name) (value : Term) (body : Predicate) : Predicate :=
+  .app (.lam ⟨name, Bool.false⟩ body) value
 
 /-- Proof expressions with explicit metavariables. Each metavariable occurrence supplies its
 captured numerical variables and hypotheses as arguments, ordered from innermost to outermost.
@@ -79,9 +86,6 @@ inductive Proof where
   | forallElim (proof : Proof) (argument : Term)
   | existsIntro (motive : Predicate) (witness : Term) (proof : Proof)
   | existsElim (motive target : Predicate)
-  | letE (binderName : Lean.Name) (type : Predicate) (value body : Proof)
-  | letTerm (binderName : Lean.Name) (value : Term) (body : Proof)
-  | letPredicate (binderName : Lean.Name) (value : Predicate) (body : Proof)
   | ascribe (type : Predicate) (proof : Proof)
   | eqRefl
   | eqSubst (motive : Predicate)
@@ -91,10 +95,14 @@ inductive Proof where
   | induction (motive : Predicate)
   deriving Repr, BEq, Inhabited
 
+/-- Bind a proof once and refer to it by hypothesis index in the body. -/
+@[match_pattern] abbrev Proof.letE (name : Lean.Name) (type : Predicate) (value body : Proof) :
+    Proof := .impElim (.impIntro name type body) value
+
 /-- Typing context for local variables, declaration parameters, and proof hypotheses during
 elaboration. -/
 structure Context where
-  locals : List Arity := []
+  locals : List Unit := []
   functions : List Arity := []
   predicates : List PredicateSignature := []
   proofs : List Predicate := []

@@ -27,6 +27,7 @@ private def move (source target : List Nat) (i : Nat) : Except Failure Nat := do
 
 mutual
 def renameTerm (source target : List Nat) (depth : Nat) : Term → Except Failure Term
+  | .annotated i t => return .annotated i (← renameTerm source target depth t)
   | .bvar i => if i < depth then pure (.bvar i)
       else return .bvar (depth + (← move source target (i - depth)))
   | .lam n t => return .lam n (← renameTerm source target (depth + 1) t)
@@ -34,10 +35,6 @@ def renameTerm (source target : List Nat) (depth : Nat) : Term → Except Failur
     return (.app
       (← renameTerm source target depth f)
       (← renameTerm source target depth a))
-  | .letE n a b =>
-    return (.letE n
-      (← renameTerm source target depth a)
-      (← renameTerm source target (depth + 1) b))
   | .primrec b s =>
     return (.primrec
       (← renameTerm source target depth b)
@@ -49,9 +46,13 @@ end
 mutual
 /-- Replace assigned numerical metavariables in `t`, renaming free local variables from each
 metavariable's creation scope into `locals`. -/
-def resolveTerm (state : State) (locals : List Nat) : Nat → Term → Except Failure Term
+private def resolveMarkedTerm (state : State) (locals : List Nat) (keepAnnotations : Bool) :
+    Nat → Term → Except Failure Term
   | 0, _ => throw (.exhausted "implicit argument substitution depth")
   | fuel + 1, t => match t with
+    | .annotated i a => do
+      let t ← resolveMarkedTerm state locals keepAnnotations fuel a
+      return if keepAnnotations then .annotated i t else t
     | .parameter i =>
       if i < state.baseFunctions then pure t
       else throw (.invalid "rigid numerical parameter outside the declaration")
@@ -61,30 +62,30 @@ def resolveTerm (state : State) (locals : List Nat) : Nat → Term → Except Fa
           | none => pure t
           | some value => do
             let value ← renameTerm u.locals locals 0 value
-            resolveTerm state locals fuel value
+            resolveMarkedTerm state locals keepAnnotations fuel value
       | none => throw (.invalid "unknown numerical metavariable")
-    | .lam n b => return .lam n (← resolveTerm state (0 :: locals) fuel b)
+    | .lam n b => return .lam n (← resolveMarkedTerm state (0 :: locals) keepAnnotations fuel b)
     | .app f a =>
       return (.app
-        (← resolveTerm state locals fuel f)
-        (← resolveTerm state locals fuel a))
-    | .letE n a b =>
-      return (.letE n
-        (← resolveTerm state locals fuel a)
-        (← resolveTerm state (0 :: locals) fuel b))
+        (← resolveMarkedTerm state locals keepAnnotations fuel f)
+        (← resolveMarkedTerm state locals keepAnnotations fuel a))
     | .primrec b s =>
       return (.primrec
-        (← resolveTerm state locals fuel b)
-        (← resolveTerm state locals fuel s))
-    | .definition n fs => return .definition n (← fs.mapM (resolveTerm state locals fuel))
+        (← resolveMarkedTerm state locals keepAnnotations fuel b)
+        (← resolveMarkedTerm state locals keepAnnotations fuel s))
+    | .definition n fs =>
+      return .definition n (← fs.mapM (resolveMarkedTerm state locals keepAnnotations fuel))
     | _ => pure t
 
 /-- Replace assigned numerical and predicate metavariables in `p`, renaming free local variables
 into `locals`. -/
-def resolvePredicate (state : State) (locals : List Nat) :
+private def resolveMarkedPredicate (state : State) (locals : List Nat) (keepAnnotations : Bool) :
     Nat → Predicate → Except Failure Predicate
   | 0, _ => throw (.exhausted "implicit argument substitution depth")
   | fuel + 1, p => match p with
+    | .annotated i p => do
+      let t ← resolveMarkedPredicate state locals keepAnnotations fuel p
+      return if keepAnnotations then .annotated i t else t
     | .parameter i =>
       if i < state.basePredicates then pure p
       else throw (.invalid "rigid predicate parameter outside the declaration")
@@ -94,47 +95,41 @@ def resolvePredicate (state : State) (locals : List Nat) :
         | none => pure p
         | some value => do
           let value ← renamePredicate u.locals locals 0 value
-          resolvePredicate state locals fuel value
+          resolveMarkedPredicate state locals keepAnnotations fuel value
       | none => throw (.invalid "unknown predicate metavariable")
     | .equal a b =>
       return (.equal
-        (← resolveTerm state locals fuel a)
-        (← resolveTerm state locals fuel b))
+        (← resolveMarkedTerm state locals keepAnnotations fuel a)
+        (← resolveMarkedTerm state locals keepAnnotations fuel b))
     | .imp a b =>
       return (.imp
-        (← resolvePredicate state locals fuel a)
-        (← resolvePredicate state locals fuel b))
+        (← resolveMarkedPredicate state locals keepAnnotations fuel a)
+        (← resolveMarkedPredicate state locals keepAnnotations fuel b))
     | .and a b =>
       return (.and
-        (← resolvePredicate state locals fuel a)
-        (← resolvePredicate state locals fuel b))
+        (← resolveMarkedPredicate state locals keepAnnotations fuel a)
+        (← resolveMarkedPredicate state locals keepAnnotations fuel b))
     | .or a b =>
       return (.or
-        (← resolvePredicate state locals fuel a)
-        (← resolvePredicate state locals fuel b))
-    | .all p => return .all (← resolvePredicate state locals fuel p)
-    | .ex p => return .ex (← resolvePredicate state locals fuel p)
-    | .lam n p => return .lam n (← resolvePredicate state (0 :: locals) fuel p)
+        (← resolveMarkedPredicate state locals keepAnnotations fuel a)
+        (← resolveMarkedPredicate state locals keepAnnotations fuel b))
+    | .all p => return .all (← resolveMarkedPredicate state locals keepAnnotations fuel p)
+    | .ex p => return .ex (← resolveMarkedPredicate state locals keepAnnotations fuel p)
+    | .lam n p =>
+      return .lam n (← resolveMarkedPredicate state (0 :: locals) keepAnnotations fuel p)
     | .app p a =>
       return (.app
-        (← resolvePredicate state locals fuel p)
-        (← resolveTerm state locals fuel a))
-    | .letTerm n a p =>
-      return (.letTerm n
-        (← resolveTerm state locals fuel a)
-        (← resolvePredicate state locals fuel p))
-    | .letPredicate n p q =>
-      return (.letPredicate n
-        (← resolvePredicate state locals fuel p)
-        (← resolvePredicate state locals fuel q))
+        (← resolveMarkedPredicate state locals keepAnnotations fuel p)
+        (← resolveMarkedTerm state locals keepAnnotations fuel a))
     | .definition n fs ps =>
       return (.definition n
-        (← fs.mapM (resolveTerm state locals fuel))
-        (← ps.mapM (resolvePredicate state locals fuel)))
+        (← fs.mapM (resolveMarkedTerm state locals keepAnnotations fuel))
+        (← ps.mapM (resolveMarkedPredicate state locals keepAnnotations fuel)))
     | _ => pure p
 
 def renamePredicate (source target : List Nat) (depth : Nat) :
     Predicate → Except Failure Predicate
+  | .annotated i p => return .annotated i (← renamePredicate source target depth p)
   | .equal a b =>
     return (.equal
       (← renameTerm source target depth a)
@@ -158,14 +153,6 @@ def renamePredicate (source target : List Nat) (depth : Nat) :
     return (.app
       (← renamePredicate source target depth p)
       (← renameTerm source target depth a))
-  | .letTerm n a p =>
-    return (.letTerm n
-      (← renameTerm source target depth a)
-      (← renamePredicate source target depth p))
-  | .letPredicate n p q =>
-    return (.letPredicate n
-      (← renamePredicate source target depth p)
-      (← renamePredicate source target depth q))
   | .definition n fs ps =>
     return (.definition n
       (← fs.mapM (renameTerm source target depth))
@@ -173,26 +160,35 @@ def renamePredicate (source target : List Nat) (depth : Nat) :
   | p => pure p
 end
 
+/-- Resolve numerical metavariables. A declaration display can keep the marked let occurrences. -/
+def resolveTerm (state : State) (locals : List Nat) (fuel : Nat) (t : Term)
+    (keepAnnotations : Bool := false) : Except Failure Term :=
+  resolveMarkedTerm state locals keepAnnotations fuel t
+
+/-- Resolve predicate metavariables with the same display convention as `resolveTerm`. -/
+def resolvePredicate (state : State) (locals : List Nat) (fuel : Nat) (p : Predicate)
+    (keepAnnotations : Bool := false) : Except Failure Predicate :=
+  resolveMarkedPredicate state locals keepAnnotations fuel p
+
 private def checkTermContext (locals : Nat) : Term → Except Failure Unit
+  | .annotated _ t => checkTermContext locals t
   | .bvar i =>
     unless i < locals do throw (.invalid "invalid local variable in implicit argument")
   | .lam _ t => checkTermContext (locals + 1) t
   | .app f a | .primrec f a => do
     checkTermContext locals f
     checkTermContext locals a
-  | .letE _ a b => do
-    checkTermContext locals a
-    checkTermContext (locals + 1) b
   | .definition _ fs => do
     let _ ← fs.mapM (checkTermContext locals)
     pure ()
   | _ => pure ()
 
 private def checkPredicateContext (locals : Nat) : Predicate → Except Failure Unit
+  | .annotated _ p => checkPredicateContext locals p
   | .equal a b => do
     checkTermContext locals a
     checkTermContext locals b
-  | .imp a b | .and a b | .or a b | .letPredicate _ a b => do
+  | .imp a b | .and a b | .or a b => do
     checkPredicateContext locals a
     checkPredicateContext locals b
   | .all p | .ex p => checkPredicateContext locals p
@@ -200,9 +196,6 @@ private def checkPredicateContext (locals : Nat) : Predicate → Except Failure 
   | .app p a => do
     checkPredicateContext locals p
     checkTermContext locals a
-  | .letTerm _ a p => do
-    checkTermContext locals a
-    checkPredicateContext locals p
   | .definition _ fs ps => do
     let _ ← fs.mapM (checkTermContext locals)
     let _ ← ps.mapM (checkPredicateContext locals)
@@ -228,14 +221,10 @@ private def checkProofContext (state : State) (locals : List Nat) (hypotheses : 
   | .forallIntro _ a p =>
     pred a
     checkProofContext state (0 :: locals) hypotheses p
-  | .letE _ a p q =>
+  | .ascribe a p =>
     pred a
     checkProofContext state locals hypotheses p
-    checkProofContext state locals (hypotheses + 1) q
-  | .letPredicate _ a p | .ascribe a p =>
-    pred a
-    checkProofContext state locals hypotheses p
-  | .forallElim p t | .letTerm _ t p =>
+  | .forallElim p t =>
     term t
     checkProofContext state locals hypotheses p
   | .existsIntro a t p =>
@@ -279,8 +268,8 @@ where
       Nat → Proof → Except Failure Proof
     | 0, _ => throw (.exhausted "proof substitution depth")
     | fuel + 1, p => do
-      let term := resolveTerm state locals fuel
-      let pred := resolvePredicate state locals fuel
+      let term := fun t => resolveTerm state locals fuel t
+      let pred := fun p => resolvePredicate state locals fuel p
       let proof := go completeArguments compactScopes visiting locals hypotheses fuel
       let hypothesis := go completeArguments compactScopes visiting locals (hypotheses + 1) fuel
       let numerical := go completeArguments compactScopes visiting (0 :: locals) hypotheses fuel
@@ -328,9 +317,6 @@ where
       | .forallElim p a => return .forallElim (← proof p) (← term a)
       | .existsIntro a t p => return .existsIntro (← pred a) (← term t) (← proof p)
       | .existsElim a b => return .existsElim (← pred a) (← pred b)
-      | .letE n a p q => return .letE n (← pred a) (← proof p) (← hypothesis q)
-      | .letTerm n a p => return .letTerm n (← term a) (← proof p)
-      | .letPredicate n a p => return .letPredicate n (← pred a) (← proof p)
       | .ascribe a p => return .ascribe (← pred a) (← proof p)
       | .eqRefl => return .eqRefl
       | .eqSubst a => return .eqSubst (← pred a)
@@ -347,8 +333,8 @@ where
 def proofMetas : Proof → List Nat
   | .mvar id _ ps => id :: ps.flatMap proofMetas
   | .impIntro _ _ p | .forallIntro _ _ p | .forallElim p _
-  | .existsIntro _ _ p | .letTerm _ _ p | .letPredicate _ _ p | .ascribe _ p => proofMetas p
-  | .impElim p q | .andIntro p q | .letE _ _ p q => proofMetas p ++ proofMetas q
+  | .existsIntro _ _ p | .ascribe _ p => proofMetas p
+  | .impElim p q | .andIntro p q => proofMetas p ++ proofMetas q
   | .hyp _ | .trueIntro | .theoremE .. | .eqRefl | .succNeZero | .succInj
   | .andLeft .. | .andRight .. | .orLeft .. | .orRight .. | .orElim ..
   | .falseElim .. | .existsElim .. | .eqSubst .. | .lem _ | .induction _ => []

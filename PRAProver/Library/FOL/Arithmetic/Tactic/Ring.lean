@@ -43,12 +43,11 @@ private def lexicographic {α : Type} (order : α → α → Ordering) : List α
 private partial def codeOrder (a b : Core.Term) : Ordering :=
   let rank : Core.Term → Nat
     | .bvar _ => 0 | .parameter _ => 1 | .zero => 2 | .succ => 3 | .lam .. => 4 | .app .. => 5
-    | .letE .. => 6 | .primrec .. => 7 | .definition .. => 8
+    | .primrec .. => 6 | .definition .. => 7
   match a, b with
   | .bvar i, .bvar j | .parameter i, .parameter j => compare i j
   | .lam n a, .lam m b => (n.cmp m).then (codeOrder a b)
   | .app f a, .app g b => (codeOrder f g).then (codeOrder a b)
-  | .letE n a b, .letE m c d => (n.cmp m).then ((codeOrder a c).then (codeOrder b d))
   | .primrec a b, .primrec c d => (codeOrder a c).then (codeOrder b d)
   | .definition n fs, .definition m gs => (n.cmp m).then (lexicographic codeOrder fs gs)
   | a, b => compare (rank a) (rank b)

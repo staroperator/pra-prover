@@ -24,8 +24,6 @@ namespace PRAProver.Core
   | .succ => .succ
   | .lam binderName t => .lam binderName (t.replace (Subst.lift 1 s) (fun i => (p i).shift))
   | .app f a => .app (f.replace s p) (a.replace s p)
-  | .letE binderName a t => .letE binderName (a.replace s p)
-      (t.replace (Subst.lift 1 s) (fun i => (p i).shift))
   | .primrec b f => .primrec (b.replace s p) (f.replace s p)
   | .definition name fs => .definition name (fs.map (Term.replace s p))
 
@@ -99,18 +97,20 @@ private theorem shift_add (t : Term) (n m : Nat) : (t.shift n).shift m = t.shift
 
 private theorem replace_instantiate {E Ξ Γ t k} (h : Theory.TermTyping E Ξ Γ t k)
     (fs : List Term) (s p : Subst)
-    (locals : ∀ i j, Γ[i]? = some j → s i = .bvar i)
+    (locals : ∀ i j, (Theory.LocalContext.arities Γ)[i]? = some j → s i = .bvar i)
     (parameters : ∀ i j, Ξ.functions[i]? = some j →
       p i = (fs[i]?.getD (.parameter i)).shift Γ.length) :
     t.replace s p = t.instantiate fs Γ.length := by
   induction h using Theory.TermTyping.rec
     (motive_2 := fun Γ ts _ _ => ∀ s p : Subst,
-      (∀ i j, Γ[i]? = some j → s i = .bvar i) →
+      (∀ i j, (Theory.LocalContext.arities Γ)[i]? = some j → s i = .bvar i) →
       (∀ i j, Ξ.functions[i]? = some j →
         p i = (fs[i]?.getD (.parameter i)).shift Γ.length) →
       ts.map (Term.replace s p) = ts.map (Term.instantiate fs Γ.length))
     generalizing s p with
-  | bvar lookup => simp only [Term.replace, Term.instantiate]; exact locals _ _ lookup
+  | bvar lookup =>
+      simp only [Term.replace, Term.instantiate]
+      exact locals _ _ (Theory.LocalContext.arityOfBound lookup)
   | parameter lookup => simp only [Term.replace, Term.instantiate]; exact parameters _ _ lookup
   | zero => simp only [Term.replace, Term.instantiate]
   | succ => simp only [Term.replace, Term.instantiate]
@@ -126,17 +126,6 @@ private theorem replace_instantiate {E Ξ Γ t k} (h : Theory.TermTyping E Ξ Γ
         simp only [parameters i j hi, shift_add, List.length_cons]
   | app f a ihf iha => simp only [Term.replace, Term.instantiate]; rw [ihf _ _ locals parameters,
       iha _ _ locals parameters]
-  | letE a body iha ihb =>
-      simp only [Term.replace, Term.instantiate]
-      rw [iha _ _ locals parameters]
-      congr 1
-      apply ihb
-      · intro i j hi
-        cases i with
-        | zero => simp [Subst.lift]
-        | succ i => simp [Subst.lift, locals i j hi, Term.shift, Term.rename]
-      · intro i j hi
-        simp only [parameters i j hi, shift_add, List.length_cons]
   | primrec b f ihb ihf =>
       simp only [Term.replace, Term.instantiate]
       rw [ihb _ _ locals parameters, ihf _ _ locals parameters]
@@ -152,7 +141,7 @@ private theorem replace_instantiate {E Ξ Γ t k} (h : Theory.TermTyping E Ξ Γ
 /-- Replacement agrees with declaration instantiation in a stored body's local context. -/
 public theorem Theory.TermTyping.replace_instantiate_at {E Ξ Γ t k}
     (h : Theory.TermTyping E Ξ Γ t k) (fs : List Term) (s p : Subst)
-    (locals : ∀ i j, Γ[i]? = some j → s i = .bvar i)
+    (locals : ∀ i j, (Theory.LocalContext.arities Γ)[i]? = some j → s i = .bvar i)
     (parameters : ∀ i j, Ξ.functions[i]? = some j →
       p i = (fs[i]?.getD (.parameter i)).shift Γ.length) :
     t.replace s p = t.instantiate fs Γ.length :=

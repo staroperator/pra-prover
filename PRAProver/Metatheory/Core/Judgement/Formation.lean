@@ -58,7 +58,7 @@ public theorem PredicateTyping.app_function {E Ξ Γ P a k s}
 /-- A lambda body has the lambda's exact result sort. -/
 public theorem PredicateTyping.lam_body {E Ξ Γ P k s}
     (h : PredicateTyping E Ξ Γ (.lam binderName P) ⟨k + 1, s⟩) :
-    PredicateTyping E Ξ (0 :: Γ) P ⟨k, s⟩ := by
+    PredicateTyping E Ξ (() :: Γ) P ⟨k, s⟩ := by
   obtain ⟨j, r, body, sub⟩ := h.inv_lam
   have arities := Nat.succ.inj sub.arity_eq
   subst j
@@ -73,8 +73,8 @@ public theorem ContextWF.pushProof {E} {c : Context} {A}
 
 /-- Introducing a local shifts all proof assumptions and preserves their validity. -/
 public theorem ContextWF.pushLocal {E} {c : Context} (valid : EnvironmentWF E)
-    (h : ContextWF E c.parameters c.locals c.proofs) (k : Arity) :
-    ContextWF E (c.pushLocal k).parameters (c.pushLocal k).locals (c.pushLocal k).proofs :=
-  h.shift valid k
+    (h : ContextWF E c.parameters c.locals c.proofs) :
+    ContextWF E c.pushLocal.parameters c.pushLocal.locals c.pushLocal.proofs :=
+  h.shift valid
 
 end PRAProver.Core.Theory

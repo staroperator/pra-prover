@@ -104,8 +104,8 @@ private theorem proof_correct (n : Nat) (E : Environment) (valid : EnvironmentWF
           simp only [CheckResult.bind_eq_ok, pure, Except.pure, Except.ok.injEq] at run
           obtain ⟨⟨⟩, ht, ⟨⟩, hp, rfl⟩ := run
           have tm := checkMotive_sound ht
-          exact .forallIntro tm (ih.2 (ctx.pushLocal valid 0)
-            (.app (tm.shift valid 0) (.bvar rfl)) hp)
+          exact .forallIntro tm (ih.2 (ctx.pushLocal valid)
+            (.app (tm.shift valid) (.bvar rfl)) hp)
         case forallElim p a =>
           simp only [CheckResult.bind_eq_ok] at run
           obtain ⟨⟨⟩, ha, C, hp, B, hw, run⟩ := run
@@ -127,19 +127,6 @@ private theorem proof_correct (n : Nat) (E : Environment) (valid : EnvironmentWF
           simp only [CheckResult.bind_eq_ok, pure, Except.pure, Except.ok.injEq] at run
           obtain ⟨⟨⟩, ha, sb, hb, rfl⟩ := run
           exact .existsElim (checkMotive_sound ha) (inferFormula_sound hb).toProp
-        case letE type value body =>
-          simp only [CheckResult.bind_eq_ok] at run
-          obtain ⟨s, ht, ⟨⟩, hv, hb⟩ := run
-          have tt := (inferFormula_sound ht).toProp
-          exact .letE tt (ih.2 ctx tt hv) (ih.1 (ctx.pushProof tt) hb)
-        case letTerm value body =>
-          simp only [CheckResult.bind_eq_ok] at run
-          obtain ⟨j, hv, hb⟩ := run
-          exact .letTerm (inferTerm_sound hv) (ih.1 ctx hb)
-        case letPredicate value body =>
-          simp only [CheckResult.bind_eq_ok] at run
-          obtain ⟨σ, hv, hb⟩ := run
-          exact .letPredicate (inferPredicate_sound hv) (ih.1 ctx hb)
         case ascribe type p =>
           simp only [CheckResult.bind_eq_ok, pure, Except.pure, Except.ok.injEq] at run
           obtain ⟨s, ht, ⟨⟩, hp, rfl⟩ := run

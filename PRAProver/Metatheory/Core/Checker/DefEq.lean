@@ -187,8 +187,8 @@ private theorem term_fallback_sound {n E Ξ Γ a b k trial} (valid : Environment
     cases k with
     | succ k =>
       exact .trans (.symm (.eta (binderName := .anonymous) left))
-        (.trans (.lam (sound (.app (left.shift 0) (.bvar rfl))
-          (.app (right.shift 0) (.bvar rfl)) run))
+        (.trans (.lam (sound (.app (left.shift) (.bvar rfl))
+          (.app (right.shift) (.bvar rfl)) run))
           (.eta (binderName := .anonymous) right))
     | zero =>
       simp only [CheckResult.bind_eq_ok] at run
@@ -395,8 +395,8 @@ private theorem predicate_fallback_sound {n E Ξ Γ a b k s trial} (valid : Envi
     cases k with
     | succ k =>
       exact .trans (.symm (.eta (binderName := .anonymous) left))
-        (.trans (.lam (sound (.app (left.shift valid 0) (.bvar rfl))
-          (.app (right.shift valid 0) (.bvar rfl)) run))
+        (.trans (.lam (sound (.app (left.shift valid) (.bvar rfl))
+          (.app (right.shift valid) (.bvar rfl)) run))
           (.eta (binderName := .anonymous) right))
     | zero =>
       simp only [CheckResult.bind_eq_ok] at run
@@ -848,9 +848,9 @@ private theorem term_lam_normal {E Ξ Γ n k name body N} (valid : EnvironmentWF
       Term.lam.injEq, true_and] at run
     obtain ⟨B, hB, rfl⟩ := run
     obtain ⟨m, C, hC⟩ := reduceTerm_terminates valid ht
-    have shifted : TermTyping E Ξ (0 :: 0 :: Γ)
+    have shifted : TermTyping E Ξ (() :: () :: Γ)
         (body.rename (Renaming.lift 1 (fun i => i + 1))) k :=
-      TermTyping.rename ht _ (RenamingTyping.lift (by intro i a h; simpa using h) 0)
+      TermTyping.rename ht _ (RenamingTyping.lift (by intro i a h; simpa using h))
     have beta := TermEq.beta (binderName := name) shifted (TermTyping.bvar (i := 0) rfl)
     simp only [Term.shift, Term.rename, Nat.not_lt_zero, ↓reduceIte] at beta hB
     rw [term_cancel] at beta
@@ -979,7 +979,7 @@ private theorem term_normal_complete (N : Term) {E} (valid : EnvironmentWF E) :
               next => rfl
               next => exact h
             · have rest := (ih A (by simp +arith)).1
-                (.app (left.shift 0) (.bvar rfl)) (.app (right.shift 0) (.bvar rfl)) ha hb
+                (.app (left.shift) (.bvar rfl)) (.app (right.shift) (.bvar rfl)) ha hb
               refine eventually_next ?_ (rest)
               intro d h
               simp only [defEqTerm, compareTerm]
@@ -1256,9 +1256,9 @@ private theorem predicate_lam_normal {E Ξ Γ n k name body N} (valid : Environm
       Predicate.lam.injEq, true_and] at run
     obtain ⟨B, hB, rfl⟩ := run
     obtain ⟨m, C, hC⟩ := reducePredicate_terminates valid ht
-    have shifted : PredicateTyping E Ξ (0 :: 0 :: Γ)
+    have shifted : PredicateTyping E Ξ (() :: () :: Γ)
         (body.rename (Renaming.lift 1 (fun i => i + 1))) ⟨k, .prop⟩ :=
-      PredicateTyping.rename valid ht _ (RenamingTyping.lift (by intro i a h; simpa using h) 0)
+      PredicateTyping.rename valid ht _ (RenamingTyping.lift (by intro i a h; simpa using h))
     have beta := PredicateEq.beta (binderName := name) shifted (TermTyping.bvar (i := 0) rfl)
     simp only [Predicate.shift, Predicate.rename, Nat.not_lt_zero, ↓reduceIte] at beta hB
     rw [predicate_cancel] at beta
@@ -1373,8 +1373,8 @@ private theorem predicate_normal_complete (N : Predicate) {E} (valid : Environme
               next => rfl
               next => exact h
             · have rest := (ih A (by simp +arith)).1
-                (.app (left.shift valid 0) (.bvar rfl))
-                (.app (right.shift valid 0) (.bvar rfl)) ha hb
+                (.app (left.shift valid) (.bvar rfl))
+                (.app (right.shift valid) (.bvar rfl)) ha hb
               refine eventually_next ?_ (rest)
               intro d h
               simp only [defEqPredicate]

@@ -78,7 +78,6 @@ private partial def beta : Term → Term
     -- in the normalized body.
     | .lam _ b => b.subst0 a
     | _ => .app f a
-  | .letE _ a b => beta (b.subst0 (beta a))
   | .lam n b => .lam n (beta b)
   | .primrec b s => .primrec (beta b) (beta s)
   | .definition n fs => .definition n (fs.map beta)
@@ -91,7 +90,6 @@ partial def programHead : Term → Term
     match programHead f with
     | .lam _ b => programHead (b.subst0 a)
     | g => .app g a
-  | .letE _ a b => programHead (b.subst0 a)
   | t => t
 
 private def lower (count depth : Nat) : Term → Option Term
@@ -99,7 +97,6 @@ private def lower (count depth : Nat) : Term → Option Term
     else if i < depth + count then none else some (.bvar (i - count))
   | .lam n b => return .lam n (← lower count (depth + 1) b)
   | .app f a => return .app (← lower count depth f) (← lower count depth a)
-  | .letE n a b => return .letE n (← lower count depth a) (← lower count (depth + 1) b)
   | .primrec b s =>
     return .primrec (← lower count depth b) (← lower count depth s)
   | .definition n fs => return .definition n (← fs.mapM (lower count depth))
@@ -123,7 +120,6 @@ private partial def findTupleRedex (depth : Nat) (t : Term) : Option Term :=
   tupleRedex? depth t |>.orElse fun _ => match t with
     | .lam _ b => findTupleRedex (depth + 1) b
     | .app f a => (findTupleRedex depth f).orElse fun _ => findTupleRedex depth a
-    | .letE _ a b => (findTupleRedex depth a).orElse fun _ => findTupleRedex (depth + 1) b
     | .primrec b s => (findTupleRedex depth b).orElse fun _ => findTupleRedex depth s
     | .definition _ fs => fs.findSome? (findTupleRedex depth)
     | _ => none
@@ -146,8 +142,6 @@ private def abstractTerm (pattern : Term) (depth : Nat) (t : Term) : Term :=
   | .bvar i => .bvar (if i < depth then i else i + 1)
   | .lam n b => .lam n (abstractTerm pattern.shift (depth + 1) b)
   | .app f a => .app (abstractTerm pattern depth f) (abstractTerm pattern depth a)
-  | .letE n a b =>
-    .letE n (abstractTerm pattern depth a) (abstractTerm pattern.shift (depth + 1) b)
   | .primrec b s => .primrec (abstractTerm pattern depth b) (abstractTerm pattern depth s)
   | .definition n fs => .definition n (fs.map (abstractTerm pattern depth))
   | t => t
@@ -531,7 +525,7 @@ private inductive ClosureField where
 
 private partial def parameterBound : Term → Nat
   | .parameter i => i + 1
-  | .app f a | .letE _ f a | .primrec f a => max (parameterBound f) (parameterBound a)
+  | .app f a | .primrec f a => max (parameterBound f) (parameterBound a)
   | .lam _ b => parameterBound b
   | .definition _ fs => fs.foldl (fun k f => max k (parameterBound f)) 0
   | _ => 0
@@ -559,7 +553,6 @@ private partial def closureFields (env : Core.Environment) (first depth arity : 
     return .app (← closureFields env first depth (arity + 1) captures f)
       (← closureFields env first depth 0 false a)
   | .lam n b => return .lam n (← closureFields env first (depth + 1) (arity - 1) false b)
-  | .letE _ a b => closureFields env first depth arity functionArg (b.subst0 a)
   | .primrec b s =>
     return .primrec (← closureFields env first depth 0 false b)
       (← closureFields env first depth 2 true s)
@@ -755,8 +748,6 @@ private partial def prepareCallbackTerms (resolve : Nat → Option (Term × Term
     | none => t
   | .app f a => ap (prepareCallbackTerms resolve depth f) (prepareCallbackTerms resolve depth a)
   | .lam n b => .lam n (prepareCallbackTerms resolve (depth + 1) b)
-  | .letE n a b => .letE n (prepareCallbackTerms resolve depth a)
-      (prepareCallbackTerms resolve (depth + 1) b)
   | .primrec b s => .primrec (prepareCallbackTerms resolve depth b)
       (prepareCallbackTerms resolve depth s)
   | .definition name fs => .definition name (fs.map (prepareCallbackTerms resolve depth))
@@ -778,7 +769,6 @@ private partial def sourceCapture (resolve : Nat → Option (Term × Term)) (dep
     else .app (.parameter i) (sourceCapture resolve depth a)
   | .app f a => .app (sourceCapture resolve depth f) (sourceCapture resolve depth a)
   | .lam n b => .lam n (sourceCapture resolve (depth + 1) b)
-  | .letE n v b => .letE n (sourceCapture resolve depth v) (sourceCapture resolve (depth + 1) b)
   | .primrec b s => .primrec (sourceCapture resolve depth b) (sourceCapture resolve depth s)
   | .definition n fs => .definition n (fs.map (sourceCapture resolve depth))
   | t => t

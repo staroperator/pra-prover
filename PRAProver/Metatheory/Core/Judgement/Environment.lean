@@ -48,7 +48,6 @@ private theorem term_weaken {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k)
   | succ => exact .succ
   | lam body ih => exact .lam ih
   | app f a ihf iha => exact .app ihf iha
-  | letE a t iha iht => exact .letE iha iht
   | primrec b s ihb ihs => exact .primrec ihb ihs
   | definition lookup args ih => exact .definition (ext _ _ lookup) ih
   | nil => exact .nil
@@ -76,8 +75,6 @@ private theorem predicate_weaken {E Ξ Γ P σ} (h : PredicateTyping E Ξ Γ P �
   | parameter lookup => exact .parameter lookup
   | lam P ih => exact .lam ih
   | app P a ih => exact .app ih (term_weaken a ext)
-  | letTerm a P ih => exact .letTerm (term_weaken a ext) ih
-  | letPredicate Q P ihQ ihP => exact .letPredicate ihQ ihP
   | definition lookup functions predicates ihp =>
       exact .definition (ext _ _ lookup) (functions_weaken functions ext) ihp
   | subsumption h sub ih => exact .subsumption ih sub
@@ -101,7 +98,6 @@ private theorem term_eq_weaken {E Ξ Γ t u k} (h : TermEq E Ξ Γ t u k)
   | trans h g ihh ihg => exact .trans ihh ihg
   | beta body arg => exact .beta (term_weaken body ext) (term_weaken arg ext)
   | eta function => exact .eta (term_weaken function ext)
-  | zeta value body => exact .zeta (term_weaken value ext) (term_weaken body ext)
   | delta lookup args body =>
       exact .delta (ext _ _ lookup) (functions_weaken args ext) (term_weaken body ext)
   | primrecZero base step => exact .primrecZero (term_weaken base ext) (term_weaken step ext)
@@ -109,7 +105,6 @@ private theorem term_eq_weaken {E Ξ Γ t u k} (h : TermEq E Ξ Γ t u k)
       exact .primrecSucc (term_weaken base ext) (term_weaken step ext) (term_weaken arg ext)
   | lam body ih => exact .lam ih
   | app f a ihf iha => exact .app ihf iha
-  | letE a body iha ihb => exact .letE iha ihb
   | primrec b s ihb ihs => exact .primrec ihb ihs
   | definition lookup args ih => exact .definition (ext _ _ lookup) ih
   | nil => exact .nil
@@ -132,8 +127,6 @@ private theorem predicate_eq_weaken {E Ξ Γ P Q σ} (h : PredicateEq E Ξ Γ P 
   | subsumption h sub ih => exact .subsumption ih sub
   | beta body arg => exact .beta (predicate_weaken body ext) (term_weaken arg ext)
   | eta function => exact .eta (predicate_weaken function ext)
-  | zetaTerm a P => exact .zetaTerm (term_weaken a ext) (predicate_weaken P ext)
-  | zetaPredicate Q P => exact .zetaPredicate (predicate_weaken Q ext) (predicate_weaken P ext)
   | delta lookup functions predicates body bound =>
       exact .delta (ext _ _ lookup) (functions_weaken functions ext)
         (predicates_weaken predicates ext) (predicate_weaken body ext) bound
@@ -173,9 +166,6 @@ private theorem proof_weaken {E Ξ Γ H p A} (h : ProofTyping E Ξ Γ H p A)
   | forallElim p a ih => exact .forallElim ih (term_weaken a ext)
   | existsIntro P a p ih => exact .existsIntro (predicate_weaken P ext) (term_weaken a ext) ih
   | existsElim a b => exact .existsElim (predicate_weaken a ext) (predicate_weaken b ext)
-  | letE A p q ihp ihq => exact .letE (predicate_weaken A ext) ihp ihq
-  | letTerm a p ih => exact .letTerm (term_weaken a ext) ih
-  | letPredicate P p ih => exact .letPredicate (predicate_weaken P ext) ih
   | ascribe A p ih => exact .ascribe (predicate_weaken A ext) ih
   | eqRefl => exact .eqRefl
   | eqSubst a => exact .eqSubst (predicate_weaken a ext)

@@ -148,8 +148,6 @@ private partial def sourceType (context : Core.Context) (proof : Core.Proof) :
     let .imp _ result ← formulaHead (← sourceType context body) |
       throwError "expected an implication witness source"
     return result
-  | .letE _ type _ body => sourceType (context.pushProof type) body
-  | .letTerm _ _ body | .letPredicate _ _ body => sourceType context body
   | _ => checked (Core.inferProof 1024 (← environment) context proof)
 
 private structure Extracted where
@@ -161,18 +159,17 @@ private def localVariables (depth : Nat) : Core.Term → List Nat
   | .bvar i => if i < depth then [] else [i - depth]
   | .lam _ body => localVariables (depth + 1) body
   | .app f x => localVariables depth f ++ localVariables depth x
-  | .letE _ x body => localVariables depth x ++ localVariables (depth + 1) body
   | .primrec z step => localVariables depth z ++ localVariables depth step
   | .definition _ fs => fs.flatMap (localVariables depth)
   | _ => []
 
 private def predicateVariables (depth : Nat) : Core.Predicate → List Nat
   | .equal a b => localVariables depth a ++ localVariables depth b
-  | .imp a b | .and a b | .or a b | .letPredicate _ a b =>
+  | .imp a b | .and a b | .or a b =>
     predicateVariables depth a ++ predicateVariables depth b
   | .all p | .ex p => predicateVariables depth p
   | .lam _ p => predicateVariables (depth + 1) p
-  | .app p a | .letTerm _ a p => predicateVariables depth p ++ localVariables depth a
+  | .app p a => predicateVariables depth p ++ localVariables depth a
   | .definition _ fs ps =>
     fs.flatMap (localVariables depth) ++ ps.flatMap (predicateVariables depth)
   | _ => []
@@ -198,10 +195,6 @@ private def proofVariables (nd hd : Nat) : Core.Proof → Variables
   | .forallElim p t => joinVariables (proofVariables nd hd p) (localVariables nd t, [])
   | .existsIntro a t p => joinVariables
       (predicateVariables nd a ++ localVariables nd t, []) (proofVariables nd hd p)
-  | .letE _ a p q => joinVariables (predicateVariables nd a, [])
-      (joinVariables (proofVariables nd hd p) (proofVariables nd (hd + 1) q))
-  | .letTerm _ t p => joinVariables (localVariables nd t, []) (proofVariables nd hd p)
-  | .letPredicate _ a p => joinVariables (predicateVariables nd a, []) (proofVariables nd hd p)
   | _ => ([], [])
 
 private def hasProofReferenceHead : Core.Proof → Bool
@@ -231,8 +224,8 @@ private def isCall (program : Core.Term) : Bool :=
 /-- The number of inference steps in a proof. -/
 private def proofSteps : Core.Proof → Nat
   | .impIntro _ _ p | .forallIntro _ _ p | .forallElim p _ | .existsIntro _ _ p
-  | .letTerm _ _ p | .letPredicate _ _ p | .ascribe _ p => proofSteps p + 1
-  | .impElim p q | .andIntro p q | .letE _ _ p q => proofSteps p + proofSteps q + 1
+  | .ascribe _ p => proofSteps p + 1
+  | .impElim p q | .andIntro p q => proofSteps p + proofSteps q + 1
   | _ => 1
 
 /-- Maximum step count for unfolding a theorem whose witness is a single variable or function call
@@ -314,13 +307,13 @@ partial def hasExistentialResult (context : Core.Context) (type : Core.Predicate
     CommandElabM Bool := do
   match ← formulaHead type with
   | .all motive =>
-    hasExistentialResult (context.pushLocal 0) (.app motive.shift (.bvar 0))
+    hasExistentialResult context.pushLocal (.app motive.shift (.bvar 0))
   | .imp premise result =>
     match Core.inferFormula 1024 (← environment) context premise with
     | .ok .qf => hasExistentialResult (context.pushProof premise) result
     | _ =>
       let .ex motive ← formulaHead premise | return false
-      let opened := context.pushLocal 0
+      let opened := context.pushLocal
       let body := Core.Predicate.app motive.shift (.bvar 0)
       match Core.inferFormula 1024 (← environment) opened body with
       | .ok .qf => hasExistentialResult (opened.pushProof body) result.shift
@@ -344,89 +337,106 @@ private def publishPair (program specification : Name) (parameters : List Core.P
   publishChecked (.theoremE ⟨specification, parameters, premises.foldr .imp result.property,
     premises.foldr (Core.Proof.impIntro `checked) result.proof⟩) stx
 
+-- Look up a bound proof only when extraction needs to inspect its head. Ordinary occurrences
+-- in the resulting correctness proof keep their hypothesis indices.
+private abbrev BoundProofs := Nat → Option Core.Proof
+
+private def bindProof (outer : BoundProofs) (value : Option Core.Proof) (numbers : Nat := 0) :
+    BoundProofs := fun i =>
+  (match i with | 0 => value | i + 1 => outer i).map (shiftProof · numbers 1)
+
 mutual
 
-private partial def proofHead (p : Core.Proof) : CommandElabM Core.Proof := do
+private partial def proofHead (values : BoundProofs) (p : Core.Proof) :
+    CommandElabM Core.Proof := do
   match p with
+  | .hyp i =>
+    if let some value := values i then proofHead values value else return p
   | .theoremE n fs ps =>
     let some (.theoremE d) := (← environment).lookup n | throwError "unknown theorem `{n}`"
     let compiled (root : Name) := reconstruct (d.type.instantiate fs ps)
       (applyDefinition (programName root) [] fs) (.theoremE (correctnessName root) fs ps)
     match (witnesses.getState (← getEnv)).find? n with
     | some (some root) => return ← compiled root
-    | some none => return ← proofHead (instantiate fs ps d.body)
+    | some none => return ← proofHead values (instantiate fs ps d.body)
     | none => pure ()
     if PRAProver.Surface.CoreEnvironment.isLocal (← getEnv) n &&
         (← hasExistentialResult { functions := d.functions, predicates := d.predicates }
           d.type) then
       if ← compileWitnessCore d n false (← getRef) then return ← compiled n
-    proofHead (instantiate fs ps d.body)
-  | .ascribe _ q | .letTerm _ _ q | .letPredicate _ _ q => proofHead q
-  | .impElim (.andLeft _ _) q =>
-    match ← proofHead q with
-    | .andIntro a _ => proofHead a
+    proofHead values (instantiate fs ps d.body)
+  | .ascribe _ q => proofHead values q
+  | .impElim (.andLeft left right) q =>
+    match ← proofHead values q with
+    | .andIntro a _ => proofHead values a
+    | .letE n ty value body => return .letE n ty value (.impElim (.andLeft left right) body)
     | _ => throwError "cannot extract a witness from this conjunction projection"
-  | .impElim (.andRight _ _) q =>
-    match ← proofHead q with
-    | .andIntro _ b => proofHead b
+  | .impElim (.andRight left right) q =>
+    match ← proofHead values q with
+    | .andIntro _ b => proofHead values b
+    | .letE n ty value body => return .letE n ty value (.impElim (.andRight left right) body)
     | _ => throwError "cannot extract a witness from this conjunction projection"
   | .impElim (.impElim (.existsElim _ _) _) _
   | .impElim (.impElim (.forallElim (.forallElim (.eqSubst _) _) _) _) _
   | .impElim (.falseElim _) _ => return p
+  | .letE .. => return p
   | .impElim f a =>
-    match ← proofHead f with
-    | .impIntro _ _ body => proofHead (substituteHypothesis body a)
+    match ← proofHead values f with
+    | .impIntro n ty body => return .letE n ty a body
     | .letE n ty value body =>
-      proofHead (.letE n ty value (.impElim body (shiftProof a 0 1)))
+      proofHead values (.letE n ty value (.impElim body (shiftProof a 0 1)))
     | .impElim (.impElim (.existsElim motive ty) value) branch =>
       let .imp _ target ← formulaHead ty | throwError "expected an implication elimination"
-      proofHead (eliminateExists motive target value
+      proofHead values (eliminateExists motive target value
         (.impElim (openExistentialBranch branch) (shiftProof a 1 1)))
     | _ => throwError "the witness depends on an unapplied proof assumption"
   | .forallElim f a =>
-    match ← proofHead f with
-    | .forallIntro _ _ body => proofHead (substitute (fun | 0 => a | i + 1 => .bvar i) body)
-    | .letE n ty value body => proofHead (.letE n ty value (.forallElim body a))
+    match ← proofHead values f with
+    | .forallIntro _ _ body => proofHead values (substitute (fun | 0 => a | i + 1 => .bvar i) body)
+    | .letE n ty value body => proofHead values (.letE n ty value (.forallElim body a))
     | .impElim (.impElim (.existsElim source ty) value) branch =>
       let .all motive ← formulaHead ty | throwError "expected a universal elimination"
-      proofHead (eliminateExists source (.app motive a) value
+      proofHead values (eliminateExists source (.app motive a) value
         (.forallElim (openExistentialBranch branch) a.shift))
     | _ => throwError "the witness depends on an unapplied universal assumption"
-  | .letE n a value body =>
-    match ← formulaHead a with
-    | .ex _ => return .letE n a value body
-    | _ => proofHead (substituteHypothesis body value)
   | _ => return p
 
 private partial def extract (context : Core.Context) (target : Core.Predicate)
-    (p : Core.Proof) : CommandElabM Extracted := do
-  match ← proofHead p with
+    (p : Core.Proof) (values : BoundProofs := fun _ => none) : CommandElabM Extracted := do
+  match ← proofHead values p with
   | .existsIntro _ witness proof =>
     let property := Core.Predicate.app target witness
     return ⟨witness, property, .ascribe property proof⟩
   | .letE n a value body =>
-    let .ex motive ← formulaHead a | throwError "expected an existential let"
-    let value ← extract context motive value
+    let keepBinding := do
+      let result ← extract (context.pushProof a) target body (bindProof values (some value))
+      return { result with proof := Core.Proof.letE n a value result.proof }
+    let .ex motive ← formulaHead a | return ← keepBinding
     let premise := Core.Predicate.app motive.shift (.bvar 0)
+    -- A nested existential still carries a witness to extract. Its proof must be available
+    -- when the continuation opens it.
+    if let .ex _ ← formulaHead premise then return ← keepBinding
+    let value ← extract context motive value values
     let body := shiftProof body 1 0
     let body := substituteHypotheses (fun
       | 0 => .existsIntro motive.shift (.bvar 0) (.hyp 0)
       | i + 1 => .hyp (i + 1)) body
-    let body ← extract ((context.pushLocal 0).pushProof premise) target.shift body
+    let body ← extract (context.pushLocal.pushProof premise) target.shift body
+      (bindProof values none 1)
     return shareWitness n value motive target body
   | .impElim (.impElim (.existsElim motive _) value) branch =>
-    let value ← extract context motive value
+    let value ← extract context motive value values
     if let .ex _ ← formulaHead value.property then
       return ← extract context target
-        (.impElim (.forallElim branch value.witness) value.proof)
+        (.impElim (.forallElim branch value.witness) value.proof) values
     let premise := Core.Predicate.app motive.shift (.bvar 0)
-    let body ← extract ((context.pushLocal 0).pushProof premise) target.shift
-      (openExistentialBranch branch)
+    let body ← extract (context.pushLocal.pushProof premise) target.shift
+      (openExistentialBranch branch) (bindProof values none 1)
     return shareWitness `w value motive target body
   | .impElim (.impElim (.forallElim (.forallElim (.eqSubst motive) lhs) rhs) equality) proof =>
     let ty ← sourceType context proof
     let .ex source ← formulaHead ty | throwError "expected existential equality transport"
-    let result ← extract context source proof
+    let result ← extract context source proof values
     let .ex body ← formulaHead (.app motive.shift (.bvar 0)) |
       throwError "equality transport changes the shape of an existential"
     let property := Core.Predicate.lam `x (.app body result.witness.shift)
@@ -448,7 +458,7 @@ private partial def extractArguments (program : Name) (localRoot : Option Name)
   match ← formulaHead type with
   | .all motive =>
     let body := Core.Proof.forallElim (shiftProof proof 1 0) (.bvar 0)
-    let (arity, result) ← extractArguments program localRoot (context.pushLocal 0)
+    let (arity, result) ← extractArguments program localRoot context.pushLocal
       (.app motive.shift (.bvar 0)) body
     return (arity + 1, ⟨.lam `x result.witness, .all (.lam `x result.property),
       .forallIntro `x (.lam `x result.property) result.proof⟩)
@@ -459,7 +469,7 @@ private partial def extractArguments (program : Name) (localRoot : Option Name)
       let body := Core.Proof.impElim (shiftProof proof 1 1)
         (.existsIntro motive.shift (.bvar 0) (.hyp 0))
       let (arity, result) ← extractArguments program localRoot
-        ((context.pushLocal 0).pushProof premise) b.shift body
+        (context.pushLocal.pushProof premise) b.shift body
       let property := Core.Predicate.lam `w (.imp premise result.property)
       return (arity + 1, ⟨.lam `w result.witness, .all property,
         .forallIntro `w property (.impIntro `h premise result.proof)⟩)

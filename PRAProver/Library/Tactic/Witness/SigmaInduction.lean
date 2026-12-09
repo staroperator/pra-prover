@@ -58,7 +58,6 @@ private def inlineTermLets : Core.Term → Core.Term
   | term => term
 
 private def inlinePredicateLets : Core.Predicate → Core.Predicate
-  | .letTerm _ _ body | .letPredicate _ _ body => inlinePredicateLets body
   | .lam n body => .lam n (inlinePredicateLets body)
   | .app p a => .app (inlinePredicateLets p) (inlineTermLets a)
   | .equal a b => .equal (inlineTermLets a) (inlineTermLets b)
@@ -117,7 +116,7 @@ private def builtinSigmaInduction (n k ih : Ident) (base step : TSyntax ``praTac
   let atIndex (value : Core.Term) := Core.betaReducePredicate goal.maxDepth (.app family value)
   let motive ← existential goal.maxDepth (.app family.shift (.bvar 0))
   let signature ← checked (Core.inferPredicate goal.maxDepth goal.environment
-    (context.pushLocal 0) motive)
+    context.pushLocal motive)
   unless signature == ⟨1, .qf⟩ do
     throwError "sigma_induction requires an existential goal with a quantifier-free body"
   let root := (← getEnv).mainModule ++ `SigmaInduction ++ (← liftCoreM (mkFreshUserName `proof))
@@ -171,7 +170,7 @@ private structure RecursionStatement where
 private def termParameters : Core.Term → List Nat
   | .parameter i => [i]
   | .lam _ b => termParameters b
-  | .app f a | .letE _ f a | .primrec f a => termParameters f ++ termParameters a
+  | .app f a | .primrec f a => termParameters f ++ termParameters a
   | .definition _ fs => fs.flatMap termParameters
   | _ => []
 

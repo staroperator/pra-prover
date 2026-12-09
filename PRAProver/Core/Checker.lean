@@ -52,7 +52,7 @@ def inferTerm : Nat → Environment → Context → Term → CheckResult Arity
       match expression with
       | .bvar i =>
         match context.locals[i]? with
-        | some arity => pure arity
+        | some _ => pure 0
         | none => fail (.unboundVariable .local i)
       | .parameter i =>
         match context.functions[i]? with
@@ -61,7 +61,7 @@ def inferTerm : Nat → Environment → Context → Term → CheckResult Arity
       | .zero => pure 0
       | .succ => pure 1
       | .lam _ body =>
-        let arity ← (inferTerm maxDepth environment (context.pushExpressionLocal 0) body)
+        let arity ← (inferTerm maxDepth environment context.pushExpressionLocal body)
         pure (arity + 1)
       | .app function argument =>
         let arity ← (inferTerm maxDepth environment context function)
@@ -70,9 +70,6 @@ def inferTerm : Nat → Environment → Context → Term → CheckResult Arity
         | arity + 1 =>
           checkArity 0 (← (inferTerm maxDepth environment context argument))
           pure arity
-      | .letE _ value body =>
-        let arity ← (inferTerm maxDepth environment context value)
-        (inferTerm maxDepth environment (context.pushExpressionLocal arity) body)
       | .primrec base step =>
         (do checkArity 0 (← inferTerm maxDepth environment context base))
           |>.withSite context (.term base)
@@ -114,12 +111,6 @@ def inferPredicate : Nat → Environment → Context → Predicate → CheckResu
     (show CheckResult PredicateSignature from do
       match expression with
       | .false | .true => pure ⟨0, .qf⟩
-      | .letTerm _ value body =>
-        let _ ← inferTerm maxDepth environment context value
-        inferPredicate maxDepth environment context body
-      | .letPredicate _ value body =>
-        let _ ← inferPredicate maxDepth environment context value
-        inferPredicate maxDepth environment context body
       | .equal left right =>
         checkTerm maxDepth environment context left 0
         checkTerm maxDepth environment context right 0
@@ -140,7 +131,7 @@ def inferPredicate : Nat → Environment → Context → Predicate → CheckResu
         | none => fail (.unboundVariable .predicateParameter i)
       | .lam _ body =>
         let signature ←
-          (inferPredicate maxDepth environment (context.pushExpressionLocal 0) body)
+          (inferPredicate maxDepth environment context.pushExpressionLocal body)
         pure ⟨signature.arity + 1, signature.sort⟩
       | .app function argument =>
         let signature ← (inferPredicate maxDepth environment context function)
@@ -276,7 +267,7 @@ def inferProof : Nat → Environment → Context → Proof → CheckResult Predi
         pure (.imp .false target)
       | .forallIntro _ motive body =>
         checkMotive maxDepth environment context motive
-        let extended := context.pushLocal 0
+        let extended := context.pushLocal
         (checkProof maxDepth environment extended body (.app motive.shift (.bvar 0)))
         pure (.all motive)
       | .forallElim proof argument =>
@@ -294,16 +285,6 @@ def inferProof : Nat → Environment → Context → Proof → CheckResult Predi
         checkMotive maxDepth environment context motive
         let _ ← inferFormula maxDepth environment context target
         pure (existentialEliminationType motive target)
-      | .letE _ type value body =>
-        let _ ← inferFormula maxDepth environment context type
-        (checkProof maxDepth environment context value type)
-        (inferProof maxDepth environment (context.pushProof type) body)
-      | .letTerm _ value body =>
-        let _ ← inferTerm maxDepth environment context value
-        inferProof maxDepth environment context body
-      | .letPredicate _ value body =>
-        let _ ← inferPredicate maxDepth environment context value
-        inferProof maxDepth environment context body
       | .ascribe type proof =>
         let _ ← inferFormula maxDepth environment context type
         checkProof maxDepth environment context proof type

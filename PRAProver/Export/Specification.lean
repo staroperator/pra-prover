@@ -17,9 +17,8 @@ namespace PRAProver.Export.Specification
 
 open Lean Core
 
-private def reserved := ["def", "theorem", "Nat", "Prop", "QFProp", "fun", "let", "check_term",
-  "check_predicate", "True", "False", "Eq", "And", "Or", "Imp", "Forall", "Exists", "succ",
-  "primrec", "local", "fnarg", "predarg", "_"]
+private def reserved := ["def", "theorem", "Nat", "Prop", "QFProp", "fun", "let", "True", "False",
+  "Eq", "And", "Or", "Imp", "Forall", "Exists", "succ", "primrec", "local", "fnarg", "predarg", "_"]
 
 private def component (s : String) : String :=
   let identifier := s.toList.head?.any (fun c => c.isAlpha || c == '_') &&
@@ -81,8 +80,6 @@ private partial def term (names : Names) : Core.Term → Format
   | .app f a =>
     let (head, args) := termArguments f [a]
     application (term names head) (args.map (term names))
-  | .letE n value body => parens ("let " ++ name n ++ " := " ++ term names value ++ ";" ++
-      Format.line ++ term { names with locals := n :: names.locals } body)
   | .primrec b s => application "primrec" ([b, s].map (term names))
   | .definition n fs => "@" ++ name n ++
       (if fs.isEmpty then Format.nil else actuals (fs.map (term names)))
@@ -103,13 +100,11 @@ private partial def predicate (names : Names) : Predicate → Format
   | .parameter i => indexed names.predicates i "predarg" (names.locals ++ names.functions)
   | .lam b body => parens ("fun " ++ binder b.name "Nat" b.isImplicit ++ " =>" ++ Format.line ++
       predicate { names with locals := b.name :: names.locals } body)
+  | .app (.lam ⟨n, false⟩ body) value => parens ("let " ++ name n ++ " := " ++ term names value ++
+      ";" ++ Format.line ++ predicate { names with locals := n :: names.locals } body)
   | .app p a =>
     let (head, args) := predicateArguments p [a]
     application (predicate names head) (args.map (term names))
-  | .letTerm n value body => parens ("check_term " ++ name n ++ " := " ++ term names value ++
-      ";" ++ Format.line ++ predicate names body)
-  | .letPredicate n value body => parens ("check_predicate " ++ name n ++ " := " ++
-      predicate names value ++ ";" ++ Format.line ++ predicate names body)
   | .definition n fs ps => "@" ++ name n ++
       (if fs.isEmpty && ps.isEmpty then Format.nil else actuals (fs.map (term names))) ++
       (if ps.isEmpty then Format.nil else actuals (ps.map (predicate names)))

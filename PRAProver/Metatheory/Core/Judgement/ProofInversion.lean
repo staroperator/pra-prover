@@ -46,7 +46,7 @@ namespace PRAProver.Core.Theory
   | .falseElim a, result => result = (.imp .false a) ∧
       PredicateTyping E Ξ Γ a ⟨0, .prop⟩
   | .forallIntro _ P p, A => A = .all P ∧ PredicateTyping E Ξ Γ P ⟨1, .prop⟩ ∧
-      ProofTyping E Ξ (0 :: Γ) (H.map Predicate.shift) p (.app P.shift (.bvar 0))
+      ProofTyping E Ξ (() :: Γ) (H.map Predicate.shift) p (.app P.shift (.bvar 0))
   | .forallElim p a, A => ∃ P, A = .app P a ∧ ProofTyping E Ξ Γ H p (.all P) ∧
       TermTyping E Ξ Γ a 0
   | .existsIntro P a p, A => A = .ex P ∧ PredicateTyping E Ξ Γ P ⟨1, .prop⟩ ∧
@@ -54,10 +54,6 @@ namespace PRAProver.Core.Theory
   | .existsElim a b, result => result = (existentialEliminationType a b) ∧
       PredicateTyping E Ξ Γ a ⟨1, .prop⟩ ∧
       PredicateTyping E Ξ Γ b ⟨0, .prop⟩
-  | .letE _ A p q, C => PredicateTyping E Ξ Γ A ⟨0, .prop⟩ ∧ ProofTyping E Ξ Γ H p A ∧
-      ProofTyping E Ξ Γ (A :: H) q C
-  | .letTerm _ a p, A => (∃ j, TermTyping E Ξ Γ a j) ∧ ProofTyping E Ξ Γ H p A
-  | .letPredicate _ P p, A => (∃ σ, PredicateTyping E Ξ Γ P σ) ∧ ProofTyping E Ξ Γ H p A
   | .ascribe A p, B => B = A ∧ PredicateTyping E Ξ Γ A ⟨0, .prop⟩ ∧ ProofTyping E Ξ Γ H p A
   | .eqRefl, result => result = reflexivityType
   | .eqSubst a, result => result = (substitutionType a) ∧
@@ -93,9 +89,6 @@ private theorem strip_conversion {E Ξ Γ H p A} (valid : EnvironmentWF E)
   | existsIntro motive witness p ih =>
       refine ⟨_, ?_, .refl formed⟩; exact ⟨rfl, motive, witness, p⟩
   | existsElim a b => refine ⟨_, ?_, .refl formed⟩; exact ⟨rfl, a, b⟩
-  | letE type p q ihp ihq => refine ⟨_, ?_, .refl formed⟩; exact ⟨type, p, q⟩
-  | letTerm value body ih => refine ⟨_, ?_, .refl formed⟩; exact ⟨⟨_, value⟩, body⟩
-  | letPredicate value body ih => refine ⟨_, ?_, .refl formed⟩; exact ⟨⟨_, value⟩, body⟩
   | ascribe type p ih => refine ⟨_, ?_, .refl formed⟩; exact ⟨rfl, type, p⟩
   | eqRefl => refine ⟨_, ?_, .refl formed⟩; exact rfl
   | eqSubst a => refine ⟨_, ?_, .refl formed⟩; exact ⟨rfl, a⟩

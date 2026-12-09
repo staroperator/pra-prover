@@ -387,7 +387,7 @@ private structure TemplateContext where
 private partial def hasNumericalParameter : Core.Term → Bool
   | .parameter _ => true
   | .lam _ body => hasNumericalParameter body
-  | .app f a | .primrec f a | .letE _ f a => hasNumericalParameter f || hasNumericalParameter a
+  | .app f a | .primrec f a => hasNumericalParameter f || hasNumericalParameter a
   | .definition _ arguments => arguments.any hasNumericalParameter
   | _ => false
 

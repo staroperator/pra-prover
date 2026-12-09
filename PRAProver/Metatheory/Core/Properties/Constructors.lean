@@ -80,7 +80,7 @@ public theorem TermEq.succ_injective {E Ξ Γ a b} (valid : EnvironmentWF E)
 /-- Computationally equal numerical lambdas have equal bodies in the extended local context. -/
 public theorem TermEq.lam_injective {E Ξ Γ t u k} (valid : EnvironmentWF E)
     (eq : TermEq E Ξ Γ (.lam binderName t) (.lam otherBinderName u) (k + 1)) :
-    TermEq E Ξ (0 :: Γ) t u k := by
+    TermEq E Ξ (() :: Γ) t u k := by
   obtain ⟨left, right⟩ := eq.regularity
   obtain ⟨i, hi, ht⟩ := left.inv_lam
   obtain ⟨j, hj, hu⟩ := right.inv_lam
@@ -218,7 +218,7 @@ public theorem PredicateEq.ex_injective {E Ξ Γ P Q s} (valid : EnvironmentWF E
 /-- Convertible predicate lambdas have convertible bodies at their displayed sort. -/
 public theorem PredicateEq.lam_injective {E Ξ Γ P Q k s} (valid : EnvironmentWF E)
     (eq : PredicateEq E Ξ Γ (.lam binderName P) (.lam otherBinderName Q) ⟨k + 1, s⟩) :
-    PredicateEq E Ξ (0 :: Γ) P Q ⟨k, s⟩ := by
+    PredicateEq E Ξ (() :: Γ) P Q ⟨k, s⟩ := by
   obtain ⟨left, right⟩ := eq.regularity valid
   obtain ⟨P', nP, _, eP⟩ := PredicateEq.normal_form valid left.lam_body
   obtain ⟨Q', nQ, _, eQ⟩ := PredicateEq.normal_form valid right.lam_body

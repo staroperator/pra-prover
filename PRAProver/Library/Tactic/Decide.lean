@@ -119,7 +119,7 @@ where
     let n := shifted.subst0 .zero
     unless n.shift == shifted do return ← noDecider
     let inner := { goal with
-      context := goal.context.pushLocal 0
+      context := goal.context.pushLocal
       names := { goal.names with locals := name.name :: goal.names.locals } }
     let (t, d) ← findDecider tactic inner body
     let f : Metavariable.Term := .lam name.name t

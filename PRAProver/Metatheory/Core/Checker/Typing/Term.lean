@@ -82,10 +82,6 @@ private theorem infer_correct {n E c t k} (run : inferTerm n E c t = .ok k) :
             have := checkArity_sound hc
             subst m
             exact .app (ih hj) (ih hm)
-      case letE value body =>
-        simp only [CheckResult.bind_eq_ok] at run
-        obtain ⟨j, hj, hb⟩ := run
-        exact .letE (ih hj) (ih hb)
       case primrec b s =>
         simp only [CheckResult.withSite_eq_ok, CheckResult.bind_eq_ok, pure,
           Except.pure, Except.ok.injEq] at run

@@ -119,6 +119,12 @@ such as `x ≤ y` for `LE x y`, using the parser's precedence and associativity.
 bare names, and partial applications use ordinary names and application. Global references link to
 declarations included in the site, including references displayed as notation symbols.
 
+For a written local definition, Surface records its binder, value, body, and the occurrences that
+use its name. The printer expands these annotations and checks that it recovers the declaration's
+Core expression before using them. It prints the checked expression directly when annotations
+are absent or disagree. For a generated declaration, it can display a numerical lambda applied
+to its argument as a let. Links come from global names in the expressions the printer visits.
+
 ## Implementation
 
 Lake builds the `praDocGen` executable for extraction and site assembly. Extraction reads the

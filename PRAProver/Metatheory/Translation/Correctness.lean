@@ -20,7 +20,7 @@ and the first-order theory of PRA:
   environment has a `DeclarationTranslation`; in particular, every theorem declaration translates
   to a family of formulas provable in `PRA.Proof`.
 
-The translation eliminates function-valued let-bindings and parameterized declaration references by
+The translation eliminates numerical let-bindings and parameterized declaration references by
 source-level substitution (`subst0` and `instantiate`), which can increase syntax size. The
 induction hypotheses for typing, conversion, and proof translation therefore quantify over
 substitutions of local variables and declaration parameters.
@@ -163,8 +163,8 @@ private theorem Term.subst0_shift (t a : Term) : t.shift.subst0 a = t := by
   exact subst_id t
 
 private theorem renaming_lift {Γ Δ : LocalContext} {r : Renaming}
-    (h : RenamingTyping Γ Δ r) (k : Arity) :
-    RenamingTyping (k :: Γ) (k :: Δ) (Renaming.lift 1 r) := by
+    (h : RenamingTyping Γ Δ r) :
+    RenamingTyping (() :: Γ) (() :: Δ) (Renaming.lift 1 r) := by
   intro i j hi
   cases i with
   | zero => simpa [lift_succ_zero] using hi
@@ -176,14 +176,14 @@ private theorem term_rename {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k)
   induction h using TermTyping.rec
     (motive_2 := fun Γ fs ks _ => ∀ {Δ} (r : Renaming), RenamingTyping Γ Δ r →
       FunctionArguments E Ξ Δ (fs.map (Term.rename r)) ks) generalizing Δ r with
-  | bvar lookup => simp only [Term.rename]; exact .bvar (hr _ _ lookup)
+  | bvar lookup =>
+      simp only [Term.rename]
+      exact .ofLocalArity (hr _ _ (LocalContext.arityOfBound lookup))
   | parameter lookup => simp only [Term.rename]; exact .parameter lookup
   | zero => simp only [Term.rename]; exact .zero
   | succ => simp only [Term.rename]; exact .succ
-  | lam body ih => simp only [Term.rename]; exact .lam (ih _ (renaming_lift hr 0))
+  | lam body ih => simp only [Term.rename]; exact .lam (ih _ (renaming_lift hr))
   | app f a ihf iha => simp only [Term.rename]; exact .app (ihf _ hr) (iha _ hr)
-  | letE a body iha ihb =>
-      simp only [Term.rename]; exact .letE (iha _ hr) (ihb _ (renaming_lift hr _))
   | primrec b s ihb ihs =>
       simp only [Term.rename]; exact .primrec (ihb _ hr) (ihs _ hr)
   | definition lookup args ih => simp only [Term.rename]; exact .definition lookup (ih _ hr)
@@ -192,19 +192,19 @@ private theorem term_rename {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k)
       rename_i Δ r hr
       exact .cons (ihh _ hr) (iht _ hr)
 
-private theorem term_shift {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k) (j : Arity) :
-    TermTyping E Ξ (j :: Γ) t.shift k := by
+private theorem term_shift {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k) :
+    TermTyping E Ξ (() :: Γ) t.shift k := by
   simpa only [Term.shift, Nat.not_lt_zero, ↓reduceIte] using
     term_rename h (fun i => i + 1) (by intro i a hi; exact hi)
 
 private theorem substitution_lift {E Ξ Γ Δ s}
-    (h : SubstitutionTyping E Ξ Γ Δ s) (k : Arity) :
-    SubstitutionTyping E Ξ (k :: Γ) (k :: Δ) (Subst.lift 1 s) := by
+    (h : SubstitutionTyping E Ξ Γ Δ s) :
+    SubstitutionTyping E Ξ (() :: Γ) (() :: Δ) (Subst.lift 1 s) := by
   intro i j hi
   cases i with
-  | zero => simpa [Subst.lift, Term.subst] using (TermTyping.bvar hi :
-      TermTyping E Ξ (k :: Δ) (.bvar 0) j)
-  | succ i => simpa [Subst.lift] using term_shift (h i j hi) k
+  | zero => simpa [Subst.lift, Term.subst] using (TermTyping.ofLocalArity hi :
+      TermTyping E Ξ (() :: Δ) (.bvar 0) j)
+  | succ i => simpa [Subst.lift] using term_shift (h i j hi)
 
 private theorem term_subst {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k)
     {Δ : LocalContext} (s : Subst) (hs : SubstitutionTyping E Ξ Γ Δ s) :
@@ -212,14 +212,12 @@ private theorem term_subst {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k)
   induction h using TermTyping.rec
     (motive_2 := fun Γ fs ks _ => ∀ {Δ} (s : Subst), SubstitutionTyping E Ξ Γ Δ s →
       FunctionArguments E Ξ Δ (fs.map (Term.subst s)) ks) generalizing Δ s with
-  | bvar lookup => simp only [Term.subst]; exact hs _ _ lookup
+  | bvar lookup => simp only [Term.subst]; exact hs _ _ (LocalContext.arityOfBound lookup)
   | parameter lookup => simp only [Term.subst]; exact .parameter lookup
   | zero => simp only [Term.subst]; exact .zero
   | succ => simp only [Term.subst]; exact .succ
-  | lam body ih => simp only [Term.subst]; exact .lam (ih _ (substitution_lift hs 0))
+  | lam body ih => simp only [Term.subst]; exact .lam (ih _ (substitution_lift hs))
   | app f a ihf iha => simp only [Term.subst]; exact .app (ihf _ hs) (iha _ hs)
-  | letE a body iha ihb =>
-      simp only [Term.subst]; exact .letE (iha _ hs) (ihb _ (substitution_lift hs _))
   | primrec b s ihb ihs =>
       simp only [Term.subst]; exact .primrec (ihb _ hs) (ihs _ hs)
   | definition lookup args ih => simp only [Term.subst]; exact .definition lookup (ih _ hs)
@@ -228,17 +226,18 @@ private theorem term_subst {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k)
       rename_i Δ s hs
       exact .cons (ihh _ hs) (iht _ hs)
 
-private theorem Theory.TermTyping.subst0 {E Ξ Γ t k a j}
-    (body : TermTyping E Ξ (j :: Γ) t k) (argument : TermTyping E Ξ Γ a j) :
+private theorem Theory.TermTyping.subst0 {E Ξ Γ t k a}
+    (body : TermTyping E Ξ (() :: Γ) t k) (argument : TermTyping E Ξ Γ a 0) :
     TermTyping E Ξ Γ (t.subst0 a) k := by
   apply term_subst body
   intro i l hi
   cases i with
-  | zero => have hj : j = l := Option.some.inj hi; subst l; exact argument
-  | succ i => exact .bvar hi
+  | zero => have hj : 0 = l := Option.some.inj hi; subst l; exact argument
+  | succ i => exact .ofLocalArity hi
 
 private theorem Theory.TermTyping.inv_bvar {E Ξ Γ i k} (h : TermTyping E Ξ Γ (.bvar i) k) :
-    Γ[i]? = some k := by cases h with | bvar lookup => exact lookup
+    (LocalContext.arities Γ)[i]? = some k := by
+  cases h with | bvar lookup => exact LocalContext.arityOfBound lookup
 
 private theorem Theory.TermTyping.inv_parameter {E Ξ Γ i k}
     (h : TermTyping E Ξ Γ (.parameter i) k) :
@@ -253,17 +252,12 @@ private theorem Theory.TermTyping.inv_succ {E Ξ Γ k} (h : TermTyping E Ξ Γ .
   rfl
 
 private theorem Theory.TermTyping.inv_lam {E Ξ Γ t k} (h : TermTyping E Ξ Γ (.lam binderName t) k) :
-    ∃ j, k = j + 1 ∧ TermTyping E Ξ (0 :: Γ) t j := by
+    ∃ j, k = j + 1 ∧ TermTyping E Ξ (() :: Γ) t j := by
   cases h with | lam body => exact ⟨_, rfl, body⟩
 
 private theorem Theory.TermTyping.inv_app {E Ξ Γ f a k} (h : TermTyping E Ξ Γ (.app f a) k) :
     TermTyping E Ξ Γ f (k + 1) ∧ TermTyping E Ξ Γ a 0 := by
   cases h with | app function argument => exact ⟨function, argument⟩
-
-private theorem Theory.TermTyping.inv_let {E Ξ Γ a t k}
-    (h : TermTyping E Ξ Γ (.letE binderName a t) k) :
-    ∃ j, TermTyping E Ξ Γ a j ∧ TermTyping E Ξ (j :: Γ) t k := by
-  cases h with | letE value body => exact ⟨_, value, body⟩
 
 private theorem Theory.TermTyping.inv_primrec {E Ξ Γ b s k}
     (h : TermTyping E Ξ Γ (.primrec b s) k) :
@@ -282,8 +276,6 @@ private def Term.replace (s p : Subst) : Term → Term
   | .succ => .succ
   | .lam binderName t => .lam binderName (t.replace (Subst.lift 1 s) (fun i => (p i).shift))
   | .app f a => .app (f.replace s p) (a.replace s p)
-  | .letE binderName a t => .letE binderName (a.replace s p)
-      (t.replace (Subst.lift 1 s) (fun i => (p i).shift))
   | .primrec b f => .primrec (b.replace s p) (f.replace s p)
   | .definition name fs => .definition name (fs.map (Term.replace s p))
 
@@ -343,18 +335,20 @@ private theorem shift_add (t : Term) (n m : Nat) : (t.shift n).shift m = t.shift
 
 private theorem replace_instantiate {E Ξ Γ t k} (h : Theory.TermTyping E Ξ Γ t k)
     (fs : List Term) (s p : Subst)
-    (locals : ∀ i j, Γ[i]? = some j → s i = .bvar i)
+    (locals : ∀ i j, (LocalContext.arities Γ)[i]? = some j → s i = .bvar i)
     (parameters : ∀ i j, Ξ.functions[i]? = some j →
       p i = (fs[i]?.getD (.parameter i)).shift Γ.length) :
     t.replace s p = t.instantiate fs Γ.length := by
   induction h using Theory.TermTyping.rec
     (motive_2 := fun Γ ts _ _ => ∀ s p : Subst,
-      (∀ i j, Γ[i]? = some j → s i = .bvar i) →
+      (∀ i j, (LocalContext.arities Γ)[i]? = some j → s i = .bvar i) →
       (∀ i j, Ξ.functions[i]? = some j →
         p i = (fs[i]?.getD (.parameter i)).shift Γ.length) →
       ts.map (Term.replace s p) = ts.map (Term.instantiate fs Γ.length))
     generalizing s p with
-  | bvar lookup => simp only [Term.replace, Term.instantiate]; exact locals _ _ lookup
+  | bvar lookup =>
+      simp only [Term.replace, Term.instantiate]
+      exact locals _ _ (LocalContext.arityOfBound lookup)
   | parameter lookup => simp only [Term.replace, Term.instantiate]; exact parameters _ _ lookup
   | zero => simp only [Term.replace, Term.instantiate]
   | succ => simp only [Term.replace, Term.instantiate]
@@ -370,17 +364,6 @@ private theorem replace_instantiate {E Ξ Γ t k} (h : Theory.TermTyping E Ξ Γ
         simp only [parameters i j hi, shift_add, List.length_cons]
   | app f a ihf iha => simp only [Term.replace, Term.instantiate]; rw [ihf _ _ locals parameters,
       iha _ _ locals parameters]
-  | letE a body iha ihb =>
-      simp only [Term.replace, Term.instantiate]
-      rw [iha _ _ locals parameters]
-      congr 1
-      apply ihb
-      · intro i j hi
-        cases i with
-        | zero => simp [Subst.lift]
-        | succ i => simp [Subst.lift, locals i j hi, Term.shift, Term.rename]
-      · intro i j hi
-        simp only [parameters i j hi, shift_add, List.length_cons]
   | primrec b f ihb ihf =>
       simp only [Term.replace, Term.instantiate]
       rw [ihb _ _ locals parameters, ihf _ _ locals parameters]
@@ -395,7 +378,7 @@ private theorem replace_instantiate {E Ξ Γ t k} (h : Theory.TermTyping E Ξ Γ
 
 private theorem Theory.TermTyping.replace_instantiate_at {E Ξ Γ t k}
     (h : Theory.TermTyping E Ξ Γ t k) (fs : List Term) (s p : Subst)
-    (locals : ∀ i j, Γ[i]? = some j → s i = .bvar i)
+    (locals : ∀ i j, (LocalContext.arities Γ)[i]? = some j → s i = .bvar i)
     (parameters : ∀ i j, Ξ.functions[i]? = some j →
       p i = (fs[i]?.getD (.parameter i)).shift Γ.length) :
     t.replace s p = t.instantiate fs Γ.length :=
@@ -438,8 +421,6 @@ private def Predicate.replace (s p : Subst) (q : Nat → Predicate) : Predicate 
   | .lam binderName P =>
       .lam binderName (P.replace (Subst.lift 1 s) (fun i => (p i).shift) (fun i => (q i).shift))
   | .app P a => .app (P.replace s p q) (a.replace s p)
-  | .letTerm binderName a P => .letTerm binderName (a.replace s p) (P.replace s p q)
-  | .letPredicate binderName Q P => .letPredicate binderName (Q.replace s p q) (P.replace s p q)
   | .definition name fs ps => .definition name (fs.map (Term.replace s p))
       (ps.map (Predicate.replace s p q))
 
@@ -488,7 +469,7 @@ private theorem pshift_add (P : Predicate) (n m : Nat) :
 
 private theorem function_replace_instantiate {E Ξ Γ fs ks}
     (h : Theory.FunctionArguments E Ξ Γ fs ks) (actuals : List Term) (s p : Subst)
-    (locals : ∀ i j, Γ[i]? = some j → s i = .bvar i)
+    (locals : ∀ i j, (LocalContext.arities Γ)[i]? = some j → s i = .bvar i)
     (parameters : ∀ i j, Ξ.functions[i]? = some j →
       p i = (actuals[i]?.getD (.parameter i)).shift Γ.length) :
     fs.map (Term.replace s p) = fs.map (Term.instantiate actuals Γ.length) := by
@@ -501,7 +482,7 @@ private theorem function_replace_instantiate {E Ξ Γ fs ks}
 
 private theorem predicate_replace_instantiate {E Ξ Γ P σ} (h : Theory.PredicateTyping E Ξ Γ P σ)
     (fs : List Term) (ps : List Predicate) (s p : Subst) (q : Nat → Predicate)
-    (locals : ∀ i j, Γ[i]? = some j → s i = .bvar i)
+    (locals : ∀ i j, (LocalContext.arities Γ)[i]? = some j → s i = .bvar i)
     (functions : ∀ i j, Ξ.functions[i]? = some j →
       p i = (fs[i]?.getD (.parameter i)).shift Γ.length)
     (predicates : ∀ i j, Ξ.predicates[i]? = some j →
@@ -509,7 +490,7 @@ private theorem predicate_replace_instantiate {E Ξ Γ P σ} (h : Theory.Predica
     P.replace s p q = P.instantiate fs ps Γ.length := by
   induction h using Theory.PredicateTyping.rec
     (motive_2 := fun Γ ts _ _ => ∀ s p q,
-      (∀ i j, Γ[i]? = some j → s i = .bvar i) →
+      (∀ i j, (LocalContext.arities Γ)[i]? = some j → s i = .bvar i) →
       (∀ i j, Ξ.functions[i]? = some j →
         p i = (fs[i]?.getD (.parameter i)).shift Γ.length) →
       (∀ i j, Ξ.predicates[i]? = some j →
@@ -557,12 +538,6 @@ private theorem predicate_replace_instantiate {E Ξ Γ P σ} (h : Theory.Predica
       simp only [Predicate.replace, Predicate.instantiate]
       rw [ih _ _ _ locals functions predicates,
         argument.replace_instantiate_at fs s p locals functions]
-  | letTerm a P ih =>
-      simp only [Predicate.replace, Predicate.instantiate]
-      rw [a.replace_instantiate_at fs s p locals functions, ih _ _ _ locals functions predicates]
-  | letPredicate Q P ihQ ihP =>
-      simp only [Predicate.replace, Predicate.instantiate]
-      rw [ihQ _ _ _ locals functions predicates, ihP _ _ _ locals functions predicates]
   | definition lookup args preds ihp =>
       simp only [Predicate.replace, Predicate.instantiate]
       rw [function_replace_instantiate args fs s p locals functions,
@@ -595,7 +570,8 @@ private theorem Predicate.replace_id (P : Predicate) :
 private theorem Theory.TermTyping.unique {E Ξ Γ t k j} (left : TermTyping E Ξ Γ t k)
     (right : TermTyping E Ξ Γ t j) : k = j := by
   induction left using TermTyping.rec (motive_2 := fun _ _ _ _ => True) generalizing j with
-  | bvar lookup => exact Option.some.inj (lookup.symm.trans right.inv_bvar)
+  | bvar lookup =>
+      exact Option.some.inj ((LocalContext.arityOfBound lookup).symm.trans right.inv_bvar)
   | parameter lookup => exact Option.some.inj (lookup.symm.trans right.inv_parameter)
   | zero => exact right.inv_zero.symm
   | succ => exact right.inv_succ.symm
@@ -603,10 +579,6 @@ private theorem Theory.TermTyping.unique {E Ξ Γ t k j} (left : TermTyping E Ξ
       obtain ⟨j, rfl, body⟩ := right.inv_lam
       exact congrArg (· + 1) (ih body)
   | app function argument ihf iha => exact Nat.add_right_cancel (ihf right.inv_app.1)
-  | letE value body ihv ihb =>
-      obtain ⟨j, hv, hb⟩ := right.inv_let
-      cases ihv hv
-      exact ihb hb
   | primrec => exact right.inv_primrec.1.symm
   | definition lookup arguments ih =>
       obtain ⟨d, hd, _, rfl⟩ := right.inv_definition
@@ -979,9 +951,6 @@ private theorem term_translation_unique {E Ξ ρ n t k f}
   | app function argument ihf iha =>
       cases other with
       | app function' argument' => rw [ihf function', iha argument']
-  | letE value body ihv ihb =>
-      cases other with
-      | letE value' body' => exact ihb body'
   | primrec base step ihb ihs =>
       cases other with
       | primrec base' step' => rw [ihb base', ihs step']
@@ -1026,12 +995,6 @@ private theorem predicate_translation_unique {E Ξ ρ π n P σ A}
   | app function argument ih =>
       cases other with
       | app function' argument' => rw [ih function', term_translation_unique argument argument']
-  | letTerm value body ih =>
-      cases other with
-      | letTerm value' body' => exact ih body'
-  | letPredicate value body ihv ihb =>
-      cases other with
-      | letPredicate value' body' => exact ihb body'
   | definition lookup functions predicates body sort ihp ihb =>
       obtain ⟨d, hd, B, body', heq⟩ := predicate_translation_definition other rfl
       cases Declaration.predicate.inj (Option.some.inj (lookup.symm.trans hd))
@@ -1808,13 +1771,6 @@ private theorem term_translation_rename {E Ξ ρ n t k f} (valid : EnvironmentWF
         · refine Fin.cases (hb Fin.elim0 v) (fun _ => .eq_refl) i
         · simp only [Fin.addCases_right]
           exact .eq_refl
-  | letE value body ihv ihb =>
-      intro m r s hs
-      simp only [Term.rename]
-      obtain ⟨g, tg, hg⟩ := ihv r s hs
-      obtain ⟨b, tb, hb⟩ := ihb r s hs
-      rw [rename_subst0] at tb
-      exact ⟨b, .letE tg tb, hb⟩
   | primrec base step ihb ihs =>
       intro m r s hs
       simp only [Term.rename]
@@ -1947,13 +1903,6 @@ private theorem term_translation_subst {E Ξ ρ n t k f} (valid : EnvironmentWF 
         · refine Fin.cases (hb Fin.elim0 v) (fun _ => .eq_refl) i
         · simp only [Fin.addCases_right]
           exact .eq_refl
-  | letE value body ihv ihb =>
-      intro m r s hs
-      simp only [Term.subst]
-      obtain ⟨g, tg, hg⟩ := ihv r s hs
-      obtain ⟨b, tb, hb⟩ := ihb r s hs
-      rw [Term.subst_subst0] at tb
-      exact ⟨b, .letE tg tb, hb⟩
   | primrec base step ihb ihs =>
       intro m r s hs
       simp only [Term.subst]
@@ -1992,13 +1941,6 @@ private theorem translate_termRefl {E Ξ ρ n t k f g}
   cases term_translation_unique left right
   exact .eq_refl
 
-private theorem translate_termZeta {E Ξ ρ n name t u k f g}
-    (left : TermTranslation E Ξ ρ n (.letE name t u) k f)
-    (right : TermTranslation E Ξ ρ n (u.subst0 t) k g) :
-    PRA.Proof (.eq (.app f PRA.Term.var) (.app g PRA.Term.var)) := by
-  cases left with
-  | letE value body => exact translate_termRefl body right
-
 private theorem translate_termDelta {E Ξ ρ n name fs d f g}
     (lookup : E[name]? = some (.function d))
     (left : TermTranslation E Ξ ρ n (.definition name fs) d.arity f)
@@ -2009,54 +1951,42 @@ private theorem translate_termDelta {E Ξ ρ n name fs d f g}
   cases eq_of_heq heq
   exact translate_termRefl body right
 
-private def zeroFunction : Arity → Term
-  | 0 => .zero
-  | k + 1 => .lam .anonymous (zeroFunction k)
-
-private theorem zeroFunction_typed (k : Arity) : TermTyping E Ξ Γ (zeroFunction k) k := by
-  induction k generalizing Γ with
-  | zero => exact .zero
-  | succ k ih => exact .lam ih
-
-private theorem typing_of_shift {E Ξ Γ t k j}
-    (h : TermTyping E Ξ (j :: Γ) t.shift k) : TermTyping E Ξ Γ t k := by
-  simpa only [Term.subst0_shift] using h.subst0 (zeroFunction_typed j)
+private theorem typing_of_shift {E Ξ Γ t k}
+    (h : TermTyping E Ξ (() :: Γ) t.shift k) : TermTyping E Ξ Γ t k := by
+  simpa only [Term.subst0_shift] using h.subst0 (a := .zero) .zero
 
 private theorem reflect_lift {E Ξ Γ Δ s}
-    (reflect : ∀ i k, TermTyping E Ξ Δ (s i) k → Γ[i]? = some k) (j : Arity) :
-    ∀ i k, TermTyping E Ξ (j :: Δ) (Subst.lift 1 s i) k → (j :: Γ)[i]? = some k := by
+    (reflect : ∀ i k, TermTyping E Ξ Δ (s i) k → (LocalContext.arities Γ)[i]? = some k) :
+    ∀ i k, TermTyping E Ξ (() :: Δ) (Subst.lift 1 s i) k →
+      (LocalContext.arities (() :: Γ))[i]? = some k := by
   intro i k h
   cases i with
   | zero => exact h.inv_bvar
   | succ i =>
       apply reflect i k
-      apply typing_of_shift (j := j)
+      apply typing_of_shift
       simpa [Subst.lift] using h
 
 -- Reflection recovers the declared arity of each local from the type of its replacement.
 private theorem typing_of_subst (t : Term) {E Ξ Γ Δ s k}
-    (reflect : ∀ i j, TermTyping E Ξ Δ (s i) j → Γ[i]? = some j)
+    (reflect : ∀ i j, TermTyping E Ξ Δ (s i) j → (LocalContext.arities Γ)[i]? = some j)
     (h : TermTyping E Ξ Δ (t.subst s) k) : TermTyping E Ξ Γ t k := by
   induction t using Term.rec
     (motive_2 := fun ts => ∀ {Γ Δ s ks},
-      (∀ i j, TermTyping E Ξ Δ (s i) j → Γ[i]? = some j) →
+      (∀ i j, TermTyping E Ξ Δ (s i) j → (LocalContext.arities Γ)[i]? = some j) →
       FunctionArguments E Ξ Δ (ts.map (Term.subst s)) ks → FunctionArguments E Ξ Γ ts ks)
     generalizing Γ Δ s k with
-  | bvar i => simp only [Term.subst] at h; exact .bvar (reflect i k h)
+  | bvar i => simp only [Term.subst] at h; exact .ofLocalArity (reflect i k h)
   | parameter i => simp only [Term.subst] at h; exact .parameter h.inv_parameter
   | zero => simp only [Term.subst] at h; have := h.inv_zero; subst k; exact .zero
   | succ => simp only [Term.subst] at h; have := h.inv_succ; subst k; exact .succ
   | lam name t ih =>
       simp only [Term.subst] at h
       obtain ⟨k, rfl, body⟩ := h.inv_lam
-      exact .lam (ih (reflect_lift reflect 0) body)
+      exact .lam (ih (reflect_lift reflect) body)
   | app t u iht ihu =>
       simp only [Term.subst] at h
       exact .app (iht reflect h.inv_app.1) (ihu reflect h.inv_app.2)
-  | letE name t u iht ihu =>
-      simp only [Term.subst] at h
-      obtain ⟨j, value, body⟩ := h.inv_let
-      exact .letE (iht reflect value) (ihu (reflect_lift reflect j) body)
   | primrec b step ihb ihs =>
       simp only [Term.subst] at h
       obtain ⟨rfl, base, step⟩ := h.inv_primrec
@@ -2071,26 +2001,25 @@ private theorem typing_of_subst (t : Term) {E Ξ Γ Δ s k}
       cases h with
       | cons head tail => exact .cons (iht reflect head) (ihts reflect tail)
 
-private theorem typing_of_subst0 {E Ξ Γ t u j k}
-    (value : TermTyping E Ξ Γ t j) (body : TermTyping E Ξ Γ (u.subst0 t) k) :
-    TermTyping E Ξ (j :: Γ) u k := by
+private theorem typing_of_subst0 {E Ξ Γ t u k}
+    (value : TermTyping E Ξ Γ t 0) (body : TermTyping E Ξ Γ (u.subst0 t) k) :
+    TermTyping E Ξ (() :: Γ) u k := by
   apply typing_of_subst u (s := fun | 0 => t | i + 1 => .bvar i) _ body
   intro i a h
   cases i with
-  | zero => simp only [List.getElem?_cons_zero, value.unique h]
+  | zero => exact congrArg some (value.unique h)
   | succ i => exact h.inv_bvar
 
 private theorem term_translation_typed {E Ξ ρ n t k f}
-    (h : TermTranslation E Ξ ρ n t k f) : TermTyping E Ξ (List.replicate n 0) t k := by
+    (h : TermTranslation E Ξ ρ n t k f) : TermTyping E Ξ (List.replicate n ()) t k := by
   induction h using TermTranslation.rec
-    (motive_2 := fun n fs ks _ => FunctionArguments E Ξ (List.replicate n 0) fs ks) with
+    (motive_2 := fun n fs ks _ => FunctionArguments E Ξ (List.replicate n ()) fs ks) with
   | bvar i => exact .bvar (by simp [i.isLt])
   | zero => exact .zero
   | succ => exact .succ
   | parameter lookup => exact .parameter lookup
   | lam body ih => exact .lam (by simpa only [List.replicate_succ] using ih)
   | app function argument ihf iha => exact .app ihf iha
-  | letE value body ihv ihb => exact .letE ihv (typing_of_subst0 ihv ihb)
   | primrec base step ihb ihs => exact .primrec ihb ihs
   | definition lookup arguments body iha ihb => exact .definition lookup iha
   | nil => exact .nil
@@ -2098,7 +2027,7 @@ private theorem term_translation_typed {E Ξ ρ n t k f}
 
 private theorem functions_translation_typed {E Ξ ρ n ts ks}
     (h : FunctionArgumentsTranslation E Ξ ρ n ts ks) :
-    FunctionArguments E Ξ (List.replicate n 0) ts ks := by
+    FunctionArguments E Ξ (List.replicate n ()) ts ks := by
   induction h using FunctionArgumentsTranslation.rec (motive_1 := fun _ _ _ _ _ => True)
   case nil => exact .nil
   case cons head tail _ ih => exact .cons (term_translation_typed head) ih
@@ -2112,10 +2041,10 @@ private theorem signature_subtyping {σ : PredicateSignature} {s}
 
 private theorem predicate_translation_typed {E Ξ ρ π n P σ A}
     (h : PredicateTranslation E Ξ ρ π n P σ A) :
-    PredicateTyping E Ξ (List.replicate n 0) P σ := by
+    PredicateTyping E Ξ (List.replicate n ()) P σ := by
   induction h using PredicateTranslation.rec
     (motive_2 := fun n ps signatures _ =>
-      PredicateArguments E Ξ (List.replicate n 0) ps signatures) with
+      PredicateArguments E Ξ (List.replicate n ()) ps signatures) with
   | false => exact .subsumption .false (signature_subtyping (.inl rfl))
   | true => exact .subsumption .true (signature_subtyping (.inl rfl))
   | equal left right =>
@@ -2129,8 +2058,6 @@ private theorem predicate_translation_typed {E Ξ ρ π n P σ A}
   | parameter lookup sort => exact .subsumption (.parameter lookup) (signature_subtyping sort)
   | lam _ ih => exact .lam (by simpa only [List.replicate_succ] using ih)
   | app _ argument ih => exact .app ih (term_translation_typed argument)
-  | letTerm value _ ih => exact .letTerm (term_translation_typed value) ih
-  | letPredicate _ _ ihv ihb => exact .letPredicate ihv ihb
   | definition lookup functions _ _ sort ihp _ =>
       exact .subsumption (.definition lookup (functions_translation_typed functions) ihp)
         (signature_subtyping sort)
@@ -2204,15 +2131,16 @@ private def FunctionsTranslate (E F : Environment) : Prop :=
 
 private theorem term_translates {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k)
     {F} (functions : FunctionsTranslate E F) {Ω} {ρ : FunctionAssignment Ω.functions}
-    {n s p} (locals : TranslatesBindings F Ω ρ n Γ s)
+    {n s p} (locals : TranslatesBindings F Ω ρ n (LocalContext.arities Γ) s)
     (parameters : TranslatesBindings F Ω ρ n Ξ.functions p) :
     TermTranslates F Ω ρ n (t.replace s p) k := by
   induction h using TermTyping.rec
     (motive_2 := fun Γ fs ks _ => ∀ {n s p},
-      TranslatesBindings F Ω ρ n Γ s → TranslatesBindings F Ω ρ n Ξ.functions p →
+      TranslatesBindings F Ω ρ n (LocalContext.arities Γ) s →
+      TranslatesBindings F Ω ρ n Ξ.functions p →
       TranslatesArguments F Ω ρ n (fs.map (Term.replace s p)) ks)
     generalizing n s p with
-  | bvar lookup => simpa only [Term.replace] using locals _ _ lookup
+  | bvar lookup => simpa only [Term.replace] using locals _ _ (LocalContext.arityOfBound lookup)
   | parameter lookup => simpa only [Term.replace] using parameters _ _ lookup
   | zero =>
       intro m r hr
@@ -2236,22 +2164,6 @@ private theorem term_translates {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k)
       obtain ⟨a, ha⟩ := iha locals parameters m r hr
       simp only [Term.replace, Term.rename]
       exact ⟨_, .app hf ha⟩
-  | letE value body ihv ihb =>
-      intro m r hr
-      rw [Term.replace_rename]
-      simp only [Term.replace]
-      have hl := bindings_rename locals r hr
-      have hp := bindings_rename parameters r hr
-      have hv := ihv hl hp
-      obtain ⟨g, hg⟩ := term_translates_here hv
-      refine ⟨_, by
-        apply TermTranslation.letE hg
-        rw [Term.replace_beta]
-        apply (term_translates_here (ihb ?_ hp)).choose_spec
-        intro i a hi
-        cases i with
-        | zero => cases Option.some.inj hi; exact hv
-        | succ i => exact hl i a hi⟩
   | primrec base step ihb ihs =>
       intro m r hr
       obtain ⟨b, hb⟩ := ihb locals parameters m r hr
@@ -2331,7 +2243,8 @@ private theorem functions_translate {E} (valid : EnvironmentWF E) :
         exact hf name d old Ξ ρ n fs actuals
 
 private theorem locals_translate {E Ξ ρ n} :
-    TranslatesBindings E Ξ ρ n (List.replicate n 0) Term.bvar := by
+    TranslatesBindings E Ξ ρ n (LocalContext.arities (List.replicate n ())) Term.bvar := by
+  simp only [LocalContext.arities, List.map_replicate]
   intro i j hi
   have bound : i < n := by
     by_cases hn : i < n
@@ -2348,7 +2261,7 @@ private theorem parameters_translate {E Ξ ρ n} :
   exact ⟨_, .parameter hi⟩
 
 private theorem term_translation_exists {E Ξ n t k} (valid : EnvironmentWF E)
-    (typed : TermTyping E Ξ (List.replicate n 0) t k) (ρ : FunctionAssignment Ξ.functions) :
+    (typed : TermTyping E Ξ (List.replicate n ()) t k) (ρ : FunctionAssignment Ξ.functions) :
     ∃ f, TermTranslation E Ξ ρ n t k f := by
   have functions := functions_translate valid E (fun _ _ h => h)
   have locals := locals_translate (E := E) (Ξ := Ξ) (ρ := ρ) (n := n)
@@ -2375,8 +2288,6 @@ private theorem translation_toProp {E Ξ ρ π n P σ A}
       exact .parameter lookup (sort_toProp _)
   | lam _ ih => exact .lam ih
   | app _ argument ih => exact .app ih argument
-  | letTerm value _ ih => exact .letTerm value ih
-  | letPredicate value _ _ ih => exact .letPredicate value ih
   | definition lookup functions predicates body sort _ _ =>
       exact .definition lookup functions predicates body (sort_toProp _)
   | nil | cons => trivial
@@ -2435,7 +2346,7 @@ private def PredicatesTranslate (E F : Environment) : Prop :=
 
 private theorem function_arguments_translate {E Ξ Γ fs ks} (h : FunctionArguments E Ξ Γ fs ks)
     {F} (functions : FunctionsTranslate E F) {Ω} {ρ : FunctionAssignment Ω.functions}
-    {n s p} (locals : TranslatesBindings F Ω ρ n Γ s)
+    {n s p} (locals : TranslatesBindings F Ω ρ n (LocalContext.arities Γ) s)
     (parameters : TranslatesBindings F Ω ρ n Ξ.functions p) :
     TranslatesArguments F Ω ρ n (fs.map (Term.replace s p)) ks := by
   induction h using FunctionArguments.rec (motive_1 := fun _ _ _ _ => True)
@@ -2447,13 +2358,14 @@ private theorem function_arguments_translate {E Ξ Γ fs ks} (h : FunctionArgume
 private theorem predicate_translates {E Ξ Γ P σ} (h : PredicateTyping E Ξ Γ P σ)
     {F} (functions : FunctionsTranslate E F) (predicates : PredicatesTranslate E F)
     {Ω} {ρ : FunctionAssignment Ω.functions} {π : PredicateAssignment Ω.predicates}
-    {n s p q} (locals : TranslatesBindings F Ω ρ n Γ s)
+    {n s p q} (locals : TranslatesBindings F Ω ρ n (LocalContext.arities Γ) s)
     (parameters : TranslatesBindings F Ω ρ n Ξ.functions p)
     (predicateParameters : TranslatesPredicateBindings F Ω ρ π n Ξ.predicates q) :
     PredicateTranslates F Ω ρ π n (P.replace s p q) σ := by
   induction h using PredicateTyping.rec
     (motive_2 := fun Γ ps signatures _ => ∀ {n s p q},
-      TranslatesBindings F Ω ρ n Γ s → TranslatesBindings F Ω ρ n Ξ.functions p →
+      TranslatesBindings F Ω ρ n (LocalContext.arities Γ) s →
+      TranslatesBindings F Ω ρ n Ξ.functions p →
       TranslatesPredicateBindings F Ω ρ π n Ξ.predicates q →
       TranslatesPredicateArguments F Ω ρ π n (ps.map (Predicate.replace s p q)) signatures)
     generalizing n s p q with
@@ -2515,18 +2427,6 @@ private theorem predicate_translates {E Ξ Γ P σ} (h : PredicateTyping E Ξ Γ
       obtain ⟨f, hf⟩ := term_translates argument functions locals parameters m r hr
       simp only [Predicate.replace, Predicate.rename]
       exact ⟨_, .app hA hf⟩
-  | letTerm value body ih =>
-      intro m r hr
-      obtain ⟨f, hf⟩ := term_translates value functions locals parameters m r hr
-      obtain ⟨A, hA⟩ := ih locals parameters predicateParameters m r hr
-      simp only [Predicate.replace, Predicate.rename]
-      exact ⟨_, .letTerm hf hA⟩
-  | letPredicate value body ihv ihb =>
-      intro m r hr
-      obtain ⟨B, hB⟩ := ihv locals parameters predicateParameters m r hr
-      obtain ⟨A, hA⟩ := ihb locals parameters predicateParameters m r hr
-      simp only [Predicate.replace, Predicate.rename]
-      exact ⟨_, .letPredicate hB hA⟩
   | definition lookup fs ps ih =>
       simpa only [Predicate.replace] using predicates _ _ lookup Ω ρ π n _ _
         (function_arguments_translate fs functions locals parameters)
@@ -2616,7 +2516,7 @@ private theorem predicates_translate {E} (valid : EnvironmentWF E) :
         exact hp name d old Ξ ρ π n fs ps actuals predicateActuals
 
 private theorem predicate_translation_exists {E Ξ n P σ} (valid : EnvironmentWF E)
-    (typed : PredicateTyping E Ξ (List.replicate n 0) P σ)
+    (typed : PredicateTyping E Ξ (List.replicate n ()) P σ)
     (ρ : FunctionAssignment Ξ.functions) (π : PredicateAssignment Ξ.predicates) :
     ∃ A, PredicateTranslation E Ξ ρ π n P σ A := by
   have functions := functions_translate valid E (fun _ _ h => h)
@@ -2649,8 +2549,6 @@ private theorem translation_qf {E Ξ ρ π n P σ A}
   | lam _ ih | app _ _ ih =>
       intro hs
       exact (PRA.Formula.quantifierFree_subst _ _).mpr (ih hs)
-  | letTerm _ _ ih => exact ih
-  | letPredicate _ _ _ ih => exact ih
   | definition _ _ _ _ sort _ ih =>
       intro hs
       exact ih (sort.elim id (fun h => h.trans hs))
@@ -2935,18 +2833,6 @@ private theorem predicate_translation_rename {E Ξ ρ π n P σ A} (valid : Envi
         · refine Fin.cases (hg Fin.elim0 v).toProof (fun _ => PRA.Proof.eq_refl) i
         · simp only [Fin.addCases_right]
           exact .eq_refl
-  | letTerm value body ih =>
-      intro m r s hs
-      simp only [Predicate.rename]
-      obtain ⟨g, tg, hg⟩ := term_translation_rename valid value r s hs
-      obtain ⟨B, tb, hb⟩ := ih r s hs
-      exact ⟨B, .letTerm tg tb, hb⟩
-  | letPredicate value body ihv ihb =>
-      intro m r s hs
-      simp only [Predicate.rename]
-      obtain ⟨B, tb, hb⟩ := ihv r s hs
-      obtain ⟨C, tc, hc⟩ := ihb r s hs
-      exact ⟨C, .letPredicate tb tc, hc⟩
   | definition lookup functions predicates body sort ihp ihb =>
       intro m r s hs
       simp only [Predicate.rename]
@@ -3111,18 +2997,6 @@ private theorem predicate_translation_subst {E Ξ ρ π n P σ A} (valid : Envir
         · refine Fin.cases (hg Fin.elim0 v).toProof (fun _ => PRA.Proof.eq_refl) i
         · simp only [Fin.addCases_right]
           exact .eq_refl
-  | letTerm value body ih =>
-      intro m r s hs
-      simp only [Predicate.subst]
-      obtain ⟨g, tg, hg⟩ := term_translation_subst valid value r s hs
-      obtain ⟨B, tb, hb⟩ := ih r s hs
-      exact ⟨B, .letTerm tg tb, hb⟩
-  | letPredicate value body ihv ihb =>
-      intro m r s hs
-      simp only [Predicate.subst]
-      obtain ⟨B, tb, hb⟩ := ihv r s hs
-      obtain ⟨C, tc, hc⟩ := ihb r s hs
-      exact ⟨C, .letPredicate tb tc, hc⟩
   | definition lookup functions predicates body sort ihp ihb =>
       intro m r s hs
       simp only [Predicate.subst]
@@ -3334,15 +3208,16 @@ private def FunctionsRelated (E F : Environment) : Prop :=
 private theorem term_related_typing {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k)
     {F} (valid : EnvironmentWF F) (functions : FunctionsRelated E F)
     {Ω} {ρ : FunctionAssignment Ω.functions} {n s t' p q}
-    (locals : RelatedBindings F Ω ρ n Γ s t')
+    (locals : RelatedBindings F Ω ρ n (LocalContext.arities Γ) s t')
     (parameters : RelatedBindings F Ω ρ n Ξ.functions p q) :
     TermRelated F Ω ρ n (t.replace s p) (t.replace t' q) k := by
   induction h using TermTyping.rec
     (motive_2 := fun Γ fs ks _ => ∀ {n s t' p q},
-      RelatedBindings F Ω ρ n Γ s t' → RelatedBindings F Ω ρ n Ξ.functions p q →
+      RelatedBindings F Ω ρ n (LocalContext.arities Γ) s t' →
+      RelatedBindings F Ω ρ n Ξ.functions p q →
       RelatedArguments F Ω ρ n (fs.map (Term.replace s p)) (fs.map (Term.replace t' q)) ks)
     generalizing n s t' p q with
-  | bvar lookup => simpa only [Term.replace] using locals _ _ lookup
+  | bvar lookup => simpa only [Term.replace] using locals _ _ (LocalContext.arityOfBound lookup)
   | parameter lookup => simpa only [Term.replace] using parameters _ _ lookup
   | zero =>
       simpa only [Term.replace] using
@@ -3357,19 +3232,6 @@ private theorem term_related_typing {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k)
   | app function argument ihf iha =>
       simp only [Term.replace]
       exact term_related_app (ihf locals parameters) (iha locals parameters)
-  | letE value body ihv ihb =>
-      simp only [Term.replace]
-      have hv := ihv locals parameters
-      obtain ⟨f, g, tf, tg, hf⟩ := hv
-      obtain ⟨a, b, ta, tb, hab⟩ := ihb (s := fun | 0 => _ | i + 1 => s i)
-        (t' := fun | 0 => _ | i + 1 => t' i) (by
-          intro i k hi
-          cases i with
-          | zero => cases Option.some.inj hi; exact ⟨f, g, tf, tg, hf⟩
-          | succ i => exact locals i k hi) parameters
-      refine ⟨a, b, .letE tf ?_, .letE tg ?_, hab⟩
-      · simpa only [Term.replace_beta] using ta
-      · simpa only [Term.replace_beta] using tb
   | primrec base step ihb ihs =>
       simp only [Term.replace]
       exact term_related_primrec (ihb locals parameters) (ihs locals parameters)
@@ -3557,13 +3419,14 @@ private theorem related_bindings_cons {E Ξ ρ n ks s t a b k}
 private theorem term_related_conversion {E Ξ Γ a b k} (equality : TermEq E Ξ Γ a b k)
     (validE : EnvironmentWF E) {F} (valid : EnvironmentWF F)
     (ext : EnvironmentExtends E F) {Ω} {ρ : FunctionAssignment Ω.functions} {n s t p q}
-    (locals : RelatedBindings F Ω ρ n Γ s t)
+    (locals : RelatedBindings F Ω ρ n (LocalContext.arities Γ) s t)
     (parameters : RelatedBindings F Ω ρ n Ξ.functions p q) :
     TermRelated F Ω ρ n (a.replace s p) (b.replace t q) k := by
   have functions := functions_related validE F valid ext
   induction equality using TermEq.rec
     (motive_2 := fun Γ fs gs ks _ => ∀ {n s t p q},
-      RelatedBindings F Ω ρ n Γ s t → RelatedBindings F Ω ρ n Ξ.functions p q →
+      RelatedBindings F Ω ρ n (LocalContext.arities Γ) s t →
+      RelatedBindings F Ω ρ n Ξ.functions p q →
       RelatedArguments F Ω ρ n (fs.map (Term.replace s p)) (gs.map (Term.replace t q)) ks)
     generalizing n s t p q with
   | refl typed => exact term_related_typing typed valid functions locals parameters
@@ -3592,13 +3455,6 @@ private theorem term_related_conversion {E Ξ Γ a b k} (equality : TermEq E Ξ 
       simpa only [Term.replace, Term.shift_replace, Subst.lift, Nat.zero_lt_succ,
         ↓reduceIte] using
         term_related_trans first ⟨f, g, tf, tg, h⟩
-  | zeta value body =>
-      obtain ⟨f, g, tf, tg, h⟩ := term_related_typing value valid functions locals parameters
-      obtain ⟨a, b, ta, tb, h'⟩ := term_related_typing body valid functions
-        (related_bindings_cons ⟨f, g, tf, tg, h⟩ locals) parameters
-      simp only [Term.replace, Term.subst0_replace]
-      refine ⟨a, b, .letE tf ?_, tb, h'⟩
-      simpa only [Term.replace_beta] using ta
   | delta lookup arguments body =>
       obtain ⟨a, b, ta, tb, h⟩ := term_related_typing body valid functions locals parameters
       obtain ⟨G, formed⟩ := declaration_origin validE lookup
@@ -3636,14 +3492,6 @@ private theorem term_related_conversion {E Ξ Γ a b k} (equality : TermEq E Ξ 
   | app function argument ihf iha =>
       simpa only [Term.replace] using
         term_related_app (ihf locals parameters) (iha locals parameters)
-  | letE value body ihv ihb =>
-      obtain ⟨f, g, tf, tg, h⟩ := ihv locals parameters
-      obtain ⟨a, b, ta, tb, h'⟩ := ihb
-        (related_bindings_cons ⟨f, g, tf, tg, h⟩ locals) parameters
-      simp only [Term.replace]
-      refine ⟨a, b, .letE tf ?_, .letE tg ?_, h'⟩
-      · simpa only [Term.replace_beta] using ta
-      · simpa only [Term.replace_beta] using tb
   | primrec base step ihb ihs =>
       simpa only [Term.replace] using term_related_primrec
         (ihb locals parameters) (ihs locals parameters)
@@ -3793,7 +3641,7 @@ private def PredicatesRelated (E F : Environment) : Prop :=
 private theorem function_arguments_related {E Ξ Γ fs ks} (h : FunctionArguments E Ξ Γ fs ks)
     {F} (valid : EnvironmentWF F) (functions : FunctionsRelated E F)
     {Ω} {ρ : FunctionAssignment Ω.functions} {n s t p q}
-    (locals : RelatedBindings F Ω ρ n Γ s t)
+    (locals : RelatedBindings F Ω ρ n (LocalContext.arities Γ) s t)
     (parameters : RelatedBindings F Ω ρ n Ξ.functions p q) :
     RelatedArguments F Ω ρ n (fs.map (Term.replace s p)) (fs.map (Term.replace t q)) ks := by
   induction h using FunctionArguments.rec (motive_1 := fun _ _ _ _ => True)
@@ -3806,13 +3654,14 @@ private theorem predicate_related_typing {E Ξ Γ P σ} (h : PredicateTyping E �
     {F} (valid : EnvironmentWF F) (functions : FunctionsRelated E F)
     (predicates : PredicatesRelated E F)
     {Ω} {ρ : FunctionAssignment Ω.functions} {π : PredicateAssignment Ω.predicates}
-    {n s t p q u v} (locals : RelatedBindings F Ω ρ n Γ s t)
+    {n s t p q u v} (locals : RelatedBindings F Ω ρ n (LocalContext.arities Γ) s t)
     (parameters : RelatedBindings F Ω ρ n Ξ.functions p q)
     (predicateParameters : RelatedPredicateBindings F Ω ρ π n Ξ.predicates u v) :
     PredicateRelated F Ω ρ π n (P.replace s p u) (P.replace t q v) σ := by
   induction h using PredicateTyping.rec
     (motive_2 := fun Γ ps signatures _ => ∀ {n s t p q u v},
-      RelatedBindings F Ω ρ n Γ s t → RelatedBindings F Ω ρ n Ξ.functions p q →
+      RelatedBindings F Ω ρ n (LocalContext.arities Γ) s t →
+      RelatedBindings F Ω ρ n Ξ.functions p q →
       RelatedPredicateBindings F Ω ρ π n Ξ.predicates u v →
       RelatedPredicateArguments F Ω ρ π n
         (ps.map (Predicate.replace s p u)) (ps.map (Predicate.replace t q v)) signatures)
@@ -3858,16 +3707,6 @@ private theorem predicate_related_typing {E Ξ Γ P σ} (h : PredicateTyping E �
       simp only [Predicate.replace]
       exact predicate_related_app (ih locals parameters predicateParameters)
         (term_related_typing argument valid functions locals parameters)
-  | letTerm value body ih =>
-      obtain ⟨f, g, tf, tg, h⟩ := term_related_typing value valid functions locals parameters
-      obtain ⟨A, B, ta, tb, h'⟩ := ih locals parameters predicateParameters
-      simp only [Predicate.replace]
-      exact ⟨A, B, .letTerm tf ta, .letTerm tg tb, h'⟩
-  | letPredicate value body ihv ihb =>
-      obtain ⟨C, D, tc, td, h⟩ := ihv locals parameters predicateParameters
-      obtain ⟨A, B, ta, tb, h'⟩ := ihb locals parameters predicateParameters
-      simp only [Predicate.replace]
-      exact ⟨A, B, .letPredicate tc ta, .letPredicate td tb, h'⟩
   | definition lookup fs ps ih =>
       simpa only [Predicate.replace] using predicates _ _ lookup Ω ρ π n _ _ _ _
         (function_arguments_related fs valid functions locals parameters)
@@ -4038,7 +3877,7 @@ private theorem function_arguments_conversion {E Ξ Γ fs gs ks}
     (h : FunctionArgumentEq E Ξ Γ fs gs ks) (validE : EnvironmentWF E)
     {F} (valid : EnvironmentWF F) (ext : EnvironmentExtends E F)
     {Ω} {ρ : FunctionAssignment Ω.functions} {n s t p q}
-    (locals : RelatedBindings F Ω ρ n Γ s t)
+    (locals : RelatedBindings F Ω ρ n (LocalContext.arities Γ) s t)
     (parameters : RelatedBindings F Ω ρ n Ξ.functions p q) :
     RelatedArguments F Ω ρ n (fs.map (Term.replace s p)) (gs.map (Term.replace t q)) ks := by
   induction h using FunctionArgumentEq.rec (motive_1 := fun _ _ _ _ _ => True)
@@ -4052,7 +3891,7 @@ private theorem predicate_arguments_related {E Ξ Γ ps signatures}
     {F} (valid : EnvironmentWF F) (functions : FunctionsRelated E F)
     (predicates : PredicatesRelated E F)
     {Ω} {ρ : FunctionAssignment Ω.functions} {π : PredicateAssignment Ω.predicates}
-    {n s t p q u v} (locals : RelatedBindings F Ω ρ n Γ s t)
+    {n s t p q u v} (locals : RelatedBindings F Ω ρ n (LocalContext.arities Γ) s t)
     (parameters : RelatedBindings F Ω ρ n Ξ.functions p q)
     (predicateParameters : RelatedPredicateBindings F Ω ρ π n Ξ.predicates u v) :
     RelatedPredicateArguments F Ω ρ π n
@@ -4068,7 +3907,7 @@ private theorem predicate_related_conversion {E Ξ Γ P Q σ}
     (equality : PredicateEq E Ξ Γ P Q σ) (validE : EnvironmentWF E)
     {F} (valid : EnvironmentWF F) (ext : EnvironmentExtends E F)
     {Ω} {ρ : FunctionAssignment Ω.functions} {π : PredicateAssignment Ω.predicates}
-    {n s t p q u v} (locals : RelatedBindings F Ω ρ n Γ s t)
+    {n s t p q u v} (locals : RelatedBindings F Ω ρ n (LocalContext.arities Γ) s t)
     (parameters : RelatedBindings F Ω ρ n Ξ.functions p q)
     (predicateParameters : RelatedPredicateBindings F Ω ρ π n Ξ.predicates u v) :
     PredicateRelated F Ω ρ π n (P.replace s p u) (Q.replace t q v) σ := by
@@ -4076,7 +3915,8 @@ private theorem predicate_related_conversion {E Ξ Γ P Q σ}
   have predicates := predicates_related validE F valid ext
   induction equality using PredicateEq.rec
     (motive_2 := fun Γ ps qs signatures _ => ∀ {n s t p q u v},
-      RelatedBindings F Ω ρ n Γ s t → RelatedBindings F Ω ρ n Ξ.functions p q →
+      RelatedBindings F Ω ρ n (LocalContext.arities Γ) s t →
+      RelatedBindings F Ω ρ n Ξ.functions p q →
       RelatedPredicateBindings F Ω ρ π n Ξ.predicates u v →
       RelatedPredicateArguments F Ω ρ π n
         (ps.map (Predicate.replace s p u)) (qs.map (Predicate.replace t q v)) signatures)
@@ -4112,19 +3952,6 @@ private theorem predicate_related_conversion {E Ξ Γ P Q σ}
       have first := predicate_related_eta (name := name) valid ta
       simpa only [Predicate.replace, Predicate.shift_replace, Term.replace, Subst.lift,
         Nat.zero_lt_succ, ↓reduceIte] using predicate_related_trans first ⟨A, B, ta, tb, h⟩
-  | zetaTerm value body =>
-      obtain ⟨f, g, tf, tg, h⟩ := term_related_typing value valid functions locals parameters
-      obtain ⟨A, B, ta, tb, h'⟩ := predicate_related_typing body valid functions predicates
-        locals parameters predicateParameters
-      simp only [Predicate.replace]
-      exact ⟨A, B, .letTerm tf ta, tb, h'⟩
-  | zetaPredicate value body =>
-      obtain ⟨C, D, tc, td, h⟩ := predicate_related_typing value valid functions predicates
-        locals parameters predicateParameters
-      obtain ⟨A, B, ta, tb, h'⟩ := predicate_related_typing body valid functions predicates
-        locals parameters predicateParameters
-      simp only [Predicate.replace]
-      exact ⟨A, B, .letPredicate tc ta, tb, h'⟩
   | delta lookup fs ps body bound =>
       obtain ⟨A, B, ta, tb, h⟩ := predicate_related_typing body valid functions predicates
         locals parameters predicateParameters
@@ -4196,7 +4023,7 @@ private theorem predicate_related_conversion {E Ξ Γ P Q σ}
 private theorem term_replaced_translation {E Ξ Γ t k} (typed : TermTyping E Ξ Γ t k)
     (validE : EnvironmentWF E) {F} (valid : EnvironmentWF F) (ext : EnvironmentExtends E F)
     {Ω} {ρ : FunctionAssignment Ω.functions} {n s p}
-    (locals : RelatedBindings F Ω ρ n Γ s s)
+    (locals : RelatedBindings F Ω ρ n (LocalContext.arities Γ) s s)
     (parameters : RelatedBindings F Ω ρ n Ξ.functions p p) :
     ∃ f, TermTranslation F Ω ρ n (t.replace s p) k f := by
   obtain ⟨f, g, tf, tg, h⟩ := term_related_typing typed valid
@@ -4206,7 +4033,7 @@ private theorem term_replaced_translation {E Ξ Γ t k} (typed : TermTyping E Ξ
 private theorem predicate_replaced_translation {E Ξ Γ P σ} (typed : PredicateTyping E Ξ Γ P σ)
     (validE : EnvironmentWF E) {F} (valid : EnvironmentWF F) (ext : EnvironmentExtends E F)
     {Ω} {ρ : FunctionAssignment Ω.functions} {π : PredicateAssignment Ω.predicates} {n s p q}
-    (locals : RelatedBindings F Ω ρ n Γ s s)
+    (locals : RelatedBindings F Ω ρ n (LocalContext.arities Γ) s s)
     (parameters : RelatedBindings F Ω ρ n Ξ.functions p p)
     (predicateParameters : RelatedPredicateBindings F Ω ρ π n Ξ.predicates q q) :
     ∃ A, PredicateTranslation F Ω ρ π n (P.replace s p q) σ A := by
@@ -4227,7 +4054,7 @@ private theorem derivation_replaced_translation {E Ξ Γ H P}
     {F} (valid : EnvironmentWF F) (ext : EnvironmentExtends E F)
     (theorems : TheoremsTranslate E F)
     {Ω} {ρ : FunctionAssignment Ω.functions} {π : PredicateAssignment Ω.predicates} :
-    ∀ n s p q, RelatedBindings F Ω ρ n Γ s s →
+    ∀ n s p q, RelatedBindings F Ω ρ n (LocalContext.arities Γ) s s →
       RelatedBindings F Ω ρ n Ξ.functions p p →
       RelatedPredicateBindings F Ω ρ π n Ξ.predicates q q → ∀ Δ,
       (∀ Q ∈ H, ProvableTranslation F Ω ρ π n Δ (Q.replace s p q)) →
@@ -4411,15 +4238,7 @@ private theorem derivation_replaced_translation {E Ξ Γ H P}
                   (provable_translation_shift (predicate_translation_shift valid)
                     (hypotheses R hR)))) td
           exact ⟨C, tc, Target.entails_exists_elim ha (entails_iff_forward hd body)⟩
-  | letE type value body ihv ihb =>
-      intro n s p q locals parameters predicateParameters Δ hypotheses
-      obtain ⟨A, ta, ha⟩ := ihv n s p q locals parameters predicateParameters Δ hypotheses
-      exact ihb n s p q locals parameters predicateParameters Δ (by
-        intro Q hQ
-        rcases List.mem_cons.mp hQ with eq | mem
-        · subst Q; exact ⟨_, ta, ha⟩
-        · exact hypotheses Q mem)
-  | letTerm value body ih | letPredicate value body ih | ascribe type proof ih => exact ih
+  | ascribe type proof ih => exact ih
   | eqRefl term =>
       intro n s p q locals parameters predicateParameters Δ hypotheses
       simp only [Predicate.replace] at *

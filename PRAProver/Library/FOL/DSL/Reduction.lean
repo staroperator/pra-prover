@@ -298,8 +298,6 @@ private def instantiateCalculation (functions variables : List Term) (depth : Na
   | .app f a => .app (instantiateCalculation functions variables depth f)
       (instantiateCalculation functions variables depth a)
   | .lam n body => .lam n (instantiateCalculation functions variables (depth + 1) body)
-  | .letE n value body => .letE n (instantiateCalculation functions variables depth value)
-      (instantiateCalculation functions variables (depth + 1) body)
   | .primrec base step => .primrec (instantiateCalculation functions variables depth base)
       (instantiateCalculation functions variables depth step)
   | .definition n fs => .definition n (fs.map (instantiateCalculation functions variables depth))
@@ -468,9 +466,6 @@ mutual
     let beta := Core.betaReduceTerm (← Surface.getMaxDepth) input
     if beta != input then return ← follow input beta (.forallElim .eqRefl input)
     match input with
-    | .letE _ value body =>
-      let next := body.subst0 value
-      return ← follow input next (.forallElim .eqRefl input)
     | .app (.primrec base step) count =>
       let rc ← calculate count
       if let some n := numeralValue? rc.value then

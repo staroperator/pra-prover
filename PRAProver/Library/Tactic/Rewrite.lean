@@ -65,7 +65,6 @@ syntax (name := unfoldTac) "unfold " (ppSpace colGt ident)+ (" at " ident)? : pr
 private def matchingTerm : Metavariable.Term → Metavariable.Term
   | .lam _ body => .lam .anonymous (matchingTerm body)
   | .app f a => .app (matchingTerm f) (matchingTerm a)
-  | .letE _ a b => .letE .anonymous (matchingTerm a) (matchingTerm b)
   | .primrec b s => .primrec (matchingTerm b) (matchingTerm s)
   | .definition n fs => .definition n (fs.map matchingTerm)
   | t => t
@@ -115,18 +114,17 @@ private def termCandidates (depth : Nat) (t : Metavariable.Term) : List Metavari
   (lowerTerm depth t).toList ++ match t with
   | .lam _ body => termCandidates (depth + 1) body
   | .app f a => termCandidates depth f ++ termCandidates depth a
-  | .letE _ a b => termCandidates depth a ++ termCandidates (depth + 1) b
   | .primrec b s => termCandidates depth b ++ termCandidates depth s
   | .definition _ fs => fs.flatMap (termCandidates depth)
   | _ => []
 
 private def predicateCandidates (depth : Nat) : Predicate → List Metavariable.Term
   | .equal a b => termCandidates depth a ++ termCandidates depth b
-  | .imp a b | .and a b | .or a b | .letPredicate _ a b =>
+  | .imp a b | .and a b | .or a b =>
     predicateCandidates depth a ++ predicateCandidates depth b
   | .all p | .ex p => predicateCandidates depth p
   | .lam _ p => predicateCandidates (depth + 1) p
-  | .app p a | .letTerm _ a p => predicateCandidates depth p ++ termCandidates depth a
+  | .app p a => predicateCandidates depth p ++ termCandidates depth a
   | .definition _ fs ps =>
     fs.flatMap (termCandidates depth) ++ ps.flatMap (predicateCandidates depth)
   | _ => []
@@ -137,7 +135,6 @@ private def abstractTerm (source : Metavariable.Term) (depth : Nat)
   | .bvar i => .bvar (if i < depth then i else i + 1)
   | .lam n b => .lam n (abstractTerm source (depth + 1) b)
   | .app f a => .app (abstractTerm source depth f) (abstractTerm source depth a)
-  | .letE n a b => .letE n (abstractTerm source depth a) (abstractTerm source (depth + 1) b)
   | .primrec b s => .primrec (abstractTerm source depth b) (abstractTerm source depth s)
   | .definition n fs => .definition n (fs.map (abstractTerm source depth))
   | other => other
@@ -151,9 +148,6 @@ private def abstractPredicate (source : Metavariable.Term) (depth : Nat) : Predi
   | .ex p => .ex (abstractPredicate source depth p)
   | .lam n p => .lam n (abstractPredicate source (depth + 1) p)
   | .app p a => .app (abstractPredicate source depth p) (abstractTerm source depth a)
-  | .letTerm n a p => .letTerm n (abstractTerm source depth a) (abstractPredicate source depth p)
-  | .letPredicate n a b =>
-    .letPredicate n (abstractPredicate source depth a) (abstractPredicate source depth b)
   | .definition n fs ps => .definition n (fs.map (abstractTerm source depth))
       (ps.map (abstractPredicate source depth))
   | other => other
@@ -187,8 +181,6 @@ private def matchingPredicate : Predicate → Predicate
   | .ex p => .ex (matchingPredicate p)
   | .lam _ p => .lam .anonymous (matchingPredicate p)
   | .app p a => .app (matchingPredicate p) (matchingTerm a)
-  | .letTerm _ a p => .letTerm .anonymous (matchingTerm a) (matchingPredicate p)
-  | .letPredicate _ p q => .letPredicate .anonymous (matchingPredicate p) (matchingPredicate q)
   | .definition n fs ps => .definition n (fs.map matchingTerm) (ps.map matchingPredicate)
   | p => p
 
@@ -344,7 +336,14 @@ def rewrite (rule : TSyntax `praExpr) (reverse : Bool) (location : Option (TSynt
   let checkArguments := if count == 0 then pattern.isComplete
     else ruleType.isComplete && hasOnlyTermArguments ruleProof
   restoreInspection
-  for candidate in (predicateCandidates 0 target).eraseDups do
+  let candidates := (predicateCandidates 0 target).eraseDups
+  -- A proof premise can determine some arguments before the candidate is known. Try their
+  -- written forms first, then allow conversion to supply a different spelling.
+  let candidates := if checkArguments then candidates else
+    let (direct, rest) := candidates.partition fun t =>
+      matchesFixedArguments pattern (matchingTerm t)
+    direct ++ rest
+  for candidate in candidates do
     if let (some a, some b) := (fixedHead pattern, fixedHead candidate) then
       if a != b then continue
     if checkArguments && candidate.isComplete then
@@ -379,24 +378,6 @@ private def predicateHead : Predicate → Option Name
   | .definition n _ _ => some n
   | .app p _ => predicateHead p
   | _ => none
-
--- Contract the lambda applications and head lets exposed by unfolding, leaving other definitions
--- and primitive recursion expressions available for subsequent rewrite rules.
-private def reduceUnfoldedTerm (goal : Goal) : Nat → Metavariable.Term → Metavariable.Term
-  | 0, t => t
-  | fuel + 1, t =>
-    let t := Bridge.betaReduceTerm goal.projection goal.maxDepth t
-    match t with
-    | .letE _ value body => reduceUnfoldedTerm goal fuel (body.subst0 value)
-    | _ => t
-
-private def reduceUnfoldedPredicate (goal : Goal) : Nat → Predicate → Predicate
-  | 0, p => p
-  | fuel + 1, p =>
-    let p := Bridge.betaReducePredicate goal.projection goal.maxDepth p
-    match p with
-    | .letTerm _ _ body | .letPredicate _ _ body => reduceUnfoldedPredicate goal fuel body
-    | _ => p
 
 private inductive UnfoldOccurrence where
   | term (depth : Nat) (value : Metavariable.Term)
@@ -433,13 +414,11 @@ private partial def unfoldTermOccurrences (goal : Goal) (name : Name) (allOccurr
       let occurrence ← if allOccurrences then visitSpine t else pure t
       let .ok body := Bridge.exposeTerm goal.projection goal.maxDepth goal.environment occurrence
         | throwError "could not unfold definition `{name}`"
-      return reduceUnfoldedTerm goal goal.maxDepth body
+      return Bridge.betaReduceTerm goal.projection goal.maxDepth body
   match t with
   | .lam n body =>
     return .lam n (← unfoldTermOccurrences goal name allOccurrences (depth + 1) body)
   | .app f a => return .app (← visit f) (← visit a)
-  | .letE n a b =>
-    return .letE n (← visit a) (← unfoldTermOccurrences goal name allOccurrences (depth + 1) b)
   | .primrec b s => return .primrec (← visit b) (← visit s)
   | .definition n fs => return .definition n (← fs.mapM visit)
   | t => return t
@@ -457,7 +436,7 @@ private partial def unfoldPredicateOccurrences (goal : Goal) (name : Name) (allO
       let occurrence ← if allOccurrences then visitSpine p else pure p
       let .ok body := Bridge.exposePredicate goal.projection goal.maxDepth goal.environment occurrence
         | throwError "could not unfold definition `{name}`"
-      return reduceUnfoldedPredicate goal goal.maxDepth body
+      return Bridge.betaReducePredicate goal.projection goal.maxDepth body
   match p with
   | .equal a b => return .equal (← term a) (← term b)
   | .imp a b => return .imp (← visit a) (← visit b)
@@ -468,8 +447,6 @@ private partial def unfoldPredicateOccurrences (goal : Goal) (name : Name) (allO
   | .lam n p =>
     return .lam n (← unfoldPredicateOccurrences goal name allOccurrences (depth + 1) p)
   | .app p a => return .app (← visit p) (← term a)
-  | .letTerm n a p => return .letTerm n (← term a) (← visit p)
-  | .letPredicate n p q => return .letPredicate n (← visit p) (← visit q)
   | .definition n fs ps => return .definition n (← fs.mapM term) (← ps.mapM visit)
   | p => return p
 
@@ -491,7 +468,7 @@ private def unfoldDefinition (decl : Core.Declaration) (location : Option (TSynt
             goal.context source then
           let .ok body := Bridge.exposeTerm goal.projection goal.maxDepth goal.environment source
             | throwError "could not unfold definition `{decl.name}`"
-          let dest := reduceUnfoldedTerm goal goal.maxDepth body
+          let dest := Bridge.betaReduceTerm goal.projection goal.maxDepth body
           let equation := Metavariable.Proof.ascribe (.equal source dest) (.forallElim .eqRefl source)
           applyEquality goal target source source dest equation location
           return

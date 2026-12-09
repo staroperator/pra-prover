@@ -166,7 +166,6 @@ private def Translation.callback (translation : Translation) (i : Nat) : Option 
 private partial def encodeTerm (locals : Nat) (term : Term) : DeriveM Term := do
   let (head, args) := getAppFnArgs (programHead term)
   match head, args with
-  | .letE _ value body, _ => encodeTerm locals (args.foldl .app (body.subst0 value))
   | .bvar i, [] =>
     unless i < locals do throwError "unbound numerical variable {i}"
     return ((← read).inputSlots[i]?).getD (var i)
@@ -315,7 +314,7 @@ private partial def replaySteps (locals : Nat) (t : Term) (args : List Term)
       throwError "unfolding {repr t} at {repr args}: {e.toMessageData}"
   | _ =>
     let next ← match t, h with
-      | .app (.lam _ b) a, .beta | .letE _ a b, .letTerm => pure (b.subst0 a)
+      | .app (.lam _ b) a, .beta => pure (b.subst0 a)
       | .app (.primrec b _) .zero, .recZero => pure b
       | .app (.primrec b s) (.app .succ i), .recSucc =>
         pure (.app (.app s i) (.app (.primrec b s) i))
@@ -755,6 +754,13 @@ private partial def replay (s : Scope) (context : Core.Context) (p : Proof)
     let inner := context.pushProof a
     let child ← replay (s.assume A) inner body conclusion
     return ⟨.imp a child.formula, introduce s.Γ A (← s.encode child.formula) child.proof⟩
+  | .impElim (.impIntro _ a body) value =>
+    let value ← replay s context value (some a)
+    let h ← value.convert s a
+    let A ← s.encode a
+    let child ← replay (s.assume A) (context.pushProof a) body expected
+    let B ← s.encode child.formula
+    return ⟨child.formula, mp s.Γ A B (introduce s.Γ A B child.proof) h⟩
   | .impElim f a =>
     let fn ← replay s context f
     let .imp lhs rhs ← whnf fn.formula | throwError "expected a source implication"
@@ -776,7 +782,7 @@ private partial def replay (s : Scope) (context : Core.Context) (p : Proof)
   | .forallIntro _ motive body =>
     let inner ← s.bind
     let a := openMotive motive
-    let locals := context.pushLocal 0
+    let locals := context.pushLocal
     let child ← replay inner locals body (some a)
     let h ← child.convert inner a
     return ⟨.all motive, ← generalize s (← inner.encode a) h⟩
@@ -815,14 +821,6 @@ private partial def replay (s : Scope) (context : Core.Context) (p : Proof)
     return ⟨.ex motive, rule `FOL.Sequent.ex_intro [s.Γ, body, x] [h]⟩
   | .existsElim motive target =>
     return ⟨existentialEliminationType motive target, ← eliminateExists s motive target⟩
-  | .letE _ a value body =>
-    let value ← replay s context value (some a)
-    let h ← value.convert s a
-    let A ← s.encode a
-    let child ← replay (s.assume A) (context.pushProof a) body expected
-    let B ← s.encode child.formula
-    return ⟨child.formula, mp s.Γ A B (introduce s.Γ A B child.proof) h⟩
-  | .letTerm _ _ body | .letPredicate _ _ body => replay s context body expected
   | .ascribe a body =>
     let child ← replay s context body (some a)
     return ⟨a, ← child.convert s a⟩

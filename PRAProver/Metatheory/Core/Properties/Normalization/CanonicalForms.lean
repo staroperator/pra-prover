@@ -72,10 +72,10 @@ private theorem term_fixed {E} (valid : EnvironmentWF E) {k t} (normal : TermNor
           obtain ⟨j, w, hw⟩ := reduceTerm_terminates valid bodytyped
           have ew := ih bodytyped (hw j (by omega))
           subst w
-          have shifted : TermTyping E Ξ (0 :: 0 :: Γ)
+          have shifted : TermTyping E Ξ (() :: () :: Γ)
               (t.rename (Renaming.lift 1 (fun i => i + 1))) k :=
             TermTyping.rename bodytyped _
-              (RenamingTyping.lift (by intro i a h; simpa using h) 0)
+              (RenamingTyping.lift (by intro i a h; simpa using h))
           have beta := TermEq.beta (binderName := .anonymous) shifted (TermTyping.bvar (i := 0) rfl)
           simp only [Term.shift, Term.rename, Nat.not_lt_zero, ↓reduceIte] at beta hv
           rw [term_cancel] at beta
@@ -177,10 +177,10 @@ private theorem predicate_fixed {E} (valid : EnvironmentWF E) {k P}
           obtain ⟨j, S, hS⟩ := reducePredicate_terminates valid bodytyped
           have eqS := ih bodytyped (hS j (by omega))
           subst S
-          have shifted : PredicateTyping E Ξ (0 :: 0 :: Γ)
+          have shifted : PredicateTyping E Ξ (() :: () :: Γ)
               (P.rename (Renaming.lift 1 (fun i => i + 1))) ⟨k, .prop⟩ :=
             PredicateTyping.rename valid bodytyped _
-              (RenamingTyping.lift (by intro i a h; simpa using h) 0)
+              (RenamingTyping.lift (by intro i a h; simpa using h))
           have beta := PredicateEq.beta (binderName := .anonymous) shifted (TermTyping.bvar (i :=
               0) rfl)
           simp only [Predicate.shift, Predicate.rename, Nat.not_lt_zero, ↓reduceIte] at beta hR

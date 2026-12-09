@@ -50,7 +50,7 @@ public inductive Derivation (E : Environment) (Ξ : ParameterContext) :
   | falseElim (target : PredicateTyping E Ξ Γ A ⟨0, .prop⟩)
       (proof : Derivation E Ξ Γ H .false) : Derivation E Ξ Γ H A
   | forallIntro (motive : PredicateTyping E Ξ Γ P ⟨1, .prop⟩)
-      (body : Derivation E Ξ (0 :: Γ) (H.map Predicate.shift) (.app P.shift (.bvar 0))) :
+      (body : Derivation E Ξ (() :: Γ) (H.map Predicate.shift) (.app P.shift (.bvar 0))) :
       Derivation E Ξ Γ H (.all P)
   | forallElim (proof : Derivation E Ξ Γ H (.all P)) (argument : TermTyping E Ξ Γ a 0) :
       Derivation E Ξ Γ H (.app P a)
@@ -59,15 +59,8 @@ public inductive Derivation (E : Environment) (Ξ : ParameterContext) :
       Derivation E Ξ Γ H (.ex P)
   | existsElim (target : PredicateTyping E Ξ Γ C ⟨0, .prop⟩)
       (scrutinee : Derivation E Ξ Γ H (.ex P))
-      (body : Derivation E Ξ (0 :: Γ) (.app P.shift (.bvar 0) :: H.map Predicate.shift)
+      (body : Derivation E Ξ (() :: Γ) (.app P.shift (.bvar 0) :: H.map Predicate.shift)
         C.shift) : Derivation E Ξ Γ H C
-  | letE (type : PredicateTyping E Ξ Γ A ⟨0, .prop⟩)
-      (value : Derivation E Ξ Γ H A) (body : Derivation E Ξ Γ (A :: H) B) :
-      Derivation E Ξ Γ H B
-  | letTerm (value : TermTyping E Ξ Γ a j) (body : Derivation E Ξ Γ H A) :
-      Derivation E Ξ Γ H A
-  | letPredicate (value : PredicateTyping E Ξ Γ P σ) (body : Derivation E Ξ Γ H A) :
-      Derivation E Ξ Γ H A
   | ascribe (type : PredicateTyping E Ξ Γ A ⟨0, .prop⟩)
       (proof : Derivation E Ξ Γ H A) : Derivation E Ξ Γ H A
   | eqRefl (term : TermTyping E Ξ Γ t 0) : Derivation E Ξ Γ H (.equal t t)
@@ -83,7 +76,7 @@ public inductive Derivation (E : Environment) (Ξ : ParameterContext) :
       Derivation E Ξ Γ H (.or A (.imp A .false))
   | induction (motive : PredicateTyping E Ξ Γ P ⟨1, .qf⟩)
       (base : Derivation E Ξ Γ H (.app P .zero))
-      (step : Derivation E Ξ (0 :: Γ) (.app P.shift (.bvar 0) :: H.map Predicate.shift)
+      (step : Derivation E Ξ (() :: Γ) (.app P.shift (.bvar 0) :: H.map Predicate.shift)
         (.app P.shift (.app .succ (.bvar 0))))
       (argument : TermTyping E Ξ Γ n 0) :
       Derivation E Ξ Γ H (.app P n)
@@ -105,11 +98,11 @@ private theorem open_lambda (B : Predicate) :
   cases i <;> simp [Renaming.lift, Nat.add_comm]
 
 private theorem generalize {E Ξ Γ H B name} (valid : EnvironmentWF E)
-    (formed : PredicateTyping E Ξ (0 :: Γ) B ⟨0, .prop⟩)
-    (body : Derivation E Ξ (0 :: Γ) (H.map Predicate.shift) B) :
+    (formed : PredicateTyping E Ξ (() :: Γ) B ⟨0, .prop⟩)
+    (body : Derivation E Ξ (() :: Γ) (H.map Predicate.shift) B) :
     Derivation E Ξ Γ H (.all (.lam name B)) := by
   apply Derivation.forallIntro (.lam formed)
-  have shifted := PredicateTyping.shift valid (.lam (binderName := name) formed) 0
+  have shifted := PredicateTyping.shift valid (.lam (binderName := name) formed)
   simp only [Predicate.shift, Predicate.rename, Nat.not_lt_zero, ↓reduceIte] at shifted
   have shifted := shifted.lam_body
   have beta := PredicateEq.beta (binderName := name) shifted (TermTyping.bvar (i := 0) rfl)
@@ -118,10 +111,10 @@ private theorem generalize {E Ξ Γ H B name} (valid : EnvironmentWF E)
   simpa only [Predicate.shift, Predicate.rename, Nat.not_lt_zero, ↓reduceIte] using beta.symm
 
 private theorem apply_shifted_lambda {E Ξ Γ H B name} (valid : EnvironmentWF E)
-    (formed : PredicateTyping E Ξ (0 :: Γ) B ⟨0, .prop⟩)
-    (proof : Derivation E Ξ (0 :: Γ) H (Predicate.all (.lam name B)).shift) :
-    Derivation E Ξ (0 :: Γ) H B := by
-  have shifted := PredicateTyping.shift valid (.lam (binderName := name) formed) 0
+    (formed : PredicateTyping E Ξ (() :: Γ) B ⟨0, .prop⟩)
+    (proof : Derivation E Ξ (() :: Γ) H (Predicate.all (.lam name B)).shift) :
+    Derivation E Ξ (() :: Γ) H B := by
+  have shifted := PredicateTyping.shift valid (.lam (binderName := name) formed)
   simp only [Predicate.shift, Predicate.rename, Nat.not_lt_zero, ↓reduceIte] at shifted
   have beta := PredicateEq.beta (binderName := name) shifted.lam_body
     (TermTyping.bvar (i := 0) rfl)
@@ -154,9 +147,6 @@ public theorem _root_.PRAProver.Core.Theory.ProofTyping.toDerivation {E Ξ Γ H 
   | forallIntro motive body ih => exact .forallIntro motive ih
   | forallElim proof arg ih => exact .forallElim ih arg
   | existsIntro motive arg proof ih => exact .existsIntro motive arg ih
-  | letE type value body ihv ihb => exact .letE type ihv ihb
-  | letTerm value body ih => exact .letTerm value ih
-  | letPredicate value body ih => exact .letPredicate value ih
   | ascribe type proof ih => exact .ascribe type ih
   | lem a => exact .lem a
   | conversion proof eq ih => exact .conversion ih eq
@@ -184,7 +174,7 @@ public theorem _root_.PRAProver.Core.Theory.ProofTyping.toDerivation {E Ξ Γ H 
     apply generalize valid inner
     apply Derivation.impIntro (imp_parts inner).1
     apply Derivation.impIntro (imp_parts (imp_parts inner).2).1
-    have shifted := PredicateTyping.rename valid motive (Δ := 0 :: 0 :: _)
+    have shifted := PredicateTyping.rename valid motive (Δ := () :: () :: _)
       (fun i => i + 2) (by intro i k h; exact h)
     exact .eqSubst shifted (.hyp (i := 1) rfl) (.hyp (i := 0) rfl)
   | @existsElim Γ P C H motive target =>
@@ -205,9 +195,9 @@ public theorem _root_.PRAProver.Core.Theory.ProofTyping.toDerivation {E Ξ Γ H 
     apply Derivation.impIntro (imp_parts type).1
     apply Derivation.impIntro branch
     apply Derivation.forallIntro motive.toProp
-    apply Derivation.induction (PredicateTyping.shift valid motive 0)
+    apply Derivation.induction (PredicateTyping.shift valid motive)
       (.hyp (i := 1) (by simp [Predicate.shift, Predicate.rename, Term.rename])) ?_ (.bvar rfl)
-    have shifted := PredicateTyping.shift valid branch 0
+    have shifted := PredicateTyping.shift valid branch
     simp only [Predicate.shift, Predicate.rename, Nat.not_lt_zero, ↓reduceIte] at shifted
     let step := Predicate.all (.lam ⟨`x, false⟩
       (.imp (.app P.shift (.bvar 0)) (.app P.shift (.app .succ (.bvar 0)))))

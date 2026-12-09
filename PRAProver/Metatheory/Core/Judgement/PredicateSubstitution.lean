@@ -30,8 +30,6 @@ namespace PRAProver.Core
   | .lam binderName P =>
       .lam binderName (P.replace (Subst.lift 1 s) (fun i => (p i).shift) (fun i => (q i).shift))
   | .app P a => .app (P.replace s p q) (a.replace s p)
-  | .letTerm binderName a P => .letTerm binderName (a.replace s p) (P.replace s p q)
-  | .letPredicate binderName Q P => .letPredicate binderName (Q.replace s p q) (P.replace s p q)
   | .definition name fs ps => .definition name (fs.map (Term.replace s p))
       (ps.map (Predicate.replace s p q))
 
@@ -116,7 +114,7 @@ private theorem pshift_add (P : Predicate) (n m : Nat) :
 
 private theorem function_replace_instantiate {E Ξ Γ fs ks}
     (h : Theory.FunctionArguments E Ξ Γ fs ks) (actuals : List Term) (s p : Subst)
-    (locals : ∀ i j, Γ[i]? = some j → s i = .bvar i)
+    (locals : ∀ i j, (Theory.LocalContext.arities Γ)[i]? = some j → s i = .bvar i)
     (parameters : ∀ i j, Ξ.functions[i]? = some j →
       p i = (actuals[i]?.getD (.parameter i)).shift Γ.length) :
     fs.map (Term.replace s p) = fs.map (Term.instantiate actuals Γ.length) := by
@@ -129,7 +127,7 @@ private theorem function_replace_instantiate {E Ξ Γ fs ks}
 
 private theorem replace_instantiate {E Ξ Γ P σ} (h : Theory.PredicateTyping E Ξ Γ P σ)
     (fs : List Term) (ps : List Predicate) (s p : Subst) (q : Nat → Predicate)
-    (locals : ∀ i j, Γ[i]? = some j → s i = .bvar i)
+    (locals : ∀ i j, (Theory.LocalContext.arities Γ)[i]? = some j → s i = .bvar i)
     (functions : ∀ i j, Ξ.functions[i]? = some j →
       p i = (fs[i]?.getD (.parameter i)).shift Γ.length)
     (predicates : ∀ i j, Ξ.predicates[i]? = some j →
@@ -137,7 +135,7 @@ private theorem replace_instantiate {E Ξ Γ P σ} (h : Theory.PredicateTyping E
     P.replace s p q = P.instantiate fs ps Γ.length := by
   induction h using Theory.PredicateTyping.rec
     (motive_2 := fun Γ ts _ _ => ∀ s p q,
-      (∀ i j, Γ[i]? = some j → s i = .bvar i) →
+      (∀ i j, (Theory.LocalContext.arities Γ)[i]? = some j → s i = .bvar i) →
       (∀ i j, Ξ.functions[i]? = some j →
         p i = (fs[i]?.getD (.parameter i)).shift Γ.length) →
       (∀ i j, Ξ.predicates[i]? = some j →
@@ -185,12 +183,6 @@ private theorem replace_instantiate {E Ξ Γ P σ} (h : Theory.PredicateTyping E
       simp only [Predicate.replace, Predicate.instantiate]
       rw [ih _ _ _ locals functions predicates,
         argument.replace_instantiate_at fs s p locals functions]
-  | letTerm a P ih =>
-      simp only [Predicate.replace, Predicate.instantiate]
-      rw [a.replace_instantiate_at fs s p locals functions, ih _ _ _ locals functions predicates]
-  | letPredicate Q P ihQ ihP =>
-      simp only [Predicate.replace, Predicate.instantiate]
-      rw [ihQ _ _ _ locals functions predicates, ihP _ _ _ locals functions predicates]
   | definition lookup args preds ihp =>
       simp only [Predicate.replace, Predicate.instantiate]
       rw [function_replace_instantiate args fs s p locals functions,

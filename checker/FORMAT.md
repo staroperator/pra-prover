@@ -52,7 +52,7 @@ operations. Each lambda binds one `Nat` variable. Term expressions have these fo
 succ                           -- successor function
 (f x y)                        -- numerical application
 (fun (x : Nat) => BODY)         -- numerical lambda
-(let f := VALUE; BODY)          -- local term binding (number or function)
+(let f := VALUE; BODY)          -- local number
 (primrec BASE STEP)             -- unary primitive-recursion function
 ((primrec BASE STEP) ARGUMENT)  -- its numerical application
 @Definition[FUNCTION_ACTUALS]   -- function definition reference
@@ -67,8 +67,7 @@ True                    False
 (And LEFT RIGHT)        (Or LEFT RIGHT)
 (Forall PREDICATE)      (Exists PREDICATE)
 @Predicate[FUNCTION_ACTUALS][PREDICATE_ACTUALS]
-(check_term NAME := VALUE; BODY)
-(check_predicate NAME := VALUE; BODY)
+(let NAME := VALUE; BODY)
 ```
 
 Actual-argument lists in brackets are comma-separated. Trailing empty bracket lists may be omitted:
@@ -76,12 +75,10 @@ Actual-argument lists in brackets are comma-separated. Trailing empty bracket li
 `Q`. `Forall` and `Exists` take a unary predicate, such as a unary predicate parameter, a unary
 predicate definition, or `(fun (x : Nat) => BODY)`.
 
-`check_term` and `check_predicate` represent core `Predicate.letTerm` and `Predicate.letPredicate`
-nodes. When Surface elaborates a local term or predicate inside a predicate, it substitutes the
-definition into `BODY` and wraps the result in `letTerm` or `letPredicate` so the kernel still
-type-checks `VALUE`. In `.pra` syntax, `NAME` records the binder annotation from that wrapper
-without introducing a variable in `BODY`. By contrast, `(let f := VALUE; BODY)` in a term binds `f`
-as de Bruijn index `0` inside `BODY`.
+A let in a term or predicate binds a number. Its name denotes local variable zero in the body.
+Both forms encode a numerical lambda applied to its value.
+A local proof uses `impElim (impIntro h A body) value`. Surface checks local function and predicate
+abbreviations and substitutes their values at each use before export.
 
 ### Names and variable resolution
 
@@ -124,6 +121,8 @@ counterpart except that a `.pra` theorem has the three fields `NAME`, `PARAMETER
 All remaining term, predicate, and proof constructors match
 [`PRAProver/Core/Syntax.lean`](../PRAProver/Core/Syntax.lean). Their wire tags are listed in `TAGS`
 in [`src/syntax.rs`](src/syntax.rs) and checked in [`src/kernel.rs`](src/kernel.rs).
+The tags are numbered consecutively in table order. After a change to that order, rebuild the
+exporter and checker and regenerate the object files.
 
 `modules.txt` lists each module once in dependency order. Each dot-separated component of a module
 name must be non-empty and free of path separators (`/`, `\`, `:`). For each module in

@@ -231,7 +231,7 @@ private theorem proof_complete (E : Environment) (valid : EnvironmentWF E) (p : 
       intro c A ctx typed
       obtain ⟨B, ⟨rfl, formed, body⟩, eq⟩ := typed.inversion valid ctx
       obtain ⟨i, hi⟩ := checkMotive_complete formed
-      obtain ⟨j, hj⟩ := complete_check valid ih (ctx.pushLocal valid 0) body
+      obtain ⟨j, hj⟩ := complete_check valid ih (ctx.pushLocal valid) body
       refine ⟨.all motive, eq, max i j + 1, ?_⟩
       intro m le
       cases m with
@@ -281,46 +281,6 @@ private theorem proof_complete (E : Environment) (valid : EnvironmentWF E) (p : 
       | succ m =>
           simp only [inferProof, CheckResult.withSite_eq_ok]
           rw [runa m (by omega) c rfl rfl, runb m (by omega) c rfl rfl]
-          rfl
-  | letE _ type value body ihv ihb =>
-      intro c A ctx typed
-      obtain ⟨B, ⟨formed, value, body⟩, eq⟩ := typed.inversion valid ctx
-      obtain ⟨s, below, i, hi⟩ := inferFormula_complete formed
-      obtain ⟨j, hj⟩ := complete_check valid ihv ctx value
-      obtain ⟨C, eC, l, hl⟩ := ihb (c.pushProof type) B (ctx.pushProof formed) body
-      refine ⟨C, .trans eC eq, max i (max j l) + 1, ?_⟩
-      intro m le
-      cases m with
-      | zero => omega
-      | succ m =>
-          simp only [inferProof, CheckResult.withSite_eq_ok]
-          rw [hi m (by omega) c rfl rfl, hj m (by omega), hl m (by omega)]
-          rfl
-  | letTerm _ value body ih =>
-      intro c A ctx typed
-      obtain ⟨B, ⟨⟨arity, value⟩, body⟩, eq⟩ := typed.inversion valid ctx
-      obtain ⟨i, hi⟩ := inferTerm_complete value
-      obtain ⟨C, eC, j, hj⟩ := ih c B ctx body
-      refine ⟨C, .trans eC eq, max i j + 1, ?_⟩
-      intro m le
-      cases m with
-      | zero => omega
-      | succ m =>
-          simp only [inferProof, CheckResult.withSite_eq_ok]
-          rw [hi m (by omega) c rfl rfl, hj m (by omega)]
-          rfl
-  | letPredicate _ value body ih =>
-      intro c A ctx typed
-      obtain ⟨B, ⟨⟨signature, value⟩, body⟩, eq⟩ := typed.inversion valid ctx
-      obtain ⟨τ, below, i, hi⟩ := inferPredicate_complete value
-      obtain ⟨C, eC, j, hj⟩ := ih c B ctx body
-      refine ⟨C, .trans eC eq, max i j + 1, ?_⟩
-      intro m le
-      cases m with
-      | zero => omega
-      | succ m =>
-          simp only [inferProof, CheckResult.withSite_eq_ok]
-          rw [hi m (by omega) c rfl rfl, hj m (by omega)]
           rfl
   | ascribe type proof ih =>
       intro c A ctx typed

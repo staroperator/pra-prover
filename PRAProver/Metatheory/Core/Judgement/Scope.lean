@@ -23,7 +23,6 @@ namespace PRAProver.Core.Theory
   | _, .zero | _, .succ => True
   | locals, .lam _ t => TermScope functions (locals + 1) t
   | locals, .app f a => TermScope functions locals f ∧ TermScope functions locals a
-  | locals, .letE _ a t => TermScope functions locals a ∧ TermScope functions (locals + 1) t
   | locals, .primrec b s => TermScope functions locals b ∧ TermScope functions locals s
   | locals, .definition _ fs => ∀ t ∈ fs, TermScope functions locals t
 
@@ -37,10 +36,6 @@ namespace PRAProver.Core.Theory
   | locals, .all P | locals, .ex P => PredicateScope functions predicates locals P
   | locals, .lam _ P => PredicateScope functions predicates (locals + 1) P
   | locals, .app P a => PredicateScope functions predicates locals P ∧ TermScope functions locals a
-  | locals, .letTerm _ a P =>
-      TermScope functions locals a ∧ PredicateScope functions predicates locals P
-  | locals, .letPredicate _ Q P =>
-      PredicateScope functions predicates locals Q ∧ PredicateScope functions predicates locals P
   | locals, .definition _ fs ps =>
       (∀ t ∈ fs, TermScope functions locals t) ∧
         (∀ P ∈ ps, PredicateScope functions predicates locals P)
@@ -50,11 +45,11 @@ private theorem term_scope {E Ξ Γ t k} (h : TermTyping E Ξ Γ t k) :
   induction h using TermTyping.rec
     (motive_2 := fun Γ fs _ _ => ∀ t ∈ fs, TermScope Ξ.functions.length Γ.length t) <;>
     try simp only [TermScope, List.length_cons] at *
-  case bvar lookup => exact (List.getElem?_eq_some_iff.mp lookup).choose
+  case bvar lookup =>
+    exact (List.getElem?_eq_some_iff.mp lookup).choose
   case parameter lookup => exact (List.getElem?_eq_some_iff.mp lookup).choose
   case lam body ih => exact ih
   case app f a ihf iha => exact ⟨ihf, iha⟩
-  case letE a t iha iht => exact ⟨iha, iht⟩
   case primrec b s ihb ihs => exact ⟨ihb, ihs⟩
   case definition lookup args ih => exact ih
   case nil => contradiction
@@ -89,8 +84,6 @@ private theorem predicate_scope {E Ξ Γ P σ} (h : PredicateTyping E Ξ Γ P σ
   case ex P ih => exact ih
   case lam P ih => exact ih
   case app P a ih => exact ⟨ih, term_scope a⟩
-  case letTerm a P ih => exact ⟨term_scope a, ih⟩
-  case letPredicate Q P ihQ ihP => exact ⟨ihQ, ihP⟩
   case definition lookup functions predicates ihp =>
       exact ⟨functions_scope functions, ihp⟩
   case subsumption h sub ih => exact ih

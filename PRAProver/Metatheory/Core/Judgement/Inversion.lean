@@ -81,7 +81,8 @@ private theorem predicate_lookup {E Ξ Γ ps signatures}
 
 /-- A typed variable occurs at its displayed arity in the local context. -/
 public theorem TermTyping.inv_bvar {E Ξ Γ i k} (h : TermTyping E Ξ Γ (.bvar i) k) :
-    Γ[i]? = some k := by cases h with | bvar lookup => exact lookup
+    (LocalContext.arities Γ)[i]? = some k := by
+  cases h with | bvar lookup => exact LocalContext.arityOfBound lookup
 
 /-- A typed function parameter occurs in its separate parameter index space. -/
 public theorem TermTyping.inv_parameter {E Ξ Γ i k} (h : TermTyping E Ξ Γ (.parameter i) k) :
@@ -99,18 +100,13 @@ public theorem TermTyping.inv_succ {E Ξ Γ k} (h : TermTyping E Ξ Γ .succ k) 
 
 /-- A lambda introduces exactly one numerical local. -/
 public theorem TermTyping.inv_lam {E Ξ Γ t k} (h : TermTyping E Ξ Γ (.lam binderName t) k) :
-    ∃ j, k = j + 1 ∧ TermTyping E Ξ (0 :: Γ) t j := by
+    ∃ j, k = j + 1 ∧ TermTyping E Ξ (() :: Γ) t j := by
   cases h with | lam body => exact ⟨_, rfl, body⟩
 
 /-- Application consumes one numerical argument. -/
 public theorem TermTyping.inv_app {E Ξ Γ f a k} (h : TermTyping E Ξ Γ (.app f a) k) :
     TermTyping E Ξ Γ f (k + 1) ∧ TermTyping E Ξ Γ a 0 := by
   cases h with | app function argument => exact ⟨function, argument⟩
-
-/-- A let binds a local at the value's arity, including function-valued locals. -/
-public theorem TermTyping.inv_let {E Ξ Γ a t k} (h : TermTyping E Ξ Γ (.letE binderName a t) k) :
-    ∃ j, TermTyping E Ξ Γ a j ∧ TermTyping E Ξ (j :: Γ) t k := by
-  cases h with | letE value body => exact ⟨_, value, body⟩
 
 /-- Primitive recursion has unary arity, a numerical base, and a binary numerical step. -/
 public theorem TermTyping.inv_primrec {E Ξ Γ b s k}
@@ -287,7 +283,7 @@ public theorem PredicateTyping.inv_parameter {E Ξ Γ i σ}
 /-- A predicate lambda binds one number and preserves its body's result sort. -/
 public theorem PredicateTyping.inv_lam {E Ξ Γ P σ}
     (h : PredicateTyping E Ξ Γ (.lam binderName P) σ) :
-    ∃ k s, PredicateTyping E Ξ (0 :: Γ) P ⟨k, s⟩ ∧ PredicateSubtyping ⟨k + 1, s⟩ σ := by
+    ∃ k s, PredicateTyping E Ξ (() :: Γ) P ⟨k, s⟩ ∧ PredicateSubtyping ⟨k + 1, s⟩ σ := by
   generalize heq : Predicate.lam binderName P = Q at h
   induction h using PredicateTyping.rec (motive_2 := fun _ _ _ _ => True) with
   | lam body ih => cases heq; exact ⟨_, _, body, .refl⟩
@@ -308,34 +304,6 @@ public theorem PredicateTyping.inv_app {E Ξ Γ P a σ} (h : PredicateTyping E �
   | subsumption h sub ih =>
       obtain ⟨k, s, function, argument, hs⟩ := ih heq
       exact ⟨k, s, function, argument, .trans hs sub⟩
-  | nil => trivial
-  | cons => trivial
-  | _ => cases heq
-
-/-- A numerical local definition contains a checked value and an already expanded body. -/
-public theorem PredicateTyping.inv_letTerm {E Ξ Γ a P σ}
-    (h : PredicateTyping E Ξ Γ (.letTerm binderName a P) σ) :
-    (∃ j, TermTyping E Ξ Γ a j) ∧ PredicateTyping E Ξ Γ P σ := by
-  generalize heq : Predicate.letTerm binderName a P = Q at h
-  induction h using PredicateTyping.rec (motive_2 := fun _ _ _ _ => True) with
-  | letTerm value body ih => cases heq; exact ⟨⟨_, value⟩, body⟩
-  | subsumption h sub ih =>
-      obtain ⟨value, body⟩ := ih heq
-      exact ⟨value, .subsumption body sub⟩
-  | nil => trivial
-  | cons => trivial
-  | _ => cases heq
-
-/-- A predicate local definition contains a checked predicate and an already expanded body. -/
-public theorem PredicateTyping.inv_letPredicate {E Ξ Γ Q P σ}
-    (h : PredicateTyping E Ξ Γ (.letPredicate binderName Q P) σ) :
-    (∃ τ, PredicateTyping E Ξ Γ Q τ) ∧ PredicateTyping E Ξ Γ P σ := by
-  generalize heq : Predicate.letPredicate binderName Q P = R at h
-  induction h using PredicateTyping.rec (motive_2 := fun _ _ _ _ => True) with
-  | letPredicate value body ihv ihb => cases heq; exact ⟨⟨_, value⟩, body⟩
-  | subsumption h sub ih =>
-      obtain ⟨value, body⟩ := ih heq
-      exact ⟨value, .subsumption body sub⟩
   | nil => trivial
   | cons => trivial
   | _ => cases heq

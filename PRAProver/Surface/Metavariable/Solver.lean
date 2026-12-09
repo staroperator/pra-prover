@@ -232,15 +232,15 @@ private def solveTerm : Nat → Nat → Environment → Context → List Nat →
       match left, right with
       | .lam _ a, .lam _ b =>
         let id ← freshLocal
-        return ← solveTerm fuel depth env (ctx.pushLocal 0) (id :: locals) (arity - 1) a b
+        return ← solveTerm fuel depth env ctx.pushLocal (id :: locals) (arity - 1) a b
       | .lam _ a, b =>
         let id ← freshLocal
         let b := .app ((← get).projection.shiftTerm b) (.bvar 0)
-        return ← solveTerm fuel depth env (ctx.pushLocal 0) (id :: locals) (arity - 1) a b
+        return ← solveTerm fuel depth env ctx.pushLocal (id :: locals) (arity - 1) a b
       | a, .lam _ b =>
         let id ← freshLocal
         let a := .app ((← get).projection.shiftTerm a) (.bvar 0)
-        return ← solveTerm fuel depth env (ctx.pushLocal 0) (id :: locals) (arity - 1) a b
+        return ← solveTerm fuel depth env ctx.pushLocal (id :: locals) (arity - 1) a b
       | _, _ => pure ()
     -- Unfold one head step on the left and retry before unfolding the right side.
     let exposed ← checked (Bridge.exposeTerm (← get).projection depth env left)
@@ -313,15 +313,15 @@ private def solvePredicate : Nat → Nat → Environment → Context → List Na
     match left, right with
     | .lam _ a, .lam _ b =>
       let id ← freshLocal
-      return ← solvePredicate fuel depth env (ctx.pushLocal 0) (id :: locals) (arity - 1) a b
+      return ← solvePredicate fuel depth env ctx.pushLocal (id :: locals) (arity - 1) a b
     | .lam _ a, b =>
       let id ← freshLocal
       let b := .app ((← get).projection.shiftPredicate b) (.bvar 0)
-      return ← solvePredicate fuel depth env (ctx.pushLocal 0) (id :: locals) (arity - 1) a b
+      return ← solvePredicate fuel depth env ctx.pushLocal (id :: locals) (arity - 1) a b
     | a, .lam _ b =>
       let id ← freshLocal
       let a := .app ((← get).projection.shiftPredicate a) (.bvar 0)
-      return ← solvePredicate fuel depth env (ctx.pushLocal 0) (id :: locals) (arity - 1) a b
+      return ← solvePredicate fuel depth env ctx.pushLocal (id :: locals) (arity - 1) a b
     | .all a, .all b | .ex a, .ex b =>
       return ← solvePredicate fuel depth env ctx locals 1 a b
     | .imp a b, .imp c d | .and a b, .and c d | .or a b, .or c d =>

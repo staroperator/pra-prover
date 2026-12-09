@@ -28,6 +28,7 @@ open Core hiding Term Predicate Proof Context
 /-- Replace local variables and declaration parameters in a term, passing `depth` (the number of
 enclosing binders) to `onLocal` and `parameter`. -/
 def Term.transform (onLocal parameter : Nat → Nat → Term) (depth : Nat := 0) : Term → Term
+  | .annotated slot t => .annotated slot (t.transform onLocal parameter depth)
   | .bvar i => onLocal depth i
   | .parameter i => parameter depth i
   | .mvar i => .mvar i
@@ -35,8 +36,6 @@ def Term.transform (onLocal parameter : Nat → Nat → Term) (depth : Nat := 0)
   | .succ => .succ
   | .lam n t => .lam n (t.transform onLocal parameter (depth + 1))
   | .app f a => .app (f.transform onLocal parameter depth) (a.transform onLocal parameter depth)
-  | .letE n a b => .letE n (a.transform onLocal parameter depth)
-      (b.transform onLocal parameter (depth + 1))
   | .primrec b s => .primrec (b.transform onLocal parameter depth)
       (s.transform onLocal parameter depth)
   | .definition n fs => .definition n (fs.map (Term.transform onLocal parameter depth))
@@ -60,6 +59,7 @@ def Term.instantiate (actuals : List Term) (depth : Nat := 0) (t : Term) : Term 
 `depth` (the number of enclosing binders) to each callback. -/
 def Predicate.transform (onLocal function : Nat → Nat → Term)
     (predicate : Nat → Nat → Predicate) (depth : Nat := 0) : Predicate → Predicate
+  | .annotated slot p => .annotated slot (p.transform onLocal function predicate depth)
   | .false => .false
   | .true => .true
   | .equal a b => .equal (a.transform onLocal function depth) (b.transform onLocal function depth)
@@ -76,10 +76,6 @@ def Predicate.transform (onLocal function : Nat → Nat → Term)
   | .lam n p => .lam n (p.transform onLocal function predicate (depth + 1))
   | .app p a => .app (p.transform onLocal function predicate depth) (a.transform onLocal function
       depth)
-  | .letTerm n a p => .letTerm n (a.transform onLocal function depth)
-      (p.transform onLocal function predicate depth)
-  | .letPredicate n p q => .letPredicate n (p.transform onLocal function predicate depth)
-      (q.transform onLocal function predicate depth)
   | .definition n fs ps => .definition n (fs.map (Term.transform onLocal function depth))
       (ps.map (Predicate.transform onLocal function predicate depth))
 
@@ -132,13 +128,6 @@ def Proof.transform (onLocal : Nat → Nat → Term) (onHyp : Nat → Nat → Na
       .existsIntro (pred a) (term t)
         (Proof.transform onLocal onHyp localDepth proofDepth p)
     | .existsElim a b => .existsElim (pred a) (pred b)
-    | .letE n a p q =>
-      .letE n (pred a) (Proof.transform onLocal onHyp localDepth proofDepth p)
-        (Proof.transform onLocal onHyp localDepth (proofDepth + 1) q)
-    | .letTerm n a p =>
-      .letTerm n (term a) (Proof.transform onLocal onHyp localDepth proofDepth p)
-    | .letPredicate n a p =>
-      .letPredicate n (pred a) (Proof.transform onLocal onHyp localDepth proofDepth p)
     | .ascribe a p =>
       .ascribe (pred a) (Proof.transform onLocal onHyp localDepth proofDepth p)
     | .eqRefl => .eqRefl
@@ -164,9 +153,9 @@ def Proof.subst (p : Proof) (terms : Nat → Term) (proofs : Nat → Proof) : Pr
   p.transform (fun depth i => if i < depth then .bvar i else (terms (i - depth)).shift depth)
     (fun locals depth i => if i < depth then .hyp i else (proofs (i - depth)).shift locals depth)
 
-/-- Push a local variable of `arity` and shift free variable indices in `proofs`. -/
-def Context.pushLocal (context : Context) (arity : Arity) : Context :=
-  { context with locals := arity :: context.locals, proofs := context.proofs.map Predicate.shift }
+/-- Push a numerical variable and shift free variable indices in `proofs`. -/
+def Context.pushLocal (context : Context) : Context :=
+  { context with locals := () :: context.locals, proofs := context.proofs.map Predicate.shift }
 
 /-- Push a well-formed proof hypothesis. -/
 def Context.pushProof (context : Context) (predicate : Predicate) : Context :=
@@ -174,22 +163,24 @@ def Context.pushProof (context : Context) (predicate : Predicate) : Context :=
 
 /-- List the numerical metavariable indices occurring in a term. -/
 def termMetas : Term → List Nat
+  | .annotated _ t => termMetas t
   | .mvar i => [i]
   | .lam _ b => termMetas b
-  | .app f a | .letE _ f a => termMetas f ++ termMetas a
+  | .app f a => termMetas f ++ termMetas a
   | .primrec b s => termMetas b ++ termMetas s
   | .definition _ fs => fs.flatMap termMetas
   | _ => []
 
 /-- List the numerical and predicate metavariable indices occurring in a predicate. -/
 def predicateMetas : Predicate → List Nat × List Nat
+  | .annotated _ p => predicateMetas p
   | .mvar i => ([], [i])
   | .equal a b => (termMetas a ++ termMetas b, [])
-  | .imp a b | .and a b | .or a b | .letPredicate _ a b =>
+  | .imp a b | .and a b | .or a b =>
     let a := predicateMetas a; let b := predicateMetas b
     (a.1 ++ b.1, a.2 ++ b.2)
   | .all p | .ex p | .lam _ p => predicateMetas p
-  | .app p a | .letTerm _ a p =>
+  | .app p a =>
     let p := predicateMetas p; (termMetas a ++ p.1, p.2)
   | .definition _ fs ps =>
     let ps := ps.map predicateMetas
@@ -210,16 +201,15 @@ def Proof.isComplete : Proof → Bool
   | .mvar .. => false
   | .hyp _ | .trueIntro | .eqRefl | .succNeZero | .succInj => true
   | .theoremE _ fs ps => fs.all Term.isComplete && ps.all Predicate.isComplete
-  | .impIntro _ a p | .forallIntro _ a p | .letPredicate _ a p | .ascribe a p =>
+  | .impIntro _ a p | .forallIntro _ a p | .ascribe a p =>
     Predicate.isComplete a && Proof.isComplete p
   | .impElim p q | .andIntro p q => Proof.isComplete p && Proof.isComplete q
   | .andLeft a b | .andRight a b | .orLeft a b | .orRight a b | .existsElim a b =>
     Predicate.isComplete a && Predicate.isComplete b
   | .orElim a b c => Predicate.isComplete a && Predicate.isComplete b && Predicate.isComplete c
-  | .forallElim p t | .letTerm _ t p => Proof.isComplete p && Term.isComplete t
+  | .forallElim p t => Proof.isComplete p && Term.isComplete t
   | .existsIntro a t p =>
     Predicate.isComplete a && Term.isComplete t && Proof.isComplete p
-  | .letE _ a p q => Predicate.isComplete a && Proof.isComplete p && Proof.isComplete q
   | .falseElim a | .eqSubst a | .lem a | .induction a => Predicate.isComplete a
 
 end PRAProver.Surface.Metavariable

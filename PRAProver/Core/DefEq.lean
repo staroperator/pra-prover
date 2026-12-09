@@ -44,7 +44,7 @@ private partial def termWeight (env : Environment) (depth : Nat) : Term → Weig
   | .definition name args => do
     args.foldlM (fun w arg => return max w (← termWeight env depth arg))
       (← definitionWeight env depth name)
-  | .app a b | .letE _ a b | .primrec a b =>
+  | .app a b | .primrec a b =>
     return max (← termWeight env depth a) (← termWeight env depth b)
   | .lam _ b => termWeight env depth b
   | _ => pure 0
@@ -55,9 +55,9 @@ private partial def predicateWeight (env : Environment) (depth : Nat) : Predicat
       (← definitionWeight env depth name)
     ps.foldlM (fun w arg => return max w (← predicateWeight env depth arg)) w
   | .equal a b => return max (← termWeight env depth a) (← termWeight env depth b)
-  | .app p a | .letTerm _ a p =>
+  | .app p a =>
     return max (← predicateWeight env depth p) (← termWeight env depth a)
-  | .imp a b | .and a b | .or a b | .letPredicate _ a b =>
+  | .imp a b | .and a b | .or a b =>
     return max (← predicateWeight env depth a) (← predicateWeight env depth b)
   | .all p | .ex p | .lam _ p => predicateWeight env depth p
   | _ => pure 0
@@ -149,7 +149,6 @@ public abbrev Reduced.beforeChange : (record : Bool) → (Unit → HeadReduction
     let next := fun t => exposeTerm depth true t record
     let before := Reduced.beforeChange record
     match expression with
-    | .letE _ value body => before (fun _ => .letTerm) (next (body.subst0 value))
     | .app (.primrec base _) .zero => before (fun _ => .recZero) (next base)
     | .app function argument =>
       let computed ← exposeTerm depth false function record
@@ -354,7 +353,6 @@ public def exposePredicate : Nat → Bool → Predicate → CheckResult (Option 
   | 0, _, _ => exhausted
   | depth + 1, changed, expression => do
     match expression with
-    | .letTerm _ _ body | .letPredicate _ _ body => exposePredicate depth true body
     | .app function argument =>
       let computed ← exposePredicate depth false function
       match computed.getD function with

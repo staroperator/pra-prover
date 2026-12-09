@@ -35,10 +35,6 @@ namespace PRAProver.Core
   | .forallElim p a => .forallElim (p.renameHypotheses r) a
   | .existsIntro P a p => .existsIntro P a (p.renameHypotheses r)
   | .existsElim a b => .existsElim a b
-  | .letE binderName A p q => .letE binderName A
-      (p.renameHypotheses r) (q.renameHypotheses (Renaming.lift 1 r))
-  | .letTerm binderName a p => .letTerm binderName a (p.renameHypotheses r)
-  | .letPredicate binderName P p => .letPredicate binderName P (p.renameHypotheses r)
   | .ascribe A p => .ascribe A (p.renameHypotheses r)
   | .eqRefl => .eqRefl
   | .eqSubst a => .eqSubst a
@@ -73,10 +69,6 @@ kept actual; proof binders weaken the kept proof-hypothesis indices. -/
   | .forallElim p a => .forallElim (p.substHypotheses s) a
   | .existsIntro P a p => .existsIntro P a (p.substHypotheses s)
   | .existsElim a b => .existsElim a b
-  | .letE binderName A p q => .letE binderName A
-      (p.substHypotheses s) (q.substHypotheses (Proof.liftHypotheses s))
-  | .letTerm binderName a p => .letTerm binderName a (p.substHypotheses s)
-  | .letPredicate binderName P p => .letPredicate binderName P (p.substHypotheses s)
   | .ascribe A p => .ascribe A (p.substHypotheses s)
   | .eqRefl => .eqRefl
   | .eqSubst a => .eqSubst a
@@ -141,11 +133,6 @@ private theorem proof_rename {E Ξ Γ H p A} (h : ProofTyping E Ξ Γ H p A)
   | existsIntro motive witness p ih =>
       simp only [Proof.renameHypotheses]; exact .existsIntro motive witness (ih _ hr)
   | existsElim a b => exact .existsElim a b
-  | letE type p q ihp ihq =>
-      simp only [Proof.renameHypotheses]; exact .letE type (ihp _ hr) (ihq _ (renaming_cons hr _))
-  | letTerm value body ih => simp only [Proof.renameHypotheses]; exact .letTerm value (ih _ hr)
-  | letPredicate value body ih =>
-      simp only [Proof.renameHypotheses]; exact .letPredicate value (ih _ hr)
   | ascribe type p ih => simp only [Proof.renameHypotheses]; exact .ascribe type (ih _ hr)
   | eqRefl => exact .eqRefl
   | eqSubst a => exact .eqSubst a
@@ -167,7 +154,7 @@ private theorem substitution_cons {E Ξ Γ H K s}
 
 private theorem substitution_shift {E Ξ Γ H K s} (valid : EnvironmentWF E)
     (h : HypothesisSubstitutionTyping E Ξ Γ H K s) :
-    HypothesisSubstitutionTyping E Ξ (0 :: Γ) (H.map Predicate.shift) (K.map Predicate.shift)
+    HypothesisSubstitutionTyping E Ξ (() :: Γ) (H.map Predicate.shift) (K.map Predicate.shift)
       (fun i => (s i).rename (fun j => j + 1)) := by
   intro i A lookup
   rw [List.getElem?_map] at lookup
@@ -205,12 +192,6 @@ private theorem proof_subst {E Ξ Γ H p A} (valid : EnvironmentWF E)
   | existsIntro motive witness p ih =>
       simp only [Proof.substHypotheses]; exact .existsIntro motive witness (ih _ hs)
   | existsElim a b => exact .existsElim a b
-  | letE type p q ihp ihq =>
-      simp only [Proof.substHypotheses]
-      exact .letE type (ihp _ hs) (ihq _ (substitution_cons hs _))
-  | letTerm value body ih => simp only [Proof.substHypotheses]; exact .letTerm value (ih _ hs)
-  | letPredicate value body ih =>
-      simp only [Proof.substHypotheses]; exact .letPredicate value (ih _ hs)
   | ascribe type p ih => simp only [Proof.substHypotheses]; exact .ascribe type (ih _ hs)
   | eqRefl => exact .eqRefl
   | eqSubst a => exact .eqSubst a

@@ -19,7 +19,7 @@ private theorem term_beq (t : Term) : ∀ u, Term.beq t u = true ↔ t = u := by
   induction t using Term.rec
     (motive_2 := fun ts => ∀ us, Term.beqList ts us = true ↔ ts = us) <;>
     (first | (intro u; cases u) | (rename_i u; cases u)) <;>
-    simp_all [Term.beq, Term.beqList, and_assoc]
+    simp_all [Term.beq, Term.beqList]
 
 instance : ReflBEq Term := ⟨fun {t} => (term_beq t t).mpr rfl⟩
 instance : LawfulBEq Term := ⟨fun {t u} h => (term_beq t u).mp h⟩

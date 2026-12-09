@@ -16,9 +16,9 @@ this possible even when `h` occurs inside a helper used by the step proof.
   `step.scopedWitness_correct (p : Nat) : Q p → ∀ x, R x (step.scopedWitness p x)`.
   Both declarations pass through the PRA checker. The function works for any `p` satisfying `Q`.
 * `obtain_witness f, hf from step` opens `h` in the current proof and specializes the pair.
-  The new goal has an abstract function `f` and `hf : ∀ x, R x (f x)`. When the goal is solved,
-  its proof is instantiated with the specialized pair inside the elimination of `h`. Several
-  bindings share one opening of each common fact, including across modules.
+  In the new goal, `f` abbreviates `step.scopedWitness p` and `hf` proves `∀ x, R x (f x)`.
+  The completed proof eliminates `h` to bind `p` and supplies the specialized correctness proof
+  for `hf`. Several bindings share one opening of each common fact, including across modules.
 
 ## Choosing fixed inputs
 
@@ -77,7 +77,6 @@ private partial def closed (depth : Nat) : PRAProver.Core.Term → Bool
   | .bvar i => i < depth
   | .parameter _ => false
   | .lam _ b => closed (depth + 1) b
-  | .letE _ v b => closed depth v && closed (depth + 1) b
   | .app a b | .primrec a b => closed depth a && closed depth b
   | .definition _ fs => fs.all (closed depth)
   | .zero | .succ => true
@@ -85,9 +84,9 @@ private partial def closed (depth : Nat) : PRAProver.Core.Term → Bool
 private def refs (p : Proof) (acc : List Ref) : List Ref :=
   match p with
   | .theoremE n fs ps => ⟨n, fs, ps⟩ :: acc
-  | .impElim p q | .andIntro p q | .letE _ _ p q => refs p (refs q acc)
+  | .impElim p q | .andIntro p q => refs p (refs q acc)
   | .forallElim p _ | .forallIntro _ _ p | .impIntro _ _ p | .ascribe _ p
-  | .letPredicate _ _ p | .letTerm _ _ p | .existsIntro _ _ p => refs p acc
+  | .existsIntro _ _ p => refs p acc
   | _ => acc
 
 private def replaceRefs (use : Nat → Ref → CommandElabM Proof) (d : Nat)
@@ -97,12 +96,9 @@ private def replaceRefs (use : Nat → Ref → CommandElabM Proof) (d : Nat)
   | .impIntro n a p => return .impIntro n a (← replaceRefs use (d + 1) p)
   | .impElim p q => return .impElim (← replaceRefs use d p) (← replaceRefs use d q)
   | .andIntro p q => return .andIntro (← replaceRefs use d p) (← replaceRefs use d q)
-  | .letE n a p q => return .letE n a (← replaceRefs use d p) (← replaceRefs use (d + 1) q)
   | .forallIntro n a p => return .forallIntro n a (← replaceRefs use d p)
   | .forallElim p a => return .forallElim (← replaceRefs use d p) a
   | .existsIntro a t p => return .existsIntro a t (← replaceRefs use d p)
-  | .letTerm n t p => return .letTerm n t (← replaceRefs use d p)
-  | .letPredicate n a p => return .letPredicate n a (← replaceRefs use d p)
   | .ascribe a p => return .ascribe a (← replaceRefs use d p)
   | p => return p
 
@@ -259,26 +255,17 @@ syntax ident ", " ident " from " ident : scopedBinding
 /-- Open shared facts once, then bind the specialized programs and their correctness proofs. -/
 syntax (name := scopedTac) "obtain_witness" (ppLine colGt scopedBinding)+ : praTactic
 
-/-- Read the compiler's specification with the newly introduced function as the witness.
-The quantifiers count the binders between its occurrence and the new function variable. -/
-private def abstractSpec (r : Rule) (p : Predicate) : CommandElabM Predicate := do
-  let mut p := p
+/-- Specialize the correctness theorem to the numerical witnesses and discharge its fixed
+premises. The remaining formula is the type of the local correctness proof. -/
+private def specializedSpec (r : Rule) (type : Predicate) (numbers : List Core.Term) :
+    CommandElabM Predicate := do
+  let mut p := type.instantiate numbers []
   for _ in r.inputs do
     let .imp _ body := p | throwError "missing fixed premise in `{r.specification}`"
     p := body
-  body 0 p
-where
-  body (depth : Nat) : Predicate → CommandElabM Predicate
-    | .all (.lam n p) => return .all (.lam n (← body (depth + 1) p))
-    | .imp a b => return .imp a (← body depth b)
-    | .app motive witness => do
-      let (.definition name _, args) := getAppFnArgs witness | throwError "expected witness call"
-      unless name == r.program do throwError "expected `{r.program}` in `{r.specification}`"
-      return .app motive (args.foldl .app (.bvar depth))
-    | _ => throwError "invalid scoped specification `{r.specification}`"
+  return p
 
 private abbrev MP := Metavariable.Proof
-private abbrev MT := Metavariable.Term
 private abbrev MF := Metavariable.Predicate
 
 /-- Wrap a proof in the eliminations of the selected closed facts. Inside the innermost branch,
@@ -313,27 +300,24 @@ private def openFacts (target : MF) (facts : List (MF × MP)) (proof : MP) : MP 
     let .ok (.ex motive) := whnfPredicate goal.maxDepth goal.environment
         (d.type.instantiate r.fs r.ps) | throwError "expected existential fact `{r.name}`"
     facts := facts.push (.ofCore motive, .theoremE r.name (r.fs.map Metavariable.Term.ofCore) [])
-  let mut bindings := #[]
-  let mut functions : List MT := []
+  let mut bindings := inputs.toArray.map fun _ => Binding.variable .anonymous
   let mut proofs : List MP := []
   for (w, h, rule) in rules do
-    let some (.function f) := goal.environment.lookup rule.program | throwError "missing program"
     let some (.theoremE d) := goal.environment.lookup rule.specification |
       throwError "missing specification"
-    bindings := bindings.push (.variable w.getId f.arity w)
-    bindings := bindings.push (.hypothesis h.getId (.ofCore (← abstractSpec rule d.type)) h)
     let indices := rule.inputs.map fun r => inputs.length - 1 - inputs.idxOf r
     let numbers := indices.map Metavariable.Term.bvar
-    functions := .definition rule.program numbers :: functions
+    bindings := bindings.push (.definition w.getId (.definition rule.program numbers) w)
+    let type ← specializedSpec rule d.type (indices.map Core.Term.bvar)
+    bindings := bindings.push (.hypothesis h.getId (.ofCore type) h)
     proofs := indices.foldl (fun pr i => .impElim pr (.hyp i))
       (Metavariable.Proof.theoremE rule.specification numbers []) :: proofs
   let ctx ← read
   let old ← mainGoal
   let (next, hole) ← ctx.openGoal old goal.target bindings.toList
-  -- Supply the abstract goal's context arguments under the existential binders. The older
-  -- variables and hypotheses from the original goal pass through this substitution as well.
-  let inner := hole.subst
-    (fun i => functions[i]?.getD (.bvar (i - functions.length + inputs.length)))
+  -- The goal already contains the numerical witnesses. Supply the specialized correctness
+  -- proofs and shift the older hypotheses past the existential eliminations.
+  let inner := hole.subst Metavariable.Term.bvar
     (fun i => proofs[i]?.getD (.hyp (i - proofs.length + inputs.length)))
   ctx.assign old (openFacts goal.target facts.toList inner)
   modify fun rest => next :: rest.drop 1

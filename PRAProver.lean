@@ -252,6 +252,7 @@ public import PRAProver.Surface.Display
 public import PRAProver.Surface.Elab
 public import PRAProver.Surface.Environment
 public import PRAProver.Surface.IDE
+public import PRAProver.Surface.LetAnnotation
 public import PRAProver.Surface.Metavariable.Bridge
 public import PRAProver.Surface.Metavariable.Frontend
 public import PRAProver.Surface.Metavariable.Resolution

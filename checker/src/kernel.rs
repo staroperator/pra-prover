@@ -119,7 +119,7 @@ fn shape_visit(
         "zero" | "succ" => ("term", &[]),
         "tlam" => ("term", &["name", "term"]),
         "tapp" => ("term", &["term", "term"]),
-        "tlet" => ("term", &["name", "term", "term"]),
+
         "rec" => ("term", &["term", "term"]),
         "tdef" => ("term", &["name", "terms"]),
         "false" | "true" => ("pred", &[]),
@@ -129,8 +129,6 @@ fn shape_visit(
         "pparam" => ("pred", &["nat"]),
         "plam" => ("pred", &["binder", "pred"]),
         "papp" => ("pred", &["pred", "term"]),
-        "pletTerm" => ("pred", &["name", "term", "pred"]),
-        "pletPred" => ("pred", &["name", "pred", "pred"]),
         "pdef" => ("pred", &["name", "terms", "preds"]),
         "hyp" => ("proof", &["nat"]),
         "trueIntro" => ("proof", &[]),
@@ -145,9 +143,7 @@ fn shape_visit(
         "forallElim" => ("proof", &["proof", "term"]),
         "existsIntro" => ("proof", &["pred", "term", "proof"]),
         "existsElim" => ("proof", &["pred", "pred"]),
-        "hlet" => ("proof", &["name", "pred", "proof", "proof"]),
-        "hletTerm" => ("proof", &["name", "term", "proof"]),
-        "hletPred" => ("proof", &["name", "pred", "proof"]),
+
         "refl" | "succNeZero" | "succInj" => ("proof", &[]),
         "subst" => ("proof", &["pred"]),
         "lem" => ("proof", &["pred"]),
@@ -172,8 +168,7 @@ fn shape_visit(
     Ok(())
 }
 
-// Substitution increments depth at numerical lambdas and term lets; predicate and proof lets
-// already have expanded bodies.
+// Numerical term and predicate lambdas each bind one variable.
 enum Transform<'a> {
     Shift(u64),
     Subst(&'a R),
@@ -228,7 +223,7 @@ fn transform_visit(x: &R, tr: &Transform, k: u64, cache: &mut HashMap<(usize, u6
     if let X::L(xs) = &**x {
         let mut changed: Option<Vec<R>> = None;
         for (i, a) in xs.iter().enumerate() {
-            let bind = matches!(tag, "tlam" | "plam") && i == 2 || tag == "tlet" && i == 3;
+            let bind = matches!(tag, "tlam" | "plam") && i == 2;
             let b = transform_cached(a, tr, k + u64::from(bind), cache);
             if let Some(ys) = &mut changed {
                 ys.push(b);
@@ -275,7 +270,7 @@ fn inst(x: &R, fs: &[R], ps: &[R]) -> R {
 
 #[derive(Clone, Default)]
 struct Ctx {
-    locals: Vec<u64>,
+    local_depth: usize,
     fs: Vec<u64>,
     ps: Vec<(u64, bool)>,
     // Each hypothesis stores the local-variable count at its introduction.
@@ -283,35 +278,32 @@ struct Ctx {
 }
 
 impl Ctx {
-    // Term and predicate checking uses variable and parameter arities without proof hypotheses.
-    fn expression_local(&self, k: u64) -> Self {
-        let mut locals = self.locals.clone();
-        locals.insert(0, k);
+    // Term and predicate checking needs the numerical binder depth and the declaration parameters.
+    fn expression_local(&self) -> Self {
         Self {
-            locals,
+            local_depth: self.local_depth + 1,
             fs: self.fs.clone(),
             ps: self.ps.clone(),
             hs: Vec::new(),
         }
     }
 
-    fn local(&self, k: u64) -> Self {
+    fn local(&self) -> Self {
         let mut c = self.clone();
-        c.locals.insert(0, k);
+        c.local_depth += 1;
         c
     }
 
     fn hyp(&self, p: R) -> Self {
         let mut c = self.clone();
-        c.hs.insert(0, (self.locals.len(), p));
+        c.hs.insert(0, (self.local_depth, p));
         c
     }
 
     fn hypothesis(&self, index: usize) -> Res<R> {
         let (level, value) = self.hs.get(index).ok_or("unbound hypothesis")?;
         let distance = self
-            .locals
-            .len()
+            .local_depth
             .checked_sub(*level)
             .ok_or("hypothesis scope")?;
         Ok(shift_by(value, distance as u64))
@@ -397,11 +389,10 @@ impl Kernel {
         let d = depth(d)?;
         let a = fields(t);
         match op(t) {
-            "tvar" => c
-                .locals
-                .get(nat(&a[0]) as usize)
-                .copied()
-                .ok_or_else(|| "unbound local".into()),
+            "tvar" => {
+                ensure(nat(&a[0]) < c.local_depth as u64, "unbound local")?;
+                Ok(0)
+            }
             "tparam" => {
                 c.fs.get(nat(&a[0]) as usize)
                     .copied()
@@ -409,16 +400,12 @@ impl Kernel {
             }
             "zero" => Ok(0),
             "succ" => Ok(1),
-            "tlam" => Ok(self.ti(&c.expression_local(0), &a[1], d)? + 1),
+            "tlam" => Ok(self.ti(&c.expression_local(), &a[1], d)? + 1),
             "tapp" => {
                 let k = self.ti(c, &a[0], d)?;
                 self.tc(c, &a[1], 0, d)?;
                 k.checked_sub(1)
                     .ok_or_else(|| "application of number".into())
-            }
-            "tlet" => {
-                let k = self.ti(c, &a[1], d)?;
-                self.ti(&c.expression_local(k), &a[2], d)
             }
             "rec" => {
                 self.tc(c, &a[0], 0, d)?;
@@ -463,21 +450,13 @@ impl Kernel {
                     .ok_or_else(|| "unbound predicate parameter".into())
             }
             "plam" => {
-                let (k, s) = self.pi(&c.expression_local(0), &a[1], d)?;
+                let (k, s) = self.pi(&c.expression_local(), &a[1], d)?;
                 Ok((k + 1, s))
             }
             "papp" => {
                 let (k, s) = self.pi(c, &a[0], d)?;
                 self.tc(c, &a[1], 0, d)?;
                 Ok((k.checked_sub(1).ok_or("application of formula")?, s))
-            }
-            "pletTerm" => {
-                self.ti(c, &a[1], d)?;
-                self.pi(c, &a[2], d)
-            }
-            "pletPred" => {
-                self.pi(c, &a[1], d)?;
-                self.pi(c, &a[2], d)
             }
             "pdef" => {
                 let e = self.get(&a[0], "predicate")?;
@@ -531,8 +510,7 @@ impl Kernel {
                 true,
                 d,
             ),
-            "tlet" => self.wh(&subst(&a[2], &a[1]), false, d),
-            "pletTerm" | "pletPred" => self.wh(&a[2], true, d),
+
             "tapp" | "papp" => {
                 let f = self.wh(&a[0], pred, d)?;
                 if matches!(op(&f), "tlam" | "plam") {
@@ -565,8 +543,7 @@ impl Kernel {
         let d = depth(d)?;
         let a = fields(x);
         match op(x) {
-            "tlet" => self.expose(&subst(&a[2], &a[1]), p, d),
-            "pletTerm" | "pletPred" => self.expose(&a[2], p, d),
+
             "tapp" if op(&a[0]) == "rec" && op(&a[1]) == "zero" => {
                 self.expose(&fields(&a[0])[0], p, d)
             }
@@ -833,7 +810,7 @@ impl Kernel {
             }
             "forallIntro" => {
                 self.pc(c, &a[1], (1, true), d)?;
-                self.check(&c.local(0), &a[2], &n2("papp", shift(&a[1]), var(0)), d)?;
+                self.check(&c.local(), &a[2], &n2("papp", shift(&a[1]), var(0)), d)?;
                 Ok(n1("all", a[1].clone()))
             }
             "forallElim" => {
@@ -859,19 +836,6 @@ impl Kernel {
                         a[1].clone(),
                     ),
                 ))
-            }
-            "hlet" => {
-                self.form(c, &a[1], d)?;
-                self.check(c, &a[2], &a[1], d)?;
-                self.hi(&c.hyp(a[1].clone()), &a[3], d)
-            }
-            "hletTerm" => {
-                self.ti(c, &a[1], d)?;
-                self.hi(c, &a[2], d)
-            }
-            "hletPred" => {
-                self.pi(c, &a[1], d)?;
-                self.hi(c, &a[2], d)
             }
             "ascribe" => {
                 self.form(c, &a[0], d)?;
@@ -1018,12 +982,12 @@ mod tests {
 
     #[test]
     fn hypotheses_use_their_introduction_scope() {
-        let outer = Ctx::default().local(0).hyp(n2("eq", var(0), n0("zero")));
+        let outer = Ctx::default().local().hyp(n2("eq", var(0), n0("zero")));
         let inner = outer
-            .local(0)
+            .local()
             .hyp(n2("eq", var(0), var(1)))
-            .local(0)
-            .local(0);
+            .local()
+            .local();
         assert_eq!(inner.hypothesis(0).unwrap(), n2("eq", var(2), var(3)));
         assert_eq!(inner.hypothesis(1).unwrap(), n2("eq", var(3), n0("zero")));
         assert_eq!(outer.hypothesis(0).unwrap(), n2("eq", var(0), n0("zero")));
@@ -1058,10 +1022,10 @@ mod tests {
 
     #[test]
     fn substitution_respects_let_and_predicate_scopes() {
-        let term = node("tlet", vec![n0("name"), var(0), var(1)]);
+        let term = n2("tapp", lambdas(1, var(1)), var(0));
         assert_eq!(
             subst(&term, &var(2)),
-            node("tlet", vec![n0("name"), var(2), var(3)])
+            n2("tapp", lambdas(1, var(3)), var(2))
         );
         let binder = node("binder", vec![n0("name"), num(0)]);
         let formal = n2("plam", binder.clone(), n1("pparam", num(0)));
@@ -1070,16 +1034,8 @@ mod tests {
             inst(&formal, &[], &[actual]),
             n2("plam", binder, n2("eq", var(1), n0("zero")))
         );
-        let expanded = node(
-            "pletTerm",
-            vec![n0("name"), var(0), n2("eq", var(0), var(1))],
-        );
-        assert_eq!(
-            subst(&expanded, &n0("zero")),
-            node(
-                "pletTerm",
-                vec![n0("name"), n0("zero"), n2("eq", n0("zero"), var(0))]
-            )
-        );
+        let body = n2("eq", var(0), var(1));
+        let pred = n2("plam", node("binder", vec![n0("name"), num(0)]), body);
+        assert_eq!(subst(&fields(&pred)[1], &n0("zero")), n2("eq", n0("zero"), var(0)));
     }
 }
