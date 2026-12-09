@@ -187,8 +187,9 @@ def unexpandPraSyntax (stx : Syntax) (locals : List Name := []) : CommandElabM S
     if applicable.size == 1 && applicable[0]!.getKind == rule.kind then return result
   return stx
 
-private partial def prepareExpansion (variables : Array Name) (stx : Syntax) :
-    CommandElabM Syntax := do
+private partial def prepareExpansion (variables : Array Name)
+    (recordReference : Syntax → DeclarationSignature → CommandElabM Unit)
+    (stx : Syntax) : CommandElabM Syntax := do
   match stx with
   | `(praExpr| fun $_xs:praFunBinder* => $_body:praExpr)
   | `(praExpr| fun $_xs:praFunBinder* : $_type:praExpr => $_body:praExpr)
@@ -204,7 +205,7 @@ private partial def prepareExpansion (variables : Array Name) (stx : Syntax) :
     throwErrorAt stx "PRA notation expansions currently require expressions without binders"
   | _ => pure ()
   if let `(praExpr| ($_label:ident := $value:praExpr)) := stx then
-    return stx.setArg 3 (← prepareExpansion variables value)
+    return stx.setArg 3 (← prepareExpansion variables recordReference value)
   if let `(praExpr| @$id:ident) := stx then
     if variables.contains id.getId then
       throwErrorAt stx "write `@({id.getId})` for an explicit notation argument"
@@ -213,14 +214,19 @@ private partial def prepareExpansion (variables : Array Name) (stx : Syntax) :
     if stx.getId == `Nat || stx.getId == `QFProp then return stx
     let some decl ← resolveSignature? (CoreEnvironment.getState (← getEnv)) stx.getId
       | throwErrorAt stx "unknown PRA declaration in notation: `{stx.getId}`"
+    recordReference stx decl
     return mkIdentFrom stx (`_root_ ++ decl.name)
   match stx with
-  | .node info kind args => return .node info kind (← args.mapM (prepareExpansion variables))
+  | .node info kind args =>
+    return .node info kind (← args.mapM (prepareExpansion variables recordReference))
   | _ => return stx
 
-/-- Elaborate a PRA `notation` or mixfix command, register its `praExpr` parser and tokens, and
-record its template in `praNotations`. -/
-def elaborateNotation (stx : Syntax) : CommandElabM Unit := do
+/-- Register the parser and template for a PRA notation, optionally recording editor info for
+literal tokens and declaration references in the expansion. -/
+def elaborateNotation (stx : Syntax)
+    (recordReference : Syntax → DeclarationSignature → CommandElabM Unit := fun _ _ => pure ())
+    (recordToken : StrLit → TSyntax `praExpr → CommandElabM Unit := fun _ _ => pure ()) :
+    CommandElabM Unit := do
   let (prec?, name?, prio?, items, rhs) ← match stx with
     | `(praDecl| notation $[:$prec?]? $[(name := $name?)]? $[(priority := $prio?)]?
         $items:notationItem* => $rhs:praExpr) => pure (prec?, name?, prio?, items, rhs)
@@ -255,12 +261,13 @@ def elaborateNotation (stx : Syntax) : CommandElabM Unit := do
       syntaxParts := syntaxParts.push (← `(stx| praExpr $[:$prec?]?))
     | `(Parser.Command.notationItem| $token:str) =>
       if token.getString.trimAscii.isEmpty then throwErrorAt token "empty notation token"
+      recordToken token rhs
       parts := parts.push (.inl token.getString)
       syntaxParts := syntaxParts.push (← `(stx| $token:str))
     | _ => throwErrorAt item "expected a string or expression parameter in PRA notation"
   unless parts.any (fun p => p matches .inl _) do
     throwErrorAt stx "PRA notation requires at least one literal token"
-  let expansion ← prepareExpansion variables (← expandPraSyntax rhs)
+  let expansion ← prepareExpansion variables recordReference (← expandPraSyntax rhs)
   let kind ← elabSyntax (← `(syntax $[:$prec?]? $[(name := $name?)]?
     $[(priority := $prio?)]? $[$syntaxParts]* : praExpr))
   for part in parts do

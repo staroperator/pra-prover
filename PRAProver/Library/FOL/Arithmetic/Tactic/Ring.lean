@@ -136,6 +136,7 @@ private partial def normalize (laws : Laws) (t : TermView) : DeriveM Nat := do
     eqTrans (← eqCongr 2 [p, q]) (← product laws (← rhs p) (← rhs q))
   | _ => eqRefl t
 
+/-- Prove a polynomial equality in `PA` by normalizing both sides. -/
 syntax (name := pringTac) "pring" : praTactic
 
 /-- Prove an arithmetic polynomial equality in `PA` by normalizing both sides. -/

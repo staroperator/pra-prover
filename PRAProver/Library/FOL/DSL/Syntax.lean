@@ -148,9 +148,10 @@ syntax (name := openFolTheorem) "fol_theorem " ident (ppSpace praParam)* " : "
 
 /-! A proof term states one formula and is built from the left.
 
-- An atom is a name of an assumption, an axiom, or a PRA proof; a splice `${e}` of a PRA proof
-  expression; or an application `thm a₁ … aₘ` of a theorem to its PRA arguments. The arguments
-  follow after spaces. An application that takes a group is written in parentheses.
+- An atom is a name of an assumption, an axiom, or a PRA proof; a hole `?_` or `?name`; a splice
+  `${e}` of a PRA proof expression; or an application `thm a₁ … aₘ` of a theorem to its PRA
+  arguments. The arguments follow after spaces. An application that takes a group is written in
+  parentheses.
 - `p(t₁, …, tₙ)` supplies object terms for the leading universal quantifiers of `p`. The
   parenthesis follows `p` without a space. An item `_` stands for a term that is found from
   the proofs supplied in brackets and from the statement that the position expects. A last item
@@ -173,6 +174,7 @@ declare_syntax_cat folItem
 declare_syntax_cat folTermItem
 
 syntax:max (name := nameProof) ident : folProof
+syntax:max (name := folProofHole) "?" (ident <|> "_") : folProof
 syntax:max (name := spliceProof) "$" "{" praExpr "}" : folProof
 syntax:max (name := groupedProof) "(" folProof ")" : folProof
 syntax:max (name := tupleProof) "⟨" folItem ", " folItem,+ "⟩" : folProof
@@ -180,29 +182,50 @@ syntax (name := givenTerm) folTerm : folTermItem
 syntax (name := unknownTerm) "_" : folTermItem
 syntax (name := remainingTerms) ".." : folTermItem
 syntax:max (name := termsProof) folProof:max noWs "(" folTermItem,* ")" : folProof
-syntax:max (name := premisesProof) folProof:max noWs "[" folProof,+ "]" : folProof
+syntax:max (name := premisesProof) folProof:max noWs "[" folProof,+ recoverTacticArgument("]") :
+  folProof
 syntax:lead (name := appliedProof) ident (colGt ws folArg)+ : folProof
 syntax (name := proofItem) folProof : folItem
 syntax (name := termItem) folTerm : folItem
+/-- Introduce first-order variables and premises, with optional case patterns. -/
 syntax (name := pintroTac) "pintro" (ppSpace colGt praCasesPattern:arg)+ : praTactic
+/-- Apply a first-order proof whose conclusion matches the goal and turn its premises into
+subgoals. -/
 syntax (name := papplyTac) "papply " folProof : praTactic
+/-- Close the first-order goal with a matching assumption. -/
 syntax (name := passumptionTac) "passumption" : praTactic
+/-- Split a first-order conjunction or equivalence into two goals. -/
 syntax (name := pconstructorTac) "pconstructor" : praTactic
+/-- Prove the left side of a first-order disjunction. -/
 syntax (name := pleftTac) "pleft" : praTactic
+/-- Prove the right side of a first-order disjunction. -/
 syntax (name := prightTac) "pright" : praTactic
+/-- Supply first-order existential witnesses. -/
 syntax (name := pexistsTac) "pexists " folTerm,+ : praTactic
+/-- Split a first-order proof or assumption using a case pattern. -/
 syntax (name := pcasesTac) "pcases " folProof " with " praCasesPattern : praTactic
+/-- Add a named first-order assumption, using the given proof or opening a subgoal. -/
 syntax (name := phaveTac) "phave " ident " : " folFormula (" := " folProof)? : praTactic
+/-- Add a named first-order assumption with its formula inferred from the proof. -/
 syntax (name := phaveFromTac) "phave " ident " := " folProof : praTactic
+/-- Prove `⊥` from contradictory assumptions, or reduce the goal to its double negation. -/
 syntax (name := pcontradictionTac) "pcontradiction" : praTactic
+/-- Replace the first-order goal with `⊥`. -/
 syntax (name := pexfalsoTac) "pexfalso" : praTactic
+/-- Close a first-order equality whose sides are the same term. -/
 syntax (name := preflTac) "prefl" : praTactic
+/-- Split a first-order equality goal through an intermediate term. -/
 syntax (name := ptransTac) "ptrans " folTerm : praTactic
+/-- Swap the sides of a first-order equality goal. -/
 syntax (name := psymmTac) "psymm" : praTactic
+/-- Reduce equality of two applications of the same symbol to equalities of their arguments. -/
 syntax (name := pcongrTac) "pcongr" : praTactic
 syntax folRewriteRule := ("← ")? folProof
+/-- Rewrite a first-order goal or assumption using equations, equivalences, or definitions. -/
 syntax (name := prwTac) "prw" (" [" folRewriteRule,* "]")? (" at " ident)? : praTactic
-syntax (name := pexactTac) "pexact " folProof : praTactic
+/-- Close the first-order goal with the given proof. -/
+syntax (name := pexactTac) "pexact " recoverTacticArgument(colGt folProof) : praTactic
+/-- Apply first-order induction, optionally using a specified induction theorem. -/
 syntax (name := pinductionTac) "pinduction " (colGt ident)+
   (" using " ident (noWs "(" folTerm,* ")")?)? : praTactic
 

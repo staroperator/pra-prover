@@ -28,6 +28,9 @@ open PRAProver.Library.Tactic.Construction
 open PRAProver.Library.Tactic
 open TacticSupport
 
+private initialize exactConclusionMismatch : InternalExceptionId ←
+  registerInternalExceptionId `PRAProver.Library.FOL.DSL.exactConclusionMismatch
+
 private def dischargeResult (goal : FormulaView) (p : Nat) : DeriveM Nat := do
   let (hs, _) := assumptions goal
   let mut target := goal
@@ -37,7 +40,7 @@ private def dischargeResult (goal : FormulaView) (p : Nat) : DeriveM Nat := do
     introduced := introduced ++ [h]
     let .imp _ b := target | throwError "invalid implication context"
     target := b
-  unless target.equiv (← conclusion p) do throwError "pexact conclusion differs from the goal"
+  unless target.equiv (← conclusion p) do throw (.internal exactConclusionMismatch)
   discharge introduced p
 
 /-- Close the goal with the derivation step `step`. The step may prove the goal behind some of
@@ -46,8 +49,15 @@ private def exactStep (g : ProofGoal) (step : DeriveM Nat) : TacticM Unit := do
   try finish g do dischargeResult g.formula (← step)
   catch error =>
     if error.isInterrupt then throw error
-    let some converted ← convertStep g step g.formula | throw error
-    finish g converted
+    if let some converted ← convertStep g step g.formula then
+      finish g converted
+    else
+      let .internal id _ := error | throw error
+      unless id == exactConclusionMismatch do throw error
+      let actual ← shownFormula g (← stepFormula step)
+      let expected ← shownFormula g g.formula
+      throwError "pexact conclusion differs from the goal\n\
+        Proof concludes{actual}\nGoal expects{expected}"
 
 private def introduce (name : Ident) : TacticM Unit := do
   let g ← currentGoalAs fun | .all _ _ | .imp _ _ => true | _ => false
@@ -207,8 +217,11 @@ private def dropCaseSource (index : Nat) : TacticM Unit := do
   let proof := ofSequent L T g.context.code g.code
     (weakenCaseContext L T tail entries index g.code (asSequent L T context g.code (.hyp 0)))
   let view := (← getGoal).projection
+  let sources ← if ← editorInfoEnabled then
+      pure (some (`folAssumptions, (← assumptionSources g).eraseIdx index))
+    else pure none
   Tactic.applyProof (view.decodeProof (.impIntro `_folPremise premise proof))
-    [view.decodePredicate premise]
+    [view.decodePredicate premise] sources
 
 /-- The assumption or PRA hypothesis that `pcases` takes apart, when the proof term is a name
 followed only by parenthesis groups. -/

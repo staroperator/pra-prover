@@ -19,15 +19,25 @@ namespace PRAProver.Library.Tactic
 
 open Lean Elab PRAProver.Surface PRAProver.Surface.Tactic
 
+/-- Leave the goals unchanged. -/
 syntax (name := skipTac) "skip" : praTactic
+/-- Fail with the given message. -/
 syntax (name := failTac) "fail" str : praTactic
+/-- Run a parenthesized tactic sequence as one step. -/
 syntax (name := groupTac) "(" praTacticSeq ")" : praTactic
+/-- Focus on the first goal and require the tactic sequence to close it. -/
 syntax (name := focusTac) "· " praTacticSeq : praTactic
+/-- Focus on the first goal and require the enclosed tactic sequence to close it. -/
 syntax (name := braceTac) "{" praTacticSeq "}" : praTactic
+/-- Run the tactic sequence on each open goal in order. -/
 syntax (name := allGoalsTac) "all_goals" praTacticSeq : praTactic
+/-- Run the right tactic on every goal produced by the left tactic. -/
 syntax:1 (name := andThenTac) praTactic:2 " <;> " praTactic:1 : praTactic
+/-- Try each alternative in order and keep the first that succeeds. -/
 syntax (name := firstTac) "first" (" | " praTacticSeq)+ : praTactic
+/-- Run the tactic sequence, restoring the original goals if it fails. -/
 syntax (name := tryTac) "try" praTacticSeq : praTactic
+/-- Repeat the tactic sequence until it fails, closes all goals, or makes no change. -/
 syntax (name := repeatTac) "repeat" praTacticSeq : praTactic
 
 /-- Run an action on each current goal, preserving the order of resulting goals. -/

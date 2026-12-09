@@ -209,5 +209,7 @@ def publishChecked (decl : Core.Declaration) (source : Syntax) (doc? : Option St
       doc?
     }
     modifyEnv (Surface.declarationMetadata.addEntry · (decl.name, metadata))
+    if let some location := metadata.location? then
+      Surface.withDeclarationReference source decl.name location true (pure ())
 
 end PRAProver.Library.Tactic.Construction

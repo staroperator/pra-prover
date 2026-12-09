@@ -15,7 +15,8 @@ Tactics are Lean programs that fill contextual PRA proof metavariables.
   They use four basic operations of `Context`: read a goal's target, check a proof, open a goal,
   and assign a goal.
 - `withTacticInfo` records goals before and after a tactic step at its source range.
-- `evalTactic` dispatches syntax to programs registered with `@[pra_tactic syntaxKind]`.
+- `evalTactic` dispatches syntax to programs registered with `@[pra_tactic syntaxKind]`, using the
+  syntax docstring for hover documentation and linking the keyword to its elaborator.
 
 Tactic programs and their syntax belong in `PRAProver.Library.Tactic` modules. Every finished proof
 passes through the ordinary PRA declaration checker.
@@ -53,6 +54,7 @@ namespace PRAProver.Surface
 open Lean Elab Command
 
 declare_syntax_cat praTactic (behavior := both)
+syntax (name := unknownPraTactic) (priority := low) ident : praTactic
 syntax praTacticSeq := sepBy1IndentSemicolon(praTactic)
 syntax (name := praBy) "by" ppIndent(colGt praTacticSeq) : praExpr
 
@@ -69,6 +71,8 @@ structure Goal where
   environment : Core.Environment
   projection : Metavariable.Projection
   maxDepth : Nat
+  references : List (Name × Syntax) := []
+  sourceGroups : NameMap (List Syntax) := {}
 
 /-- A change to the bindings of a new goal.
 `ref` is the identifier in the source that introduces the name, when there is one; editor
@@ -84,6 +88,7 @@ inductive Binding where
   | hypothesis (name : Name) (type : Metavariable.Predicate) (ref : Syntax := .missing)
   | redefinition (name : Name) (value : Metavariable.Term)
   | renaming (oldName newName : Name)
+  | sourceGroup (key : Name) (refs : List Syntax)
   | replacement (index : Nat) (type : Metavariable.Predicate) (ref : Syntax := .missing)
   | removal (index : Nat)
 
@@ -162,14 +167,15 @@ def close (proof : Metavariable.Proof) : TacticM Unit := do
 metavariables, of the implication from `premises`, in order, to the goal's target. The rule is
 checked, each premise becomes a new leading goal in the first goal's context, and the first goal
 is assigned `rule` applied to the new goals. -/
-def applyProof (rule : Metavariable.Proof) (premises : List Metavariable.Predicate) :
-    TacticM Unit := do
+def applyProof (rule : Metavariable.Proof) (premises : List Metavariable.Predicate)
+    (sources : Option (Name × List Syntax) := none) : TacticM Unit := do
   let context ← read
   let goal ← mainGoal
   let mut proof ← context.check goal rule (premises.foldr .imp (← context.target goal))
   let mut goals := #[]
+  let bindings := sources.toList.map (fun (key, refs) => Binding.sourceGroup key refs)
   for premise in premises do
-    let (new, hole) ← context.openGoal goal premise []
+    let (new, hole) ← context.openGoal goal premise bindings
     proof := .impElim proof hole
     goals := goals.push new
   context.assign goal proof
@@ -321,15 +327,27 @@ def withTacticInfo (stx : Syntax) (action : TacticM α) : TacticM α := do
       | _, _ => info
     return .node info children
 
+private def addKeywordInfo (stx : Syntax) (elaborator : Name) : TacticM Unit := do
+  unless ← editorInfoEnabled do return
+  let some token := stx.getArgs.find? (fun arg =>
+    arg.isAtom && (arg.getRange? (canonicalOnly := true)).isSome) | return
+  let keyword := Syntax.node .none stx.getKind #[token]
+  pushInfoLeaf (.ofCommandInfo { elaborator, stx := keyword })
+
 /-- Run a registered Lean tactic program. Macros can expand custom syntax into other tactics. -/
 partial def evalTactic (stx : Syntax) : TacticM Unit := withRef stx do
-  withIncRecDepth <| withTacticInfo stx (dispatch stx)
+  addTacticCompletion stx[0]
+  withIncRecDepth <| withTacticInfo stx do
+    if stx.isOfKind ``unknownPraTactic then
+      throwErrorAt stx[0] "unknown PRA tactic `{stx[0].getId}`"
+    dispatch stx
 where
   dispatch (stx : Syntax) : TacticM Unit := do
     let entries := tacticElabAttribute.getEntries (← getEnv) stx.getKind
     for entry in entries do
       let restore ← saveState
       try
+        addKeywordInfo stx entry.declName
         entry.value stx
         return
       catch ex =>

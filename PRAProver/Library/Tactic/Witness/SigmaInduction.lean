@@ -34,6 +34,7 @@ namespace PRAProver.Library.Tactic
 open Lean Elab Command PRAProver.Surface PRAProver.Surface.Tactic
 open PRAProver.Library.Tactic.Construction
 
+/-- Prove an existential goal by compiling witnesses for the induction cases. -/
 syntax (name := sigmaInductionTac) "sigma_induction" (ppSpace colGt praExpr:max)+
   (" using " praExpr)? (" with" (ppSpace colGt ident)+)?
   (ppLine colGe "· " ppIndent(colGt praTacticSeq))+ : praTactic

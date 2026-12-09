@@ -17,6 +17,8 @@ The mathematical language is an ordinary numerical PRA definition.
   the number of a symbol, and `openSymbol` replaces such a reference by the number.
 - `documentationWithSource` adds to a docstring a code block that shows a first-order
   declaration as it is written in the source file.
+- `addFOLNameInfo`, `addFOLDeclarationInfo`, `addFOLExpressionInfo`, and `addFOLBinderInfo` attach
+  hover types, operator descriptions, binder locations, and reference entries to FOL syntax.
 -/
 
 public meta section
@@ -27,7 +29,7 @@ open PRAProver.Library.Tactic.Construction
 
 open Lean hiding Term
 
-open Lean.Elab.Command
+open Lean.Elab Command
 
 open PRAProver
 
@@ -229,6 +231,107 @@ def findLanguage (name : Name) : CommandElabM LanguageInfo := do
   match entries.find? (fun L => resolved.any (·.name == L.name ++ `language)) with
   | some L => pure L
   | none => throwError "unknown first-order language `{name}`"
+
+private initialize folNotationSource : EnvExtension Syntax ← registerEnvExtension (pure .missing)
+
+/-- Show the generated name's hover on the operator as written. -/
+def withFOLNotationSource (stx : Syntax) (action : CommandElabM α) : CommandElabM α := do
+  unless ← Surface.editorInfoEnabled do return ← action
+  let #[symbol] := stx.getArgs.filter fun arg =>
+    arg.isAtom && (arg.getRange? (canonicalOnly := true)).isSome | return ← action
+  let previous := folNotationSource.getState (← getEnv)
+  modifyEnv (folNotationSource.setState · symbol)
+  try action
+  finally modifyEnv (folNotationSource.setState · previous)
+
+/-- Attach hover text, docstring, and reference metadata from generated PRA declaration `name`. -/
+def addFOLNameInfo (stx : Syntax) (name : Name) (text : String) (isBinder := false) :
+    CommandElabM Unit := do
+  unless (← getInfoState).enabled do return
+  let env ← getEnv
+  let metadata := ((Surface.declarationMetadata.getState env).find? name).getD {}
+  let stx := if (stx.getRange? (canonicalOnly := true)).isSome then stx
+    else folNotationSource.getState env
+  let hover := Surface.addSourceInfo stx text metadata.location? (metadata.doc?.getD "")
+  if let some target := metadata.location? then
+    Surface.withDeclarationReference stx name target isBinder hover
+  else hover
+
+/-- Attach the checked PRA signature of FOL-generated declaration `name` to `stx`. -/
+def addFOLDeclarationInfo (stx : Syntax) (name : Name) (isBinder := false) :
+    CommandElabM Unit := do
+  unless (← getInfoState).enabled do return
+  if let some decl := (Surface.CoreEnvironment.getState (← getEnv)).lookup name then
+    Surface.addDeclarationInfo stx decl isBinder
+
+/-- Attach hover and definition info for language `L` at `stx`. -/
+def LanguageInfo.addSourceInfo (L : LanguageInfo) (stx : Syntax) : CommandElabM Unit :=
+  addFOLNameInfo stx (L.name ++ `language) s!"{L.name} : first-order language"
+
+/-- Attach hover and definition info for symbol `name` of `L` at `stx`. -/
+def LanguageInfo.addSymbolInfo (L : LanguageInfo) (stx : Syntax) (name : Name)
+    (kind : SymbolKind) (arity : Nat) (isBinder := false) : CommandElabM Unit := do
+  let label := match kind with
+    | .constant => "constant"
+    | .function => s!"function of {arity}"
+    | .relation => s!"relation of {arity}"
+  addFOLNameInfo stx (L.symbolName name) s!"{name} : {label} in {L.name}" isBinder
+
+/-- Source binders in the FOL expression currently being elaborated. -/
+initialize folSourceBinders : EnvExtension (List (Syntax × String)) ←
+  registerEnvExtension (pure [])
+
+/-- Record the expected FOL syntax kind and in-scope binders for term goals, and attach hover
+descriptions to written operator tokens. -/
+def addFOLExpressionInfo (stx : Syntax) (kind : String) : CommandElabM Unit := do
+  unless ← Surface.editorInfoEnabled do return
+  unless (stx.getRange? (canonicalOnly := true)).isSome do return
+  let binders := folSourceBinders.getState (← getEnv)
+  let render := fun _ => do
+    let type := fun text => mkApp (mkConst ``Surface.goalType) (mkStrLit text)
+    let mut ctx := LocalContext.empty
+    for ((ref, label), i) in binders.reverse.zipIdx do
+      if ref.isIdent then
+        ctx := ctx.mkLocalDecl ⟨Name.num `_folSource i⟩ ref.getId.eraseMacroScopes (type label)
+    pure (ctx, type kind)
+  pushInfoLeaf (.ofCustomInfo { stx, value := Dynamic.mk (Surface.ExpressionGoal.render render) })
+  for arg in stx.getArgs do
+    let .atom (.original ..) token := arg | continue
+    let doc := match token with
+      | "∀" => "Universal quantifier."
+      | "∃" => "Existential quantifier."
+      | "∧" => "Conjunction."
+      | "∨" => "Disjunction."
+      | "→" => "Implication."
+      | "↔" => "Equivalence."
+      | "¬" => "Negation."
+      | "⊥" => "Falsity."
+      | "=" => "Equality."
+      | "≠" => "Inequality."
+      | "$" => "PRA code splice."
+      | "#" => "Zero-based free variable index."
+      | _ => ""
+    unless doc.isEmpty do Surface.addSourceInfo arg kind none doc
+
+/-- Run `action` with `binders` added to the in-scope FOL source binders. -/
+def withFOLSourceBinders (binders : List (Syntax × String)) (action : CommandElabM α) :
+    CommandElabM α := do
+  unless ← Surface.editorInfoEnabled do return ← action
+  let previous := folSourceBinders.getState (← getEnv)
+  modifyEnv (folSourceBinders.setState · (binders ++ previous))
+  try action
+  finally modifyEnv (folSourceBinders.setState · previous)
+
+/-- Attach hover info to a FOL variable or parameter and link it to its binder in scope. -/
+def addFOLBinderInfo (stx : Syntax) (kind : String) (declaration := false) : CommandElabM Unit := do
+  unless ← Surface.editorInfoEnabled do return
+  let name := stx.getId.eraseMacroScopes
+  let binder := (folSourceBinders.getState (← getEnv)).find? (fun (ref, _) =>
+    ref.getId.eraseMacroScopes == name)
+  let target ← Surface.sourceLocation (if declaration then stx else
+    binder.map (·.1) |>.getD .missing)
+  let type := (if declaration then none else binder.map (·.2)).getD kind
+  Surface.addSourceInfo stx s!"{name} : {type}" target (localBinder := true)
 
 /-- A proof that family number `i` of the given kind is below the number of such families of
 the language, from the count theorem that `fol_language` proves. -/

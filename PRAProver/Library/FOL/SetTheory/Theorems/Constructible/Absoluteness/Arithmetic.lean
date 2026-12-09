@@ -175,6 +175,7 @@ private partial def translation (env : Core.Environment) (source : Core.Term) :
     let target := name.getPrefix.str (name.getString! ++ "InL")
     return (applyDefinition target args parameters, applyTheorem rule (parameters ++ args))
 
+/-- Prove a formula-code equality using the relativized definitions of its symbols. -/
 syntax (name := relativizeDefinitionTac) "relativize_definition" : praTactic
 
 @[pra_tactic relativizeDefinitionTac]

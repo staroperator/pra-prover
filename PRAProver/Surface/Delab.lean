@@ -14,7 +14,8 @@ Delaboration from Core expressions to `praExpr` and `praDecl` syntax:
 - `delabProof` delaborates a proof expression.
 - `delabDeclaration` delaborates a full declaration.
 - `delabSignature` formats a declaration signature for `#check` and hover.
-- `@[pra_display name]` lets a library show the statements with head `name` in its own notation.
+- `@[pra_display name]` and `@[pra_display_tree name]` let a library show statements with head
+  `name` in its own notation.
 
 Binder names come from Core hints when available, disambiguated against names in scope.
 -/
@@ -154,8 +155,28 @@ private def numeralValue? (names : Names) : Core.Term → Option Nat
     return (← numeralValue? names t) + 1
   | _ => none
 
-/-- A display function of a library. It returns the notation in which a statement is shown, or
-`none` when the function does not handle the statement. -/
+private def predicateHead (names : Names) : Predicate → Option Name
+  | .app p _ => if names.predicateAliases.any (·.2 == p) then none else predicateHead names p
+  | .definition name _ _ => some name
+  | _ => none
+
+/-- Hover type attached to a `DelabTree` node. -/
+inductive DelabType where
+  | none
+  | term (arity : Core.Arity)
+  | predicate (signature : Core.PredicateSignature)
+  | declaration (value : DeclarationSignature)
+  | shown (text : String) (category : Name)
+  deriving Inhabited
+
+/-- Delaborated syntax node paired with its `DelabType` and child subtrees. -/
+structure DelabTree where
+  stx : Syntax
+  type : DelabType := .none
+  children : Array DelabTree := #[]
+  deriving Inhabited
+
+/-- Format a statement in library notation, or return `none` to try the next printer. -/
 abbrev PredicateDisplay := Names → Predicate → CommandElabM (Option (TSyntax `praExpr))
 
 /-- `@[pra_display name]` registers a display function for the statements whose head is the PRA
@@ -170,25 +191,19 @@ unsafe initialize predicateDisplayAttribute : KeyedDeclsAttribute PredicateDispl
     evalKey := fun _ stx => return (← Attribute.Builtin.getIdent stx).getId.eraseMacroScopes
   }
 
-private def predicateHead (names : Names) : Predicate → Option Name
-  | .app p _ => if names.predicateAliases.any (·.2 == p) then none else predicateHead names p
-  | .definition name _ _ => some name
-  | _ => none
+/-- Library display printer that also builds subterm trees for hover types. -/
+abbrev PredicateDisplayTree := Names → Predicate → CommandElabM (Option DelabTree)
 
-/-- Hover type attached to a `DelabTree` node. -/
-inductive DelabType where
-  | none
-  | term (arity : Core.Arity)
-  | predicate (signature : Core.PredicateSignature)
-  | declaration (value : DeclarationSignature)
-  deriving Inhabited
-
-/-- Delaborated syntax node paired with its `DelabType` and child subtrees. -/
-structure DelabTree where
-  stx : Syntax
-  type : DelabType := .none
-  children : Array DelabTree := #[]
-  deriving Inhabited
+/-- `@[pra_display_tree name]` registers an interactive display for statements with head `name`.
+Plain printing uses `@[pra_display]`. -/
+unsafe initialize predicateDisplayTreeAttribute : KeyedDeclsAttribute PredicateDisplayTree ←
+  KeyedDeclsAttribute.init {
+    builtinName := `builtin_pra_display_tree
+    name := `pra_display_tree
+    descr := "interactive display of a PRA statement in a library's notation"
+    valueTypeName := ``PredicateDisplayTree
+    evalKey := fun _ stx => return (← Attribute.Builtin.getIdent stx).getId.eraseMacroScopes
+  }
 
 private partial def descendants (tree : DelabTree) : Array DelabTree :=
   #[tree] ++ tree.children.flatMap descendants
@@ -322,16 +337,33 @@ partial def delabTermTree (names : Names) (term : Core.Term)
     let stx ← args.foldlM (fun f a => applyExpr f ⟨a.stx⟩) headSyntax
     node stx (#[head] ++ args.toArray)
 
+/-- Run registered library displays for `predicate` before falling back to reduction and ordinary
+delaboration. -/
+def delabCustomPredicate (names : Names) (predicate : Predicate)
+    (typing : Option DelabContext := none) : CommandElabM (Option DelabTree) := do
+  if names.predicateAliases.any (·.2 == predicate) then return none
+  let some head := predicateHead names predicate | return none
+  let env ← getEnv
+  if typing.isSome then
+    for display in predicateDisplayTreeAttribute.getEntries env head do
+      let shown ← try display.value names predicate
+        catch error => if error.isInterrupt then throw error else pure none
+      if let some tree := shown then
+        return some { tree with type := ← predicateType typing predicate }
+  for display in predicateDisplayAttribute.getEntries env head do
+    let shown ← try display.value names predicate
+      catch error => if error.isInterrupt then throw error else pure none
+    if let some stx := shown then
+      return some ⟨stx, ← predicateType typing predicate, #[]⟩
+  return none
+
 /-- Delaborate `predicate` to a `DelabTree`, inferring subterm types when `typing` is given. -/
 partial def delabPredicateTree (names : Names) (predicate : Predicate)
     (typing : Option DelabContext := none) : CommandElabM DelabTree := do
   let type ← predicateType typing predicate
   if let some (name, _) := names.predicateAliases.find? (·.2 == predicate) then
     return ⟨← identExpr name, type, #[]⟩
-  if let some head := predicateHead names predicate then
-    for display in predicateDisplayAttribute.getEntries (← getEnv) head do
-      let shown ← try display.value names predicate catch _ => pure none
-      if let some stx := shown then return ⟨stx, type, #[]⟩
+  if let some tree ← delabCustomPredicate names predicate typing then return tree
   let pred := fun p => delabPredicateTree names p typing
   let term := fun t => delabTermTree names t typing
   let node (stx : TSyntax `praExpr) (children : Array DelabTree := #[]) :=
@@ -516,7 +548,7 @@ partial def delabProof (names : Names) (p : Proof) (context : Core.Context := {}
     | .eqSubst motive =>
       applyParameters names `eq_subst [] [← delabPredicate names motive]
     | .succNeZero => identExpr `succ_ne_zero
-    | .succInj => identExpr `succ_inj
+    | .succInj => applyParameters names `succ_inj [] []
     | .lem a => call `lem [← delabPredicate names a]
     | .induction motive =>
       applyParameters names `induction [] [← delabPredicate names motive]

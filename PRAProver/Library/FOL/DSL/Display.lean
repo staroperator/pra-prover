@@ -20,7 +20,8 @@ every goal, hypothesis, and message.
 
 - `termSyntax` and `formulaSyntax` format a term or formula tree in FOL notation.
 - `TermDisplay` lets a language module supply notation for its constants and functions.
-- `displayProvable` is the display function registered for `FOL.Provable` and `FOL.Sequent`.
+- `displayProvable` and `displayProvableTree` are the plain and interactive display functions
+  registered for `FOL.Provable` and `FOL.Sequent`.
 
 The names of the assumptions are read from their name markers. An object variable is shown by
 the local PRA name that stands for its code. A bound variable receives a fresh name, since a
@@ -405,10 +406,48 @@ def objectVariables (names : Names) : List (Nat × Name) :=
       | _ => none
     | _ => none
 
-/-- Format a provability statement of a declared theory as a sequent in FOL notation. The
-statement is read exactly as the tactics read it, so the display shows the code a tactic holds. -/
-@[pra_display FOL.Provable, pra_display FOL.Sequent]
-def displayProvable : PredicateDisplay := fun names predicate => do
+mutual
+
+private partial def termTree (L : LanguageInfo) (t : TSyntax `folTerm) : DelabTree :=
+  let children := match t with
+    | `(folTerm| ($body:folTerm)) => #[termTree L body]
+    | `(folTerm| $head:ident($args:folTerm,*)) =>
+      let terms := args.getElems.map (termTree L)
+      if L.hasTermSymbol head.getId then
+        #[⟨head, .shown s!"function of {args.getElems.size}" `folTerm, #[]⟩] ++ terms
+      else terms
+    | `(folTerm| ${$p:praExpr}) => #[⟨p, .shown "Nat" `praExpr, #[]⟩]
+    | _ => #[]
+  ⟨t, .shown "term" `folTerm, children⟩
+
+private partial def formulaTree (L : LanguageInfo) (a : TSyntax `folFormula) : DelabTree :=
+  let children := match a with
+    | `(folFormula| ($body:folFormula)) | `(folFormula| ¬ $body:folFormula) =>
+      #[formulaTree L body]
+    | `(folFormula| $a:folFormula → $b:folFormula)
+    | `(folFormula| $a:folFormula ∧ $b:folFormula)
+    | `(folFormula| $a:folFormula ∨ $b:folFormula)
+    | `(folFormula| $a:folFormula ↔ $b:folFormula) => #[formulaTree L a, formulaTree L b]
+    | `(folFormula| $a:folTerm = $b:folTerm) | `(folFormula| $a:folTerm ≠ $b:folTerm) =>
+      #[termTree L a, termTree L b]
+    | `(folFormula| ∀ $xs:ident*, $body:folFormula)
+    | `(folFormula| ∃ $xs:ident*, $body:folFormula) =>
+      xs.map (fun x => ⟨x, .shown "term" `folTerm, #[]⟩) |>.push (formulaTree L body)
+    | `(folFormula| $head:ident($args:folTerm,*)) =>
+      let terms := args.getElems.map (termTree L)
+      if L.hasRelationSymbol head.getId then
+        #[⟨head, .shown s!"relation of {args.getElems.size}" `folFormula, #[]⟩] ++ terms
+      else terms
+    | `(folFormula| ${$p:praExpr}($args:folTerm,*)) =>
+      #[⟨p, .shown "Nat" `praExpr, #[]⟩] ++ args.getElems.map (termTree L)
+    | `(folFormula| ${$p:praExpr}) => #[⟨p, .shown "Nat" `praExpr, #[]⟩]
+    | _ => #[]
+  ⟨a, .shown "formula" `folFormula, children⟩
+
+end
+
+private def displayProvability (names : Names) (predicate : Predicate) (interactive : Bool) :
+    CommandElabM (Option DelabTree) := do
   let depth ← Surface.getMaxDepth
   let some (language, theory, conclusion, context) := provabilityParts? depth predicate |
     return none
@@ -439,12 +478,31 @@ def displayProvable : PredicateDisplay := fun names predicate => do
           d.resultArity == 0) do return none
     added := added.push ax
   let theoryName ← `(folTheoryRef| $(mkIdent T.name):ident $[+ $added:ident]*)
-  if entries.isEmpty then return some (← `(praExpr| $theoryName:folTheoryRef ⊢ $goal:folFormula))
+  let mut children := if interactive then #[formulaTree L goal] else #[]
+  if entries.isEmpty then
+    let stx ← `(praExpr| $theoryName:folTheoryRef ⊢ $goal:folFormula)
+    return some ⟨stx, .none, children⟩
   let mut assumptions : Array (TSyntax `folAssumption) := #[]
   for (entry, c) in (entries.zip codes.tail!).reverse do
     let name := ((markedName? entry).map (·.1)).getD `_
-    assumptions := assumptions.push
-      (← `(folAssumption| $(mkIdent name):ident : $(← shown c):folFormula))
-  return some (← `(praExpr| $theoryName:folTheoryRef; $assumptions* ⊢ $goal:folFormula))
+    let formula ← shown c
+    let assumption ← `(folAssumption| $(mkIdent name):ident : $formula:folFormula)
+    assumptions := assumptions.push assumption
+    if interactive then
+      children := children.push ⟨assumption, .shown "assumption" `folAssumption,
+        #[formulaTree L formula]⟩
+  let stx ← `(praExpr| $theoryName:folTheoryRef; $assumptions* ⊢ $goal:folFormula)
+  return some ⟨stx, .none, children⟩
+
+/-- Format a provability statement of a declared theory as a sequent in FOL notation. -/
+@[pra_display FOL.Provable, pra_display FOL.Sequent]
+def displayProvable : PredicateDisplay := fun names predicate => do
+  return (← displayProvability names predicate false).map (fun tree => ⟨tree.stx⟩)
+
+/-- Format a provability statement of a declared theory as an interactive sequent with subterm
+hovers. -/
+@[pra_display_tree FOL.Provable, pra_display_tree FOL.Sequent]
+def displayProvableTree : PredicateDisplayTree := fun names predicate =>
+  displayProvability names predicate true
 
 end PRAProver.Library.FOL.DSL

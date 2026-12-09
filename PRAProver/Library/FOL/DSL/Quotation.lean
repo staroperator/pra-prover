@@ -27,7 +27,7 @@ open Lean hiding Term
 
 open Lean.Elab.Command
 
-open Lean.Elab (throwUnsupportedSyntax)
+open Lean.Elab (getInfoState throwUnsupportedSyntax)
 
 open PRAProver.Core
 open PRAProver.Surface
@@ -137,6 +137,24 @@ initialize theoremParameters : SimplePersistentEnvExtension
     addImportedFn := fun entries => entries.foldl (· ++ ·) #[]
   }
 
+/-- Format the source type of a FOL syntax code. -/
+def syntaxTypeText (formula : Bool) (arity : Nat) : String :=
+  let kind := if formula then "formula" else "term"
+  if arity == 0 then kind else s!"{kind} of {arity}"
+
+/-- Attach hover info for a syntax parameter at its declaration or at a use. -/
+def SyntaxParameter.addSourceInfo (p : SyntaxParameter) (stx : Syntax)
+    (declaration := false) : CommandElabM Unit :=
+  addFOLBinderInfo stx (if p.isNumeric then "Nat" else syntaxTypeText p.isFormula p.arity)
+    declaration
+
+/-- Pair source parameter binders with their FOL type strings. -/
+def syntaxSourceBinders (ps : Array (TSyntax `praParam)) (parameters : Array SyntaxParameter) :
+    List (Syntax × String) :=
+  ps.toList.flatMap fun p => p.raw[1].getArgs.toList.filterMap fun ref =>
+    (parameters.find? (·.name == ref.getId.eraseMacroScopes)).map fun kind =>
+      (ref, if kind.isNumeric then "Nat" else syntaxTypeText kind.isFormula kind.arity)
+
 /-- An abbreviation's PRA interface and, when available, its syntax without PRA splices.
 The static template uses fresh names for its result binders. -/
 structure DefinitionInfo where
@@ -165,6 +183,21 @@ structure DefinitionInfo where
   changes: the term arguments, and the PRA parameters that the body uses as terms. -/
   termPositions : List Nat := []
   deriving Inhabited
+
+/-- Format a definition's signature using FOL syntax types. -/
+def DefinitionInfo.sourceSignature (d : DefinitionInfo) : String := Id.run do
+  let binders := d.binders.toList.map fun name =>
+    let type := match d.syntaxParameters.find? (·.name == name) with
+      | some p => syntaxTypeText p.isFormula p.arity
+      | none => "Nat"
+    if d.implicit.contains name then " {" ++ s!"{name} : {type}" ++ "}"
+    else s!" ({name} : {type})"
+  return s!"{d.name}{String.join binders} : {syntaxTypeText d.isFormula d.resultArity}"
+
+/-- Attach hover and definition info for FOL definition `d` at `stx`. -/
+def DefinitionInfo.addSourceInfo (d : DefinitionInfo) (stx : Syntax) : CommandElabM Unit := do
+  unless (← getInfoState).enabled do return
+  addFOLNameInfo stx d.name d.sourceSignature
 
 /-- The syntax type of a binder at its position in the numerical definition. -/
 def DefinitionInfo.syntaxAt? (d : DefinitionInfo) (i : Nat) : Option SyntaxParameter := do
@@ -200,6 +233,30 @@ initialize definitions : SimplePersistentEnvExtension DefinitionInfo (Array Defi
     addImportedFn := fun entries =>
       entries.foldl (fun all added => added.foldl addDefinition all) #[]
   }
+
+/-- Record completions for the head of a FOL term or formula from the language and scope. -/
+def addFOLNameCompletion (L : LanguageInfo) (bound : List Name) (s : Syntax)
+    (parameters : List SyntaxParameter) (isFormula : Bool) : CommandElabM Unit := do
+  unless ← editorInfoEnabled do return
+  let head := if s.isOfKind ``termApplication || s.isOfKind ``termApplicationSlots ||
+      s.isOfKind ``formulaApplication || s.isOfKind ``formulaApplicationSlots then s[1]
+    else if isFormula then
+      match (⟨s⟩ : TSyntax `folFormula) with
+      | `(folFormula| $id:ident($_:folTerm,*)) | `(folFormula| $id:ident) => id.raw
+      | _ => .missing
+    else
+      match (⟨s⟩ : TSyntax `folTerm) with
+      | `(folTerm| $id:ident($_:folTerm,*)) | `(folTerm| $id:ident) => id.raw
+      | _ => .missing
+  unless head.isIdent do return
+  let locals := (if isFormula then [] else bound) ++
+    (parameters.filter fun p => !p.isNumeric && p.isFormula == isFormula).map (·.name)
+  let symbols := if isFormula then L.relations.map (·.1) ++ L.relationFamilies.map (·.name)
+    else L.constants ++ L.functions.map (·.1) ++ L.constantFamilies.map (·.name) ++
+      L.functionFamilies.map (·.name)
+  addScopedNameCompletion head locals symbols.toList fun env =>
+    (definitions.getState env).filterMap fun d =>
+      if d.language == L.name && d.isFormula == isFormula then some d.name else none
 
 /-- Find a FOL definition at a saturated numerical application and return all its inputs. -/
 def appliedDefinition? (t : Term) : CommandElabM (Option (DefinitionInfo × List Term)) := do
@@ -470,20 +527,25 @@ private partial def TemplateContext.term (ctx : TemplateContext) (L : LanguageIn
     (vars : List (Name × Name))
     (s : TSyntax `folTerm) :
     CommandElabM TermView := withRef s do
+  addFOLExpressionInfo s "term"
+  addFOLNameCompletion L (vars.map (·.1)) s ctx.parameters false
   if let some expanded ← Lean.Elab.liftMacroM (expandMacro? s.raw) then
-    return ← ctx.term L vars ⟨expanded⟩
+    return ← withFOLNotationSource s (ctx.term L vars ⟨expanded⟩)
   if s.raw.isOfKind ``termApplication || s.raw.isOfKind ``termApplicationSlots then
     let head := s.raw[1].getId.eraseMacroScopes
     if (L.constantFamilies ++ L.functionFamilies).any (·.name == head) then
       let indices ← familyIndices s.raw[2].getArgs
       if s.raw.isOfKind ``termApplication then
+        L.addSymbolInfo s.raw[1] head .constant 0
         let family ← familyIndex L.constantFamilies head indices.size 0
         return .indexedConst family (← ctx.member indices)
       let args := s.raw[5].getSepArgs.toList
+      L.addSymbolInfo s.raw[1] head .function args.length
       let family ← familyIndex L.functionFamilies head indices.size args.length
       return .indexedApp family (← ctx.member indices)
         (← args.mapM (fun t => ctx.term L vars ⟨t⟩))
     let (d, slots, actuals) ← templateApplication ctx s
+    d.addSourceInfo s.raw[1]
     let .inl t ← abbreviation L ctx d (← slots.mapM (ctx.term L vars))
       (← actuals.mapM (ctx.term L vars)) | throwError "expected a term definition"
     return t
@@ -497,26 +559,36 @@ private partial def TemplateContext.term (ctx : TemplateContext) (L : LanguageIn
       let p := ctx.parameters[i]!
       unless !p.isNumeric && !p.isFormula && p.arity == values.length do
         throwError "term parameter kind or arity mismatch"
+      p.addSourceInfo n
       return .parameter i values
     if values.isEmpty then
-      if let some i := L.constants.toList.idxOf? n.getId.eraseMacroScopes then return .constant i
+      if let some i := L.constants.toList.idxOf? n.getId.eraseMacroScopes then
+        L.addSymbolInfo n n.getId.eraseMacroScopes .constant 0
+        return .constant i
     -- A name that the language declares denotes its symbol.
     if L.hasTermSymbol n.getId.eraseMacroScopes then
+      L.addSymbolInfo n n.getId.eraseMacroScopes .function values.length
       return .app (← functionIndex L n.getId.eraseMacroScopes values.length) values
     if let some d ← findDefinition n.getId.eraseMacroScopes then
+      d.addSourceInfo n
       let .inl t ← abbreviation L ctx d values | throwError "expected a term definition"
       return t
     return .app (← functionIndex L n.getId.eraseMacroScopes values.length) values
   | `(folTerm| $n:ident) =>
     if let some (_, v) := vars.find? (fun (k, _) => k == n.getId.eraseMacroScopes) then
+      addFOLBinderInfo n "term"
       return .var v
     if let some i := ctx.parameters.findIdx? (·.name == n.getId.eraseMacroScopes) then
       let p := ctx.parameters[i]!
       unless !p.isNumeric && !p.isFormula && p.arity == 0 do
         throwError "expected a term of arity zero"
+      p.addSourceInfo n
       return .parameter i []
-    if let some i := L.constants.toList.idxOf? n.getId.eraseMacroScopes then return .constant i
+    if let some i := L.constants.toList.idxOf? n.getId.eraseMacroScopes then
+      L.addSymbolInfo n n.getId.eraseMacroScopes .constant 0
+      return .constant i
     if let some d ← findDefinition n.getId.eraseMacroScopes then
+      d.addSourceInfo n
       let .inl t ← abbreviation L ctx d [] | throwError "expected a term definition"
       return t
     throwError "unknown variable or constant `{n.getId.eraseMacroScopes}`"
@@ -524,40 +596,48 @@ private partial def TemplateContext.term (ctx : TemplateContext) (L : LanguageIn
 
 private def TemplateContext.relation (ctx : TemplateContext) (L : LanguageInfo)
     (vars : List (Name × Name))
-    (name : Name) (args : List (TSyntax `folTerm)) :
+    (head : Ident) (args : List (TSyntax `folTerm)) :
     CommandElabM FormulaView := do
+  let name := head.getId.eraseMacroScopes
   let values ← args.mapM (fun t => ctx.term L vars t)
   if let some i := ctx.parameters.findIdx? (·.name == name) then
     let arity := ctx.parameters[i]!.arity
     unless ctx.parameters[i]!.isFormula && values.length == arity do
       throwError "formula parameter `{name.eraseMacroScopes}` expects {arity} arguments, \
         got {values.length}"
+    ctx.parameters[i]!.addSourceInfo head
     return .parameter i values
   -- A name that the language declares denotes its symbol.
   if !L.hasRelationSymbol name then
     if let some d ← findDefinition name then
+      d.addSourceInfo head
       let .inr a ← abbreviation L ctx d values | throwError "expected a formula definition"
       return a
   let some i := L.relations.toList.findIdx? (fun (m, k) => m == name && k == values.length)
     | throwError "unknown relation `{name}` of arity {values.length}"
+  L.addSymbolInfo head name .relation values.length
   return .relation i values
 
 private partial def TemplateContext.formula (ctx : TemplateContext) (L : LanguageInfo)
     (vars : List (Name × Name))
     (s : TSyntax `folFormula) :
     CommandElabM FormulaView := withRef s do
+  addFOLExpressionInfo s "formula"
+  addFOLNameCompletion L [] s ctx.parameters true
   if let some expanded ← Lean.Elab.liftMacroM (expandMacro? s.raw) then
-    return ← ctx.formula L vars ⟨expanded⟩
+    return ← withFOLNotationSource s (ctx.formula L vars ⟨expanded⟩)
   if s.raw.isOfKind ``formulaApplication || s.raw.isOfKind ``formulaApplicationSlots then
     let head := s.raw[1].getId.eraseMacroScopes
     if L.relationFamilies.any (·.name == head) then
       let indices ← familyIndices s.raw[2].getArgs
       let args := if s.raw.isOfKind ``formulaApplicationSlots then s.raw[5].getSepArgs.toList
         else []
+      L.addSymbolInfo s.raw[1] head .relation args.length
       let family ← familyIndex L.relationFamilies head indices.size args.length
       return .indexedRelation family (← ctx.member indices)
         (← args.mapM (fun t => ctx.term L vars ⟨t⟩))
     let (d, slots, actuals) ← templateApplication ctx s
+    d.addSourceInfo s.raw[1]
     let .inr a ← abbreviation L ctx d (← slots.mapM (ctx.term L vars))
       (← actuals.mapM (ctx.term L vars)) | throwError "expected a formula definition"
     return a
@@ -587,15 +667,17 @@ private partial def TemplateContext.formula (ctx : TemplateContext) (L : Languag
     let mut env := vars
     let mut names := #[]
     for x in xs do
+      addFOLBinderInfo x "term" (declaration := true)
       let fresh ← liftCoreM (mkFreshUserName x.getId.eraseMacroScopes)
       names := names.push fresh
       env := (x.getId.eraseMacroScopes, fresh) :: env
-    let body ← ctx.formula L env a
+    let body ← withFOLSourceBinders (xs.toList.reverse.map (fun x => (x.raw, "term"))) <|
+      ctx.formula L env a
     let existential := s.raw[0].getAtomVal.trimAscii.toString == "∃"
     return names.toList.foldr (fun x b => if existential then .ex x b else .all x b) body
   | `(folFormula| $n:ident($args:folTerm,*)) =>
-    ctx.relation L vars n.getId.eraseMacroScopes args.getElems.toList
-  | `(folFormula| $n:ident) => ctx.relation L vars n.getId.eraseMacroScopes []
+    ctx.relation L vars n args.getElems.toList
+  | `(folFormula| $n:ident) => ctx.relation L vars n []
   | _ => throwUnsupportedSyntax
 
 def parseTerm (L : LanguageInfo) (vars : List (Name × Name)) (s : TSyntax `folTerm)

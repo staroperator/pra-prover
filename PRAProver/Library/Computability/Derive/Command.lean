@@ -948,6 +948,8 @@ private def compileDefinition (source : Syntax) (d : FunctionDefinition) (owner 
       publishSpecialization source d owner
     modifyEnv (compiledNames.addEntry · owner)
 
+/-- Derive a primitive-recursive program and its correctness proofs for each named PRA function.
+Use `derive_primrec (e) as h` for a closed unary expression. -/
 syntax (name := derivePrimrec) "derive_primrec " ident : praDecl
 syntax (name := derivePrimrecBatch) "derive_primrec " ident ident+ : praDecl
 syntax (name := derivePrimrecExpr) "derive_primrec " "(" praExpr ")" " as " ident : praDecl
@@ -956,10 +958,13 @@ private def elaborateOne (stx : Syntax) : CommandElabM Unit := do
   match stx with
   | `(praDecl| derive_primrec $id:ident) =>
     let env := CoreEnvironment.getState (← getEnv)
-    match ← resolveDeclaration? env id.getId with
+    let some decl ← resolveSignature? env id.getId
+      | throwErrorAt id "expected a numerical PRA declaration"
+    addDeclarationInfo id decl
+    match env.lookup decl.name with
     | some (.function d) => compileDefinition id.raw d d.name
     | _ =>
-      let some (.function signature) ← resolveSignature? env id.getId
+      let .function signature := decl
         | throwErrorAt id "expected a numerical PRA declaration"
       let some primitive := primitiveDeclaration? signature.name
         | throwErrorAt id "expected a numerical PRA declaration"
@@ -977,6 +982,10 @@ private def elaborateOne (stx : Syntax) : CommandElabM Unit := do
 @[command_elab PRAProver.Surface.praEntry]
 def elaboratePrimrec : CommandElab := fun stx => do
   let declaration := stx[0]
+  unless declaration[0].isToken "derive_primrec" do throwUnsupportedSyntax
+  if ← editorInfoEnabled then
+    let keyword := Syntax.node .none ``derivePrimrec #[declaration[0]]
+    pushInfoLeaf (.ofCommandInfo { stx := keyword, elaborator := decl_name% })
   if declaration.isOfKind ``derivePrimrecBatch then
     for id in #[declaration[1]] ++ declaration[2].getArgs do
       let id : TSyntax `ident := ⟨id⟩

@@ -601,6 +601,8 @@ def elaborateDefinition : CommandElab := fun stx => do
       pure (n, L, ps, inputs, true, k.map (·.getNat) |>.getD 0, xs, a.raw)
     | _ => throwUnsupportedSyntax
   let L ← findLanguage language.getId.eraseMacroScopes
+  L.addSourceInfo language
+  addSourceInfo entry[7] (syntaxTypeText formula arity)
   let names := lambda.getD #[]
   unless names.size ≥ inputs.size do
     throwErrorAt entry "expected {inputs.size} ordinary input binders"
@@ -621,18 +623,28 @@ def elaborateDefinition : CommandElab := fun stx => do
     | _ => #[]
   let mut syntaxParameters := syntaxParameters
   let mut dataNames := dataParameterNames ps
+  let parameterBinders := syntaxSourceBinders ps syntaxParameters
+  for (ref, kind) in parameterBinders do addFOLBinderInfo ref kind (declaration := true)
+  let mut sourceBinders := parameterBinders ++
+    slots.toList.reverse.map (fun x => (x.raw, "term"))
+  for x in slots do addFOLBinderInfo x "term" (declaration := true)
   for (input, x) in inputs.zip ordinary do
     let n := x.getId.eraseMacroScopes
     if binderNames.contains n then throwErrorAt x "duplicate binder `{n}`"
     binderNames := binderNames.push n
     let `(folDefInput| $kind:ident $[of $k:num]?) := input | throwUnsupportedSyntax
-    match kind.getId.eraseMacroScopes with
+    let type := kind.getId.eraseMacroScopes
+    match type with
     | `Nat =>
       unless k.isNone do throwErrorAt input "an ordinary Nat input has no syntax slots"
       dataNames := dataNames.push n
     | `term | `formula =>
-      syntaxParameters := syntaxParameters.push
-        ⟨n, .syntax (kind.getId.eraseMacroScopes == `formula) (k.map (·.getNat) |>.getD 0)⟩
+      let arity := k.map (·.getNat) |>.getD 0
+      let formula := type == `formula
+      let text := syntaxTypeText formula arity
+      addFOLBinderInfo x text (declaration := true)
+      sourceBinders := (x.raw, text) :: sourceBinders
+      syntaxParameters := syntaxParameters.push ⟨n, .syntax formula arity⟩
     | _ => throwErrorAt input "expected Nat, term, or formula"
   -- Without explicit result binders, the body is a value whose places are the de Bruijn indices
   -- of its code.
@@ -642,7 +654,7 @@ def elaborateDefinition : CommandElab := fun stx => do
   let resultArity := arity
   let previousData := activeDataParameters.getState (← getEnv)
   modifyEnv (activeDataParameters.setState · dataNames)
-  let value ← try
+  let value ← try withFOLSourceBinders sourceBinders do
       if formula then formulaExpression L scope body syntaxParameters
       else termExpression L scope body syntaxParameters
     finally modifyEnv (activeDataParameters.setState · previousData)
@@ -661,14 +673,20 @@ def elaborateDefinition : CommandElab := fun stx => do
           #[mkAtom "/--", mkNode ``Parser.Command.commentBody #[mkAtom doc, mkAtom "-/"]]⟩
       `(praDecl| $doc:docComment $declaration:praDecl)
     else pure declaration
-  elaborateDeclaration declaration
   let ns ← getCurrNamespace
+  let info : DefinitionInfo := {
+    name := ns ++ name.getId.eraseMacroScopes
+    language := L.name
+    binders := binderNames
+    implicit, syntaxParameters
+    arity := inputs.size, isFormula := formula, resultArity }
+  elaborateDeclaration declaration (sourceSignature? := some info.sourceSignature)
   let template ← if (resultArity == 0 || !slots.isEmpty) && implicit.isEmpty &&
       syntaxParameters.size == binderNames.size && syntaxParameters.all (·.kind == .term 0) then do
       let templateNames := binderNames ++ slotNames.toArray
       let names ← templateNames.mapM (fun n => liftCoreM (mkFreshUserName n))
       let vars := templateNames.toList.zip names.toList
-      try
+      try withFOLSourceBinders sourceBinders do
         let body ← if formula then Sum.inr <$> parseFormula L vars ⟨body⟩
           else Sum.inl <$> parseTerm L vars ⟨body⟩
         pure (some (names, body))
@@ -676,12 +694,7 @@ def elaborateDefinition : CommandElab := fun stx => do
         if error.isInterrupt then throw error
         pure none
     else pure none
-  let info : DefinitionInfo := {
-    name := ns ++ name.getId.eraseMacroScopes
-    language := L.name
-    binders := binderNames
-    implicit, template, syntaxParameters
-    arity := inputs.size, isFormula := formula, resultArity }
+  let info := { info with template }
   let info ← proveSubstitution L info name
   modifyEnv (definitions.addEntry · info)
 

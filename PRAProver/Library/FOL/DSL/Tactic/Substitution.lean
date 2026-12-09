@@ -19,6 +19,7 @@ open Lean Elab Command PRAProver.Surface PRAProver.Surface.Tactic
 open TacticSupport
 open PRAProver.Library.Tactic.Construction
 
+/-- Replace a first-order variable `x` with `t` in the goal using a proof of `x = t`. -/
 syntax (name := psubstTac) "psubst " folProof : praTactic
 
 /-- Substitute an equal term using the checked formula-substitution theorem. -/

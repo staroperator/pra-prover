@@ -43,15 +43,18 @@ def stepFormula (step : DeriveM Nat) : TacticM FormulaView := do
   let (root, graph) ← step.run {}
   return graph.nodes[root]!.formula
 
-/-- A formula in the notation of the goal display. -/
-def shownFormula (g : ProofGoal) (a : FormulaView) : TacticM MessageData := do
-  let names := (← getGoal).names
+private def formatFormula (names : Names) (g : ProofGoal) (a : FormulaView) :
+    CommandElabM Format := do
   let variables := objectVariables names
   let rename (n : Name) : Name := match g.free.idxOf? n with
     | some i => (variables.lookup i).getD (Name.mkSimple s!"#{i}")
     | none => n
   let shown ← formulaSyntax g.theory.language names rename (g.free.map rename ++ names.used) a
-  return indentD (← Surface.formatSyntax `folFormula shown)
+  Surface.formatSyntax `folFormula shown
+
+/-- A formula in the notation of the goal display. -/
+def shownFormula (g : ProofGoal) (a : FormulaView) : TacticM MessageData :=
+  return indentD (← formatFormula (← getGoal).names g a)
 
 def isExistence : FormulaView → Bool
   | .imp (.all _ (.imp _ .falsum)) .falsum => true
@@ -306,6 +309,14 @@ private partial def groupsOf (stx : TSyntax `folProof) : TSyntax `folProof × Ar
   | `(folProof| ($p:folProof)) => groupsOf p
   | _ => (stx, #[])
 
+private partial def missingPremiseBracket? (stx : Syntax) : Option Syntax :=
+  if stx.isOfKind ``premisesProof then
+    if stx[3].isOfKind `PRAProver.Surface.recoveredHole then some stx[3]
+    else missingPremiseBracket? stx[0]
+  else if stx.isOfKind ``termsProof then missingPremiseBracket? stx[0]
+  else if stx.isOfKind ``groupedProof then missingPremiseBracket? stx[1]
+  else none
+
 /-- Whether a proof term can only be read against the statement that its position expects: an
 introduction `⟨…⟩`, or one of the rules `rfl`, `or_left`, `or_right`, `false_elim`. -/
 private def needsExpected (g : ProofGoal) (stx : TSyntax `folProof) : Bool :=
@@ -407,9 +418,28 @@ formula that the result is expected to state, possibly behind premises; unknown 
 partial def proofTerm (g : ProofGoal) (stx : TSyntax `folProof)
     (expected : Option FormulaView := none) (hint : Option FormulaView := expected) :
     TacticM (DeriveM Nat) := withRef stx do
+  if stx.raw.isOfKind `PRAProver.Surface.recoveredHole then
+    addNameCompletion stx.raw (g.context.entries.map (·.1))
+  if stx.raw.isOfKind ``folProofHole || stx.raw.isOfKind `PRAProver.Surface.recoveredHole then
+    if let some expected := expected then
+      throwError "unfinished FOL proof\nGoal expects{← shownFormula g expected}"
+    throwError "unfinished FOL proof"
   let (atom, written) := groupsOf stx
+  if let `(folProof| $id:ident) := atom then
+    addNameCompletion id (g.context.entries.map (·.1))
   let (initial, groups) ← do
-    if let some rule := rule? g atom then ruleStep g rule written expected
+    if let some rule := rule? g atom then
+      if let `(folProof| $id:ident) := atom then
+        let type := match rule with
+          | .reflexivity => "t = t"
+          | .symmetry => "(a = b) → b = a"
+          | .andLeft => "(A ∧ B) → A"
+          | .andRight => "(A ∧ B) → B"
+          | .orLeft => "A → A ∨ B"
+          | .orRight => "B → A ∨ B"
+          | .falseElim => "⊥ → A"
+        addSourceInfo id s!"{rule.text} : {type}"
+      ruleStep g rule written expected
     else if written.isEmpty then
       match stx with
       | `(folProof| ($p:folProof)) => return ← proofTerm g p expected hint
@@ -420,7 +450,19 @@ partial def proofTerm (g : ProofGoal) (stx : TSyntax `folProof)
         return ← introduction g target (#[item] ++ items.getElems)
       | _ => return ← rule g stx
     else pure (← proofTerm g atom, written)
-  if groups.isEmpty then return initial
+  if let `(folProof| $id:ident) := atom then
+    if ← editorInfoEnabled then
+      let names := (← getGoal).names
+      addApplicationSignature stx id do
+        let (root, graph) ← initial.run {}
+        let shown ← formatFormula names g graph.nodes[root]!.formula
+        return s!"{id.getId.eraseMacroScopes} : {shown}"
+  let checkBracket : TacticM Unit := do
+    if let some bracket := missingPremiseBracket? stx.raw then
+      throwFinalAt bracket "missing closing `]` for the proof premises"
+  if groups.isEmpty then
+    checkBracket
+    return initial
   let hasUnknown := groups.any fun
     | .terms items => items.any fun item => !item.raw.isOfKind ``givenTerm
     | _ => false
@@ -459,6 +501,7 @@ partial def proofTerm (g : ProofGoal) (stx : TSyntax `folProof)
         let proof ← provedBy g q premise
         let previous := step
         step := do mp (← previous) (← proof)
+  checkBracket
   return step
 
 /-- Read a rule and the proof in its brackets. The result is the step that the rule gives and

@@ -27,12 +27,17 @@ namespace PRAProver.Library.Tactic
 
 open Lean Elab PRAProver.Surface PRAProver.Surface.Tactic
 
+/-- Split on a decidable proposition using its numerical test. -/
 syntax (name := byCasesTac) "by_cases " ident " : " praExpr : praTactic
+/-- Split on a proposition using excluded middle when `classical := true`. -/
 syntax (name := byCasesClassicalTac) "by_cases " "(" &"classical" " := " (&"true" <|> &"false") ")"
   ident " : " praExpr : praTactic
+/-- Prove a decidable goal by assuming its negation and deriving `False`. -/
 syntax (name := byContraTac) "by_contra" (ppSpace colGt ident)? : praTactic
+/-- Assume the negation of the goal using excluded middle when `classical := true`. -/
 syntax (name := byContraClassicalTac) "by_contra " "(" &"classical" " := "
   (&"true" <|> &"false") ")" (ppSpace colGt ident)? : praTactic
+/-- Close a decidability goal by building and checking a numerical test. -/
 syntax (name := decideTac) "decide" : praTactic
 
 open Metavariable in

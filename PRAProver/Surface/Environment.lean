@@ -12,6 +12,7 @@ Environment extensions for PRA declarations across Lean modules:
 - `importModuleExports` loads cached declarations and checks module metadata.
 - `checkModuleExports` rechecks all imported declarations over the empty Core environment.
 - `CoreEnvironment.getState` reads the Core declaration map.
+- `CoreEnvironment.declarationNames` lists the declarations available in the file and its imports.
 - `CoreEnvironment.hasModuleDeclarations` inspects a compiled module's own PRA export.
 - `CoreEnvironment.isLocal` checks whether the current module introduced a declaration.
 - `publishDeclaration` records an accepted declaration in the environment extension.
@@ -151,6 +152,12 @@ namespace CoreEnvironment
 /-- Get the current `Core.Environment`. -/
 def getState (env : Lean.Environment) : Core.Environment :=
   (moduleEnvironment.getState env).environment
+
+/-- Names of the checked declarations available from this file and its imports. -/
+def declarationNames (env : Lean.Environment) : Array Lean.Name :=
+  let state := moduleEnvironment.getState env
+  state.order.foldl (fun names owner => names ++ (state.modules.find? owner).getD #[])
+    state.localNames
 
 /-- Overwrite the `Core.Environment` directly (used by tests). -/
 def setState (env : Lean.Environment) (environment : Core.Environment) : Lean.Environment :=

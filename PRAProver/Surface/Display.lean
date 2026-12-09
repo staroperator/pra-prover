@@ -210,12 +210,18 @@ private def DelabType.text : DelabType → CommandElabM String
   | .term arity => return (← formatSyntax `praExpr (← delabArity arity)).pretty
   | .predicate sig => return (← formatSyntax `praExpr (← delabPredicateType sig)).pretty
   | .declaration d => return ← (← delabSignatureType d).toString
+  | .shown text _ => return text
+
+private def DelabTree.category (tree : DelabTree) : Name :=
+  match tree.type with
+  | .shown _ category => category
+  | _ => `praExpr
 
 private partial def DelabTree.toExpr (tree : DelabTree) : CommandElabM Expr := do
   -- Parenthesize before replacing child subtrees with placeholders.
-  let stx ← liftCoreM (PrettyPrinter.parenthesizeCategory `praExpr tree.stx)
+  let stx ← liftCoreM (PrettyPrinter.parenthesizeCategory tree.category tree.stx)
   let displayedChildren ← tree.children.mapM fun child => do
-    let stx ← liftCoreM (PrettyPrinter.parenthesizeCategory `praExpr child.stx)
+    let stx ← liftCoreM (PrettyPrinter.parenthesizeCategory child.category child.stx)
     return { child with stx }
   let children ← displayedChildren.toList.mapM DelabTree.toExpr
   let children ← liftTermElabM (Meta.mkListLit (mkSort (.succ .zero)) children)
@@ -227,13 +233,14 @@ private partial def DelabTree.toExpr (tree : DelabTree) : CommandElabM Expr := d
 environment and local context. -/
 def makeTypeDisplay (environment : Core.Environment) (context : Core.Context) (names : Names)
     (type : Predicate) : CommandElabM Expr := do
+  let typing := some ⟨environment, context⟩
+  if let some tree ← delabCustomPredicate names type typing then return ← tree.toExpr
   let depth := pra.maxDepth.get (← getOptions)
   let names := { names with
     termAliases := names.termAliases.map fun (n, t) => (n, Core.betaReduceTerm depth t)
     predicateAliases := names.predicateAliases.map fun (n, p) => (n,
         Core.betaReducePredicate depth p) }
-  (← delabPredicateTree names (Core.betaReducePredicate depth type)
-    (some ⟨environment, context⟩)).toExpr
+  (← delabPredicateTree names (Core.betaReducePredicate depth type) typing).toExpr
 
 private partial def signatureTree (stx : TSyntax `praExpr) : DelabTree :=
   let children := match stx with

@@ -258,17 +258,22 @@ mutual
 partial def termExpression (L : LanguageInfo) (bound : List Name) (s : Syntax)
     (parameters : Array SyntaxParameter := #[]) (ambient : Nat := 0) :
     CommandElabM (TSyntax `praExpr) := withRef s do
+  addFOLExpressionInfo s "term"
   let environment ← getEnv
   let parameters := if parameters.isEmpty then activeSyntaxParameters.getState environment
     else parameters
+  if ← editorInfoEnabled then
+    let sourceTerms := (folSourceBinders.getState environment).filterMap fun (ref, kind) =>
+      if kind == "term" then some ref.getId.eraseMacroScopes else none
+    addFOLNameCompletion L (bound ++ sourceTerms) s parameters.toList false
   if let some expanded ← Lean.Elab.liftMacroM (expandMacro? s) then
-    return ← termExpression L bound expanded parameters ambient
+    return ← withFOLNotationSource s (termExpression L bound expanded parameters ambient)
   let language ← languageExpression L
   if s.isOfKind ``termSplice then
     return ← shiftExpression L (bound.length + ambient) ⟨s[2]⟩ false
   if s.isOfKind ``termApplication || s.isOfKind ``termApplicationSlots then
     let slots := if s.isOfKind ``termApplicationSlots then s[5].getSepArgs.map (⟨·⟩) else #[]
-    return ← functionApplication L bound s[1].getId.eraseMacroScopes slots
+    return ← functionApplication L bound s[1] slots
       (s[2].getArgs.map (⟨·⟩)) parameters ambient
   let stx : TSyntax `folTerm := ⟨s⟩
   match stx with
@@ -276,20 +281,27 @@ partial def termExpression (L : LanguageInfo) (bound : List Name) (s : Syntax)
     expressionCall `FOL.Term.var [language, ← numberExpression (bound.length + ambient + i.getNat)]
   | `(folTerm| ($t:folTerm)) => termExpression L bound t parameters ambient
   | `(folTerm| $n:ident($args:folTerm,*)) =>
-    functionApplication L bound n.getId.eraseMacroScopes args.getElems #[] parameters ambient
+    functionApplication L bound n args.getElems #[] parameters ambient
   | `(folTerm| $n:ident) =>
     if let some i := bound.idxOf? n.getId.eraseMacroScopes then
+      addFOLBinderInfo n "term"
       return ← expressionCall `FOL.Term.var [language, ← numberExpression i]
     if let some p := parameters.find? (·.name == n.getId.eraseMacroScopes) then
       unless !p.isFormula && p.arity == 0 do throwError "expected a term of arity zero"
+      p.addSourceInfo n
       return ← shiftExpression L (bound.length + ambient) (← `(praExpr| $n:ident))
     if L.constants.contains n.getId.eraseMacroScopes then
+      L.addSymbolInfo n n.getId.eraseMacroScopes .constant 0
       return ← expressionCall `FOL.Term.const
         [language, ← symbolExpression L n.getId.eraseMacroScopes]
     if let some d ← findDefinition n.getId.eraseMacroScopes then
-      return ← definitionApplication L bound d #[] #[] false parameters ambient
+      d.addSourceInfo n
+      return ← definitionApplication L bound n d #[] #[] false parameters ambient
     if (activeDataParameters.getState (← getEnv)).contains n.getId.eraseMacroScopes then
       throwErrorAt n "ordinary PRA data requires an explicit braced code injection"
+    if (folSourceBinders.getState (← getEnv)).any
+        (fun (ref, _) => ref.getId.eraseMacroScopes == n.getId.eraseMacroScopes) then
+      addFOLBinderInfo n "term"
     shiftExpression L bound.length (← `(praExpr| $n:ident))
   | _ => throwError "unsupported FOL term"
 
@@ -309,19 +321,22 @@ private partial def parameterApplication (L : LanguageInfo) (bound : List Name)
   let values ← args.toList.mapM (fun t => termExpression L bound t.raw parameters ambient)
   applySyntax L p.isFormula value values (bound.length + ambient)
 
-private partial def functionApplication (L : LanguageInfo) (bound : List Name) (name : Name)
+private partial def functionApplication (L : LanguageInfo) (bound : List Name) (head : Syntax)
     (args : Array (TSyntax `folTerm)) (actuals : Array (TSyntax `folArg))
     (parameters : Array SyntaxParameter) (ambient : Nat) :
     CommandElabM (TSyntax `praExpr) := do
+  let name := head.getId.eraseMacroScopes
   if let some p := parameters.find? (·.name == name) then
     unless actuals.isEmpty do
       throwError "term parameter `{name}` takes its arguments in parentheses"
     unless !p.isFormula && p.arity == args.size do
       throwError "term parameter `{name}` expects {p.arity} arguments"
+    p.addSourceInfo head
     return ← parameterApplication L bound p args parameters ambient
   -- A name that the language declares denotes its symbol. Other names are looked up as
   -- first-order definitions in the PRA scope.
   if L.hasTermSymbol name then
+    L.addSymbolInfo head name (if args.isEmpty then .constant else .function) args.size
     let language ← languageExpression L
     if actuals.isEmpty then
       if args.isEmpty && L.constants.contains name then
@@ -341,7 +356,8 @@ private partial def functionApplication (L : LanguageInfo) (bound : List Name) (
     let values ← args.toList.mapM (fun t => termExpression L bound t.raw parameters ambient)
     return ← expressionCall `FOL.Term.app [language, symbol, ← tupleExpression values]
   if let some d ← findDefinition name then
-    return ← definitionApplication L bound d args actuals false parameters ambient
+    d.addSourceInfo head
+    return ← definitionApplication L bound head d args actuals false parameters ambient
   throwError "unknown function or term definition `{name}` in `{L.name}`"
 
 /-- Read the arguments of the application form against the explicit parameters of `head`. The
@@ -380,7 +396,7 @@ private partial def applicationArguments (L : LanguageInfo) (bound : List Name) 
   return (values, named)
 
 private partial def definitionApplication (L : LanguageInfo) (bound : List Name)
-    (d : DefinitionInfo) (args : Array (TSyntax `folTerm))
+    (head : Syntax) (d : DefinitionInfo) (args : Array (TSyntax `folTerm))
     (actuals : Array (TSyntax `folArg)) (formula : Bool)
     (parameters : Array SyntaxParameter) (ambient : Nat := 0) :
     CommandElabM (TSyntax `praExpr) := do
@@ -390,7 +406,7 @@ private partial def definitionApplication (L : LanguageInfo) (bound : List Name)
     throwError "FOL definition `{d.name}` expects {d.resultArity} term arguments"
   let (values, named) ← applicationArguments L bound d.name (← headSignature d.name) actuals
     parameters ambient
-  let mut result ← `(praExpr| $(mkIdent (`_root_ ++ d.name)):ident)
+  let mut result ← `(praExpr| $(mkIdentFrom head (`_root_ ++ d.name) true):ident)
   let mut next := 0
   for binder in d.binders do
     if d.implicit.contains binder then
@@ -416,6 +432,8 @@ private partial def definitionApplication (L : LanguageInfo) (bound : List Name)
       | none => (free.idxOf? x).map (· + bound.length)
     if d.syntaxParameters.isEmpty && slots.zipIdx.all (fun (t, i) =>
         (slotName? t.raw).any fun x => position x == some (d.resultArity - 1 - i)) then
+      for slot in slots do
+        addFOLBinderInfo (if slot.raw.isIdent then slot.raw else slot.raw[0]) "term"
       return result
     let terms ← slots.mapM fun t => termExpression L bound t.raw parameters ambient
     return ← applySyntax L formula result terms 0
@@ -439,8 +457,10 @@ private partial def syntaxActual (L : LanguageInfo) (bound : List Name)
     unless xs.size == expected.arity do
       throwErrorAt actual "expected {expected.arity} explicit binders"
     let scope := xs.toList.reverse.map (·.getId.eraseMacroScopes) ++ bound
-    if expected.isFormula then return ← formulaExpression L scope body parameters ambient
-    termExpression L scope (← formulaAsTerm body) parameters ambient
+    for x in xs do addFOLBinderInfo x "term" (declaration := true)
+    withFOLSourceBinders (xs.toList.reverse.map (fun x => (x.raw, "term"))) do
+      if expected.isFormula then formulaExpression L scope body parameters ambient
+      else termExpression L scope (← formulaAsTerm body) parameters ambient
   | `(folArg| $body:folFormula) =>
     if body.raw.isOfKind ``formulaSplice then
       return ← shiftExpression L (bound.length + ambient) ⟨body.raw[2]⟩ expected.isFormula
@@ -457,11 +477,13 @@ private partial def syntaxActual (L : LanguageInfo) (bound : List Name)
 partial def formulaExpression (L : LanguageInfo) (bound : List Name) (s : Syntax)
     (parameters : Array SyntaxParameter := #[]) (ambient : Nat := 0) :
     CommandElabM (TSyntax `praExpr) := withRef s do
+  addFOLExpressionInfo s "formula"
   let environment ← getEnv
   let parameters := if parameters.isEmpty then activeSyntaxParameters.getState environment
     else parameters
+  addFOLNameCompletion L [] s parameters.toList true
   if let some expanded ← Lean.Elab.liftMacroM (expandMacro? s) then
-    return ← formulaExpression L bound expanded parameters ambient
+    return ← withFOLNotationSource s (formulaExpression L bound expanded parameters ambient)
   if let `(folFormula| ${$p:praExpr}($args:folTerm,*)) := s then
     let values ← args.getElems.toList.mapM
       (fun t => termExpression L bound t.raw parameters ambient)
@@ -471,7 +493,7 @@ partial def formulaExpression (L : LanguageInfo) (bound : List Name) (s : Syntax
   if s.isOfKind ``formulaApplication || s.isOfKind ``formulaApplicationSlots then
     let slots := if s.isOfKind ``formulaApplicationSlots then s[5].getSepArgs.map (⟨·⟩)
       else #[]
-    return ← relationApplication L bound s[1].getId.eraseMacroScopes slots
+    return ← relationApplication L bound s[1] slots
       (s[2].getArgs.map (⟨·⟩)) parameters ambient
   let stx : TSyntax `folFormula := ⟨s⟩
   match stx with
@@ -508,30 +530,35 @@ partial def formulaExpression (L : LanguageInfo) (bound : List Name) (s : Syntax
   | `(folFormula| ∀ $xs:ident* , $a:folFormula)
   | `(folFormula| ∃ $xs:ident* , $a:folFormula) =>
     let variables := xs.toList.reverse.map (·.getId.eraseMacroScopes) ++ bound
-    let mut body ← formulaExpression L variables a parameters ambient
+    for x in xs do addFOLBinderInfo x "term" (declaration := true)
+    let mut body ← withFOLSourceBinders (xs.toList.reverse.map (fun x => (x.raw, "term"))) <|
+      formulaExpression L variables a parameters ambient
     let constructorName := if s[0].getAtomVal.trimAscii.toString == "∃" then
       `FOL.Formula.ex else `FOL.Formula.all
     for _ in xs do body ← expressionCall constructorName [body]
     return body
   | `(folFormula| $n:ident($args:folTerm,*)) =>
-    relationApplication L bound n.getId.eraseMacroScopes args.getElems #[] parameters ambient
+    relationApplication L bound n args.getElems #[] parameters ambient
   | `(folFormula| $n:ident) =>
-    relationApplication L bound n.getId.eraseMacroScopes #[] #[] parameters ambient
+    relationApplication L bound n #[] #[] parameters ambient
   | _ => throwError "unsupported FOL formula"
 
-private partial def relationApplication (L : LanguageInfo) (bound : List Name) (name : Name)
+private partial def relationApplication (L : LanguageInfo) (bound : List Name) (head : Syntax)
     (args : Array (TSyntax `folTerm)) (actuals : Array (TSyntax `folArg))
     (parameters : Array SyntaxParameter) (ambient : Nat) :
     CommandElabM (TSyntax `praExpr) := do
+  let name := head.getId.eraseMacroScopes
   if let some p := parameters.find? (·.name == name) then
     unless actuals.isEmpty do
       throwError "formula parameter `{name}` takes its arguments in parentheses"
     unless p.isFormula && p.arity == args.size do
       throwError "formula parameter `{name}` expects {p.arity} arguments"
+    p.addSourceInfo head
     return ← parameterApplication L bound p args parameters ambient
   -- A name that the language declares denotes its symbol. Other names are looked up as
   -- first-order definitions in the PRA scope.
   if L.hasRelationSymbol name then
+    L.addSymbolInfo head name .relation args.size
     let language ← languageExpression L
     let values ← args.toList.mapM (fun t => termExpression L bound t.raw parameters ambient)
     if actuals.isEmpty then
@@ -544,7 +571,8 @@ private partial def relationApplication (L : LanguageInfo) (bound : List Name) (
     discard <| familyIndex L.relationFamilies name actuals.size args.size
     return ← expressionCall `FOL.Formula.rel [language, symbol, ← tupleExpression values]
   if let some d ← findDefinition name then
-    return ← definitionApplication L bound d args actuals true parameters ambient
+    d.addSourceInfo head
+    return ← definitionApplication L bound head d args actuals true parameters ambient
   throwError "unknown relation or formula definition `{name}`"
 
 /-- Expand the application form `(head a₁ … aₘ)` of a theorem, a local PRA proof, or another
@@ -560,6 +588,7 @@ partial def applicationHead (L : LanguageInfo) (bound : List Name) (head : Ident
     else parameters
   let name := head.getId.eraseMacroScopes
   let signature ← headSignature name
+  if let some resolved := signature.name then addFOLDeclarationInfo head resolved
   if signature.isDefinition then
     throwError "`{name}` is a first-order definition; its application is a term or a formula"
   let (actuals, antecedents) := if signature.name.isNone then (actuals, #[]) else
@@ -568,7 +597,7 @@ partial def applicationHead (L : LanguageInfo) (bound : List Name) (head : Ident
     (actuals.extract 0 (actuals.size - extra), actuals.extract (actuals.size - extra) actuals.size)
   let (values, named) ← applicationArguments L bound name signature actuals parameters ambient
   let mut result ← match signature.name with
-    | some resolved => `(praExpr| $(mkIdent (`_root_ ++ resolved)):ident)
+    | some resolved => `(praExpr| $(mkIdentFrom head (`_root_ ++ resolved)):ident)
     | none => `(praExpr| $head:ident)
   for value in values do result ← `(praExpr| $result ($value))
   for (x, value) in named do result ← `(praExpr| $result ($(mkIdent x):ident := $value))
@@ -590,6 +619,7 @@ private def theoryExpression (ref : TSyntax ``folTheoryRef)
     (parameters : Array SyntaxParameter := #[]) : CommandElabM (TheoryInfo × TSyntax `praExpr) := do
   let `(folTheoryRef| $T:ident $[+ $axioms:ident]*) := ref | throwUnsupportedSyntax
   let theory ← withRef T <| findTheory T.getId
+  theory.addSourceInfo T
   let mut test ← expressionCall (theory.name ++ `isAxiomOf) []
   for a in axioms do
     let code ← formulaExpression theory.language [] (← `(folFormula| $a:ident)) parameters
@@ -601,9 +631,13 @@ private def theoryExpression (ref : TSyntax ``folTheoryRef)
 def expandQuotation : ExpressionExpander := fun stx => do
   match stx with
   | `(praExpr| fol_term [ $L:ident | $t:folTerm ]) =>
-    termExpression (← findLanguage L.getId.eraseMacroScopes) [] t
+    let language ← findLanguage L.getId.eraseMacroScopes
+    language.addSourceInfo L
+    termExpression language [] t
   | `(praExpr| fol_formula [ $L:ident | $a:folFormula ]) =>
-    formulaExpression (← findLanguage L.getId.eraseMacroScopes) [] a
+    let language ← findLanguage L.getId.eraseMacroScopes
+    language.addSourceInfo L
+    formulaExpression language [] a
   | _ =>
     let (ref, formula, free) ← match stx with
       | `(praExpr| $T:folTheoryRef ⊢ $a:folFormula) => pure (T, a, #[])
@@ -644,7 +678,11 @@ def elaborateTheorem : CommandElab := fun stx => do
   modifyEnv (activeDataParameters.setState · ordinary)
   let previousFree := activeFreeVariables.getState (← getEnv)
   modifyEnv (activeFreeVariables.setState · (free.map (·.getId.eraseMacroScopes)))
-  let mut code ← try formulaExpression theory.language [] a parameters
+  let sourceBinders := syntaxSourceBinders ps parameters ++
+    free.toList.map (fun x => (x.raw, "term"))
+  for (ref, kind) in sourceBinders do addFOLBinderInfo ref kind (declaration := true)
+  let mut code ← try withFOLSourceBinders sourceBinders <|
+      formulaExpression theory.language [] a parameters
     catch error =>
       modifyEnv (activeDataParameters.setState · previousData)
       modifyEnv (activeFreeVariables.setState · previousFree)
@@ -671,7 +709,7 @@ def elaborateTheorem : CommandElab := fun stx => do
   let previousContext := activeSyntaxContext.getState (← getEnv)
   modifyEnv (activeSyntaxContext.setState · free.size)
   modifyEnv (activeSyntaxParameters.setState · parameters)
-  try elaborateDeclaration declaration
+  try withFOLSourceBinders sourceBinders (elaborateDeclaration declaration)
   finally
     modifyEnv (activeSyntaxParameters.setState · previous)
     modifyEnv (activeSyntaxContext.setState · previousContext)

@@ -59,7 +59,10 @@ declare_syntax_cat praRewriteRule
 
 syntax praExpr : praRewriteRule
 syntax "← " praExpr : praRewriteRule
-syntax (name := rwTac) "rw" " [" praRewriteRule,+ "]" (" at " ident)? : praTactic
+/-- Rewrite the goal or a hypothesis using equations or equivalences. -/
+syntax (name := rwTac) "rw" " [" praRewriteRule,+ recoverTacticArgument("]")
+  (" at " ident)? : praTactic
+/-- Unfold the named definitions in the goal or in a hypothesis. -/
 syntax (name := unfoldTac) "unfold " (ppSpace colGt ident)+ (" at " ident)? : praTactic
 
 private def matchingTerm : Metavariable.Term → Metavariable.Term
@@ -277,6 +280,13 @@ private def applyEquivalence (target candidate destination : Predicate)
       (.impElim (.impElim (.andLeft (.imp target result) (.imp result target)) proof) hypothesis)
       h
 
+private def noRewriteMatch (goal : Goal) (ruleType target : Predicate) : TacticM Unit := do
+  let showFormula (formula : Predicate) := do
+    let shown ← delabPredicate goal.names (goal.projection.encodePredicate formula)
+    formatSyntax `praExpr shown
+  throwError "rw found no matching occurrence\nRule type: {← showFormula ruleType}\n\
+    Target: {← showFormula target}\nSupply explicit rule arguments if needed"
+
 /-- Rewrite the goal or one hypothesis with an equality or an equivalence in the requested
 direction. -/
 def rewrite (rule : TSyntax `praExpr) (reverse : Bool) (location : Option (TSyntax `ident)) :
@@ -328,7 +338,7 @@ def rewrite (rule : TSyntax `praExpr) (reverse : Bool) (location : Option (TSynt
       catch ex =>
         if ex.isInterrupt then throw ex
         restore
-    throwError "rw found no matching occurrence; supply explicit rule arguments if needed"
+    noRewriteMatch goal ruleType target
   let .equal patternLeft patternRight := type
     | throwError "rw expects a numerical equality or an equivalence"
   let pattern := matchingTerm (Bridge.betaReduceTerm goal.projection goal.maxDepth
@@ -372,7 +382,7 @@ def rewrite (rule : TSyntax `praExpr) (reverse : Bool) (location : Option (TSynt
     catch ex =>
       if ex.isInterrupt then throw ex
       restore
-  throwError "rw found no matching occurrence; supply explicit rule arguments if needed"
+  noRewriteMatch goal ruleType target
 
 private def predicateHead : Predicate → Option Name
   | .definition n _ _ => some n
@@ -530,6 +540,8 @@ def evalRewrite : Tactic := fun stx => do
       | `(praRewriteRule| ← $p:praExpr) => rewriteRule p true location
       | `(praRewriteRule| $p:praExpr) => rewriteRule p false location
       | _ => throwUnsupportedSyntax
+  if stx[3].isOfKind `PRAProver.Surface.recoveredHole then
+    throwErrorAt stx[3] "missing closing `]` for the rewrite list"
   withTacticInfo stx[3] <| withRef stx[3] do
     if location.isNone then
       let goal ← getGoal

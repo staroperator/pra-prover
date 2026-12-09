@@ -32,14 +32,22 @@ namespace PRAProver.Library.Tactic
 
 open Lean Elab PRAProver.Surface PRAProver.Surface.Tactic
 
+/-- Apply numerical induction, or a specified induction theorem, to the given terms. -/
 syntax (name := inductionTac) "induction" (ppSpace colGt praExpr:max)+ (" using " praExpr)?
   (" with" (ppSpace colGt ident)+)? : praTactic
+/-- Add a local hypothesis with the given type and proof. -/
 syntax (name := haveTypedTac) "have " ident " : " praExpr " := " praExpr : praTactic
+/-- Add a local hypothesis with its type inferred from the proof. -/
 syntax (name := haveTac) "have " ident " := " praExpr : praTactic
+/-- Add a local definition with the given type. -/
 syntax (name := letTypedTac) "let " ident " : " praExpr " := " praExpr : praTactic
+/-- Add a local definition with its type inferred from the value. -/
 syntax (name := letTac) "let " ident " := " praExpr : praTactic
+/-- Add an unnamed local definition with the given type. -/
 syntax (name := letAnonymousTypedTac) "let " "_" " : " praExpr " := " praExpr : praTactic
+/-- Add an unnamed local definition with an inferred type. -/
 syntax (name := letAnonymousTac) "let " "_" " := " praExpr : praTactic
+/-- Replace the goal with a definitionally equal formula. -/
 syntax (name := changeTac) "change " praExpr : praTactic
 
 /-- Elaborate local bindings and conversion into PRA proof refinements. -/

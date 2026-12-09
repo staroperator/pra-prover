@@ -166,18 +166,29 @@ def currentGoal : TacticM ProofGoal := do
     return (name, ← readFormula T.language [] free value)
   return ⟨T, code, formula, free, ⟨context, assumptions⟩⟩
 
+private def withObjectVariableSources (action : CommandElabM α) : TacticM α := do
+  unless ← editorInfoEnabled do return ← action
+  let goal ← getGoal
+  let sources := goal.names.termAliases.filterMap fun (name, value) =>
+    match value with
+    | .letE `_folBoundVariable _ (.bvar 0) => (goal.references.lookup name).map (·, "term")
+    | _ => none
+  withFOLSourceBinders sources action
+
 /-- Elaborate a formula argument using the goal language and object variables. -/
 def formulaArgument (g : ProofGoal) (stx : TSyntax `folFormula)
     (binders : List Name := []) : TacticM FormulaView := do
   let origin := activeSyntaxContext.getState (← getEnv)
-  let expr ← formulaExpression g.theory.language binders stx #[] (g.free.length - origin)
+  let expr ← withObjectVariableSources <|
+    formulaExpression g.theory.language binders stx #[] (g.free.length - origin)
   let code ← coreTerm expr
   readFormula g.theory.language binders g.free code
 
 /-- Elaborate a term argument using the goal language and object variables. -/
 def termArgument (g : ProofGoal) (stx : TSyntax `folTerm) : TacticM TermView := do
   let origin := activeSyntaxContext.getState (← getEnv)
-  let expr ← termExpression g.theory.language [] stx #[] (g.free.length - origin)
+  let expr ← withObjectVariableSources <|
+    termExpression g.theory.language [] stx #[] (g.free.length - origin)
   readTerm g.theory.language [] g.free (← coreTerm expr)
 
 /-- Read the leading implication premises as named object assumptions. -/
@@ -399,8 +410,8 @@ def expressionRule (g : ProofGoal) (ref : Syntax) (shown : MessageData)
 private def appliedRule (g : ProofGoal) (ref : TSyntax `folProof) (head : Ident)
     (args : Array (TSyntax `folArg)) : TacticM (DeriveM Nat) := do
   let origin := activeSyntaxContext.getState (← getEnv)
-  let (expr, antecedents) ← applicationHead g.theory.language [] head args #[]
-    (g.free.length - origin)
+  let (expr, antecedents) ← withObjectVariableSources <|
+    applicationHead g.theory.language [] head args #[] (g.free.length - origin)
   expressionRule g ref m!"{head.getId.eraseMacroScopes}" expr antecedents
     (unify := args.any isHoleArgument)
 
@@ -412,6 +423,25 @@ private def checkProofName (name : Ident) : TacticM Unit := do
   unless goal.names.proofs.contains n do
     if (← resolveDeclaration? goal.environment n).isNone then
       throwFinalAt name m!"unknown PRA name `{n}`"
+
+/-- Source identifiers for the current sequent assumptions, in context order. -/
+def assumptionSources (g : ProofGoal) : TacticM (List Syntax) := do
+  let goal ← getGoal
+  let refs := (goal.sourceGroups.find? `folAssumptions).getD []
+  return g.context.entries.zipIdx.map fun (_, i) => refs[i]?.getD .missing
+
+/-- Attach hover info and binder location for sequent assumption `id`. -/
+def addAssumptionInfo (g : ProofGoal) (id : Ident) : TacticM Unit := do
+  unless ← editorInfoEnabled do return
+  let name := id.getId.eraseMacroScopes
+  let some index := g.context.entries.findIdx? (·.1 == name) | return
+  let some code := (listEntries g.context.code).1[index]? | return
+  let goal ← getGoal
+  let L := languageTerm g.theory.language
+  let type := provable L g.theory.axiomTest (unmarked code)
+  let target := ((goal.sourceGroups.find? `folAssumptions).getD [])[index]?.getD .missing
+  addProofTypeInfo id goal.names type (if target.getId.eraseMacroScopes == name then target
+    else .missing)
 
 /-- Resolve the atom of a proof term into a derivation step: an object assumption, a PRA
 proof, or a splice. An application form `h a₁ … aₘ` applies a theorem, including the theorem
@@ -427,6 +457,7 @@ def rule (g : ProofGoal) (ref : TSyntax `folProof) : TacticM (DeriveM Nat) := wi
     let stx ← `(praExpr| $id:ident)
     let name := id.getId.eraseMacroScopes
     if let some index := g.context.entries.findIdx? (fun (n, _) => n == name) then
+      addAssumptionInfo g id
       let L := languageTerm g.theory.language
       let theory := g.theory.axiomTest
       let formula := g.context.entries[index]!.2
@@ -728,8 +759,13 @@ def introduceAssumption (name : Ident) : TacticM Unit := do
     (applyTheorem `FOL.Sequent.imp_intro [g.context.code, A, B] [L, T] [.hyp 0])
   let p ← transportGoal g (applyDefinition `FOL.Formula.imp [A, B]) p
   let p := Core.Proof.impIntro `h premise p
-  let view := (← getGoal).projection
-  Tactic.applyProof (view.decodeProof p) [view.decodePredicate premise]
+  let goal ← getGoal
+  let view := goal.projection
+  let sources ← if ← editorInfoEnabled then
+      addProofTypeInfo name goal.names (provable L T (unmarked A)) name
+      pure (some (`folAssumptions, name.raw :: (← assumptionSources g)))
+    else pure none
+  Tactic.applyProof (view.decodeProof p) [view.decodePredicate premise] sources
 
 /-- Create PRA subgoals and connect their proofs through a checked derivation. -/
 def refineDerivation (g : ProofGoal)

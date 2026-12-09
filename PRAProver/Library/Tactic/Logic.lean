@@ -26,8 +26,11 @@ namespace PRAProver.Library.Tactic
 
 open Lean Elab PRAProver.Surface PRAProver.Surface.Tactic
 
-syntax (name := exactTac) "exact" praExpr : praTactic
-syntax (name := refineTac) "refine" praExpr : praTactic
+/-- Close the goal with the given proof. -/
+syntax (name := exactTac) "exact" recoverTacticArgument(colGt praExpr) : praTactic
+/-- Refine the goal with a proof expression, turning its `?_` holes into subgoals. -/
+syntax (name := refineTac) "refine" recoverTacticArgument(colGt praExpr) : praTactic
+/-- Introduce universal variables or implication premises into the context. -/
 syntax (name := introTac) "intro" (ppSpace colGt praFunBinder)* : praTactic
 
 /-- Patterns shared by `rintro` and `rcases`: names, ignored binders, tuples, and disjunctions. -/
@@ -38,15 +41,25 @@ syntax:max "_" : praCasesPattern
 syntax:max "(" praCasesPattern ")" : praCasesPattern
 syntax:max "⟨" praCasesPattern ", " praCasesPattern,+ "⟩" : praCasesPattern
 syntax:30 praCasesPattern:31 atomic(" | " praCasesPattern:30) : praCasesPattern
+/-- Introduce universal variables and premises, splitting them with case patterns. -/
 syntax (name := rintroTac) "rintro" (ppSpace colGt praCasesPattern:arg)+ : praTactic
+/-- Split a proof using a tuple or disjunction pattern. -/
 syntax (name := rcasesTac) "rcases" praExpr " with " praCasesPattern : praTactic
+/-- Prove `True` or split a conjunction into two goals. -/
 syntax (name := constructorTac) "constructor" : praTactic
+/-- Prove the left side of a disjunction. -/
 syntax (name := leftTac) "left" : praTactic
+/-- Prove the right side of a disjunction. -/
 syntax (name := rightTac) "right" : praTactic
+/-- Supply existential witnesses and prove the resulting body. -/
 syntax (name := existsTac) "exists" praExpr,+ : praTactic
+/-- Close the goal with a matching local hypothesis. -/
 syntax (name := assumptionTac) "assumption" : praTactic
+/-- Close an equality whose sides are definitionally equal. -/
 syntax (name := rflTac) "rfl" : praTactic
+/-- Replace the goal with `False`. -/
 syntax (name := exfalsoTac) "exfalso" : praTactic
+/-- Match a proof's conclusion to the goal and create subgoals for its premises. -/
 syntax (name := applyTac) "apply" praExpr : praTactic
 
 macro "rfl" : praExpr => `(praExpr| $(mkIdent `rfl):ident)

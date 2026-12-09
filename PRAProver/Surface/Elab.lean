@@ -89,6 +89,7 @@ private structure Scope where
   aliases : List (Name × Metavariable.Term) := []
   predicateAliases : List (Name × Predicate) := []
   references : List (Name × Syntax) := []
+  sourceGroups : NameMap (List Syntax) := {}
   parentExpression : Syntax := .missing
   localIds : List Nat := []
   reason : String := "proof type"
@@ -196,12 +197,15 @@ private def expressionInfo (stx : Syntax) (env : Core.Environment) (ctx : Metava
 private def proofInfo (stx : Syntax) (names : Names) (type : Predicate) (target : Syntax) := do
   addProofTypeInfo stx names ((← projection).encodePredicate type) target
 
-private def goalInfo (stx : Syntax) (env : Core.Environment) (ctx : Metavariable.Context)
+private def goalInfoTree (stx : Syntax) (env : Core.Environment) (ctx : Metavariable.Context)
     (names : Names) (bindings : List DraftGoalBinding) (target : Option DraftGoalTarget)
-    (status : GoalStatus) : ObjectElabM Info := do
-  let view ← projection
-  makeGoalInfo stx env (view.encodeContext ctx) names (bindings.map (·.project view))
-    (target.map (·.project view)) status
+    (status : GoalStatus) (children : PersistentArray InfoTree := {}) : ObjectElabM InfoTree := do
+  let projection ← projection
+  let view : GoalView := {
+    environment := env, context := projection.encodeContext ctx, names
+    bindings := bindings.map (·.project projection), target := target.map (·.project projection)
+    status }
+  expressionGoalTree stx view (← read).inTactic children
 
 private initialize blockedExceptionId : InternalExceptionId ←
   registerInternalExceptionId `PRAProver.Surface.blocked
@@ -326,7 +330,8 @@ private def Scope.addAlias (s : Scope) (n : Name) (value : Metavariable.Term)
 /-- Define `n` again. The goal display then lists only the new definition, where `addAlias`
 would also list the earlier one as a shadowed name. -/
 private def Scope.replaceAlias (s : Scope) (n : Name) (value : Metavariable.Term) : Scope :=
-  let s := s.addAlias n value
+  let ref := (s.references.lookup n).getD .missing
+  let s := s.addAlias n value ref
   { s with bindings := .termAlias n value :: s.bindings.tail.filter fun
       | .termAlias m _ => m != n
       | _ => true }
@@ -392,10 +397,17 @@ private def withGoal (stx : Syntax) (expected : Option DraftGoalTarget)
     (infer : Metavariable.Projection → Nat → α → Scope → Core.CheckResult DraftGoalTarget) (action
         : ObjectElabM α) :
     ObjectElabM α := do
-  if (← read).inTactic || !(← editorInfoEnabled) then return ← action
   let scope ← read
-  let ref := if (stx.getRange? (canonicalOnly := true)).isSome then stx
-    else missingRange scope.parentExpression
+  let nameSite := match stx with
+    | `(praExpr| $id:ident) => id.raw
+    | _ => stx
+  if nameSite.isIdent || nameSite.isOfKind `PRAProver.Surface.recoveredHole then
+    addNameCompletion nameSite (scope.names.used ++ scope.aliases.map (·.1) ++
+      scope.predicateAliases.map (·.1))
+  unless ← editorInfoEnabled do return ← action
+  let ref := if stx.isMissing then missingRange scope.parentExpression else stx
+  -- Only missing expressions use the parent expression's fallback range.
+  unless (ref.getRange? (canonicalOnly := true)).isSome do return ← action
   let hole : MVarId := ⟨← liftTermElabM (mkFreshUserName `praGoal)⟩
   let id := (← get).goals.size
   modify fun s => { s with goals := s.goals.push ⟨ref, scope, expected, hole, {}⟩ }
@@ -408,6 +420,10 @@ private def withGoal (stx : Syntax) (expected : Option DraftGoalTarget)
       modify fun s => { s with goals := s.goals.modify id (fun g => { g with target }) }
     return result) fun children => do
       modify fun s => { s with goals := s.goals.modify id (fun g => { g with children }) }
+      if scope.inTactic && !children.isEmpty then
+        -- Fill the info hole early so subterm hovers survive if a tactic rolls back.
+        assignInfoHoleId hole (.node (.ofCommandInfo { elaborator := `Delab, stx := .missing })
+          children)
       return .hole hole
 
 private def rejectHole (stx : Syntax) : ObjectElabM Unit := do
@@ -636,8 +652,42 @@ private partial def predicateSignature? (stx : Syntax) : Option Core.PredicateSi
     else let s ← predicateSignature? b; some { s with arity := s.arity + 1 }
   | _ => none
 
+private partial def addSignatureTypeInfo (stx : Syntax) : CommandElabM Unit := do
+  unless ← editorInfoEnabled do return
+  let stx := unparen stx
+  match stx with
+  | `(praExpr| $a:praExpr → $b:praExpr) =>
+    let text := (← formatSyntax `praExpr stx).pretty
+    addSourceInfo stx[1] text (doc := "Function or predicate arrow.")
+    addSignatureTypeInfo a
+    addSignatureTypeInfo b
+  | `(praExpr| Prop) => addSourceInfo stx "Prop" (doc := "Propositions.")
+  | `(praExpr| $id:ident) =>
+    match objectName id with
+    | `Nat => addSourceInfo id "Nat" (doc := "Natural numbers.")
+    | `QFProp => addSourceInfo id "QFProp" (doc := "Quantifier-free propositions.")
+    | _ => pure ()
+  | _ => pure ()
+
+private def recordApplication (stx head : Syntax) (signature : DeclarationSignature) :
+    ObjectElabM Unit :=
+  addApplicationSignature stx head do
+    (← delabSignature signature).toString
+
+private def recordLocalApplication (stx id : Syntax) (args : List Syntax)
+    (subject : Metavariable.Subject) : ObjectElabM Unit := do
+  if args.isEmpty then return
+  unless ← editorInfoEnabled do return
+  let view ← projection
+  let .ok head := view.encodeSubject subject | return
+  let context := view.encodeContext (← currentContext)
+  let names ← displayNames
+  let env := (← currentScope).environment
+  addApplicationSignature stx id (formatExpressionSignature id env context names head)
+
 private def lookup (stx : Syntax) : ObjectElabM DeclarationSignature := do
   let n := objectName stx
+  addNameCompletion stx (← read).names.used
   match ← resolveSignature? (← currentScope).environment n with
   | some d =>
     addDeclarationInfo stx d
@@ -833,9 +883,12 @@ private partial def termBody (stx : Syntax) (expected : Option Nat) : ObjectElab
       | some .local =>
         let value := ((s.aliases.find? (·.1 == n)).map (·.2)).getD
           (Metavariable.Term.bvar (s.names.locals.idxOf n))
+        recordLocalApplication stx id args (.term value)
         pure (value, args)
-      | some .functionParameter => pure (Metavariable.Term.parameter (s.names.functions.idxOf n),
-          args)
+      | some .functionParameter =>
+        let value := Metavariable.Term.parameter (s.names.functions.idxOf n)
+        recordLocalApplication stx id args (.term value)
+        pure (value, args)
       | some .proof =>
         let type ← resolvedPredicate s.context.proofs[s.names.proofs.idxOf n]!
         let type ← showPredicate (← displayNames)
@@ -850,6 +903,7 @@ private partial def termBody (stx : Syntax) (expected : Option Nat) : ObjectElab
       | some _ => throwArgumentErrorAt id m!"`{n}` is not a numerical name"
       | none =>
         let .function d ← lookup id | throwArgumentErrorAt id "expected a function definition"
+        recordApplication stx id (.function d)
         let (actuals, _, rest) ←
           declarationArguments stx d.name d.parameterSignature args explicit
         let value := match primitiveDeclaration? d.name with
@@ -958,10 +1012,12 @@ private partial def predicateBody (stx : Syntax)
       | some .predicateParameter =>
         let value := ((s.predicateAliases.find? (·.1 == n)).map (·.2)).getD
           (Predicate.parameter (s.names.predicates.idxOf n))
+        recordLocalApplication stx id args (.predicate value)
         pure (value, args)
       | some _ => throwArgumentErrorAt id m!"`{n}` is not a predicate name"
       | none =>
         let .predicate d ← lookup id | throwArgumentErrorAt id "expected a predicate definition"
+        recordApplication stx id (.predicate d)
         let (fs, ps, rest) ← declarationArguments stx d.name d.parameters args explicit
         let value := match primitiveDeclaration? d.name with
           | some { construction := .predicate p, .. } => (Predicate.ofCore p).instantiate fs ps
@@ -1133,6 +1189,9 @@ private def openTacticGoal (type : Predicate) :
       openTacticGoal type rest
   | .hypothesis name hypothesis ref :: rest =>
     withProof ref name hypothesis (openTacticGoal type rest)
+  | .sourceGroup key refs :: rest =>
+    withReader (fun scope => { scope with sourceGroups := scope.sourceGroups.insert key refs })
+      (openTacticGoal type rest)
   | .redefinition name value :: rest => do
     let s ← currentScope
     checked (← getRef) (Bridge.checkTerm (← projection) (← getMaxDepth) s.environment
@@ -1199,6 +1258,53 @@ private def scheduleProof (ref : Syntax) (type : Predicate)
   modify fun s => { s with tasks := s.tasks.push ⟨ref, scope, goal, status, infoHole⟩ }
   return ⟨value, type⟩
 
+private def reportConflicts : ObjectElabM Unit := do
+  let state ← get
+  if let (id, problem, error) :: _ := Metavariable.Frontend.conflicts state.unification then
+    let root := (Metavariable.Frontend.rootProblem state.unification id).getD problem
+    let rootId := (Metavariable.Frontend.rootProblemId state.unification id).getD id
+    let scope := (state.constraintScopes.find? (·.1 == rootId)).map (·.2) |>.getD (← read)
+    withReader (fun _ => scope) do
+      let ref := root.origin.ref
+      if error.isExhausted then throwErrorAt ref "{error}"
+      if let .unsupported message := error then
+        throwErrorAt ref "cannot infer this application: {message}"
+      let fileMap ← getFileMap
+      let mut reasons := []
+      for cause in Metavariable.Frontend.contributingProblems state.unification id do
+        if cause == rootId then continue
+        if let some p := state.unification.problems[cause]? then
+          let line := p.origin.ref.getPos?.map fun pos => fileMap.toPosition pos |>.line
+          let location := line.map (fun n => s!" on line {n}") |>.getD ""
+          reasons := (p.origin.description ++ location) :: reasons
+      let related := if reasons.isEmpty then "" else
+        "\nOther requirements used here: " ++ String.intercalate "; " reasons.eraseDups
+      let choice := if problem.heuristic then
+        "\nThis inference choice failed; supply explicit arguments to choose another solution."
+        else ""
+      match root.constraint with
+      | .predicate _ _ _ actual expected =>
+        let names ← displayNames
+        let actual ← resolvedPredicate actual
+        let expected ← resolvedPredicate expected
+        let actualKind := formulaKind? (← exposeFormula ref actual)
+        let expectedKind := formulaKind? (← exposeFormula ref expected)
+        let shape := match actualKind, expectedKind with
+          | some a, some b => if a != b then
+              s!"this application produces {a}, but {b} is expected\n" else ""
+          | _, _ => ""
+        let actual ← showPredicate names (Bridge.betaReducePredicate (← projection) (←
+            getMaxDepth) actual)
+        let expected ← showPredicate names (Bridge.betaReducePredicate (← projection) (←
+            getMaxDepth) expected)
+        let holes := if state.holes.isEmpty || problem.heuristic then "" else
+          "\nFilling a proof hole alone cannot repair this conflict."
+        throwErrorAt ref "proof type mismatch\n{shape}\
+          expected: {← formatSyntax `praExpr expected}\n\
+          inferred: {← formatSyntax `praExpr actual}\nwhile checking {root.origin.description}\
+          \n{error.message}{related}{holes}{choice}"
+      | _ => throwErrorAt ref "{error}{choice}"
+
 mutual
 
 private partial def proof (stx : Syntax) (expected : Option Predicate := none) :
@@ -1222,6 +1328,13 @@ private partial def proofNow (stx : Syntax) (expected : Option Predicate) :
     let hole := unparen stx
     if hole.isMissing || hole.isOfKind ``praHole || hole.isOfKind ``praSyntheticHole ||
         hole.isOfKind `PRAProver.Surface.recoveredHole then
+      if (← get).collectingTacticGoals && hole.isOfKind `PRAProver.Surface.recoveredHole then
+        let details ← if let some type := expected then
+          let type := Bridge.betaReducePredicate (← projection) (← getMaxDepth) type
+          let shown ← showPredicate (← displayNames) type
+          pure m!"\nExpected a proof of {← formatSyntax `praExpr shown}"
+        else pure m!""
+        throwErrorAt hole "missing PRA proof{details}"
       if (← get).collectingTacticGoals && hole.isOfKind ``praHole then
         throwErrorAt stx "cannot infer PRA proof placeholder `_`; use `?_` to create a new goal"
       let type ← match expected with
@@ -1283,11 +1396,13 @@ private partial def proofBody (stx : Syntax) (expected : Option Predicate) :
     match ← binding n with
     | some .proof =>
       let p := Proof.hyp (s.names.proofs.idxOf n)
+      recordLocalApplication stx id args (.proof p)
       remember head (.proof p)
       applyProof stx (← readyProof head p) args expected explicit
     | some _ => throwArgumentErrorAt id m!"`{n}` is not a proof name"
     | none =>
       let .theoremE d ← lookup id | throwArgumentErrorAt id "expected a theorem"
+      recordApplication stx id (.theoremE d)
       constantProof stx d args expected explicit
 
 private partial def proofBy (seq : TSyntax ``praTacticSeq) (type : Predicate) :
@@ -1319,8 +1434,7 @@ private partial def proofBy (seq : TSyntax ``praTacticSeq) (type : Predicate) :
       if revision == (← get).unification.revision then break
     for task in (← get).tasks do
       if let .failed error := task.status then throw error
-    if let (_, _, error) :: _ := Metavariable.Frontend.conflicts (← get).unification then
-      throwError "PRA tactic proof type mismatch: {error}"
+    reportConflicts
   let unsolved (goals : List Nat) (ref : Syntax) : CommandElabM Unit := do
     let first :: _ := goals | return
     run (← goalScope first) do
@@ -1347,7 +1461,9 @@ private partial def proofBy (seq : TSyntax ``praTacticSeq) (type : Predicate) :
           names := { (← displayNames) with termAliases := aliases, predicateAliases }
           environment := (← currentScope).environment
           projection := (← projection)
-          maxDepth := (← getMaxDepth) }
+          maxDepth := (← getMaxDepth)
+          references := (← read).references
+          sourceGroups := (← read).sourceGroups }
     refine := fun id stx => do
       -- A hole belongs to the `refine` step whose expression contains it. A step can run a
       -- pending argument of an enclosing step, and the holes of that argument stay with the
@@ -1698,7 +1814,13 @@ private partial def drainTasks : ObjectElabM Unit := do
       let action := withReader (fun _ => task.scope)
         (attemptObject (proofNow task.ref (some goal.type)))
       let result ← match task.infoHole with
-        | some hole => withInfoHole hole action
+        | some hole => withInfoHole hole do
+          if task.scope.inTactic then
+            -- An info hole holds one tree, so group its children under a single node.
+            withInfoTreeContext action fun children =>
+              pure (.node (.ofCommandInfo { elaborator := `Delab, stx := .missing }) children)
+          else
+            action
         | none => action
       let status ← match result with
         | .ready p => do
@@ -1833,6 +1955,7 @@ private def parameterScope (environment : Core.Environment) (ps : Array Syntax) 
     let n := objectName id
     if s.bindings.any (·.name == n) then throwErrorAt id "duplicate parameter `{n}`"
     if let some arity := numericalArity? type then
+      addSignatureTypeInfo type
       parameters := parameters ++ [.function ⟨n, hidden⟩ arity]
       s := { s with
         context := { s.context with functions := s.context.functions ++ [arity] }
@@ -1843,6 +1966,7 @@ private def parameterScope (environment : Core.Environment) (ps : Array Syntax) 
         ((⟨0, 0⟩ : Metavariable.Projection).encodeContext s.context) s.names
         (.term (.parameter (s.context.functions.length - 1))) id
     else if let some sig := predicateSignature? type then
+      addSignatureTypeInfo type
       parameters := parameters ++ [.predicate ⟨n, hidden⟩ sig]
       s := { s with
         context := { s.context with predicates := s.context.predicates ++ [sig] }
@@ -1881,9 +2005,9 @@ private def completeGoalInfo : ObjectElabM Unit := do
       let status := if conflict then GoalStatus.conflicting
         else if waiting || constraintFailure then .blocked else .openGoal
       withInfoHole goal.infoHole do
-        pushInfoTree (.node (← goalInfo goal.ref (CoreEnvironment.getState (← getEnv))
+        pushInfoTree (← goalInfoTree goal.ref (CoreEnvironment.getState (← getEnv))
           (← currentContext)
-          (← displayNames) bindings target status) goal.children)
+          (← displayNames) bindings target status goal.children)
   for task in state.tasks do
     if let .done := task.status then continue
     let some goal := state.unification.proofs[task.goal]? | continue
@@ -1892,57 +2016,10 @@ private def completeGoalInfo : ObjectElabM Unit := do
     withReader (fun _ => task.scope) do
       withInfoHole hole do
         let status := if conflict then GoalStatus.conflicting else .blocked
-        pushInfoLeaf (← goalInfo task.ref (CoreEnvironment.getState (← getEnv)) (← currentContext)
-          (← displayNames) task.scope.bindings.reverse
+        pushInfoTree (← goalInfoTree task.ref (CoreEnvironment.getState (← getEnv))
+          (← currentContext) (← displayNames) task.scope.bindings.reverse
           (some (.proof (← resolvedPredicate goal.type)))
           status)
-
-private def reportConflicts : ObjectElabM Unit := do
-  let state ← get
-  if let (id, problem, error) :: _ := Metavariable.Frontend.conflicts state.unification then
-    let root := (Metavariable.Frontend.rootProblem state.unification id).getD problem
-    let rootId := (Metavariable.Frontend.rootProblemId state.unification id).getD id
-    let scope := (state.constraintScopes.find? (·.1 == rootId)).map (·.2) |>.getD (← read)
-    withReader (fun _ => scope) do
-      let ref := root.origin.ref
-      if error.isExhausted then throwErrorAt ref "{error}"
-      if let .unsupported message := error then
-        throwErrorAt ref "cannot infer this application: {message}"
-      let fileMap ← getFileMap
-      let mut reasons := []
-      for cause in Metavariable.Frontend.contributingProblems state.unification id do
-        if cause == rootId then continue
-        if let some p := state.unification.problems[cause]? then
-          let line := p.origin.ref.getPos?.map fun pos => fileMap.toPosition pos |>.line
-          let location := line.map (fun n => s!" on line {n}") |>.getD ""
-          reasons := (p.origin.description ++ location) :: reasons
-      let related := if reasons.isEmpty then "" else
-        "\nOther requirements used here: " ++ String.intercalate "; " reasons.eraseDups
-      let choice := if problem.heuristic then
-        "\nThis inference choice failed; supply explicit arguments to choose another solution."
-        else ""
-      match root.constraint with
-      | .predicate _ _ _ actual expected =>
-        let names ← displayNames
-        let actual ← resolvedPredicate actual
-        let expected ← resolvedPredicate expected
-        let actualKind := formulaKind? (← exposeFormula ref actual)
-        let expectedKind := formulaKind? (← exposeFormula ref expected)
-        let shape := match actualKind, expectedKind with
-          | some a, some b => if a != b then
-              s!"this application produces {a}, but {b} is expected\n" else ""
-          | _, _ => ""
-        let actual ← showPredicate names (Bridge.betaReducePredicate (← projection) (←
-            getMaxDepth) actual)
-        let expected ← showPredicate names (Bridge.betaReducePredicate (← projection) (←
-            getMaxDepth) expected)
-        let holes := if state.holes.isEmpty || problem.heuristic then "" else
-          "\nFilling a proof hole alone cannot repair this conflict."
-        throwErrorAt ref "proof type mismatch\n{shape}\
-          expected: {← formatSyntax `praExpr expected}\n\
-          inferred: {← formatSyntax `praExpr actual}\nwhile checking {root.origin.description}\
-          \n{error.message}{related}{holes}{choice}"
-      | _ => throwErrorAt ref "{error}{choice}"
 
 private def completeExpressionInfo : ObjectElabM Unit := do
   unless ← editorInfoEnabled do return
@@ -2051,7 +2128,8 @@ private inductive DraftDeclaration where
 /-- Elaborate a `def` or `theorem` declaration, check it with `Core.checkDeclaration`,
 and publish it. The goal displays of the declaration are stored for the editor, including when a
 library command calls this function with a generated declaration. -/
-def elaborateDeclaration (stx : Syntax) : CommandElabM Unit := withDeferredDisplays do
+def elaborateDeclaration (stx : Syntax) (sourceSignature? : Option String := none) :
+    CommandElabM Unit := withDeferredDisplays do
   let stx ← expandPraSyntax stx
   let (doc?, stx) ← match stx with
     | `(praDecl| $doc:docComment $decl:praDecl) =>
@@ -2090,10 +2168,12 @@ def elaborateDeclaration (stx : Syntax) : CommandElabM Unit := withDeferredDispl
       finishPendingChecks
       pure (DraftDeclaration.theoremE type (← resolvedProof draft.value))
     else if let some arity := numericalArity? type then
+      addSignatureTypeInfo type
       unless s.context.predicates.isEmpty do
         throwErrorAt id "numerical definitions cannot take predicate parameters"
       pure (DraftDeclaration.function arity (← term body arity))
     else if let some sig := predicateSignature? type then
+      addSignatureTypeInfo type
       pure (DraftDeclaration.predicate sig (← predicate body sig))
     else throwErrorAt type "expected a first-order numerical or predicate result type"
     unless isTheorem do
@@ -2130,7 +2210,9 @@ def elaborateDeclaration (stx : Syntax) : CommandElabM Unit := withDeferredDispl
   let metadata : DeclarationMetadata := {
     location? := ← sourceLocation id, doc?, lets, hasSurfaceExpression := true }
   modifyEnv (declarationMetadata.addEntry · (name, metadata))
-  if let some d := environment.lookup name then addDeclarationInfo id d
+  addOutlineInfo id name (if isTheorem then .constant else .function)
+  if let some d := environment.lookup name then
+    addDeclarationInfo id d (isBinder := true) sourceSignature?
 
 /-- Elaborate a numerical expression of the given arity without publishing a declaration.
 The optional binders are PRA declaration parameters; the result refers to them as Core
@@ -2158,6 +2240,7 @@ def elaborateCheck (stx : Syntax) : CommandElabM Unit := do
   let stx ← expandPraSyntax stx
   let s : Scope := { environment := CoreEnvironment.getState (← getEnv) }
   if let `(praExpr| $id:ident) := unparen stx then
+    addNameCompletion id []
     let n := objectName id
     if let some d ← resolveSignature? s.environment n then
       addDeclarationInfo stx d

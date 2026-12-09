@@ -15,6 +15,7 @@ namespace PRAProver.Library.Tactic
 
 open Lean PRAProver.Surface PRAProver.Surface.Tactic
 
+/-- Log the current goal and report an unfinished proof. -/
 syntax (name := sorryTac) "sorry" : praTactic
 
 /-- Report the first open goal at the placeholder's source location. -/

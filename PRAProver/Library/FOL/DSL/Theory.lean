@@ -73,6 +73,10 @@ def findTheory (name : Name) : CommandElabM TheoryInfo := do
   | some T => pure T
   | none => throwError "unknown first-order theory `{name}`"
 
+/-- Attach hover and definition info for theory `T` at `stx`. -/
+def TheoryInfo.addSourceInfo (T : TheoryInfo) (stx : Syntax) : CommandElabM Unit :=
+  addFOLNameInfo stx (T.name ++ `isAxiomOf) s!"{T.name} : theory over {T.language.name}"
+
 /-- The numerical axiom test used in a provability goal. -/
 def TheoryInfo.axiomTest (T : TheoryInfo) : Term :=
   T.addedAxioms.foldl (fun test a => applyDefinition `FOL.withAxiom [a] [test])
@@ -109,6 +113,7 @@ private def registerSubtheory (id : Ident) : CommandElabM Unit := do
   let some T ← theoryOfTest? L dst | throwErrorAt id "unknown target theory"
   unless thm.parameters.isEmpty && S.addedAxioms.isEmpty && T.addedAxioms.isEmpty do
     throwErrorAt id "expected an unconditional subtheory theorem between two named theories"
+  addFOLDeclarationInfo id thm.name
   modifyEnv (subtheoryRules.addEntry · ⟨S.name, T.name, thm.name⟩)
 
 /-- The names of the index parameters of a family, in declaration order. -/
@@ -283,7 +288,8 @@ private def publishLanguageTheorems (L : LanguageInfo) (fields : List Term) (sou
 `L.language.c`, `L.language.f`, or `L.language.R` for an ordinary symbol, and a function of the
 indices for a family, which returns the number of the member. Terms and formulas refer to a
 symbol through its definition, so their codes show the name of the symbol. -/
-private def publishSymbolDefinitions (L : LanguageInfo) (source : Syntax) : CommandElabM Unit := do
+private def publishSymbolDefinitions (L : LanguageInfo) (sources : Array (Name × Syntax)) :
+    CommandElabM Unit := do
   let language := languageTerm L
   for (kind, label) in [(SymbolKind.constant, "constant"), (.function, "function"),
       (.relation, "relation")] do
@@ -292,9 +298,16 @@ private def publishSymbolDefinitions (L : LanguageInfo) (source : Syntax) : Comm
       | .function => L.functions.map (·.1)
       | .relation => L.relations.map (·.1)
     for (name, i) in names.toList.zipIdx do
+      let source := (sources.find? (·.1 == name)).map (·.2) |>.getD .missing
       publishChecked (.function ⟨L.symbolName name, [], 0, numeral i⟩) source
         (some s!"The number of the {label} symbol `{name}` in `{L.name}.language`.")
+      let arity := if kind == .relation then L.relations[i]!.2
+        else if kind == .function then L.functions[i]!.2 else 0
+      L.addSymbolInfo source name kind arity (isBinder := true)
+      PRAProver.Surface.addOutlineInfo source (L.name ++ name)
+        (if kind == .constant then .constant else .function)
     for (family, i) in (L.families kind).toList.zipIdx do
+      let source := (sources.find? (·.1 == family.name)).map (·.2) |>.getD .missing
       let parameters := family.indexNames.map fun index =>
         (⟨0, ⟨index, false⟩⟩ : Core.FunctionParameter)
       let indices := (List.range family.indexArity).map Term.parameter
@@ -302,29 +315,33 @@ private def publishSymbolDefinitions (L : LanguageInfo) (source : Syntax) : Comm
         applyDefinition kind.memberFunction [language, numeral i, tupleCode indices]⟩) source
         (some s!"The number of a member of the {label} family `{family.name}` in \
           `{L.name}.language`, selected by its indices.")
+      L.addSymbolInfo source family.name kind family.arity (isBinder := true)
+      PRAProver.Surface.addOutlineInfo source (L.name ++ family.name) .function
 
 def declareLanguage (name : Name) (entries : Array Syntax) (source : Syntax)
-    (doc? : Option String := none) : CommandElabM Unit := do
+    (doc? : Option String := none) (head : Syntax := .missing) : CommandElabM Unit := do
   let mut L : LanguageInfo := { name := (← getCurrNamespace) ++ name }
-  let mut used : List Name := []
+  let mut sources : Array (Name × Syntax) := #[]
   for s in entries do
     let (n, k, isRelation, indexNames) ← match s with
-      | `(folSymbol| constant $n:ident) => pure (n.getId.eraseMacroScopes, 0, false, [])
+      | `(folSymbol| constant $n:ident) => pure (n, 0, false, [])
       | `(folSymbol| function $n:ident of $k:num) =>
-        pure (n.getId.eraseMacroScopes, k.getNat, false, [])
+        pure (n, k.getNat, false, [])
       | `(folSymbol| relation $n:ident of $k:num) =>
-        pure (n.getId.eraseMacroScopes, k.getNat, true, [])
+        pure (n, k.getNat, true, [])
       | `(folSymbol| $n:ident $indices:folFamilyIndex* : constant) =>
-        pure (n.getId.eraseMacroScopes, 0, false, ← familyIndexNames indices)
+        pure (n, 0, false, ← familyIndexNames indices)
       | `(folSymbol| $n:ident $indices:folFamilyIndex* : function of $k:num) =>
         if k.getNat == 0 then throwErrorAt s "function families must have positive arity"
-        pure (n.getId.eraseMacroScopes, k.getNat, false, ← familyIndexNames indices)
+        pure (n, k.getNat, false, ← familyIndexNames indices)
       | `(folSymbol| $n:ident $indices:folFamilyIndex* : relation of $k:num) =>
-        pure (n.getId.eraseMacroScopes, k.getNat, true, ← familyIndexNames indices)
+        pure (n, k.getNat, true, ← familyIndexNames indices)
       | _ => throwError "unexpected symbol syntax {repr s}"
+    let ref := n
+    let n := ref.getId.eraseMacroScopes
     let indexArity := indexNames.length
-    if used.contains n then throwErrorAt s "duplicate symbol `{n}`"
-    used := n :: used
+    if sources.any (·.1 == n) then throwErrorAt s "duplicate symbol `{n}`"
+    sources := sources.push (n, ref)
     if isRelation then
       if k == 0 then throwErrorAt s "relation symbols must have positive arity"
       if indexArity == 0 then L := { L with relations := L.relations.push (n, k) }
@@ -343,8 +360,10 @@ def declareLanguage (name : Name) (entries : Array Syntax) (source : Syntax)
     sequenceCode (L.functionFamilies.toList.map (fun f => numeral (f.arity - 1))),
     sequenceCode (L.relationFamilies.toList.map (fun f => numeral (f.arity - 1)))]
   publishChecked (.function ⟨L.name ++ `language, [], 0,
-    applyDefinition `FOL.Language.make fields⟩) source doc?
-  publishSymbolDefinitions L source
+    applyDefinition `FOL.Language.make fields⟩) (if head.isMissing then source else head) doc?
+  L.addSourceInfo head
+  PRAProver.Surface.addOutlineInfo head L.name .namespace
+  publishSymbolDefinitions L sources
   publishLanguageTheorems L fields source
   modifyEnv (languages.addEntry · L)
 
@@ -388,13 +407,17 @@ private def publishAxiomTheorem (T : TheoryInfo) (index : Nat) (source : Syntax)
   modifyEnv (theoremParameters.addEntry · (axiomName, info.parameters))
 
 def declareTheory (name lang : Name) (parent : Option Name) (entries : Array Syntax)
-    (source : Syntax) (doc? : Option String := none) : CommandElabM Unit := do
+    (source : Syntax) (doc? : Option String := none) (head : Syntax := .missing)
+    (languageRef : Syntax := .missing) (parentRef : Syntax := .missing) : CommandElabM Unit := do
   let L ← findLanguage lang
+  L.addSourceInfo languageRef
   let mut T : TheoryInfo := { name := (← getCurrNamespace) ++ name, language := L }
   if let some parent := parent then
     let P ← findTheory parent
+    P.addSourceInfo parentRef
     unless P.language.name == L.name do throwError "the parent theory uses a different language"
     T := { T with axioms := P.axioms, parent := some P.name, inherited := P.axioms.size }
+  let mut sources : Array Syntax := #[]
   for s in entries do
     match s with
     | `(folAxiom| $[$doc:docComment]? axiom $n:ident $ps:praParam* $[assuming $guard:praExpr]?
@@ -416,8 +439,12 @@ def declareTheory (name lang : Name) (parent : Option Name) (entries : Array Syn
           let name := id.getId.eraseMacroScopes
           if parameters.any (·.name == name) then throwErrorAt id "duplicate axiom parameter"
           parameters := parameters.push ⟨name, kind⟩
-      let template ← parseFormula L [] a parameters.toList (useDefinitions := true)
-        (numericalBinders := numericalBinders)
+      let sourceBinders := syntaxSourceBinders ps parameters
+      for (ref, kind) in sourceBinders do addFOLBinderInfo ref kind (declaration := true)
+      let template ← withFOLSourceBinders sourceBinders <|
+        parseFormula L [] a parameters.toList (useDefinitions := true)
+          (numericalBinders := numericalBinders)
+      sources := sources.push n
       let guard? ← elaborateAxiomGuard ps guard
       T := { T with
         axioms := T.axioms.push { name := axiomName, parameters, template, guard?, doc? } }
@@ -425,12 +452,16 @@ def declareTheory (name lang : Name) (parent : Option Name) (entries : Array Syn
   let A := Term.bvar 1
   let w := Term.bvar 0
   let indices := (List.range T.axioms.size).drop T.inherited
-  for i in indices do compileAxiomFormula T.name (languageTerm L) T.axioms[i]! source
+  for (i, ref) in indices.zip sources.toList do
+    compileAxiomFormula T.name (languageTerm L) T.axioms[i]! ref
   let branches := indices.foldr (fun i rest =>
     applyDefinition `bor [axiomBranch T.name T.axioms[i]! i A w, rest]) (numeral 0)
   let body := if let some parent := T.parent then
     applyDefinition `bor [applyDefinition (parent ++ `isAxiomOf) [A, w], branches] else branches
-  publishChecked (.function ⟨T.name ++ `isAxiomOf, [], 2, .lam `A (.lam `w body)⟩) source doc?
+  publishChecked (.function ⟨T.name ++ `isAxiomOf, [], 2, .lam `A (.lam `w body)⟩)
+    (if head.isMissing then source else head) doc?
+  T.addSourceInfo head
+  PRAProver.Surface.addOutlineInfo head T.name .namespace
   if let some parent := T.parent then
     let parentTest := applyDefinition (parent ++ `isAxiomOf) [A, w]
     let premise := Predicate.equal parentTest (numeral 1)
@@ -440,8 +471,12 @@ def declareTheory (name lang : Name) (parent : Option Name) (entries : Array Syn
     let outer := Predicate.lam `A (.all inner)
     publishChecked (.theoremE ⟨T.name ++ `isAxiomOf_of_parent, [], .all outer,
       .forallIntro `A outer (.forallIntro `w inner (.impIntro `h premise proof))⟩) source
-  for index in [T.inherited:T.axioms.size] do publishAxiomTheorem T index source
+  for (index, ref) in indices.zip sources.toList do publishAxiomTheorem T index ref
   modifyEnv (theories.addEntry · T)
+  for (index, ref) in indices.zip sources.toList do
+    let name := T.name ++ T.axioms[index]!.name
+    addFOLDeclarationInfo ref name (isBinder := true)
+    PRAProver.Surface.addOutlineInfo ref name .constant
 
 @[command_elab PRAProver.Surface.praEntry]
 def elaborateFOLDeclarations : CommandElab := fun stx => do
@@ -452,11 +487,12 @@ def elaborateFOLDeclarations : CommandElab := fun stx => do
   match entry with
   | `(praDecl| register_fol_subtheory $id:ident) => registerSubtheory id
   | `(praDecl| fol_language $n:ident where $ss:folSymbolSeq) =>
-    declareLanguage n.getId.eraseMacroScopes ss.raw[0].getSepArgs entry doc?
+    declareLanguage n.getId.eraseMacroScopes ss.raw[0].getSepArgs entry doc? n
   | `(praDecl| fol_theory $n:ident over $L:ident $[extends $P:ident]?
       where $ss:folAxiomSeq) =>
     declareTheory n.getId.eraseMacroScopes L.getId.eraseMacroScopes
-      (P.map (·.getId.eraseMacroScopes)) ss.raw[0].getSepArgs entry doc?
+      (P.map (·.getId.eraseMacroScopes)) ss.raw[0].getSepArgs entry doc? n L
+      (P.map (·.raw) |>.getD .missing)
   | _ => throwUnsupportedSyntax
 
 end PRAProver.Library.FOL.DSL

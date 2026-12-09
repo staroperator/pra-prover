@@ -391,11 +391,13 @@ def evalRewriteTactic : Tactic := closedFirst fun stx => do
       let sep := rules.elemsAndSeps.getD (2 * i + 1) .missing
       let isDefinition ← withTacticInfo (mkNullNode #[r.raw, sep]) <| withRef r do
         let g ← currentGoal
+        if let some h := location then addAssumptionInfo g h
         if let `(folRewriteRule| $id:ident) := r then
           let name := id.getId.eraseMacroScopes
           unless g.context.entries.any (·.1 == name) ||
               (← getGoal).names.used.contains name do
             if let some d ← findDefinition name then
+              d.addSourceInfo id
               openNamed [d.name] location
               return true
         if let some h := location then
