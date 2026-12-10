@@ -499,6 +499,7 @@ partial def formulaExpression (L : LanguageInfo) (bound : List Name) (s : Syntax
   match stx with
   | `(folFormula| ($a:folFormula)) => formulaExpression L bound a parameters ambient
   | `(folFormula| ⊥) => expressionCall `FOL.Formula.falsum []
+  | `(folFormula| ⊤) => expressionCall `FOL.Formula.verum []
   | `(folFormula| $a:folTerm = $b:folTerm) =>
     expressionCall `FOL.Formula.equal
       [← languageExpression L, ← termExpression L bound a parameters ambient,

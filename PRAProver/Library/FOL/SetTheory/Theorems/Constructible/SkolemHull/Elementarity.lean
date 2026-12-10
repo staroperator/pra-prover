@@ -113,10 +113,12 @@ fol_theorem formulaExtension_exists_of_formulaExtension : ZF ⊢ ∀ a n e r,
   pinduction a n e r using formulaExtension_induction
   · pintro a n e r h finite rule ih b
     pcases evaluationOperations_provable(b, n, e)[finite]
-        with ⟨emptyOp, equalOp, memOp, impOp, allOp⟩
-    pcases rule with bot | equal | member | impl | all
+        with ⟨emptyOp, topOp, equalOp, memOp, impOp, conjOp, disjOp, allOp, exOp⟩
+    pcases rule with bot | top | equal | member | impl | conj | disj | all | ex
     · pcases bot with ⟨zero, _⟩
       pexact ⟨e, emptyOp[zero]⟩
+    · pcases topOp[and_left[top]] with ⟨z, hz, _⟩
+      pexact ⟨z, hz⟩
     · pcases equal with ⟨i, j, code, hi, hj, _⟩
       pcases equalOp(i, j)[code, hi, hj] with ⟨v, hv, _⟩
       pexact ⟨v, hv⟩
@@ -129,21 +131,27 @@ fol_theorem formulaExtension_exists_of_formulaExtension : ZF ⊢ ∀ a n e r,
       pcases ih(n, q, v)[right, qe](b) with ⟨k, hk⟩
       pcases impOp(p, q, j, k)[code, hj, hk] with ⟨z, hz, _⟩
       pexact ⟨z, hz⟩
+    · pcases conj with ⟨p, q, u, v, code, left, right, _⟩
+      pcases conjCode_children_mem(p, q, e)[code] with ⟨pe, qe⟩
+      pcases ih(n, p, u)[left, pe](b) with ⟨j, hj⟩
+      pcases ih(n, q, v)[right, qe](b) with ⟨k, hk⟩
+      pcases conjOp(p, q, j, k)[code, hj, hk] with ⟨z, hz, _⟩
+      pexact ⟨z, hz⟩
+    · pcases disj with ⟨p, q, u, v, code, left, right, _⟩
+      pcases disjCode_children_mem(p, q, e)[code] with ⟨pe, qe⟩
+      pcases ih(n, p, u)[left, pe](b) with ⟨j, hj⟩
+      pcases ih(n, q, v)[right, qe](b) with ⟨k, hk⟩
+      pcases disjOp(p, q, j, k)[code, hj, hk] with ⟨z, hz, _⟩
+      pexact ⟨z, hz⟩
     · pcases all with ⟨p, m, u, code, next, child, _⟩
       pcases ih(m, p, u)[child, allCode_child_mem(p, e)[code]](b) with ⟨v, hv⟩
       pcases allOp(p, m, v)[code, next, hv] with ⟨z, hz, _⟩
       pexact ⟨z, hz⟩
+    · pcases ex with ⟨p, m, u, code, next, child, _⟩
+      pcases ih(m, p, u)[child, exCode_child_mem(p, e)[code]](b) with ⟨v, hv⟩
+      pcases exOp(p, m, v)[code, next, hv] with ⟨z, hz, _⟩
+      pexact ⟨z, hz⟩
   · pexact evaluation
-
-/-- Every row of a formula extension is an assignment in its domain. -/
-fol_theorem assignment_of_mem_formulaExtension : ZF ⊢ ∀ a n e r,
-    formulaExtension a n e r → ∀ s, s ∈ r → assignment a n s := by
-  pintro a n e r ext s sr
-  pcases formulaExtension_cases(a, n, e, r)[ext] with ⟨_, h, rules, _⟩
-  pcases rules with ⟨_, empty⟩ | ⟨i, j, _, _, _, truth⟩ | ⟨i, j, _, _, _, truth⟩ |
-    ⟨p, q, u, v, _, _, _, truth⟩ | ⟨p, m, u, _, _, _, truth⟩
-  · pexact false_elim[empty(s)[sr]]
-  all_goals pexact and_left[and_left[truth(s), sr]]
 
 /-!
 ## Coded elementarity and traces of definable subsets
@@ -152,6 +160,33 @@ fol_theorem assignment_of_mem_formulaExtension : ZF ⊢ ∀ a n e r,
 - `ZF.section_trace_of_witnessClosedSubset` and `ZF.definableSubset_iff_trace` relate definable
   subsets of `b` to intersections with `b` of subsets definable over `a` with parameters in `b`.
 -/
+
+/-- Implication to falsity codes the complement within the set of assignments. -/
+fol_theorem formulaExtension_neg : ZF ⊢ ∀ a m p u, finiteOrdinal m → formulaExtension a m p u →
+    ∃ q v, formulaExtension a m q v ∧ ∀ t, t ∈ v ↔ assignment a m t ∧ t ∉ u := by
+  pintro a m p u fm child
+  pcases ZF.emptySet with ⟨z, empty⟩
+  phave fp := finiteOrdinal_of_formulaExtension_code(a, m, p, u)[child]
+  pcases exists_impCode(p, z)[fp, finiteOrdinal_empty(z)[empty]] with ⟨q, _, code⟩
+  pcases (assignment_separation (fun t => t ∈ u → t ∈ z))(a, m) with ⟨v, truth⟩
+  pexists q, v
+  pconstructor
+  · pexact formulaExtension_imp(a, m, q, v, p, z, u, z)[fm, code, child,
+        formulaExtension_falsum(a, m, z, z)[fm, empty, empty], truth]
+  · pintro t
+    pconstructor
+    · pintro ht
+      pcases and_left[truth(t), ht] with ⟨row, test⟩
+      pconstructor
+      · pexact row
+      · pintro pos
+        pexact empty(t)[test[pos]]
+    · pintro ⟨row, neg⟩
+      papply and_right[truth(t)]
+      pconstructor
+      · pexact row
+      · pintro pos
+        pexact false_elim[neg[pos]]
 
 /-- Truth sets over a witness-closed subset are the restrictions of the original truth sets. -/
 fol_theorem elementary_of_witnessClosedSubset : ZF ⊢ ∀ a n e r,
@@ -164,9 +199,10 @@ fol_theorem elementary_of_witnessClosedSubset : ZF ⊢ ∀ a n e r,
     phave assignmentSubset : ∀ m s, assignment b m s → assignment a m s
     · pintro m s sb
       pexact assignment_of_subset(b, a, m, s)[ba, sb]
-    pcases rule with ⟨zero, empty⟩ | ⟨i, j, code, hi, hj, truth⟩ |
+    pcases rule with ⟨zero, empty⟩ | ⟨code, truth⟩ | ⟨i, j, code, hi, hj, truth⟩ |
       ⟨i, j, code, hi, hj, truth⟩ | ⟨p, q, u, v, code, left, right, truth⟩ |
-      ⟨p, m, u, code, next, child, truth⟩
+      ⟨p, q, u, v, code, left, right, truth⟩ | ⟨p, q, u, v, code, left, right, truth⟩ |
+      ⟨p, m, u, code, next, child, truth⟩ | ⟨p, m, u, code, next, child, truth⟩
     · pexists r
       pconstructor
       · pexact formulaExtension_falsum(b, n, e, r)[finite, zero, empty]
@@ -175,6 +211,16 @@ fol_theorem elementary_of_witnessClosedSubset : ZF ⊢ ∀ a n e r,
         all_goals
           pintro same
           pexact same
+    · pcases assignmentSet_exists(b, n) with ⟨z, other⟩
+      pexists z
+      pconstructor
+      · pexact formulaExtension_verum(b, n, e, z)[finite, code, other]
+      · pintro s sb
+        pconstructor
+        · pintro sr
+          pexact and_right[other(s), sb]
+        · pintro sz
+          pexact and_right[truth(s), assignmentSubset(n, s)[sb]]
     · pcases (assignment_separation (fun s => (equalEntries s i j)))(b, n) with ⟨v, other⟩
       pexists v
       pconstructor
@@ -222,6 +268,58 @@ fol_theorem elementary_of_witnessClosedSubset : ZF ⊢ ∀ a n e r,
           · pexact assignmentSubset(n, s)[sb]
           · pintro su
             pexact and_right[rk, implies[and_left[lj, su]]]
+    · pcases conjCode_children_mem(p, q, e)[code] with ⟨pe, qe⟩
+      pcases ih(n, p, u)[left, pe](b)[ba, closed] with ⟨j, hj, ju⟩
+      pcases ih(n, q, v)[right, qe](b)[ba, closed] with ⟨k, hk, kv⟩
+      pcases (assignment_separation (fun s => s ∈ j ∧ s ∈ k))(b, n) with ⟨z, hz⟩
+      pexists z
+      pconstructor
+      · pexact formulaExtension_conj(b, n, e, z, p, q, j, k)[finite, code, hj, hk, hz]
+      · pintro s sb
+        phave lj : s ∈ u ↔ s ∈ j := ju(s)[sb]
+        phave rk : s ∈ v ↔ s ∈ k := kv(s)[sb]
+        pconstructor
+        · pintro h
+          phave parts := and_right[and_left[truth(s), h]]
+          papply and_right[hz(s)]
+          pconstructor
+          · pexact sb
+          · pcases parts with ⟨lhs, rhs⟩
+            pexact ⟨and_left[lj, lhs], and_left[rk, rhs]⟩
+        · pintro h
+          phave parts := and_right[and_left[hz(s), h]]
+          papply and_right[truth(s)]
+          pconstructor
+          · pexact assignmentSubset(n, s)[sb]
+          · pcases parts with ⟨lhs, rhs⟩
+            pexact ⟨and_right[lj, lhs], and_right[rk, rhs]⟩
+    · pcases disjCode_children_mem(p, q, e)[code] with ⟨pe, qe⟩
+      pcases ih(n, p, u)[left, pe](b)[ba, closed] with ⟨j, hj, ju⟩
+      pcases ih(n, q, v)[right, qe](b)[ba, closed] with ⟨k, hk, kv⟩
+      pcases (assignment_separation (fun s => s ∈ j ∨ s ∈ k))(b, n) with ⟨z, hz⟩
+      pexists z
+      pconstructor
+      · pexact formulaExtension_disj(b, n, e, z, p, q, j, k)[finite, code, hj, hk, hz]
+      · pintro s sb
+        phave lj : s ∈ u ↔ s ∈ j := ju(s)[sb]
+        phave rk : s ∈ v ↔ s ∈ k := kv(s)[sb]
+        pconstructor
+        · pintro h
+          phave parts := and_right[and_left[truth(s), h]]
+          papply and_right[hz(s)]
+          pconstructor
+          · pexact sb
+          · pcases parts with lhs | rhs
+            · pexact or_left[and_left[lj, lhs]]
+            · pexact or_right[and_left[rk, rhs]]
+        · pintro h
+          phave parts := and_right[and_left[hz(s), h]]
+          papply and_right[truth(s)]
+          pconstructor
+          · pexact assignmentSubset(n, s)[sb]
+          · pcases parts with lhs | rhs
+            · pexact or_left[and_right[lj, lhs]]
+            · pexact or_right[and_right[rk, rhs]]
     · phave pe : p ∈ e := allCode_child_mem(p, e)[code]
       pcases ih(m, p, u)[child, pe](b)[ba, closed] with ⟨v, hv, compare⟩
       pcases (assignment_separation (fun s =>
@@ -250,6 +348,40 @@ fol_theorem elementary_of_witnessClosedSubset : ZF ⊢ ∀ a n e r,
             phave tb : assignment b m t :=
                 assignment_of_prependAssignment(b, n, m, s, x, t)[sb, xb, and_left[ta], cons]
             pexact and_right[compare(t)[tb], allRows(x, t)[xb, cons, tb]]
+    · phave pe := exCode_child_mem(p, e)[code]
+      pcases ih(m, p, u)[child, pe](b)[ba, closed] with ⟨v, hv, compare⟩
+      pcases (assignment_separation (fun s => ∃ x t, x ∈ b ∧ prependAssignment s x t ∧
+          assignment b m t ∧ t ∈ v))(b, n) with ⟨z, hz⟩
+      pexists z
+      pconstructor
+      · pexact formulaExtension_ex(b, n, e, z, p, m, v)[finite, code, next, hv, hz]
+      · pintro s sb
+        pconstructor
+        · pintro sr
+          pcases and_left[truth(s), sr] with ⟨_, x, t, xa, prep, ta, pos⟩
+          papply and_right[hz(s)]
+          pconstructor
+          · pexact sb
+          · pcontradiction
+            pintro denied
+            phave fm := finiteOrdinal_successor(n, m)[finite, next]
+            pcases formulaExtension_neg(a, m, p, u)[fm, childExtension(m, p, u)[child]]
+                with ⟨q, w, neg, complement⟩
+            phave allSmall : ∀ y l, y ∈ b → prependAssignment s y l → assignment a m l → l ∈ w
+            · pintro y l yb cons row
+              papply and_right[complement(l)]
+              pconstructor
+              · pexact row
+              · pintro hit
+                phave small := assignment_of_prependAssignment(b, n, m, s, y, l)[sb, yb,
+                    and_left[row], cons]
+                pexact denied[⟨y, l, yb, cons, small, and_left[compare(l)[small], hit]⟩]
+            phave miss := closed(n, m, s, q, w)[sb, next, neg, allSmall](x, t)[xa, prep, ta]
+            pexact and_right[and_left[complement(t), miss], pos]
+        · pintro sz
+          pcases and_left[hz(s), sz] with ⟨_, x, t, xb, prep, tb, pos⟩
+          pexact and_right[truth(s), ⟨assignmentSubset(n, s)[sb], x, t, ba(x)[xb], prep,
+              assignmentSubset(m, t)[tb], and_right[compare(t)[tb], pos]⟩]
   · pexact evaluation
 
 /-- Matching sections with parameters in b differ only by restriction to b. -/

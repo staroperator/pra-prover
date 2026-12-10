@@ -35,7 +35,7 @@ private def useLemma (name : Name) (arguments : List FormulaView) (schema : Form
 def falseElim (a : FormulaView) (p : Nat) : DeriveM Nat := do
   if let some q ← useLemma `FOL.Provable.falsum_imp [a] (.imp .falsum a) [p] then return q
   let h ← mp (← axK FormulaView.falsum.neg a.neg) (← identity .falsum)
-  let ax ← logical (.imp (.imp a.neg FormulaView.falsum.neg) (.imp .falsum a)) 2
+  let ax ← logical (.imp (.imp a.neg FormulaView.falsum.neg) (.imp .falsum a)) 3
     [.formula a, .formula .falsum, .number 0]
   mp (← mp ax h) p
 
@@ -44,65 +44,55 @@ def doubleNegation (a : FormulaView) (p : Nat) : DeriveM Nat := do
   let (h, hn) ← freshHypothesis a.neg
   let (k, hnn) ← freshHypothesis a.neg.neg
   let q ← deduct h a.neg (← deduct k a.neg.neg (← mp hnn hn))
-  let ax ← logical (.imp (.imp a.neg a.neg.neg.neg) (.imp a.neg.neg a)) 2
+  let ax ← logical (.imp (.imp a.neg a.neg.neg.neg) (.imp a.neg.neg a)) 3
     [.formula a, .formula a.neg.neg, .number 0]
   mp (← mp ax q) p
 
 def conjunctionIntro (p q : Nat) : DeriveM Nat := do
   let a ← conclusion p
   let b ← conclusion q
-  if let some r ← useLemma `FOL.Provable.conj_intro [a, b]
-      (.imp a (.imp b (a.conj b))) [p, q] then return r
-  let (h, r) ← freshHypothesis (.imp a b.neg)
-  deduct h (.imp a b.neg) (← mp (← mp r p) q)
+  let h ← addNode (.imp a (.imp b (.conj a b))) (.lemma `FOL.Provable.conj_intro [a, b])
+  mp (← mp h p) q
 
 def conjunctionLeft (p : Nat) : DeriveM Nat := do
-  let .imp (.imp a (.imp b .falsum)) .falsum ← conclusion p |
-    throwError "expected a conjunction"
-  if let some q ← useLemma `FOL.Provable.conj_left [a, b] (.imp (a.conj b) a) [p] then
-    return q
-  let (h, hn) ← freshHypothesis a.neg
-  let (k, ha) ← freshHypothesis a
-  let q ← deduct k a (← falseElim b.neg (← mp hn ha))
-  doubleNegation a (← deduct h a.neg (← mp p q))
+  let .conj a b ← conclusion p | throwError "expected a conjunction"
+  mp (← addNode (.imp (.conj a b) a) (.lemma `FOL.Provable.conj_left [a, b])) p
 
 def conjunctionRight (p : Nat) : DeriveM Nat := do
-  let .imp (.imp a (.imp b .falsum)) .falsum ← conclusion p |
-    throwError "expected a conjunction"
-  if let some q ← useLemma `FOL.Provable.conj_right [a, b] (.imp (a.conj b) b) [p] then
-    return q
-  let (h, hn) ← freshHypothesis b.neg
-  let q ← mp (← axK b.neg a) hn
-  doubleNegation b (← deduct h b.neg (← mp p q))
+  let .conj a b ← conclusion p | throwError "expected a conjunction"
+  mp (← addNode (.imp (.conj a b) b) (.lemma `FOL.Provable.conj_right [a, b])) p
 
 def disjunctionLeft (b : FormulaView) (p : Nat) : DeriveM Nat := do
   let a ← conclusion p
-  if let some q ← useLemma `FOL.Provable.disj_intro_left [a, b] (.imp a (a.disj b)) [p] then
-    return q
-  let (h, hn) ← freshHypothesis a.neg
-  deduct h a.neg (← falseElim b (← mp hn p))
+  mp (← addNode (.imp a (.disj a b)) (.lemma `FOL.Provable.disj_intro_left [a, b])) p
 
 def disjunctionRight (a : FormulaView) (p : Nat) : DeriveM Nat := do
-  mp (← axK (← conclusion p) a.neg) p
+  let b ← conclusion p
+  mp (← addNode (.imp b (.disj a b)) (.lemma `FOL.Provable.disj_intro_right [a, b])) p
 
 def disjunctionElim (p lhs rhs : Nat) : DeriveM Nat := do
-  let .imp (.imp a .falsum) b ← conclusion p | throwError "expected a disjunction"
+  let .disj a b ← conclusion p | throwError "expected a disjunction"
   let .imp _ c ← conclusion lhs | throwError "expected a branch implication"
-  if let some q ← useLemma `FOL.Provable.disj_elim [a, b, c]
-      (.imp (a.disj b) (.imp (.imp a c) (.imp (.imp b c) c))) [p, lhs, rhs] then return q
-  let (h, hn) ← freshHypothesis c.neg
-  let (k, ha) ← freshHypothesis a
-  let na ← deduct k a (← mp hn (← mp lhs ha))
-  let hb ← mp p na
-  doubleNegation c (← deduct h c.neg (← mp hn (← mp rhs hb)))
+  let h ← addNode (.imp (.disj a b) (.imp (.imp a c) (.imp (.imp b c) c)))
+    (.lemma `FOL.Provable.disj_elim [a, b, c])
+  mp (← mp (← mp h p) lhs) rhs
+
+/-- The two classical directions between existence and its universal dual. -/
+def existsOfNotAllNot (x : Name) (a : FormulaView) (p : Nat) : DeriveM Nat := do
+  mp (← logical (.imp (FormulaView.all x a.neg).neg (.ex x a)) 12
+    [.formula a [x], .number 0, .number 0]) p
+
+def notAllNotOfExists (x : Name) (a : FormulaView) (p : Nat) : DeriveM Nat := do
+  mp (← logical (.imp (.ex x a) (FormulaView.all x a.neg).neg) 13
+    [.formula a [x], .number 0, .number 0]) p
 
 def existsIntro (x : Name) (a : FormulaView) (t : TermView) (p : Nat) : DeriveM Nat := do
   let (h, hn) ← freshHypothesis (.all x a.neg)
-  deduct h (.all x a.neg) (← mp (← instantiate hn t) p)
+  let q ← deduct h (.all x a.neg) (← mp (← instantiate hn t) p)
+  existsOfNotAllNot x a q
 
 def existsElim (p branch : Nat) : DeriveM Nat := do
-  let .imp (.all x (.imp a .falsum)) .falsum ← conclusion p |
-    throwError "expected an existential formula"
+  let .ex x a ← conclusion p | throwError "expected an existential formula"
   let .all y (.imp b c) ← conclusion branch | throwError "expected a quantified branch"
   unless (a.replace x (.var y)).equiv b && !c.variables.contains y do
     throwError "existential witness escapes its branch"
@@ -114,7 +104,8 @@ def existsElim (p branch : Nat) : DeriveM Nat := do
   let (k, hb) ← freshHypothesis b
   let q ← instantiate branchProof (.var y)
   let nb ← generalize y (← deduct k b (← mp hn (← mp q hb)))
-  let result ← doubleNegation c (← deduct h c.neg (← mp exProof nb))
+  let dual ← notAllNotOfExists x a exProof
+  let result ← doubleNegation c (← deduct h c.neg (← mp dual nb))
   let lemma ← deduct exName existential (← deduct branchName branchFormula result)
   mp (← mp lemma p) branch
 
@@ -134,7 +125,7 @@ partial def formulaTransport (x : Name) (p : Nat) (a : FormulaView) (q : Nat) :
     DeriveM Nat := do
   let .equal s t ← conclusion p | throwError "expected an equation"
   match a with
-  | .falsum => return q
+  | .falsum | .verum => return q
   | .equal u v =>
     eqTrans (← eqSymm (← termTransport x p u)) (← eqTrans q (← termTransport x p v))
   | .relation i ts | .indexedRelation i _ ts =>
@@ -146,7 +137,7 @@ partial def formulaTransport (x : Name) (p : Nat) (a : FormulaView) (q : Nat) :
     let vs := ts.map (·.replace x t)
     let result := FormulaView.imp (rel us) (rel vs)
     let schema := (us.zip vs).foldr (fun (u, v) r => .imp (.equal u v) r) result
-    let mut r ← logical schema 10 [symbol, .tuple us, .tuple vs]
+    let mut r ← logical schema 18 [symbol, .tuple us, .tuple vs]
     for h in proofs do r ← mp r h
     mp r q
   | .imp b c =>
@@ -154,6 +145,24 @@ partial def formulaTransport (x : Name) (p : Nat) (a : FormulaView) (q : Nat) :
     let (h, hb) ← freshHypothesis bt
     let hs ← formulaTransport x (← eqSymm p) b hb
     deduct h bt (← formulaTransport x p c (← mp q hs))
+  | .conj b c =>
+    conjunctionIntro (← formulaTransport x p b (← conjunctionLeft q))
+      (← formulaTransport x p c (← conjunctionRight q))
+  | .disj b c =>
+    let bs := b.replace x s
+    let cs := c.replace x s
+    let (hb, pb) ← freshHypothesis bs
+    let (hc, pc) ← freshHypothesis cs
+    let left ← deduct hb bs (← disjunctionLeft (c.replace x t) (← formulaTransport x p b pb))
+    let right ← deduct hc cs (← disjunctionRight (b.replace x t) (← formulaTransport x p c pc))
+    disjunctionElim q left right
+  | .ex y b =>
+    if x == y then return q
+    let bs := b.replace x s
+    let bt := b.replace x t
+    let (h, hb) ← freshHypothesis bs
+    let conclusion ← existsIntro y bt (.var y) (← formulaTransport x p b hb)
+    existsElim q (← generalize y (← deduct h bs conclusion))
   | .all y b =>
     -- Binder names are fresh, so a variable of the equation that is named like the binder
     -- is the bound variable itself, and the equation holds beneath the quantifier.
@@ -166,14 +175,29 @@ partial def formulaTransport (x : Name) (p : Nat) (a : FormulaView) (q : Nat) :
   | .parameter _ _ => throwError "uninstantiated formula parameter"
 
 private def atoms : FormulaView → List FormulaView
-  | .falsum => []
-  | .imp a b => atoms a ++ atoms b
+  | .falsum | .verum => []
+  | .imp a b | .conj a b | .disj a b => atoms a ++ atoms b
   | a => [a]
 
 private partial def valuation (values : List (FormulaView × Bool × Nat))
     (a : FormulaView) : DeriveM (Bool × Nat) := do
   match a with
   | .falsum => return (false, ← identity .falsum)
+  | .verum => return (true, ← addNode .verum (.lemma `FOL.Provable.verum_intro []))
+  | .conj b c =>
+    let (bv, bp) ← valuation values b
+    let (cv, cp) ← valuation values c
+    if bv && cv then return (true, ← conjunctionIntro bp cp)
+    let (h, hp) ← freshHypothesis a
+    let no ← if bv then mp cp (← conjunctionRight hp) else mp bp (← conjunctionLeft hp)
+    return (false, ← deduct h a no)
+  | .disj b c =>
+    let (bv, bp) ← valuation values b
+    if bv then return (true, ← disjunctionLeft c bp)
+    let (cv, cp) ← valuation values c
+    if cv then return (true, ← disjunctionRight b cp)
+    let (h, hp) ← freshHypothesis a
+    return (false, ← deduct h a (← disjunctionElim hp bp cp))
   | .imp b c =>
     let (bv, bp) ← valuation values b
     let (cv, cp) ← valuation values c

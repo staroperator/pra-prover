@@ -466,17 +466,49 @@ fol_theorem definesRelation_not (P : formula of 1) : ZF ⊢ ∀ a n, finiteOrdin
 fol_theorem definesRelation_or (P Q : formula of 1) : ZF ⊢ ∀ a n, finiteOrdinal n →
     (definesRelation P)(a, n) → (definesRelation Q)(a, n) →
     (definesRelation (fun s => P(s) ∨ Q(s)))(a, n) := by
-  pintro a n finite lhs rhs
-  pexact (definesRelation_imp (fun s => ¬ P(s)) Q)(a, n)[finite,
-      (definesRelation_not P)(a, n)[finite, lhs], rhs]
+  pintro a n finite ⟨p, u, fp, leftExt, hu⟩ ⟨q, v, fq, rightExt, hv⟩
+  pcases exists_disjCode(p, q)[fp, fq] with ⟨e, fe, he⟩
+  pcases (assignment_separation (fun s => s ∈ u ∨ s ∈ v))(a, n) with ⟨r, truth⟩
+  pexists e, r
+  pconstructor
+  · pexact fe
+  pconstructor
+  · pexact formulaExtension_disj(a, n, e, r, p, q, u, v)[finite, he, leftExt, rightExt, truth]
+  pintro s
+  pconstructor
+  · pintro hs
+    pcases and_left[truth(s), hs] with ⟨row, parts⟩
+    pconstructor
+    · pexact row
+    · pcases parts with x | y
+      · pexact or_left[and_right[and_left[hu(s), x]]]
+      · pexact or_right[and_right[and_left[hv(s), y]]]
+  · pintro ⟨row, parts⟩
+    pcases parts with x | y
+    · pexact and_right[truth(s), ⟨row, or_left[and_right[hu(s), ⟨row, x⟩]]⟩]
+    · pexact and_right[truth(s), ⟨row, or_right[and_right[hv(s), ⟨row, y⟩]]⟩]
 
 fol_theorem definesRelation_and (P Q : formula of 1) : ZF ⊢ ∀ a n, finiteOrdinal n →
     (definesRelation P)(a, n) → (definesRelation Q)(a, n) →
     (definesRelation (fun s => P(s) ∧ Q(s)))(a, n) := by
-  pintro a n finite lhs rhs
-  phave notQ := (definesRelation_not Q)(a, n)[finite, rhs]
-  pexact (definesRelation_not (fun s => P(s) → ¬ Q(s)))(a, n)[finite,
-      (definesRelation_imp P (fun s => ¬ Q(s)))(a, n)[finite, lhs, notQ]]
+  pintro a n finite ⟨p, u, fp, leftExt, hu⟩ ⟨q, v, fq, rightExt, hv⟩
+  pcases exists_conjCode(p, q)[fp, fq] with ⟨e, fe, he⟩
+  pcases (assignment_separation (fun s => s ∈ u ∧ s ∈ v))(a, n) with ⟨r, truth⟩
+  pexists e, r
+  pconstructor
+  · pexact fe
+  pconstructor
+  · pexact formulaExtension_conj(a, n, e, r, p, q, u, v)[finite, he, leftExt, rightExt, truth]
+  pintro s
+  pconstructor
+  · pintro hs
+    pcases and_left[truth(s), hs] with ⟨row, parts⟩
+    pconstructor
+    · pexact row
+    · pcases parts with ⟨x, y⟩
+      pexact ⟨and_right[and_left[hu(s), x]], and_right[and_left[hv(s), y]]⟩
+  · pintro ⟨row, x, y⟩
+    pexact and_right[truth(s), ⟨row, and_right[hu(s), ⟨row, x⟩], and_right[hv(s), ⟨row, y⟩]⟩]
 
 fol_theorem definesRelation_all (P : formula of 1) : ZF ⊢ ∀ a n m, finiteOrdinal n →
     successor n m → (definesRelation P)(a, m) →
@@ -510,25 +542,22 @@ fol_theorem definesRelation_exists (P : formula of 1) : ZF ⊢ ∀ a n m, finite
     successor n m → (definesRelation P)(a, m) →
     (definesRelation (fun s => ∃ x t, x ∈ a ∧ prependAssignment s x t ∧
       assignment a m t ∧ P(t)))(a, n) := by
-  pintro a n m finite succ body
-  papply (definesRelation_congr (fun s => ¬ ∀ x t, x ∈ a → prependAssignment s x t →
-    assignment a m t → ¬ P(t)) (fun s => ∃ x t, x ∈ a ∧ prependAssignment s x t ∧
-    assignment a m t ∧ P(t)))(a, n)
-  · phave finiteM : finiteOrdinal m := finiteOrdinal_successor(n, m)[finite, succ]
-    papply (definesRelation_not (fun s => ∀ x t, x ∈ a → prependAssignment s x t →
-      assignment a m t → ¬ P(t)))(a, n)[finite]
-    pexact (definesRelation_all (fun t => ¬ P(t)))(a, n, m)[finite, succ,
-        (definesRelation_not P)(a, m)[finiteM, body]]
-  · pintro s row
-    pconstructor
-    · pintro existsRow
-      pcontradiction
-      pintro noRow
-      papply existsRow
-      pintro x t hx cons ht hp
-      pexact noRow[⟨x, t, hx, cons, ht, hp⟩]
-    · pintro ⟨x, t, hx, cons, ht, hp⟩ denied
-      pexact denied(x, t)[hx, cons, ht, hp]
+  pintro a n m finite succ ⟨p, u, fp, ext, hu⟩
+  pcases exists_exCode(p)[fp] with ⟨e, fe, code⟩
+  pcases (assignment_separation (fun s => ∃ x t, x ∈ a ∧ prependAssignment s x t ∧
+      assignment a m t ∧ t ∈ u))(a, n) with ⟨r, truth⟩
+  pexists e, r
+  pconstructor
+  · pexact fe
+  pconstructor
+  · pexact formulaExtension_ex(a, n, e, r, p, m, u)[finite, code, succ, ext, truth]
+  pintro s
+  pconstructor
+  · pintro hs
+    pcases and_left[truth(s), hs] with ⟨row, x, t, hx, cons, ht, child⟩
+    pexact ⟨row, x, t, hx, cons, ht, and_right[and_left[hu(t), child]]⟩
+  · pintro ⟨row, x, t, hx, cons, ht, child⟩
+    pexact and_right[truth(s), ⟨row, x, t, hx, cons, ht, and_right[hu(t), ⟨ht, child⟩]⟩]
 
 end ZF
 
@@ -547,6 +576,9 @@ namespace FOL.SetTheory
 fol_def emptyEvaluation over SetTheory : term → term → term → formula := fun a n e =>
   empty e → formulaExtension a n e e
 
+fol_def verumEvaluation over SetTheory : term → term → term → formula := fun a n e =>
+  verumCode e → ∃ r, formulaExtension a n e r ∧ ∀ s, s ∈ r ↔ assignment a n s
+
 fol_def equalEvaluation over SetTheory : term → term → term → formula := fun a n e =>
   ∀ i j, equalCode i j e → i ∈ n → j ∈ n → ∃ r, formulaExtension a n e r ∧ ∀ s, s ∈ r ↔
     assignment a n s ∧ equalEntries s i j
@@ -559,14 +591,29 @@ fol_def impEvaluation over SetTheory : term → term → term → formula := fun
   ∀ p q u v, impCode p q e → formulaExtension a n p u → formulaExtension a n q v → ∃ r,
     formulaExtension a n e r ∧ ∀ s, s ∈ r ↔ assignment a n s ∧ (s ∈ u → s ∈ v)
 
+fol_def conjEvaluation over SetTheory : term → term → term → formula := fun a n e =>
+  ∀ p q u v, conjCode p q e → formulaExtension a n p u → formulaExtension a n q v → ∃ r,
+    formulaExtension a n e r ∧ ∀ s, s ∈ r ↔ assignment a n s ∧ (s ∈ u ∧ s ∈ v)
+
+fol_def disjEvaluation over SetTheory : term → term → term → formula := fun a n e =>
+  ∀ p q u v, disjCode p q e → formulaExtension a n p u → formulaExtension a n q v → ∃ r,
+    formulaExtension a n e r ∧ ∀ s, s ∈ r ↔ assignment a n s ∧ (s ∈ u ∨ s ∈ v)
+
 fol_def allEvaluation over SetTheory : term → term → term → formula := fun a n e =>
   ∀ p m u, allCode p e → successor n m → formulaExtension a m p u → ∃ r,
     formulaExtension a n e r ∧ ∀ s, s ∈ r ↔ assignment a n s ∧ ∀ x t, x ∈ a →
     prependAssignment s x t → assignment a m t → t ∈ u
 
+fol_def exEvaluation over SetTheory : term → term → term → formula := fun a n e =>
+  ∀ p m u, exCode p e → successor n m → formulaExtension a m p u → ∃ r,
+    formulaExtension a n e r ∧ ∀ s, s ∈ r ↔ assignment a n s ∧ ∃ x t, x ∈ a ∧
+    prependAssignment s x t ∧ assignment a m t ∧ t ∈ u
+
 fol_def evaluationOperationsAt over SetTheory : term → formula := fun a =>
-  ∀ n e, finiteOrdinal n → emptyEvaluation a n e ∧ equalEvaluation a n e ∧
-    memberEvaluation a n e ∧ impEvaluation a n e ∧ allEvaluation a n e
+  ∀ n e, finiteOrdinal n → emptyEvaluation a n e ∧ verumEvaluation a n e ∧
+    equalEvaluation a n e ∧ memberEvaluation a n e ∧ impEvaluation a n e ∧
+    conjEvaluation a n e ∧ disjEvaluation a n e ∧
+    allEvaluation a n e ∧ exEvaluation a n e
 
 fol_def evaluationOperations over SetTheory : formula :=
   ∀ a, evaluationOperationsAt a
@@ -589,6 +636,10 @@ fol_theorem evaluationOperations_provable : ZF ⊢ evaluationOperations := by
   · pintro empty
     pexact formulaExtension_falsum(a, n, e, e)[finite, empty, empty]
   pconstructor
+  · pintro code
+    pcases assignmentSet_exists(a, n) with ⟨r, truth⟩
+    pexact ⟨r, formulaExtension_verum(a, n, e, r)[finite, code, truth], truth⟩
+  pconstructor
   · pintro i j code hi hj
     pcases (assignment_separation (fun s => (equalEntries s i j)))(a, n) with ⟨r, truth⟩
     pexact ⟨r, formulaExtension_equal(a, n, e, r, i, j)[finite, code, hi, hj, truth], truth⟩
@@ -601,11 +652,27 @@ fol_theorem evaluationOperations_provable : ZF ⊢ evaluationOperations := by
     pcases (assignment_separation (fun s => s ∈ u → s ∈ v))(a, n) with ⟨r, truth⟩
     pexists r
     pexact ⟨formulaExtension_imp(a, n, e, r, p, q, u, v)[finite, code, left, right, truth], truth⟩
+  pconstructor
+  · pintro p q u v code left right
+    pcases (assignment_separation (fun s => s ∈ u ∧ s ∈ v))(a, n) with ⟨r, truth⟩
+    pexists r
+    pexact ⟨formulaExtension_conj(a, n, e, r, p, q, u, v)[finite, code, left, right, truth], truth⟩
+  pconstructor
+  · pintro p q u v code left right
+    pcases (assignment_separation (fun s => s ∈ u ∨ s ∈ v))(a, n) with ⟨r, truth⟩
+    pexists r
+    pexact ⟨formulaExtension_disj(a, n, e, r, p, q, u, v)[finite, code, left, right, truth], truth⟩
+  pconstructor
+  · pintro p m u code next child
+    pcases (assignment_separation (fun s => ∀ x t, x ∈ a → prependAssignment s x t →
+        assignment a m t → t ∈ u))(a, n) with ⟨r, truth⟩
+    pexists r
+    pexact ⟨formulaExtension_all(a, n, e, r, p, m, u)[finite, code, next, child, truth], truth⟩
   pintro p m u code next child
-  pcases (assignment_separation (fun s => ∀ x t, x ∈ a → prependAssignment s x t →
-      assignment a m t → t ∈ u))(a, n) with ⟨r, truth⟩
+  pcases (assignment_separation (fun s => ∃ x t, x ∈ a ∧ prependAssignment s x t ∧
+      assignment a m t ∧ t ∈ u))(a, n) with ⟨r, truth⟩
   pexists r
-  pexact ⟨formulaExtension_all(a, n, e, r, p, m, u)[finite, code, next, child, truth], truth⟩
+  pexact ⟨formulaExtension_ex(a, n, e, r, p, m, u)[finite, code, next, child, truth], truth⟩
 
 fol_theorem sectionExistence_provable : ZF ⊢ sectionExistence := by
   pintro a p r

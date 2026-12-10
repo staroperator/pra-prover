@@ -99,6 +99,9 @@ theorem bound_subst_var_zero_le : ∀ A,
     · intro d
       rw [Formula.substWithDepth_falsum g, Formula.bound_falsum language]
       exact zero_le (1 + d)
+    · intro d
+      rw [Formula.substWithDepth_verum g, Formula.bound_verum language]
+      exact zero_le (1 + d)
     · intro t u d
       rw [Formula.substWithDepth_equal g, Formula.bound_equal language]
       exact max_le _ _ _ (termBound d t) (termBound d u)
@@ -113,8 +116,22 @@ theorem bound_subst_var_zero_le : ∀ A,
     · intro A B d hA hB
       rw [Formula.substWithDepth_imp g, Formula.bound_imp language]
       exact max_le _ _ _ (hA d (le_refl d)) (hB d (le_refl d))
+    · intro A B d hA hB
+      rw [Formula.substWithDepth_conj g, Formula.bound_conj language]
+      exact max_le _ _ _ (hA d (le_refl d)) (hB d (le_refl d))
+    · intro A B d hA hB
+      rw [Formula.substWithDepth_disj g, Formula.bound_disj language]
+      exact max_le _ _ _ (hA d (le_refl d)) (hB d (le_refl d))
     · intro A d hA
       rw [Formula.substWithDepth_all g, Formula.bound_all language]
+      have h := hA (S d) (le_refl (S d))
+      rw [add_succ] at h
+      change pred (Formula.bound language (Formula.substWithDepth g language A (S d))) -
+        (1 + d) = 0
+      rw [← pred_sub, ← sub_succ]
+      exact h
+    · intro A d hA
+      rw [Formula.substWithDepth_ex g, Formula.bound_ex language]
       have h := hA (S d) (le_refl (S d))
       rw [add_succ] at h
       change pred (Formula.bound language (Formula.substWithDepth g language A (S d))) -
@@ -157,6 +174,8 @@ theorem subst_agree_below (f g : Nat → Nat) : ∀ k,
     induction A d using Formula.inductionWithDepth_of_bool _ language (by decide)
     · intro d _
       rw [Formula.substWithDepth_falsum F, Formula.substWithDepth_falsum G]
+    · intro d _
+      rw [Formula.substWithDepth_verum F, Formula.substWithDepth_verum G]
     · intro t u d h
       rw [Formula.bound_equal language] at h
       rw [Formula.substWithDepth_equal F, Formula.substWithDepth_equal G,
@@ -182,6 +201,24 @@ theorem subst_agree_below (f g : Nat → Nat) : ∀ k,
       rw [Formula.substWithDepth_imp F language A B d,
         Formula.substWithDepth_imp G language A B d]
       exact eq_congr₂ Formula.imp hLeft hRight
+    · intro A B d hA hB h
+      rw [Formula.bound_conj language] at h
+      let a := Formula.bound language A
+      let b := Formula.bound language B
+      have hLeft := hA d (le_refl d) (le_trans a (max a b) (k + d) (le_max_left a b) h)
+      have hRight := hB d (le_refl d) (le_trans b (max a b) (k + d) (le_max_right a b) h)
+      rw [Formula.substWithDepth_conj F language A B d,
+        Formula.substWithDepth_conj G language A B d]
+      exact eq_congr₂ Formula.conj hLeft hRight
+    · intro A B d hA hB h
+      rw [Formula.bound_disj language] at h
+      let a := Formula.bound language A
+      let b := Formula.bound language B
+      have hLeft := hA d (le_refl d) (le_trans a (max a b) (k + d) (le_max_left a b) h)
+      have hRight := hB d (le_refl d) (le_trans b (max a b) (k + d) (le_max_right a b) h)
+      rw [Formula.substWithDepth_disj F language A B d,
+        Formula.substWithDepth_disj G language A B d]
+      exact eq_congr₂ Formula.disj hLeft hRight
     · intro A d hA h
       rw [Formula.bound_all language] at h
       have hb : Formula.bound language A ≤ k + S d := by
@@ -193,6 +230,17 @@ theorem subst_agree_below (f g : Nat → Nat) : ∀ k,
           exact and_right (succ_le_succ _ _) h
       rw [Formula.substWithDepth_all F language A d, Formula.substWithDepth_all G language A d]
       exact eq_congr Formula.all (hA (S d) (le_refl (S d)) hb)
+    · intro A d hA h
+      rw [Formula.bound_ex language] at h
+      have hb : Formula.bound language A ≤ k + S d := by
+        rw [add_succ]
+        rcases zero_or_succ_pred (Formula.bound language A) with hz | hs
+        · rw [hz]
+          exact zero_le _
+        · rw [hs]
+          exact and_right (succ_le_succ _ _) h
+      rw [Formula.substWithDepth_ex F language A d, Formula.substWithDepth_ex G language A d]
+      exact eq_congr Formula.ex (hA (S d) (le_refl (S d)) hb)
   intro A h
   have hk : Formula.bound language A ≤ k + 0 := h
   exact formulaAgree A 0 hk

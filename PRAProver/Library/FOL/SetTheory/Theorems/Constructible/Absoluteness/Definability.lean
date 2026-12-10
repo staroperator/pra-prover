@@ -30,24 +30,49 @@ fol_theorem extensionRule_code_constructible : ZF ⊢ ∀ a h n e r,
   pintro a h n e r rule
   papply ordinal_constructible(e)
   phave finite : finiteOrdinal e
-  · pcases rule with zero | eq | mem | imp | all
+  · pcases rule with zero | top | eq | mem | imp | conj | disj | all | ex
     · pexact finiteOrdinal_empty(e)[and_left[zero]]
+    · pcases and_left[top] with ⟨z, empty, next⟩
+      pexact finiteOrdinal_successor(z, e)[finiteOrdinal_empty(z)[empty], next]
     · pcases eq with ⟨i, j, code, _⟩
       pexact finiteOrdinal_of_equalCode(i, j, e)[code]
     · pcases mem with ⟨i, j, code, _⟩
       pexact finiteOrdinal_of_memCode(i, j, e)[code]
     · pcases imp with ⟨p, q, u, v, code, _⟩
       pexact finiteOrdinal_of_impCode(p, q, e)[code]
+    · pcases conj with ⟨p, q, _, _, code, _⟩
+      pexact finiteOrdinal_of_conjCode(p, q, e)[code]
+    · pcases disj with ⟨p, q, _, _, code, _⟩
+      pexact finiteOrdinal_of_disjCode(p, q, e)[code]
     · pcases all with ⟨p, m, u, code, _⟩
       pexact finiteOrdinal_of_allCode(p, e)[code]
+    · pcases ex with ⟨p, _, _, code, _⟩
+      pexact finiteOrdinal_of_exCode(p, e)[code]
   pexact and_left[finite]
 
 fol_theorem evaluationOperations_at : ZF ⊢ evaluationOperationsInL → ∀ a n e, L(a) → L(n) → L(e) →
-    finiteOrdinal n → emptyEvaluationInL a n e ∧ equalEvaluationInL a n e ∧
-    memberEvaluationInL a n e ∧ impEvaluationInL a n e ∧ allEvaluationInL a n e := by
+    finiteOrdinal n → emptyEvaluationInL a n e ∧ verumEvaluationInL a n e ∧
+    equalEvaluationInL a n e ∧ memberEvaluationInL a n e ∧ impEvaluationInL a n e ∧
+    conjEvaluationInL a n e ∧ disjEvaluationInL a n e ∧
+    allEvaluationInL a n e ∧ exEvaluationInL a n e := by
   pintro operations a n e la ln le finite
   phave finiteInL := and_left[finiteOrdinal_iff_in_L_forall(n)[ln], finite]
   pexact operations(a)[la](n)[ln](e)[le][finiteInL]
+
+fol_theorem verumEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r, verumEvaluationInL a n e →
+    L(a) → finiteOrdinal n → L(e) → verumCode e → (∀ s, s ∈ r ↔ assignment a n s) →
+    L(r) ∧ formulaExtensionInL a n e r := by
+  pintro a n e r operation la finite le code truth
+  phave existsSet := operation[and_left[verumCode_iff_in_L(e)[le], code]]
+  pcontradiction
+  pintro missing
+  papply existsSet
+  pintro w lw ⟨history, internal⟩
+  phave ambient := and_right[verumTruthSet_iff_in_L(a, n, w)[la, finite, lw], internal]
+  phave same := (truthSet_unique (fun s => assignment a n s))(w, r)[ambient, truth]
+  papply missing
+  prw [← same]
+  pexact ⟨lw, history⟩
 
 fol_theorem equalEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r i j, equalEvaluationInL a n e →
     L(a) → finiteOrdinal n → L(e) → L(i) → L(j) → equalCode i j e → i ∈ n → j ∈ n → (∀ s, s
@@ -104,6 +129,42 @@ fol_theorem impEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r p q u v, imp
   prw [← same]
   pexact ⟨lw, history⟩
 
+fol_theorem conjEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r p q u v, conjEvaluationInL a n e →
+    L(a) → finiteOrdinal n → L(e) → L(p) → L(q) → L(u) → L(v) → conjCode p q e →
+    formulaExtensionInL a n p u → formulaExtensionInL a n q v → (∀ s, s ∈ r ↔ assignment a n s
+        ∧ (s ∈ u ∧ s ∈ v)) → L(r) ∧ formulaExtensionInL a n e r := by
+  pintro a n e r p q u v operation la finite le lp lq lu lv code left right truth
+  phave internalCode := and_left[conjCode_iff_in_L(p, q, e)[lp, lq, le], code]
+  phave existsSet := operation(p)[lp](q)[lq](u)[lu](v)[lv][internalCode, left, right]
+  pcontradiction
+  pintro missing
+  papply existsSet
+  pintro w lw ⟨history, internal⟩
+  phave ambient := and_right[conjTruthSet_iff_in_L(a, n, w, u, v)[la, finite, lw], internal]
+  phave same : w = r :=
+    (truthSet_unique (fun s => assignment a n s ∧ (s ∈ u ∧ s ∈ v)))(w, r)[ambient, truth]
+  papply missing
+  prw [← same]
+  pexact ⟨lw, history⟩
+
+fol_theorem disjEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r p q u v, disjEvaluationInL a n e →
+    L(a) → finiteOrdinal n → L(e) → L(p) → L(q) → L(u) → L(v) → disjCode p q e →
+    formulaExtensionInL a n p u → formulaExtensionInL a n q v → (∀ s, s ∈ r ↔ assignment a n s
+        ∧ (s ∈ u ∨ s ∈ v)) → L(r) ∧ formulaExtensionInL a n e r := by
+  pintro a n e r p q u v operation la finite le lp lq lu lv code left right truth
+  phave internalCode := and_left[disjCode_iff_in_L(p, q, e)[lp, lq, le], code]
+  phave existsSet := operation(p)[lp](q)[lq](u)[lu](v)[lv][internalCode, left, right]
+  pcontradiction
+  pintro missing
+  papply existsSet
+  pintro w lw ⟨history, internal⟩
+  phave ambient := and_right[disjTruthSet_iff_in_L(a, n, w, u, v)[la, finite, lw], internal]
+  phave same : w = r :=
+    (truthSet_unique (fun s => assignment a n s ∧ (s ∈ u ∨ s ∈ v)))(w, r)[ambient, truth]
+  papply missing
+  prw [← same]
+  pexact ⟨lw, history⟩
+
 fol_theorem allEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r p m u, allEvaluationInL a n e →
     L(a) → finiteOrdinal n → L(e) → L(p) → L(m) → L(u) → finiteOrdinal m → allCode p e →
     successor n m → formulaExtensionInL a m p u → (∀ s, s ∈ r ↔ assignment a n s ∧ ∀ x t,
@@ -125,6 +186,28 @@ fol_theorem allEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r p m u, allEv
   prw [← same]
   pexact ⟨lw, history⟩
 
+fol_theorem exEvaluation_identifies_truth_set : ZF ⊢ ∀ a n e r p m u, exEvaluationInL a n e →
+    L(a) → finiteOrdinal n → L(e) → L(p) → L(m) → L(u) → finiteOrdinal m → exCode p e →
+    successor n m → formulaExtensionInL a m p u →
+      (∀ s, s ∈ r ↔ assignment a n s ∧
+        ∃ x t, x ∈ a ∧ prependAssignment s x t ∧ assignment a m t ∧ t ∈ u) → L(r) ∧
+    formulaExtensionInL a n e r := by
+  pintro a n e r p m u operation la finite le lp lm lu fm code next child truth
+  phave internalCode := and_left[exCode_iff_in_L(p, e)[lp, le], code]
+  phave ln : L(n) := ordinal_constructible(n)[and_left[finite]]
+  phave internalNext := and_left[successor_iff_in_L(n, m)[ln, lm], next]
+  phave existsSet := operation(p)[lp](m)[lm](u)[lu][internalCode, internalNext, child]
+  pcontradiction
+  pintro missing
+  papply existsSet
+  pintro w lw ⟨history, internal⟩
+  phave ambient := and_right[exTruthSet_iff_in_L(a, n, w, m, u)[la, finite, lw, fm], internal]
+  phave same : w = r := (truthSet_unique (fun s => assignment a n s ∧
+      ∃ x t, x ∈ a ∧ prependAssignment s x t ∧ assignment a m t ∧ t ∈ u))(w, r)[ambient, truth]
+  papply missing
+  prw [← same]
+  pexact ⟨lw, history⟩
+
 /-- A justified evaluation on a constructible domain has its truth set and a history in L. -/
 fol_theorem evaluationCorrect_of_operations : ZF ⊢ evaluationOperationsInL →
     evaluationCorrectInL := by
@@ -137,11 +220,13 @@ fol_theorem evaluationCorrect_of_operations : ZF ⊢ evaluationOperationsInL →
       phave le := extensionRule_code_constructible(a, h, n, e, r)[rule]
       phave ln : L(n) := ordinal_constructible(n)[and_left[finite]]
       pcases evaluationOperations_at[operations](a, n, e)[la, ln, le, finite]
-          with ⟨emptyOp, equalOp, memOp, impOp, allOp⟩
-      pcases rule with zero | equality | member | implies | universal
+          with ⟨emptyOp, topOp, equalOp, memOp, impOp, conjOp, disjOp, allOp, exOp⟩
+      pcases rule with zero | top | equality | member | implies | conj | disj | universal | ex
       · pcases zero with ⟨empty, emptySet⟩
         prw [eq_of_empty(r, e)[emptySet, empty]]
         pexact ⟨le, emptyOp[and_left[empty_iff_in_L(e)[le], empty]]⟩
+      · pcases top with ⟨code, truth⟩
+        pexact verumEvaluation_identifies_truth_set(a, n, e, r)[topOp, la, finite, le, code, truth]
       · pcases equality with ⟨i, j, code, hi, hj, truth⟩
         pexact equalEvaluation_identifies_truth_set(a, n, e, r, i, j)[equalOp, la, finite, le,
             transitive_L(n, i)[ln, hi], transitive_L(n, j)[ln, hj], code, hi, hj, truth]
@@ -155,11 +240,33 @@ fol_theorem evaluationCorrect_of_operations : ZF ⊢ evaluationOperationsInL →
         pexact impEvaluation_identifies_truth_set(a, n, e, r, p, q, u, v)[impOp, la, finite, le,
             transitive_L(e, p)[le, hp], transitive_L(e, q)[le, hq], lu, lv, code, historyP,
             historyQ, truth]
+      · pcases conj with ⟨p, q, u, v, code, left, right, truth⟩
+        pcases conjCode_children_mem(p, q, e)[code] with ⟨hp, hq⟩
+        pcases earlier(n, p, u)[left, hp, la] with ⟨lu, historyP⟩
+        pcases earlier(n, q, v)[right, hq, la] with ⟨lv, historyQ⟩
+        pexact conjEvaluation_identifies_truth_set(a, n, e, r, p, q, u, v)[conjOp, la, finite, le,
+            transitive_L(e, p)[le, hp], transitive_L(e, q)[le, hq], lu, lv, code, historyP,
+            historyQ, truth]
+      · pcases disj with ⟨p, q, u, v, code, left, right, truth⟩
+        pcases disjCode_children_mem(p, q, e)[code] with ⟨hp, hq⟩
+        pcases earlier(n, p, u)[left, hp, la] with ⟨lu, historyP⟩
+        pcases earlier(n, q, v)[right, hq, la] with ⟨lv, historyQ⟩
+        pexact disjEvaluation_identifies_truth_set(a, n, e, r, p, q, u, v)[disjOp, la, finite, le,
+            transitive_L(e, p)[le, hp], transitive_L(e, q)[le, hq], lu, lv, code, historyP,
+            historyQ, truth]
       · pcases universal with ⟨p, m, u, code, next, child, truth⟩
         phave small := allCode_child_mem(p, e)[code]
         phave fm : finiteOrdinal m := finiteOrdinal_successor(n, m)[finite, next]
         pcases earlier(m, p, u)[child, small, la] with ⟨lu, history⟩
         pexact allEvaluation_identifies_truth_set(a, n, e, r, p, m, u)[allOp, la, finite, le,
+            transitive_L(e, p)[le,
+            small], ordinal_constructible(m)[and_left[fm]], lu, fm, code, next,
+            history, truth]
+      · pcases ex with ⟨p, m, u, code, next, child, truth⟩
+        phave small := exCode_child_mem(p, e)[code]
+        phave fm : finiteOrdinal m := finiteOrdinal_successor(n, m)[finite, next]
+        pcases earlier(m, p, u)[child, small, la] with ⟨lu, history⟩
+        pexact exEvaluation_identifies_truth_set(a, n, e, r, p, m, u)[exOp, la, finite, le,
             transitive_L(e, p)[le,
             small], ordinal_constructible(m)[and_left[fm]], lu, fm, code, next,
             history, truth]
@@ -185,11 +292,17 @@ fol_theorem extensionRule_of_in_L : ZF ⊢ ∀ a h n e r,
       extensionRule a h n e r := by
   pintro a h n e r la lh le lr finite rule
   phave ln : L(n) := ordinal_constructible(n)[and_left[finite]]
-  pcases rule with bot | eq | mem | imp | all
+  pcases rule with bot | top | eq | mem | imp | conj | disj | all | ex
   · pleft
     pcases bot with ⟨code, truth⟩
     pexact ⟨and_right[empty_iff_in_L(e)[le], code], and_right[empty_iff_in_L(r)[lr], truth]⟩
   · pright
+    pleft
+    pcases top with ⟨code, truth⟩
+    pexact ⟨and_right[verumCode_iff_in_L(e)[le], code],
+        and_right[verumTruthSet_iff_in_L(a, n, r)[la, finite, lr], truth]⟩
+  · pright
+    pright
     pleft
     pintro denied
     papply eq
@@ -201,6 +314,7 @@ fol_theorem extensionRule_of_in_L : ZF ⊢ ∀ a h n e r,
         and_right[equalTruthSet_iff_in_L(a, n, r, i, j)[la, finite, lr, li, lj], truth]⟩
   · pright
     pright
+    pright
     pleft
     pintro denied
     papply mem
@@ -211,6 +325,7 @@ fol_theorem extensionRule_of_in_L : ZF ⊢ ∀ a h n e r,
     pexact ⟨j, and_right[memCode_iff_in_L(i, j, e)[li, lj, le], code], hi, hj,
         and_right[memTruthSet_iff_in_L(a, n, r, i, j)[la, finite, lr, li, lj], truth]⟩
   · pright
+    pright
     pright
     pright
     pleft
@@ -233,6 +348,53 @@ fol_theorem extensionRule_of_in_L : ZF ⊢ ∀ a h n e r,
     pright
     pright
     pright
+    pright
+    pleft
+    pintro denied
+    papply conj
+    pintro p lp foundQ
+    papply foundQ
+    pintro q lq foundU
+    papply foundU
+    pintro u lu foundV
+    papply foundV
+    pintro v lv ⟨code, first, last, truth⟩
+    papply denied(p)
+    pexists q, u, v
+    pexact ⟨and_right[conjCode_iff_in_L(p, q, e)[lp, lq, le], code],
+        and_right[extensionEntry_iff_in_L(h, n, p, u)[lh, ln, lp, lu], first],
+        and_right[extensionEntry_iff_in_L(h, n, q, v)[lh, ln, lq, lv], last],
+        and_right[conjTruthSet_iff_in_L(a, n, r, u, v)[la, finite, lr], truth]⟩
+  · pright
+    pright
+    pright
+    pright
+    pright
+    pright
+    pleft
+    pintro denied
+    papply disj
+    pintro p lp foundQ
+    papply foundQ
+    pintro q lq foundU
+    papply foundU
+    pintro u lu foundV
+    papply foundV
+    pintro v lv ⟨code, first, last, truth⟩
+    papply denied(p)
+    pexists q, u, v
+    pexact ⟨and_right[disjCode_iff_in_L(p, q, e)[lp, lq, le], code],
+        and_right[extensionEntry_iff_in_L(h, n, p, u)[lh, ln, lp, lu], first],
+        and_right[extensionEntry_iff_in_L(h, n, q, v)[lh, ln, lq, lv], last],
+        and_right[disjTruthSet_iff_in_L(a, n, r, u, v)[la, finite, lr], truth]⟩
+  · pright
+    pright
+    pright
+    pright
+    pright
+    pright
+    pright
+    pleft
     pintro denied
     papply all
     pintro p lp foundM
@@ -247,6 +409,28 @@ fol_theorem extensionRule_of_in_L : ZF ⊢ ∀ a h n e r,
     pexact ⟨and_right[allCode_iff_in_L(p, e)[lp, le], code], successorM,
         and_right[extensionEntry_iff_in_L(h, m, p, u)[lh, lm, lp, lu], child],
         and_right[allTruthSet_iff_in_L(a, n, r, m, u)[la, finite, lr, finiteM], truth]⟩
+  · pright
+    pright
+    pright
+    pright
+    pright
+    pright
+    pright
+    pright
+    pintro denied
+    papply ex
+    pintro p lp foundM
+    papply foundM
+    pintro m lm foundU
+    papply foundU
+    pintro u lu ⟨code, next, child, truth⟩
+    phave successorM : successor n m := and_right[successor_iff_in_L(n, m)[ln, lm], next]
+    phave finiteM := finiteOrdinal_successor(n, m)[finite, successorM]
+    papply denied(p)
+    pexists m, u
+    pexact ⟨and_right[exCode_iff_in_L(p, e)[lp, le], code], successorM,
+        and_right[extensionEntry_iff_in_L(h, m, p, u)[lh, lm, lp, lu], child],
+        and_right[exTruthSet_iff_in_L(a, n, r, m, u)[la, finite, lr, finiteM], truth]⟩
 
 /-- An evaluation carried out in L is an ambient evaluation of the same formula and truth set. -/
 fol_theorem formulaExtension_of_in_L : ZF ⊢ ∀ a n e r, L(a) → L(n) → L(e) → L(r) →

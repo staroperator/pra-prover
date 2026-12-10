@@ -61,10 +61,7 @@ fol_theorem exists_sequence_of_choice_graph : ZF ⊢ ∀ a r w g, omega(w) → n
           valueAt f n u → valueAt f m v → (valueAt g u v ∨ u ∉ a ∧ v = u)
   · papply (exists_omega_iteration (fun u v => valueAt g u v ∨ u ∉ a ∧ v = u))
     pintro u
-    phave cases : u ∈ a ∨ u ∉ a
-    · pcontradiction
-      pintro neither
-      pexact and_left[neither, and_right[neither]]
+    phave cases : u ∈ a ∨ u ∉ a := lem
     pcases cases with ua | outside
     · pcases and_right[graph](u)[ua] with ⟨v, gv, unique⟩
       pexists v
@@ -144,10 +141,7 @@ fol_theorem exists_choiceExtension : ZF ⊢ ∀ a e w u c g, ordinal w →
     cartesianProduct(a, u, c) → partialChoice(g) → subset g c →
     ∃ k, choiceExtension(a, e, g, k) ∧ partialChoice(k) ∧ subset k c := by
   pintro a e w u c g ow ⟨eGraph, into, _⟩ inhabited un product choice gc
-  phave cases : (∀ x, x ∈ a → ∃ y, valueAt g x y) ∨ ¬ ∀ x, x ∈ a → ∃ y, valueAt g x y
-  · pcontradiction
-    pintro neither
-    pexact and_left[neither, and_right[neither]]
+  phave cases : (∀ x, x ∈ a → ∃ y, valueAt g x y) ∨ ¬ ∀ x, x ∈ a → ∃ y, valueAt g x y := lem
   pcases cases with everywhere | missing
   · pexact ⟨g, or_right[⟨everywhere, rfl⟩], choice, gc⟩
   · phave least : ∃ j, ordinal j ∧ (∃ x, x ∈ a ∧ valueAt e x j ∧ ¬ ∃ y, valueAt g x y) ∧
@@ -203,10 +197,7 @@ fol_theorem choiceExtension_defined_below_successor : ZF ⊢ ∀ a e w g h n m, 
     pcases and_left[step(j), jm] with jn | jeq
     · pcases below(x, j)[xa, ej, jn] with ⟨y, gy⟩
       pexact old(y)[gy]
-    · phave cases : (∃ y, valueAt g x y) ∨ ¬ ∃ y, valueAt g x y
-      · pcontradiction
-        pintro neither
-        pexact and_left[neither, and_right[neither]]
+    · phave cases : (∃ y, valueAt g x y) ∨ ¬ ∃ y, valueAt g x y := lem
       pcases cases with ⟨y, gy⟩ | absent
       · pexact old(y)[gy]
       · phave io : ordinal i := ordinal_of_mem(w, i)[ow, into(first, i)[firstA, ei]]

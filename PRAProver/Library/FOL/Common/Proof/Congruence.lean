@@ -355,6 +355,16 @@ theorem falsumRecord_valid (L : Nat) (T : Nat → Nat → Nat) : ∀ e,
   exact record_pack L T equivalenceFormula _ _ _ _
     (FOL.Provable.iff_refl_under.witness_correct L T e _)
 
+def verumRecord (L : Nat) (T : Nat → Nat → Nat) : Nat → Nat := fun e =>
+  pack FOL.Formula.verum FOL.Formula.verum
+    (FOL.Provable.iff_refl_under.witness L T e FOL.Formula.verum)
+
+theorem verumRecord_valid (L : Nat) (T : Nat → Nat → Nat) : ∀ e,
+    Record L T equivalenceFormula e FOL.Formula.verum FOL.Formula.verum (verumRecord L T e) := by
+  intro e
+  exact record_pack L T equivalenceFormula _ _ _ _
+    (FOL.Provable.iff_refl_under.witness_correct L T e _)
+
 def equalityRecord (L : Nat) (T : Nat → Nat → Nat) : Nat → Nat → Nat → Nat :=
   combineRecord L T (equation L T)
     (fun e a b c d => FOL.Provable.equal_congr_under.witness L T e a b c d)
@@ -378,6 +388,30 @@ theorem implicationRecord_valid (L : Nat) (T : Nat → Nat → Nat) : ∀ e a b 
   combineRecord_valid L T FOL.Formula.imp equivalenceFormula equivalenceFormula
     (fun e a b c d => FOL.Provable.imp_congr_under.witness L T e a b c d)
     (fun e a b c d => FOL.Provable.imp_congr_under.witness_correct L T e a b c d)
+
+def conjunctionRecord (L : Nat) (T : Nat → Nat → Nat) : Nat → Nat → Nat → Nat :=
+  combineRecord L T FOL.Formula.conj
+    (fun e a b c d => FOL.Provable.conj_congr_under.witness L T e a b c d)
+
+theorem conjunctionRecord_valid (L : Nat) (T : Nat → Nat → Nat) : ∀ e a b c d r q,
+    Record L T equivalenceFormula e a c r → Record L T equivalenceFormula e b d q →
+      Record L T equivalenceFormula e (FOL.Formula.conj a b) (FOL.Formula.conj c d)
+        (conjunctionRecord L T e r q) :=
+  combineRecord_valid L T FOL.Formula.conj equivalenceFormula equivalenceFormula
+    (fun e a b c d => FOL.Provable.conj_congr_under.witness L T e a b c d)
+    (fun e a b c d => FOL.Provable.conj_congr_under.witness_correct L T e a b c d)
+
+def disjunctionRecord (L : Nat) (T : Nat → Nat → Nat) : Nat → Nat → Nat → Nat :=
+  combineRecord L T FOL.Formula.disj
+    (fun e a b c d => FOL.Provable.disj_congr_under.witness L T e a b c d)
+
+theorem disjunctionRecord_valid (L : Nat) (T : Nat → Nat → Nat) : ∀ e a b c d r q,
+    Record L T equivalenceFormula e a c r → Record L T equivalenceFormula e b d q →
+      Record L T equivalenceFormula e (FOL.Formula.disj a b) (FOL.Formula.disj c d)
+        (disjunctionRecord L T e r q) :=
+  combineRecord_valid L T FOL.Formula.disj equivalenceFormula equivalenceFormula
+    (fun e a b c d => FOL.Provable.disj_congr_under.witness L T e a b c d)
+    (fun e a b c d => FOL.Provable.disj_congr_under.witness_correct L T e a b c d)
 
 theorem antecedent_shift (L : Nat) (T : Nat → Nat → Nat) : ∀ s t d,
     FOL.Formula.subst (FOL.shiftSubst L 1) L
@@ -409,6 +443,29 @@ theorem universalRecord_valid (L : Nat) (T : Nat → Nat → Nat) : ∀ s t d a 
     (FOL.Formula.imp (antecedent L T s t d)
       (equivalenceFormula (FOL.Formula.all a) (FOL.Formula.all b)))
     (FOL.Provable.all_congr_under.witness L T (antecedent L T s t d) a b)
+    (FOL.Proof.gen (FOL.Formula.imp (antecedent L T s t (S d)) (equivalenceFormula a b)) (proof r))
+    implication (FOL.IsProofOf.gen L T _ _ checked)
+
+def existentialRecord (L : Nat) (T : Nat → Nat → Nat) : Nat → Nat → Nat := fun e r =>
+  pack (FOL.Formula.ex (lhs r)) (FOL.Formula.ex (rhs r))
+    (FOL.Proof.mp' L (FOL.Provable.ex_congr_under.witness L T e (lhs r) (rhs r))
+      (FOL.Proof.gen (FOL.Proof.conclusion (proof r)) (proof r)))
+
+theorem existentialRecord_valid (L : Nat) (T : Nat → Nat → Nat) : ∀ s t d a b r,
+    Record L T equivalenceFormula (antecedent L T s t (S d)) a b r →
+      Record L T equivalenceFormula (antecedent L T s t d) (FOL.Formula.ex a) (FOL.Formula.ex b)
+        (existentialRecord L T (antecedent L T s t d) r) := by
+  intro s t d a b r h
+  have checked := and_right (and_right h)
+  rw [existentialRecord, and_left h, and_left (and_right h), and_right checked]
+  apply record_pack L T equivalenceFormula
+  have implication := FOL.Provable.ex_congr_under.witness_correct L T (antecedent L T s t d) a b
+  rw [antecedent_shift L T] at implication
+  exact FOL.IsProofOf.mp' L T
+    (FOL.Formula.all (FOL.Formula.imp (antecedent L T s t (S d)) (equivalenceFormula a b)))
+    (FOL.Formula.imp (antecedent L T s t d)
+      (equivalenceFormula (FOL.Formula.ex a) (FOL.Formula.ex b)))
+    (FOL.Provable.ex_congr_under.witness L T (antecedent L T s t d) a b)
     (FOL.Proof.gen (FOL.Formula.imp (antecedent L T s t (S d)) (equivalenceFormula a b)) (proof r))
     implication (FOL.IsProofOf.gen L T _ _ checked)
 
@@ -488,34 +545,47 @@ theorem relationRecord_valid (L : Nat) (T : Nat → Nat → Nat) : ∀ e j rs,
 /-- Traverse a formula while increasing the substitution depth beneath each quantifier. -/
 def formulaRecord (L : Nat) (T : Nat → Nat → Nat) : Nat → Nat → Nat → Nat → Nat := fun s t =>
   FOL.Formula.recWithDepth (fun d => falsumRecord L T (antecedent L T s t d))
+    (fun d => verumRecord L T (antecedent L T s t d))
     (fun d a b => equalityRecord L T (antecedent L T s t d)
       (termRecord L T s t d a) (termRecord L T s t d b))
     (fun d j xs => relationRecord L T (antecedent L T s t d) j
       (Tuple.map (termRecord L T s t d) (FOL.Language.relationSymbolArity L j) xs))
     (fun d a b => implicationRecord L T (antecedent L T s t d) a b)
-    (fun d a => universalRecord L T (antecedent L T s t d) a) L
+    (fun d a b => conjunctionRecord L T (antecedent L T s t d) a b)
+    (fun d a b => disjunctionRecord L T (antecedent L T s t d) a b)
+    (fun d a => universalRecord L T (antecedent L T s t d) a)
+    (fun d a => existentialRecord L T (antecedent L T s t d) a) L
 
 theorem formulaRecord_eq (L : Nat) (T : Nat → Nat → Nat) : ∀ s t A d, formulaRecord L T s t A d =
     FOL.Formula.recWithDepth (fun d => falsumRecord L T (antecedent L T s t d))
+      (fun d => verumRecord L T (antecedent L T s t d))
       (fun d a b => equalityRecord L T (antecedent L T s t d)
         (termRecord L T s t d a) (termRecord L T s t d b))
       (fun d j xs => relationRecord L T (antecedent L T s t d) j
         (Tuple.map (termRecord L T s t d) (FOL.Language.relationSymbolArity L j) xs))
       (fun d a b => implicationRecord L T (antecedent L T s t d) a b)
-      (fun d a => universalRecord L T (antecedent L T s t d) a) L A d :=
+      (fun d a b => conjunctionRecord L T (antecedent L T s t d) a b)
+      (fun d a b => disjunctionRecord L T (antecedent L T s t d) a b)
+      (fun d a => universalRecord L T (antecedent L T s t d) a)
+      (fun d a => existentialRecord L T (antecedent L T s t d) a) L A d :=
   fun s t A d => rfl
 
 theorem formulaRecord_falsum (L : Nat) (T : Nat → Nat → Nat) : ∀ s t d,
     formulaRecord L T s t FOL.Formula.falsum d = falsumRecord L T (antecedent L T s t d) := by
   intro s t d
-  rw [formulaRecord_eq L T, FOL.Formula.recWithDepth_falsum _ _ _ _ _]
+  rw [formulaRecord_eq L T, FOL.Formula.recWithDepth_falsum _ _ _ _ _ _ _ _ _]
+
+theorem formulaRecord_verum (L : Nat) (T : Nat → Nat → Nat) : ∀ s t d,
+    formulaRecord L T s t FOL.Formula.verum d = verumRecord L T (antecedent L T s t d) := by
+  intro s t d
+  rw [formulaRecord_eq L T, FOL.Formula.recWithDepth_verum _ _ _ _ _ _ _ _ _]
 
 theorem formulaRecord_equal (L : Nat) (T : Nat → Nat → Nat) : ∀ s t a b d,
     formulaRecord L T s t (FOL.Formula.equal L a b) d =
       equalityRecord L T (antecedent L T s t d)
         (termRecord L T s t d a) (termRecord L T s t d b) := by
   intro s t a b d
-  rw [formulaRecord_eq L T, FOL.Formula.recWithDepth_equal _ _ _ _ _]
+  rw [formulaRecord_eq L T, FOL.Formula.recWithDepth_equal _ _ _ _ _ _ _ _ _]
 
 theorem formulaRecord_rel (L : Nat) (T : Nat → Nat → Nat) : ∀ s t j xs d,
     FOL.Language.IsRelation L j → formulaRecord L T s t (FOL.Formula.rel L j xs) d =
@@ -523,7 +593,7 @@ theorem formulaRecord_rel (L : Nat) (T : Nat → Nat → Nat) : ∀ s t j xs d,
         (Tuple.map (termRecord L T s t d) (FOL.Language.relationSymbolArity L j) xs) := by
   intro s t j xs d hj
   rw [formulaRecord_eq L T]
-  exact FOL.Formula.recWithDepth_rel _ _ _ _ _ L j xs d hj
+  exact FOL.Formula.recWithDepth_rel _ _ _ _ _ _ _ _ _ L j xs d hj
 
 theorem formulaRecord_imp (L : Nat) (T : Nat → Nat → Nat) : ∀ s t A B d,
     formulaRecord L T s t (FOL.Formula.imp A B) d =
@@ -531,7 +601,25 @@ theorem formulaRecord_imp (L : Nat) (T : Nat → Nat → Nat) : ∀ s t A B d,
         (formulaRecord L T s t A d) (formulaRecord L T s t B d) := by
   intro s t A B d
   rw [formulaRecord_eq L T s t (FOL.Formula.imp A B) d,
-    FOL.Formula.recWithDepth_imp _ _ _ _ _,
+    FOL.Formula.recWithDepth_imp _ _ _ _ _ _ _ _ _,
+    ← formulaRecord_eq L T s t A d, ← formulaRecord_eq L T s t B d]
+
+theorem formulaRecord_conj (L : Nat) (T : Nat → Nat → Nat) : ∀ s t A B d,
+    formulaRecord L T s t (FOL.Formula.conj A B) d =
+      conjunctionRecord L T (antecedent L T s t d)
+        (formulaRecord L T s t A d) (formulaRecord L T s t B d) := by
+  intro s t A B d
+  rw [formulaRecord_eq L T s t (FOL.Formula.conj A B) d,
+    FOL.Formula.recWithDepth_conj _ _ _ _ _ _ _ _ _,
+    ← formulaRecord_eq L T s t A d, ← formulaRecord_eq L T s t B d]
+
+theorem formulaRecord_disj (L : Nat) (T : Nat → Nat → Nat) : ∀ s t A B d,
+    formulaRecord L T s t (FOL.Formula.disj A B) d =
+      disjunctionRecord L T (antecedent L T s t d)
+        (formulaRecord L T s t A d) (formulaRecord L T s t B d) := by
+  intro s t A B d
+  rw [formulaRecord_eq L T s t (FOL.Formula.disj A B) d,
+    FOL.Formula.recWithDepth_disj _ _ _ _ _ _ _ _ _,
     ← formulaRecord_eq L T s t A d, ← formulaRecord_eq L T s t B d]
 
 theorem formulaRecord_all (L : Nat) (T : Nat → Nat → Nat) : ∀ s t A d,
@@ -539,7 +627,14 @@ theorem formulaRecord_all (L : Nat) (T : Nat → Nat → Nat) : ∀ s t A d,
       universalRecord L T (antecedent L T s t d) (formulaRecord L T s t A (S d)) := by
   intro s t A d
   rw [formulaRecord_eq L T s t (FOL.Formula.all A) d,
-    FOL.Formula.recWithDepth_all _ _ _ _ _, ← formulaRecord_eq L T s t A (S d)]
+    FOL.Formula.recWithDepth_all _ _ _ _ _ _ _ _ _, ← formulaRecord_eq L T s t A (S d)]
+
+theorem formulaRecord_ex (L : Nat) (T : Nat → Nat → Nat) : ∀ s t A d,
+    formulaRecord L T s t (FOL.Formula.ex A) d =
+      existentialRecord L T (antecedent L T s t d) (formulaRecord L T s t A (S d)) := by
+  intro s t A d
+  rw [formulaRecord_eq L T s t (FOL.Formula.ex A) d,
+    FOL.Formula.recWithDepth_ex _ _ _ _ _ _ _ _ _, ← formulaRecord_eq L T s t A (S d)]
 
 def formulaTest (L : Nat) (T : Nat → Nat → Nat) : Nat → Nat → Nat → Nat → Nat := fun s t A d =>
   recordTest L T equivalenceFormula (antecedent L T s t d)
@@ -568,6 +663,13 @@ theorem formulaRecord_valid (L : Nat) (T : Nat → Nat → Nat) (s t : Nat) : �
         FOL.Formula.substWithDepth_falsum (FOL.Term.instantiateAt L 0 s) L d,
         FOL.Formula.substWithDepth_falsum (FOL.Term.instantiateAt L 0 t) L d]
       exact falsumRecord_valid L T _
+    · intro d
+      rw [formulaTest_eq L T]
+      apply and_right (recordTest_iff L T equivalenceFormula _ _ _ _)
+      rw [formulaRecord_verum L T,
+        FOL.Formula.substWithDepth_verum (FOL.Term.instantiateAt L 0 s) L d,
+        FOL.Formula.substWithDepth_verum (FOL.Term.instantiateAt L 0 t) L d]
+      exact verumRecord_valid L T _
     · intro a b d
       rw [formulaTest_eq L T]
       apply and_right (recordTest_iff L T equivalenceFormula _ _ _ _)
@@ -606,6 +708,22 @@ theorem formulaRecord_valid (L : Nat) (T : Nat → Nat → Nat) (s t : Nat) : �
         FOL.Formula.substWithDepth_imp (FOL.Term.instantiateAt L 0 s) L A B d,
         FOL.Formula.substWithDepth_imp (FOL.Term.instantiateAt L 0 t) L A B d]
       exact implicationRecord_valid L T _ _ _ _ _ _ _ hA hB
+    · intro A B d hA hB
+      rw [formulaTest_eq L T, recordTest_iff L T equivalenceFormula] at hA
+      rw [formulaTest_eq L T, recordTest_iff L T equivalenceFormula] at hB
+      rw [formulaTest_eq L T, recordTest_iff L T equivalenceFormula]
+      rw [formulaRecord_conj L T,
+        FOL.Formula.substWithDepth_conj (FOL.Term.instantiateAt L 0 s) L A B d,
+        FOL.Formula.substWithDepth_conj (FOL.Term.instantiateAt L 0 t) L A B d]
+      exact conjunctionRecord_valid L T _ _ _ _ _ _ _ hA hB
+    · intro A B d hA hB
+      rw [formulaTest_eq L T, recordTest_iff L T equivalenceFormula] at hA
+      rw [formulaTest_eq L T, recordTest_iff L T equivalenceFormula] at hB
+      rw [formulaTest_eq L T, recordTest_iff L T equivalenceFormula]
+      rw [formulaRecord_disj L T,
+        FOL.Formula.substWithDepth_disj (FOL.Term.instantiateAt L 0 s) L A B d,
+        FOL.Formula.substWithDepth_disj (FOL.Term.instantiateAt L 0 t) L A B d]
+      exact disjunctionRecord_valid L T _ _ _ _ _ _ _ hA hB
     · intro A d hA
       rw [formulaTest_eq L T] at hA
       rw [formulaTest_eq L T]
@@ -614,6 +732,15 @@ theorem formulaRecord_valid (L : Nat) (T : Nat → Nat → Nat) (s t : Nat) : �
         FOL.Formula.substWithDepth_all (FOL.Term.instantiateAt L 0 s) L A d,
         FOL.Formula.substWithDepth_all (FOL.Term.instantiateAt L 0 t) L A d]
       exact universalRecord_valid L T s t d _ _ _
+        (and_left (recordTest_iff L T equivalenceFormula _ _ _ _) hA)
+    · intro A d hA
+      rw [formulaTest_eq L T] at hA
+      rw [formulaTest_eq L T]
+      apply and_right (recordTest_iff L T equivalenceFormula _ _ _ _)
+      rw [formulaRecord_ex L T,
+        FOL.Formula.substWithDepth_ex (FOL.Term.instantiateAt L 0 s) L A d,
+        FOL.Formula.substWithDepth_ex (FOL.Term.instantiateAt L 0 t) L A d]
+      exact existentialRecord_valid L T s t d _ _ _
         (and_left (recordTest_iff L T equivalenceFormula _ _ _ _) hA)
   intro A d
   have h := good A d

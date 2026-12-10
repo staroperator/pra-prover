@@ -56,10 +56,27 @@ theorem substWithDepth_imp_eq (f : Nat → Nat → Nat) : ∀ L A B d C D,
   intro L A B d C D hA hB
   rw [substWithDepth_imp f, hA, hB]
 
+theorem substWithDepth_conj_eq (f : Nat → Nat → Nat) : ∀ L A B d C D,
+    substWithDepth f L A d = C → substWithDepth f L B d = D →
+    substWithDepth f L (conj A B) d = conj C D := by
+  intro L A B d C D hA hB
+  rw [substWithDepth_conj f, hA, hB]
+
+theorem substWithDepth_disj_eq (f : Nat → Nat → Nat) : ∀ L A B d C D,
+    substWithDepth f L A d = C → substWithDepth f L B d = D →
+    substWithDepth f L (disj A B) d = disj C D := by
+  intro L A B d C D hA hB
+  rw [substWithDepth_disj f, hA, hB]
+
 theorem substWithDepth_all_eq (f : Nat → Nat → Nat) : ∀ L A d B,
     substWithDepth f L A (S d) = B → substWithDepth f L (all A) d = all B := by
   intro L A d B h
   rw [substWithDepth_all f, h]
+
+theorem substWithDepth_ex_eq (f : Nat → Nat → Nat) : ∀ L A d B,
+    substWithDepth f L A (S d) = B → substWithDepth f L (ex A) d = ex B := by
+  intro L A d B h
+  rw [substWithDepth_ex f, h]
 
 theorem subst_eq_of_substWithDepth_eq (f : Nat → Nat) : ∀ L A B,
     substWithDepth (FOL.liftSubst f L) L A 0 = B → subst f L A = B :=
@@ -167,6 +184,8 @@ private partial def mapFormula (f : Term) (termAt : Nat → Term → CommandElab
   match getAppFnArgs a with
   | (.definition `FOL.Formula.falsum [], []) =>
     return (a, applyTheorem `FOL.Formula.substWithDepth_falsum [language, depth] [f])
+  | (.definition `FOL.Formula.verum [], []) =>
+    return (a, applyTheorem `FOL.Formula.substWithDepth_verum [language, depth] [f])
   | (.definition `FOL.Formula.equal [], [_, l, r]) =>
     let (u, hu) ← termAt d l
     let (v, hv) ← termAt d r
@@ -177,10 +196,24 @@ private partial def mapFormula (f : Term) (termAt : Nat → Term → CommandElab
     let (v, hv) ← mapFormula f termAt d q
     return (applyDefinition `FOL.Formula.imp [u, v],
       applyTheorem `FOL.Formula.substWithDepth_imp_eq [language, p, q, depth, u, v] [f] [hu, hv])
+  | (.definition `FOL.Formula.conj [], [p, q]) =>
+    let (u, hu) ← mapFormula f termAt d p
+    let (v, hv) ← mapFormula f termAt d q
+    return (applyDefinition `FOL.Formula.conj [u, v],
+      applyTheorem `FOL.Formula.substWithDepth_conj_eq [language, p, q, depth, u, v] [f] [hu, hv])
+  | (.definition `FOL.Formula.disj [], [p, q]) =>
+    let (u, hu) ← mapFormula f termAt d p
+    let (v, hv) ← mapFormula f termAt d q
+    return (applyDefinition `FOL.Formula.disj [u, v],
+      applyTheorem `FOL.Formula.substWithDepth_disj_eq [language, p, q, depth, u, v] [f] [hu, hv])
   | (.definition `FOL.Formula.all [], [p]) =>
     let (u, h) ← mapFormula f termAt (d + 1) p
     return (applyDefinition `FOL.Formula.all [u],
       applyTheorem `FOL.Formula.substWithDepth_all_eq [language, p, depth, u] [f] [h])
+  | (.definition `FOL.Formula.ex [], [p]) =>
+    let (u, h) ← mapFormula f termAt (d + 1) p
+    return (applyDefinition `FOL.Formula.ex [u],
+      applyTheorem `FOL.Formula.substWithDepth_ex_eq [language, p, depth, u] [f] [h])
   | _ => throwError "expected a quoted first-order PRA formula"
 
 /-- Return the formula obtained by replacing the outer variable in `a` with `argument`, and a

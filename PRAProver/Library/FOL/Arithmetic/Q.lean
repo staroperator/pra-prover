@@ -50,9 +50,7 @@ theorem substWithDepth_eqNumDisj (f : Nat → Nat → Nat) (t d : Nat) :
   intro n
   induction n with k ih
   · rw [eqNumDisj_zero, FOL.Formula.substWithDepth_falsum f, eqNumDisj_zero]
-  · rw [eqNumDisj_succ, FOL.Formula.disj, FOL.Formula.neg,
-      FOL.Formula.substWithDepth_imp f, FOL.Formula.substWithDepth_imp f,
-      FOL.Formula.substWithDepth_falsum f, ih,
+  · rw [eqNumDisj_succ, FOL.Formula.substWithDepth_disj f, ih,
       FOL.Formula.substWithDepth_equal f, subst_num (f d)]
     rfl
 

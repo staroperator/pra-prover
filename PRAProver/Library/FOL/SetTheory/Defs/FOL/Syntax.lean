@@ -7,8 +7,7 @@ public import PRAProver.Library.FOL.SetTheory.Defs.Nat.Arithmetic
 
 There are no function symbols, so every term is a variable and its code is its de Bruijn
 index. The code for falsity is the empty ordinal. The other constructors use the numerical
-encoding of `Formula.equal`, `Formula.rel`, `Formula.imp` and `Formula.all` specialized
-to the single binary relation of membership.
+formula codes of the shared syntax specialized to the single binary relation of membership.
 -/
 
 pra
@@ -17,24 +16,38 @@ namespace FOL
 
 namespace SetTheory
 
-/-- `equalCode i j e` builds the equality code 6 · pair(i, j) + 1. -/
-fol_def equalCode over SetTheory : term → term → term → formula := fun i j e =>
-  ∃ p six n, natPair i j p ∧ natNum 6 six ∧ natMul six p n ∧ successor n e
+/-- The value of `k * p + j` on finite ordinals. -/
+fol_def mulAddCode over SetTheory (k j : Nat) : term → term → formula := fun p e =>
+  ∃ stride tag n, natNum k stride ∧ natNum j tag ∧ natMul stride p n ∧ natAdd n tag e
 
-/-- `memCode i j e` builds the membership code 6 · pair(i, j) + 4. -/
-fol_def memCode over SetTheory : term → term → term → formula := fun i j e =>
-  ∃ p six n three k,
-    natPair i j p ∧ natNum 6 six ∧ natMul six p n ∧ natNum 3 three ∧
-      natAdd n three k ∧ successor k e
+/-- The outer code is one successor above the multiple of six plus its positive offset. -/
+fol_def formulaNodeCode over SetTheory (j : Nat) : term → term → formula := fun p e =>
+  ∃ n, mulAddCode 6 j p n ∧ successor n e
 
-/-- `impCode p q e` builds the implication code 3 · pair(p, q) + 2. -/
-fol_def impCode over SetTheory : term → term → term → formula := fun p q e =>
-  ∃ r three n k, natPair p q r ∧ natNum 3 three ∧ natMul three r n ∧
-    successor n k ∧ successor k e
+/-- The code for truth is the finite ordinal one. -/
+fol_def verumCode over SetTheory : term → formula := fun e => natNum 1 e
 
-/-- `allCode p e` builds the universal-quantifier code 3 · p + 3. -/
-fol_def allCode over SetTheory : term → term → formula := fun p e =>
-  ∃ three n, natNum 3 three ∧ natMul three p n ∧ natAdd n three e
+/-- Equality and membership have outer offset one. The atom payload is even for equality
+and odd for membership. -/
+fol_def atomCode over SetTheory (j : Nat) : term → term → term → formula := fun i l e =>
+  ∃ p q, natPair i l p ∧ mulAddCode 2 j p q ∧ formulaNodeCode 1 q e
+
+fol_def equalCode over SetTheory : term → term → term → formula := fun i j e => atomCode 0 i j e
+
+fol_def memCode over SetTheory : term → term → term → formula := fun i j e => atomCode 1 i j e
+
+fol_def binaryCode over SetTheory (j : Nat) : term → term → term → formula := fun p q e =>
+  ∃ r, natPair p q r ∧ formulaNodeCode j r e
+
+fol_def impCode over SetTheory : term → term → term → formula := fun p q e => binaryCode 2 p q e
+
+fol_def conjCode over SetTheory : term → term → term → formula := fun p q e => binaryCode 3 p q e
+
+fol_def disjCode over SetTheory : term → term → term → formula := fun p q e => binaryCode 4 p q e
+
+fol_def allCode over SetTheory : term → term → formula := fun p e => formulaNodeCode 5 p e
+
+fol_def exCode over SetTheory : term → term → formula := fun p e => formulaNodeCode 6 p e
 
 end SetTheory
 

@@ -138,6 +138,23 @@ fol_theorem packed_all_iff (G : formula) (P R : formula of 1) : ZF ⊢ free t |
   pintro body guard
   pexact (allPackedL_iff_of_orderedPair P R)(t)[body[guard]]
 
+/-- A packed witness agrees with class-relativized existence when the extended tuple reads
+the body correctly. The class relativization uses the negated universal on the right. -/
+fol_theorem packed_ex_iff (G : formula) (P R : formula of 1) : ZF ⊢ free t |
+    (G → ∀ x f, L(x) → orderedPair x t f → (P(f) ↔ R(x))) →
+    G → (exPackedL P t ↔ ¬ ∀ x, L(x) → ¬ R(x)) := by
+  pintro body guard
+  pconstructor
+  · pintro ⟨x, f, lx, pair, holds⟩ none
+    pexact none(x)[lx, and_left[body[guard](x, f)[lx, pair], holds]]
+  · pintro existsR
+    pcontradiction
+    pintro missing
+    papply existsR
+    pintro x lx holds
+    pcases orderedPair_exists(x, t) with ⟨f, pair⟩
+    pexact missing[⟨x, f, lx, pair, and_right[body[guard](x, f)[lx, pair], holds]⟩]
+
 end FOL.ZF
 
 namespace FOL.SetTheory.Reflection
@@ -228,6 +245,13 @@ theorem classAdequacy_falsum : Provable language ZF.isAxiomOf (classAdequacy fal
   exact Provable.imp_of_provable language ZF.isAxiomOf
     (Provable.conj' language ZF.isAxiomOf _ _ identity identity)
 
+theorem classAdequacy_verum : Provable language ZF.isAxiomOf (classAdequacy verum) := by
+  rw [classAdequacy, bound_verum, formulaDescription_verum, inL_atomDescription,
+    relativize_verum, shift_verum]
+  have identity := Provable.imp_refl language ZF.isAxiomOf verum
+  exact Provable.imp_of_provable language ZF.isAxiomOf
+    (Provable.conj' language ZF.isAxiomOf _ _ identity identity)
+
 theorem shiftSubst_one : ∀ i, shiftSubst language 1 i = Term.var language (S i) := by
   intro i
   rw [shiftSubst, add_succ i 0, add_zero i]
@@ -268,6 +292,18 @@ theorem impInL_eq : ∀ P Q, impInL P Q = imp P Q := by
   change imp (subst f language (underOne 1 P)) (subst f language (underOne 1 Q)) = _
   rw [subst_underOne_one P, subst_underOne_one Q]
 
+theorem conjInL_eq : ∀ P Q, conjInL P Q = conj P Q := by
+  intro P Q
+  let f := consSubst (Term.var language 0) (shiftSubst language 0)
+  change conj (subst f language (underOne 1 P)) (subst f language (underOne 1 Q)) = _
+  rw [subst_underOne_one P, subst_underOne_one Q]
+
+theorem disjInL_eq : ∀ P Q, disjInL P Q = disj P Q := by
+  intro P Q
+  let f := consSubst (Term.var language 0) (shiftSubst language 0)
+  change disj (subst f language (underOne 1 P)) (subst f language (underOne 1 Q)) = _
+  rw [subst_underOne_one P, subst_underOne_one Q]
+
 theorem inL_description : ∀ w p q, inL (description w p q) = p := by
   intro w p q
   rw [inL, description, unpairRight_pair, unpairLeft_pair]
@@ -276,14 +312,35 @@ theorem inL_impDescription : ∀ A B, inL (impDescription A B) = imp (inL A) (in
   intro A B
   rw [impDescription, inL_description, impInL_eq]
 
+theorem inL_conjDescription : ∀ A B, inL (conjDescription A B) = conj (inL A) (inL B) := by
+  intro A B
+  rw [conjDescription, inL_description, conjInL_eq]
+
+theorem inL_disjDescription : ∀ A B, inL (disjDescription A B) = disj (inL A) (inL B) := by
+  intro A B
+  rw [disjDescription, inL_description, disjInL_eq]
+
 theorem inL_allDescription : ∀ A, inL (allDescription A) = allInL (inL A) := by
   intro A
   rw [allDescription, inL_description]
 
-theorem classAdequacy_imp : ∀ A B, Provable language ZF.isAxiomOf (classAdequacy A) →
+theorem inL_exDescription : ∀ A, inL (exDescription A) = exInL (inL A) := by
+  intro A
+  rw [exDescription, inL_description]
+
+theorem classAdequacy_binary (op : Nat → Nat → Nat) : ∀ A B,
+    bound language (op A B) = max (bound language A) (bound language B) →
+    inL (formulaDescription (op A B)) = op (inL (formulaDescription A))
+      (inL (formulaDescription B)) →
+    shift language (relativize L (op A B)) =
+      op (shift language (relativize L A)) (shift language (relativize L B)) →
+    (∀ g p q r s, Provable language ZF.isAxiomOf
+      (imp (imp g (ZF.separation.iffCode p q)) (imp (imp g (ZF.separation.iffCode r s))
+        (imp g (ZF.separation.iffCode (op p r) (op q s)))))) →
+    Provable language ZF.isAxiomOf (classAdequacy A) →
     Provable language ZF.isAxiomOf (classAdequacy B) →
-    Provable language ZF.isAxiomOf (classAdequacy (imp A B)) := by
-  intro A B left right
+    Provable language ZF.isAxiomOf (classAdequacy (op A B)) := by
+  intro A B bounds packed shifted congr left right
   let C := L
   let m := bound language A
   let n := bound language B
@@ -298,19 +355,51 @@ theorem classAdequacy_imp : ∀ A B, Provable language ZF.isAxiomOf (classAdequa
   have rightAtMax : Provable language ZF.isAxiomOf (imp g (ZF.separation.iffCode r s)) :=
     Provable.imp_trans_of_provable language ZF.isAxiomOf
       (coordinateGuard_of_le 0 n (max m n) (le_max_right m n)) right
-  have rule : Provable language ZF.isAxiomOf
-      (imp (imp g (ZF.separation.iffCode p q)) (imp (imp g (ZF.separation.iffCode r s))
-        (imp g (ZF.separation.iffCode (imp p r) (imp q s))))) :=
-    ZF.packed_imp_iff g p q r s
-  change Provable language ZF.isAxiomOf (imp (coordinateGuard 0 (bound language (imp A B)))
-    (ZF.separation.iffCode (inL (formulaDescription (imp A B)))
-      (shift language (relativize C (imp A B)))))
-  rw [bound_imp, formulaDescription_imp A B, relativize_imp C A B, shift_imp]
-  have packed : inL (impDescription (formulaDescription A) (formulaDescription B)) = imp p r := by
-    rw [impDescription, inL, description, unpairRight_pair, unpairLeft_pair, impInL_eq p r]
-  rw [packed]
+  rw [classAdequacy, bounds, packed, shifted]
   exact Provable.mp language ZF.isAxiomOf _ _
-    (Provable.mp language ZF.isAxiomOf _ _ rule leftAtMax) rightAtMax
+    (Provable.mp language ZF.isAxiomOf _ _ (congr g p q r s) leftAtMax) rightAtMax
+
+theorem classAdequacy_imp : ∀ A B, Provable language ZF.isAxiomOf (classAdequacy A) →
+    Provable language ZF.isAxiomOf (classAdequacy B) →
+    Provable language ZF.isAxiomOf (classAdequacy (imp A B)) := by
+  intro A B left right
+  have packed : inL (formulaDescription (imp A B)) =
+      imp (inL (formulaDescription A)) (inL (formulaDescription B)) := by
+    rw [formulaDescription_imp A B,
+      inL_impDescription (formulaDescription A) (formulaDescription B)]
+  have shifted : shift language (relativize L (imp A B)) =
+      imp (shift language (relativize L A)) (shift language (relativize L B)) := by
+    rw [relativize_imp L A B, shift_imp language]
+  exact classAdequacy_binary imp A B (bound_imp language A B) packed shifted
+    (fun g p q r s => Provable.imp_congr_under language ZF.isAxiomOf g p r q s) left right
+
+theorem classAdequacy_conj : ∀ A B, Provable language ZF.isAxiomOf (classAdequacy A) →
+    Provable language ZF.isAxiomOf (classAdequacy B) →
+    Provable language ZF.isAxiomOf (classAdequacy (conj A B)) := by
+  intro A B left right
+  have packed : inL (formulaDescription (conj A B)) =
+      conj (inL (formulaDescription A)) (inL (formulaDescription B)) := by
+    rw [formulaDescription_conj A B,
+      inL_conjDescription (formulaDescription A) (formulaDescription B)]
+  have shifted : shift language (relativize L (conj A B)) =
+      conj (shift language (relativize L A)) (shift language (relativize L B)) := by
+    rw [relativize_conj L A B, shift_conj language]
+  exact classAdequacy_binary conj A B (bound_conj language A B) packed shifted
+    (fun g p q r s => Provable.conj_congr_under language ZF.isAxiomOf g p r q s) left right
+
+theorem classAdequacy_disj : ∀ A B, Provable language ZF.isAxiomOf (classAdequacy A) →
+    Provable language ZF.isAxiomOf (classAdequacy B) →
+    Provable language ZF.isAxiomOf (classAdequacy (disj A B)) := by
+  intro A B left right
+  have packed : inL (formulaDescription (disj A B)) =
+      disj (inL (formulaDescription A)) (inL (formulaDescription B)) := by
+    rw [formulaDescription_disj A B,
+      inL_disjDescription (formulaDescription A) (formulaDescription B)]
+  have shifted : shift language (relativize L (disj A B)) =
+      disj (shift language (relativize L A)) (shift language (relativize L B)) := by
+    rw [relativize_disj L A B, shift_disj language]
+  exact classAdequacy_binary disj A B (bound_disj language A B) packed shifted
+    (fun g p q r s => Provable.disj_congr_under language ZF.isAxiomOf g p r q s) left right
 
 theorem provable_all_under : ∀ G B, Provable language ZF.isAxiomOf (imp (shift language G) B) →
     Provable language ZF.isAxiomOf (imp G (all B)) := by
@@ -332,6 +421,11 @@ theorem allInL_of_bound : ∀ P, bound language P ≤ 1 →
   intro P hp
   rw [allInL, underOne, OrdinalNumerals.subst_consSubst_var_zero (shiftSubst language 2) P hp]
 
+theorem exInL_of_bound : ∀ P, bound language P ≤ 1 →
+    exInL P = exPackedL P (Term.var language 0) := by
+  intro P hp
+  rw [exInL, underOne, OrdinalNumerals.subst_consSubst_var_zero (shiftSubst language 2) P hp]
+
 theorem bound_allInL : ∀ P, bound language P ≤ 1 → bound language (allInL P) ≤ 1 := by
   intro P hp
   let v := Term.var language
@@ -346,6 +440,20 @@ theorem bound_allInL : ∀ P, bound language P ≤ 1 → bound language (allInL 
   rw [← fixed]
   exact bound_subst_le f language 1 (RowBounds.bound_lift_clampVars 1 rfl) A
 
+theorem bound_exInL : ∀ P, bound language P ≤ 1 → bound language (exInL P) ≤ 1 := by
+  intro P hp
+  let v := Term.var language
+  let f := RowBounds.clampVars 1
+  let A := exPackedL P (v 0)
+  rw [exInL_of_bound P hp]
+  have fixed : subst f language A = A := by
+    change subst f language (exPackedL P (v 0)) = A
+    rw [exPackedL.subst f P (v 0), IndexedRows.subst_liftSlots f 1 P hp,
+      Term.subst_var f language 0, RowBounds.clampVars_below 1 0 rfl]
+  change bound language A ≤ 1
+  rw [← fixed]
+  exact bound_subst_le f language 1 (RowBounds.bound_lift_clampVars 1 rfl) A
+
 /-- The class interpretation of a packed formula has only its environment slot free. -/
 theorem bound_inL_formulaDescription : ∀ A,
     bound language (inL (formulaDescription A)) ≤ 1 := by
@@ -354,19 +462,32 @@ theorem bound_inL_formulaDescription : ∀ A,
   induction A using Formula.induction_of_bool _ language (by decide)
   · rw [formulaDescription_falsum, inL_atomDescription, bound_falsum language]
     exact zero_le 1
+  · rw [formulaDescription_verum, inL_atomDescription, bound_verum language]
+    exact zero_le 1
   · intro t u
-    rw [formulaDescription, Formula.rec_equal _ _ _ _ language _ t u, inL_atomDescription]
+    rw [formulaDescription, Formula.rec_equal _ _ _ _ _ _ _ language _ _ t u, equalDescription,
+      inL_atomDescription]
     exact bound_equalPacked (Term.arg language t) (Term.arg language u)
   · intro j xs hj
-    rw [formulaDescription, Formula.rec_rel _ _ _ _ language _ j xs hj, inL_atomDescription]
+    rw [formulaDescription, Formula.rec_rel _ _ _ _ _ _ _ language _ _ j xs hj, memDescription,
+      inL_atomDescription]
     exact bound_memPacked (Term.arg language (unpairLeft xs))
       (Term.arg language (unpairRight xs))
   · intro A D hA hD
     rw [formulaDescription_imp A D, inL_impDescription, bound_imp]
     exact max_le _ _ _ hA hD
+  · intro A D hA hD
+    rw [formulaDescription_conj A D, inL_conjDescription, bound_conj]
+    exact max_le _ _ _ hA hD
+  · intro A D hA hD
+    rw [formulaDescription_disj A D, inL_disjDescription, bound_disj]
+    exact max_le _ _ _ hA hD
   · intro A hA
     rw [formulaDescription_all A, inL_allDescription]
     exact bound_allInL _ hA
+  · intro A hA
+    rw [formulaDescription_ex A, inL_exDescription]
+    exact bound_exInL _ hA
 
 end FOL.SetTheory.Reflection
 
@@ -1126,10 +1247,21 @@ theorem subst_insertAtTwo_shift : ∀ A,
   exact subst_congr (fun i => Term.subst insertAtTwo language (f i))
     (fun i => Term.subst g language (h i)) language same A
 
-theorem classAdequacy_all (tailProof : Nat → Nat) :
+/-- Body agreement under the coordinate guard, with the new value and the extended tuple
+bound in that order. -/
+def binderAgreement (G P Q : Nat) : Nat :=
+  let v := Term.var language;
+  let f := consSubst (v 1) (shiftSubst language 0);
+  let pair := orderedPair (v 1) (Term.shift language 2 (v 0)) (v 0);
+  let body := ZF.separation.iffCode (underOne 1 P) (subst (consSubst (v 1) (shiftSubst language 2))
+    language Q);
+  imp G (all (all (imp (subst f language L) (imp pair body))))
+
+theorem classAdequacy_binder (tailProof : Nat → Nat) :
     (∀ i, IsProofOf language ZF.isAxiomOf (prependCoordinateRule i) (tailProof i)) →
     ∀ A, Provable language ZF.isAxiomOf (classAdequacy A) →
-      Provable language ZF.isAxiomOf (classAdequacy (all A)) := by
+      Provable language ZF.isAxiomOf (binderAgreement (coordinateGuard 0 (pred (bound language A)))
+        (inL (formulaDescription A)) (underOne 1 (relativize L A))) := by
   intro tailCorrect A child
   let v := Term.var language
   let T := ZF.isAxiomOf
@@ -1184,38 +1316,63 @@ theorem classAdequacy_all (tailProof : Nat → Nat) :
   have lifted : Provable language T (imp G (all (all pointwise))) :=
     provable_all_under G (all pointwise)
       (provable_all_under (shift language G) pointwise under)
-  let rawBody := ZF.separation.iffCode (underOne 1 P) (subst g language Q)
-  let packedAll := allPackedL P (v 0)
-  let result := imp G (ZF.separation.iffCode packedAll (all (imp C Q)))
-  let template := fun pair => imp (imp G (all (all (imp (Formula.subst (consSubst (v 1) (shiftSubst language 0)) language L) (imp pair rawBody))))) result
-  let shiftedPair := orderedPair (v 1) (Term.shift language 2 (v 0)) (v 0)
-  have ruleRaw : Provable language T (template shiftedPair) := ZF.packed_all_iff G P Q
-  have pairEq : shiftedPair = prependPair :=
-    eq_congr (fun x => orderedPair (v 1) x (v 0)) (Term.shift_var language 2 0)
-  have rule : Provable language T (template prependPair) :=
-    eq_subst (fun A => Provable language T (template A)) pairEq ruleRaw
   have sameP : underOne 1 P = P :=
     OrdinalNumerals.subst_consSubst_var_zero (shiftSubst language 2) P hp
-  let premise := imp G (all (all pointwise))
-  let conclusion := imp G (ZF.separation.iffCode (allInL P) (all (imp C Q)))
-  have hypothesisEq : imp G (all (all (imp (Formula.subst (consSubst (v 1) (shiftSubst language 0)) language L) (imp prependPair rawBody)))) = premise :=
-    eq_congr (fun p => imp G (all (all (imp (Formula.subst (consSubst (v 1) (shiftSubst language 0)) language L) (imp prependPair
-      (ZF.separation.iffCode p (subst g language Q))))))) sameP
-  have resultEq : result = conclusion :=
-    eq_congr (fun p => imp G (ZF.separation.iffCode p (all (imp C Q))))
-      (eq_symm (allInL_of_bound P hp))
-  have normalized : Provable language T (imp premise conclusion) :=
-    eq_subst (fun X => Provable language T X) (eq_congr₂ imp hypothesisEq resultEq) rule
-  have quantified : Provable language T conclusion := Provable.mp language T _ _ normalized lifted
-  have right : shift language (relativize C (all A)) = all (imp C Q) := by
-    let F := liftSubst (shiftSubst language 1) language 1
-    let H := consSubst (v 0) (shiftSubst language 2)
-    rw [relativize_all C A, shift_eq_subst, subst_all (shiftSubst language 1), subst_imp F,
-      IndexedRows.subst_liftSlots (shiftSubst language 1) 1 C bound_L,
-      subst_congr F H language lift_shift_one R]
-    rfl
-  rw [classAdequacy, bound_all, formulaDescription_all A, inL_allDescription, right]
-  exact quantified
+  rw [binderAgreement, Term.shift_var language 2 0, sameP]
+  exact lifted
+
+theorem shift_allInClass : ∀ R, shift language (all (imp L R)) = all (imp L (underOne 1 R)) := by
+  intro R
+  let v := Term.var language
+  let F := liftSubst (shiftSubst language 1) language 1
+  let H := consSubst (v 0) (shiftSubst language 2)
+  rw [shift_eq_subst, subst_all (shiftSubst language 1), subst_imp F,
+    IndexedRows.subst_liftSlots (shiftSubst language 1) 1 L bound_L,
+    subst_congr F H language lift_shift_one R]
+  rfl
+
+theorem classAdequacy_all (tailProof : Nat → Nat) :
+    (∀ i, IsProofOf language ZF.isAxiomOf (prependCoordinateRule i) (tailProof i)) →
+    ∀ A, Provable language ZF.isAxiomOf (classAdequacy A) →
+      Provable language ZF.isAxiomOf (classAdequacy (all A)) := by
+  intro tailCorrect A child
+  let G := coordinateGuard 0 (pred (bound language A))
+  let P := inL (formulaDescription A)
+  let R := relativize L A
+  let Q := underOne 1 R
+  let conclusion := imp G (ZF.separation.iffCode (allPackedL P (Term.var language 0))
+    (all (imp L Q)))
+  have rule : Provable language ZF.isAxiomOf (imp (binderAgreement G P Q) conclusion) :=
+    ZF.packed_all_iff G P Q
+  have body := classAdequacy_binder tailProof tailCorrect A child
+  rw [classAdequacy, bound_all, formulaDescription_all A, inL_allDescription,
+    allInL_of_bound P (bound_inL_formulaDescription A), relativize_all L A, shift_allInClass]
+  exact Provable.mp language ZF.isAxiomOf (binderAgreement G P Q) conclusion rule body
+
+theorem underOne_neg : ∀ R, underOne 1 (neg R) = neg (underOne 1 R) := by
+  intro R
+  let f := consSubst (Term.var language 0) (shiftSubst language 2)
+  change subst f language (imp R falsum) = imp (subst f language R) falsum
+  rw [subst_imp f, subst_falsum f]
+
+theorem classAdequacy_ex_of_prepend (tailProof : Nat → Nat) :
+    (∀ i, IsProofOf language ZF.isAxiomOf (prependCoordinateRule i) (tailProof i)) →
+    ∀ A, Provable language ZF.isAxiomOf (classAdequacy A) →
+      Provable language ZF.isAxiomOf (classAdequacy (ex A)) := by
+  intro tailCorrect A child
+  let G := coordinateGuard 0 (pred (bound language A))
+  let P := inL (formulaDescription A)
+  let R := relativize L A
+  let Q := underOne 1 R
+  let conclusion := imp G (ZF.separation.iffCode (exPackedL P (Term.var language 0))
+    (neg (all (imp L (neg Q)))))
+  have rule : Provable language ZF.isAxiomOf (imp (binderAgreement G P Q) conclusion) :=
+    ZF.packed_ex_iff G P Q
+  have body := classAdequacy_binder tailProof tailCorrect A child
+  rw [classAdequacy, bound_ex, formulaDescription_ex A, inL_exDescription,
+    exInL_of_bound P (bound_inL_formulaDescription A), relativize_ex_eq_neg L A, shift_neg,
+    shift_allInClass, underOne_neg]
+  exact Provable.mp language ZF.isAxiomOf (binderAgreement G P Q) conclusion rule body
 
 end FOL.SetTheory.Reflection
 
@@ -1225,81 +1382,130 @@ namespace FOL.SetTheory.Reflection
 
 open Formula
 
+theorem classAdequacy_all_provable : ∀ A, Provable language ZF.isAxiomOf (classAdequacy A) →
+    Provable language ZF.isAxiomOf (classAdequacy (all A)) := by
+  obtain_witness
+    tailRule, tailCorrect from prependCoordinate_provable
+  exact classAdequacy_all tailRule tailCorrect
+
+theorem classAdequacy_ex : ∀ A, Provable language ZF.isAxiomOf (classAdequacy A) →
+    Provable language ZF.isAxiomOf (classAdequacy (ex A)) := by
+  obtain_witness
+    tailRule, tailCorrect from prependCoordinate_provable
+  exact classAdequacy_ex_of_prepend tailRule tailCorrect
+
 def classProofEqual (proof : Nat → Nat → Nat) : Nat → Nat → Nat :=
   fun t s => pair (equal language t s) (proof t s)
 
 def classProofMem (proof : Nat → Nat → Nat) : Nat → Nat → Nat :=
   fun j ts => pair (rel language j ts) (proof (unpairLeft ts) (unpairRight ts))
 
-def classProofImp (proof : Nat → Nat → Nat → Nat → Nat) : Nat → Nat → Nat :=
-  fun p q =>
-    let B := unpairLeft p;
-    let D := unpairLeft q;
-    pair (imp B D) (proof B D (unpairRight p) (unpairRight q))
+def classProofBinary (op : Nat → Nat → Nat) (proof : Nat → Nat → Nat → Nat → Nat) :
+    Nat → Nat → Nat := fun p q =>
+  let A := unpairLeft p;
+  let B := unpairLeft q;
+  pair (op A B) (proof A B (unpairRight p) (unpairRight q))
 
-def classProofAll (proof : Nat → Nat → Nat) : Nat → Nat :=
-  fun p =>
-    let B := unpairLeft p;
-    pair (all B) (proof B (unpairRight p))
+def classProofUnary (op : Nat → Nat) (proof : Nat → Nat → Nat) : Nat → Nat := fun p =>
+  pair (op (unpairLeft p)) (proof (unpairLeft p) (unpairRight p))
 
-def classAdequacyRec (zeroProof : Nat) (eqProof memProof : Nat → Nat → Nat)
-    (impProof : Nat → Nat → Nat → Nat → Nat) (allProof : Nat → Nat → Nat) : Nat → Nat :=
+def classAdequacyRec (zeroProof truthProof : Nat) (eqProof memProof : Nat → Nat → Nat)
+    (impProof conjProof disjProof : Nat → Nat → Nat → Nat → Nat)
+    (allProof exProof : Nat → Nat → Nat) : Nat → Nat :=
   Formula.rec (classProofEqual eqProof) (classProofMem memProof)
-    (classProofImp impProof) (classProofAll allProof) language (pair falsum zeroProof)
+    (classProofBinary imp impProof) (classProofBinary conj conjProof)
+    (classProofBinary disj disjProof)
+    (classProofUnary all allProof) (classProofUnary ex exProof)
+    language (pair falsum zeroProof) (pair verum truthProof)
 
-theorem classAdequacyRec_source (zeroProof : Nat) (eqProof memProof : Nat → Nat → Nat)
-    (impProof : Nat → Nat → Nat → Nat → Nat) (allProof : Nat → Nat → Nat) :
-    ∀ A, unpairLeft (classAdequacyRec zeroProof eqProof memProof impProof allProof A) = A := by
-  let rec := classAdequacyRec zeroProof eqProof memProof impProof allProof
+theorem classAdequacyRec_source (zeroProof truthProof : Nat) (eqProof memProof : Nat → Nat → Nat)
+    (impProof conjProof disjProof : Nat → Nat → Nat → Nat → Nat)
+    (allProof exProof : Nat → Nat → Nat) :
+    ∀ A, unpairLeft (classAdequacyRec zeroProof truthProof eqProof memProof
+      impProof conjProof disjProof allProof exProof A) = A := by
+  let rec := classAdequacyRec zeroProof truthProof eqProof memProof
+      impProof conjProof disjProof allProof exProof
   have recId : ∀ A d, unpairLeft (rec A) = A := by
     apply Formula.induction_eq (fun A d => unpairLeft (rec A)) (fun A d => A) language
     · intro d
-      rw [classAdequacyRec, Formula.rec_falsum _ _ _ _ language _, unpairLeft_pair]
+      rw [classAdequacyRec, Formula.rec_falsum _ _ _ _ _ _ _ language _ _, unpairLeft_pair]
+    · intro d
+      rw [classAdequacyRec, Formula.rec_verum _ _ _ _ _ _ _ language _ _, unpairLeft_pair]
     · intro t s d
-      rw [classAdequacyRec, Formula.rec_equal _ _ _ _ language _ t s, classProofEqual,
+      rw [classAdequacyRec, Formula.rec_equal _ _ _ _ _ _ _ language _ _ t s, classProofEqual,
         unpairLeft_pair]
     · intro j ts d hj
-      rw [classAdequacyRec, Formula.rec_rel _ _ _ _ language _ j ts hj, classProofMem,
+      rw [classAdequacyRec, Formula.rec_rel _ _ _ _ _ _ _ language _ _ j ts hj, classProofMem,
         unpairLeft_pair]
     · intro A B d hA hB
-      rw [classAdequacyRec, Formula.rec_imp _ _ _ _ language _ A B, classProofImp, unpairLeft_pair]
+      rw [classAdequacyRec, Formula.rec_imp _ _ _ _ _ _ _ language _ _ A B,
+        classProofBinary, unpairLeft_pair]
       exact eq_congr₂ imp hA hB
+    · intro A B d hA hB
+      rw [classAdequacyRec, Formula.rec_conj _ _ _ _ _ _ _ language _ _ A B,
+        classProofBinary, unpairLeft_pair]
+      exact eq_congr₂ conj hA hB
+    · intro A B d hA hB
+      rw [classAdequacyRec, Formula.rec_disj _ _ _ _ _ _ _ language _ _ A B,
+        classProofBinary, unpairLeft_pair]
+      exact eq_congr₂ disj hA hB
     · intro A d hA
-      rw [classAdequacyRec, Formula.rec_all _ _ _ _ language _ A, classProofAll, unpairLeft_pair]
+      rw [classAdequacyRec, Formula.rec_all _ _ _ _ _ _ _ language _ _ A,
+        classProofUnary, unpairLeft_pair]
       exact eq_congr all hA
+    · intro A d hA
+      rw [classAdequacyRec, Formula.rec_ex _ _ _ _ _ _ _ language _ _ A,
+        classProofUnary, unpairLeft_pair]
+      exact eq_congr ex hA
   intro A
   exact recId A 0
 
-theorem classAdequacyRec_correct (zeroProof : Nat) (eqProof memProof : Nat → Nat → Nat)
-    (impProof : Nat → Nat → Nat → Nat → Nat) (allProof : Nat → Nat → Nat) :
+theorem classAdequacyRec_correct (zeroProof truthProof : Nat) (eqProof memProof : Nat → Nat → Nat)
+    (impProof conjProof disjProof : Nat → Nat → Nat → Nat → Nat)
+    (allProof exProof : Nat → Nat → Nat) :
     IsProofOf language ZF.isAxiomOf (classAdequacy falsum) zeroProof →
+    IsProofOf language ZF.isAxiomOf (classAdequacy verum) truthProof →
     (∀ i j, IsProofOf language ZF.isAxiomOf (classAdequacy (equal language
       (Term.var language i) (Term.var language j))) (eqProof i j)) →
     (∀ i j, IsProofOf language ZF.isAxiomOf (classAdequacy (ZF.separation.member i j))
       (memProof i j)) →
-    (∀ A B p q, IsProofOf language ZF.isAxiomOf (classAdequacy A) p →
-      IsProofOf language ZF.isAxiomOf (classAdequacy B) q →
+    (∀ A B p, IsProofOf language ZF.isAxiomOf (classAdequacy A) p →
+      ∀ q, IsProofOf language ZF.isAxiomOf (classAdequacy B) q →
       IsProofOf language ZF.isAxiomOf (classAdequacy (imp A B)) (impProof A B p q)) →
+    (∀ A B p, IsProofOf language ZF.isAxiomOf (classAdequacy A) p →
+      ∀ q, IsProofOf language ZF.isAxiomOf (classAdequacy B) q →
+      IsProofOf language ZF.isAxiomOf (classAdequacy (conj A B)) (conjProof A B p q)) →
+    (∀ A B p, IsProofOf language ZF.isAxiomOf (classAdequacy A) p →
+      ∀ q, IsProofOf language ZF.isAxiomOf (classAdequacy B) q →
+      IsProofOf language ZF.isAxiomOf (classAdequacy (disj A B)) (disjProof A B p q)) →
     (∀ A p, IsProofOf language ZF.isAxiomOf (classAdequacy A) p →
       IsProofOf language ZF.isAxiomOf (classAdequacy (all A)) (allProof A p)) →
+    (∀ A p, IsProofOf language ZF.isAxiomOf (classAdequacy A) p →
+      IsProofOf language ZF.isAxiomOf (classAdequacy (ex A)) (exProof A p)) →
     ∀ A, IsProofOf language ZF.isAxiomOf (classAdequacy A)
-      (unpairRight (classAdequacyRec zeroProof eqProof memProof impProof allProof A)) := by
-  intro zeroCorrect eqCorrect memCorrect impCorrect allCorrect
-  let rec := classAdequacyRec zeroProof eqProof memProof impProof allProof
+      (unpairRight (classAdequacyRec zeroProof truthProof eqProof memProof
+      impProof conjProof disjProof allProof exProof A)) := by
+  intro zeroCorrect truthCorrect eqCorrect memCorrect impCorrect conjCorrect disjCorrect
+    allCorrect exCorrect
+  let rec := classAdequacyRec zeroProof truthProof eqProof memProof
+      impProof conjProof disjProof allProof exProof
   let T := ZF.isAxiomOf
-  have code := classAdequacyRec_source zeroProof eqProof memProof impProof allProof
+  have code := classAdequacyRec_source zeroProof truthProof eqProof memProof
+      impProof conjProof disjProof allProof exProof
   intro A
   induction A using Formula.induction_of_bool _ language (by decide)
-  · rw [classAdequacyRec, Formula.rec_falsum _ _ _ _ language _, unpairRight_pair]
+  · rw [classAdequacyRec, Formula.rec_falsum _ _ _ _ _ _ _ language _ _, unpairRight_pair]
     exact zeroCorrect
+  · rw [classAdequacyRec, Formula.rec_verum _ _ _ _ _ _ _ language _ _, unpairRight_pair]
+    exact truthCorrect
   · intro t s
-    rw [classAdequacyRec, Formula.rec_equal _ _ _ _ language _ t s, classProofEqual,
+    rw [classAdequacyRec, Formula.rec_equal _ _ _ _ _ _ _ language _ _ t s, classProofEqual,
       unpairRight_pair]
     have typed := eqCorrect t s
     rw [var_eq_index t, var_eq_index s] at typed
     exact typed
   · intro j ts hj
-    rw [classAdequacyRec, Formula.rec_rel _ _ _ _ language _ j ts hj, classProofMem,
+    rw [classAdequacyRec, Formula.rec_rel _ _ _ _ _ _ _ language _ _ j ts hj, classProofMem,
       unpairRight_pair]
     have typed := memCorrect (unpairLeft ts) (unpairRight ts)
     rw [ZF.separation.member, var_eq_index (unpairLeft ts), var_eq_index (unpairRight ts),
@@ -1307,29 +1513,47 @@ theorem classAdequacyRec_correct (zeroProof : Nat) (eqProof memProof : Nat → N
     rw [eq_mem_of_isRelation j hj]
     exact typed
   · intro A B hA hB
-    rw [classAdequacyRec, Formula.rec_imp _ _ _ _ language _ A B, classProofImp,
+    rw [classAdequacyRec, Formula.rec_imp _ _ _ _ _ _ _ language _ _ A B, classProofBinary,
       unpairRight_pair]
     change IsProofOf language T (classAdequacy (imp A B))
       (impProof (unpairLeft (rec A)) (unpairLeft (rec B)) (unpairRight (rec A))
         (unpairRight (rec B)))
     rw [code A, code B]
-    exact impCorrect A B (unpairRight (rec A)) (unpairRight (rec B)) hA hB
+    exact impCorrect A B (unpairRight (rec A)) hA (unpairRight (rec B)) hB
+  · intro A B hA hB
+    rw [classAdequacyRec, Formula.rec_conj _ _ _ _ _ _ _ language _ _ A B,
+      classProofBinary, unpairRight_pair]
+    change IsProofOf language T (classAdequacy (conj A B))
+      (conjProof (unpairLeft (rec A)) (unpairLeft (rec B))
+        (unpairRight (rec A)) (unpairRight (rec B)))
+    rw [code A, code B]
+    exact conjCorrect A B (unpairRight (rec A)) hA (unpairRight (rec B)) hB
+  · intro A B hA hB
+    rw [classAdequacyRec, Formula.rec_disj _ _ _ _ _ _ _ language _ _ A B,
+      classProofBinary, unpairRight_pair]
+    change IsProofOf language T (classAdequacy (disj A B))
+      (disjProof (unpairLeft (rec A)) (unpairLeft (rec B))
+        (unpairRight (rec A)) (unpairRight (rec B)))
+    rw [code A, code B]
+    exact disjCorrect A B (unpairRight (rec A)) hA (unpairRight (rec B)) hB
   · intro A hA
-    rw [classAdequacyRec, Formula.rec_all _ _ _ _ language _ A, classProofAll,
+    rw [classAdequacyRec, Formula.rec_all _ _ _ _ _ _ _ language _ _ A, classProofUnary,
       unpairRight_pair]
     change IsProofOf language T (classAdequacy (all A))
       (allProof (unpairLeft (rec A)) (unpairRight (rec A)))
     rw [code A]
     exact allCorrect A (unpairRight (rec A)) hA
-
-theorem classAdequacy_all_provable : ∀ A, Provable language ZF.isAxiomOf (classAdequacy A) →
-    Provable language ZF.isAxiomOf (classAdequacy (all A)) := by
-  obtain_witness
-    tailRule, tailCorrect from prependCoordinate_provable
-  exact classAdequacy_all tailRule tailCorrect
+  · intro A hA
+    rw [classAdequacyRec, Formula.rec_ex _ _ _ _ _ _ _ language _ _ A,
+      classProofUnary, unpairRight_pair]
+    change IsProofOf language T (classAdequacy (ex A))
+      (exProof (unpairLeft (rec A)) (unpairRight (rec A)))
+    rw [code A]
+    exact exCorrect A (unpairRight (rec A)) hA
 
 extract_scoped_witness classAdequacy_falsum classAdequacy_equal classAdequacy_mem
-  classAdequacy_imp classAdequacy_all_provable
+  classAdequacy_imp classAdequacy_all_provable classAdequacy_conj
+  classAdequacy_disj classAdequacy_ex
 
 /-- For every formula code, ZF proves class agreement under the coordinate premises. -/
 theorem classAdequacy_provable : ∀ A, Provable language ZF.isAxiomOf (classAdequacy A) := by
@@ -1339,15 +1563,17 @@ theorem classAdequacy_provable : ∀ A, Provable language ZF.isAxiomOf (classAde
     memProof, memCorrect from classAdequacy_mem
     impProof, impCorrect from classAdequacy_imp
     allProof, allCorrect from classAdequacy_all_provable
-  have impChecked : ∀ A B p q, IsProofOf language ZF.isAxiomOf (classAdequacy A) p →
-      IsProofOf language ZF.isAxiomOf (classAdequacy B) q →
-      IsProofOf language ZF.isAxiomOf (classAdequacy (imp A B)) (impProof A B p q) := by
-    intro A B p q hp hq
-    exact impCorrect A B p hp q hq
+    conjProof, conjCorrect from classAdequacy_conj
+    disjProof, disjCorrect from classAdequacy_disj
+    exProof, exCorrect from classAdequacy_ex
+  rcases classAdequacy_verum with ⟨truthProof, truthCorrect⟩
   intro A
-  let p := unpairRight (classAdequacyRec zeroProof eqProof memProof impProof allProof A)
-  exact ⟨p, classAdequacyRec_correct zeroProof eqProof memProof impProof allProof
-    zeroCorrect eqCorrect memCorrect impChecked allCorrect A⟩
+  let p := unpairRight (classAdequacyRec zeroProof truthProof eqProof memProof
+      impProof conjProof disjProof allProof exProof A)
+  exact ⟨p, classAdequacyRec_correct zeroProof truthProof eqProof memProof
+      impProof conjProof disjProof allProof exProof
+    zeroCorrect truthCorrect eqCorrect memCorrect impCorrect conjCorrect disjCorrect
+    allCorrect exCorrect A⟩
 
 end FOL.SetTheory.Reflection
 

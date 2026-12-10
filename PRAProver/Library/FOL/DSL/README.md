@@ -337,6 +337,9 @@ fol_def boundedAll over Arith (b : term) (p : Nat) : formula :=
   ∀ x, le(x, b) → ${p}(x)
 ```
 
+A formula quotation gives `⊥`, `⊤`, `→`, `∧`, `∨`, `∀`, and `∃` their own constructor codes.
+Negation `¬ A` quotes as `A → ⊥`, and equivalence `A ↔ B` quotes as `(A → B) ∧ (B → A)`.
+
 In a quotation, `#0` names the first free object variable and `#1` the next. Under a quantifier,
 these still refer to the variables outside the quotation’s binders. For example, in
 `fol_formula[L | ∀ x, x = #0]`, `x` has index zero and the free variable has index one.
@@ -401,6 +404,7 @@ without a space. Each group applies to the statement that the groups before it l
 | `and_left[p]`, `and_right[p]` | The left and the right side of the conjunction that `p` proves. For `A ∧ B ∧ C`, `and_left[and_right[p]]` proves `B`. For an equivalence `A ↔ B` the sides are its directions `A → B` and `B → A`. |
 | `or_left[p]`, `or_right[p]` | A proof of `A ∨ B` from a proof `p` of `A`, or of `B`. |
 | `false_elim[p]` | A proof of any statement from a proof `p` of `⊥`. |
+| `lem` | A proof of `A ∨ ¬ A` by excluded middle, with `A` read from the expected statement. |
 | `eq_symm[p]` | `b = a` from a proof `p` of `a = b`. |
 | `rfl` | A proof of `t = t`. |
 | `⟨a₁, …, aₙ⟩` | A proof of a conjunction from proofs of its parts, or of an existential statement from a witness term and a proof. A longer list associates to the right. |
@@ -416,9 +420,9 @@ groups of one kind can be merged, so `h(a)(b)` is `h(a, b)`. A group opens the d
 head of the statement when it needs the body. A proof inside brackets may state its premise
 with definitions opened or closed.
 
-A bracket group needs a statement that is shown as an implication or a negation. A
-disjunction `A ∨ B` is the implication `¬ A → B`, so for `h : A ∨ B` and `hn : ¬ A` the proof
-term `h[hn]` proves `B`. A side of a conjunction, or a direction of an equivalence, is taken
+A bracket group discharges an implication premise. For `h : A ∨ B` and `hn : ¬ A`,
+`h[hn]` proves `B` by disjunction elimination. To use both branches, write
+`pcases h with ha | hb`. A side of a conjunction or a direction of an equivalence is taken
 with `and_left` or `and_right` before its premise is discharged: for `iff : ∀ x, P(x) ↔ Q(x)`, the proof term `and_left[iff(a), hp]`
 proves `Q(a)` from `hp : P(a)`. An existential statement is taken apart with `pcases`.
 
@@ -490,7 +494,7 @@ tactic reports the required equation.
 | `pexact ax a₁ … aₘ h` | Close the goal with an axiom schema or a theorem `ax` applied to its parameters, and also to a PRA proof `h` of a PRA antecedent of `ax`, such as the restriction of a schema. |
 | `papply p` | Apply the proof term `p` backward, projecting through conjunctions if needed and leaving its remaining premises as subgoals. |
 | `pcases p with pat` | Eliminate the statement of the proof term `p` and name its components using a pattern. |
-| `pconstructor` | Split a conjunction (`A ∧ B`) or equivalence (`A ↔ B`) goal into two subgoals. |
+| `pconstructor` | Prove `⊤`, or split `A ∧ B` or `A ↔ B` into two goals. |
 | `pleft`, `pright` | Reduce a disjunction goal `A ∨ B` to `A` or `B`. |
 | `pexists t₁, …, tₙ` | Provide the object terms `t₁, …, tₙ` as witnesses for an existential goal `∃ x₁ … xₙ, A`. |
 | `phave h : A` | Open a subgoal to prove `A`, then add `h : A` to the local assumptions of the main goal. |
@@ -560,7 +564,7 @@ earlier rules normalize later rules in the list, and both sides of the target eq
 rewritten to a common term. On any other goal, each rule rewrites once, in the order written:
 an equation replaces every occurrence of the first term it matches, inside relations, equations,
 implications, and quantifiers, and an equivalence replaces every subformula it matches, under
-implications, the derived connectives, and quantifiers. A term in the arguments of a definition
+binary connectives and quantifiers. A term in the arguments of a definition
 that stays closed is rewritten in place, and the definition stays closed. `psubst` replaces an
 object variable by a term throughout the goal in one step.
 

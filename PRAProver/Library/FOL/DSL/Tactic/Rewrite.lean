@@ -10,7 +10,7 @@ public meta import PRAProver.Library.FOL.DSL.Tactic.ProofTerm
 constructs equality derivations from the rules and closes the resulting PRA provability goal.
 On any other goal, an equation rewrites the terms of the goal wherever they occur, through the
 congruence rules, and an equivalence `A ↔ B` rewrites the formula `A` wherever it occurs under
-implications, the derived connectives, and quantifiers; the rewritten goal remains. A rule of
+binary connectives, and quantifiers. The rewritten goal remains. A rule of
 `prw` that names a definition opens that definition in the goal, and leaves the resulting goal.
 With `at h`, the rules rewrite or open the assumption `h` in the same way, and `h` keeps its
 name and position.
@@ -97,7 +97,12 @@ private partial def replaceTermInFormula (target replacement : TermView) :
   | .indexedRelation i k args => .indexedRelation i k (args.map (replaceTerm target replacement))
   | .imp a b =>
     .imp (replaceTermInFormula target replacement a) (replaceTermInFormula target replacement b)
+  | .conj a b =>
+    .conj (replaceTermInFormula target replacement a) (replaceTermInFormula target replacement b)
+  | .disj a b =>
+    .disj (replaceTermInFormula target replacement a) (replaceTermInFormula target replacement b)
   | .all x a => .all x (replaceTermInFormula target replacement a)
+  | .ex x a => .ex x (replaceTermInFormula target replacement a)
   | .code L value args => .code L value (args.map (replaceTerm target replacement))
   | a => a
 
@@ -105,7 +110,10 @@ private partial def replaceTermInFormula (target replacement : TermView) :
 private partial def replaceFormula (target replacement : FormulaView) : FormulaView → FormulaView
   | a => if a.equiv target then replacement else match a with
     | .imp b c => .imp (replaceFormula target replacement b) (replaceFormula target replacement c)
+    | .conj b c => .conj (replaceFormula target replacement b) (replaceFormula target replacement c)
+    | .disj b c => .disj (replaceFormula target replacement b) (replaceFormula target replacement c)
     | .all x b => .all x (replaceFormula target replacement b)
+    | .ex x b => .ex x (replaceFormula target replacement b)
     | a => a
 
 /-- A term of the formula that a rule rewrites, with the rewritten term and the proof of the
@@ -119,10 +127,10 @@ private partial def findTermRewrite (rules : List Nat) :
     for arg in args do
       if let some found ← findInTerm arg then return some found
     return none
-  | .imp a b => do
+  | .imp a b | .conj a b | .disj a b => do
     if let some found ← findTermRewrite rules a then return some found
     findTermRewrite rules b
-  | .all _ a => findTermRewrite rules a
+  | .all _ a | .ex _ a => findTermRewrite rules a
   | .code _ _ args => do
     -- The explicit arguments of a closed definition are open to rewriting.
     for arg in args do
@@ -145,7 +153,7 @@ where
 private def equivalenceAt (rules : List Nat) (a : FormulaView) : DeriveM (Option Nat) := do
   for rule in rules do
     let (xs, c) := unbind (← conclusion rule)
-    if let .imp (.imp (.imp lhs rhs) (.imp (.imp rhs' lhs') .falsum)) .falsum := c then
+    if let .conj (.imp lhs rhs) (.imp rhs' lhs') := c then
       unless rhs.equiv rhs' && lhs.equiv lhs' do continue
       if let some env := matchFormula xs lhs a [] then
         if xs.all (fun x => (env.lookup x).isSome) then
@@ -159,13 +167,13 @@ of the equivalence. -/
 private partial def findFormulaRewrite (rules : List Nat) (a : FormulaView) :
     DeriveM (Option (FormulaView × FormulaView × Nat)) := do
   if let some step ← equivalenceAt rules a then
-    let .imp (.imp (.imp _ b) _) _ ← conclusion step | throwError "invalid rewrite result"
+    let .conj (.imp _ b) _ ← conclusion step | throwError "invalid rewrite result"
     return some (a, b, step)
   match a with
-  | .imp b c =>
+  | .imp b c | .conj b c | .disj b c =>
     if let some found ← findFormulaRewrite rules b then return some found
     findFormulaRewrite rules c
-  | .all _ b => findFormulaRewrite rules b
+  | .all _ b | .ex _ b => findFormulaRewrite rules b
   | _ => return none
 
 /-- From a proof of `a` with the subformula `source` replaced by `target` (when `forward` is
@@ -184,6 +192,28 @@ private partial def equivalenceTransport (source target : FormulaView) (equivale
     let inner ← equivalenceTransport source target equivalence (!forward) b hb
     let result ← equivalenceTransport source target equivalence forward c (← mp q inner)
     deduct h premise result
+  | .conj b c =>
+    conjunctionIntro
+      (← equivalenceTransport source target equivalence forward b (← conjunctionLeft q))
+      (← equivalenceTransport source target equivalence forward c (← conjunctionRight q))
+  | .disj b c =>
+    let branch (v : FormulaView) (left : Bool) := do
+      let premise := if forward then v else replaced v
+      let h ← liftCoreM (mkFreshUserName `h)
+      let p ← addNode premise (.hypothesis h)
+      let result ← equivalenceTransport source target equivalence forward v p
+      let other := if left then c else b
+      let other := if forward then replaced other else other
+      deduct h premise
+        (← if left then disjunctionLeft other result else disjunctionRight other result)
+    disjunctionElim q (← branch b true) (← branch c false)
+  | .ex y b =>
+    let premise := if forward then b else replaced b
+    let body := if forward then replaced b else b
+    let h ← liftCoreM (mkFreshUserName `h)
+    let p ← addNode premise (.hypothesis h)
+    let result ← equivalenceTransport source target equivalence forward b p
+    existsElim q (← generalize y (← deduct h premise (← existsIntro y body (.var y) result)))
   | .all y b =>
     generalize y (← equivalenceTransport source target equivalence forward b
       (← instantiate q (.var y)))
@@ -284,7 +314,7 @@ private partial def reversed (p : Nat) : DeriveM Nat := do
   match ← conclusion p with
   | .all x _ => generalize x (← reversed (← instantiate p (.var x)))
   | .equal _ _ => eqSymm p
-  | .imp (.imp (.imp _ _) (.imp (.imp _ _) .falsum)) .falsum =>
+  | .conj (.imp _ _) (.imp _ _) =>
     conjunctionIntro (← conjunctionRight p) (← conjunctionLeft p)
   | _ => throwError "a reversed rule must be an equation or an equivalence"
 

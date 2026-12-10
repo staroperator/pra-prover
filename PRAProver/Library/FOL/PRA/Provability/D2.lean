@@ -207,6 +207,12 @@ theorem substWithDepth_imp : ∀ t d A B,
       (Formula.substWithDepth (Term.instantiateAt language 0 t) language B d) :=
   fun t d A B => Formula.substWithDepth_imp (Term.instantiateAt language 0 t) language A B d
 
+theorem substWithDepth_conj : ∀ t d A B,
+    Formula.substWithDepth (Term.instantiateAt language 0 t) language (Formula.conj A B) d =
+      Formula.conj (Formula.substWithDepth (Term.instantiateAt language 0 t) language A d)
+      (Formula.substWithDepth (Term.instantiateAt language 0 t) language B d) :=
+  fun t d A B => Formula.substWithDepth_conj (Term.instantiateAt language 0 t) language A B d
+
 theorem substWithDepth_all : ∀ t d A,
     Formula.substWithDepth (Term.instantiateAt language 0 t) language (Formula.all A) d =
       Formula.all (Formula.substWithDepth (Term.instantiateAt language 0 t) language A (S d)) :=
@@ -407,6 +413,8 @@ derive_fol_pra substWithDepth_equal as substWithDepth_equal_inner
 derive_fol_pra substWithDepth_all as substWithDepth_all_inner
 
 derive_fol_pra substWithDepth_imp as substWithDepth_imp_inner
+
+derive_fol_pra substWithDepth_conj as substWithDepth_conj_inner
 
 derive_fol_pra substWithDepth_falsum as substWithDepth_falsum_inner
 
@@ -5303,7 +5311,7 @@ theorem provable_ex_of_instantiate (L : Nat) (T : Nat → Nat → Nat) : ∀ A B
   have inst := Provable.instantiate L T (Formula.neg A) t
   rw [negEq] at inst
   have introduce := Provable.mp L T _ _ (Provable.imp_neg_swap L T U B) inst
-  exact Provable.mp L T B _ introduce hB
+  exact Provable.mp L T _ _ (Provable.ex_of_neg_all_neg L T A) (Provable.mp L T B _ introduce hB)
 
 theorem provable_ex_of_conj_equal_app (L : Nat) (T : Nat → Nat → Nat) : ∀ j t y B A,
     Formula.instantiate L A t =
@@ -5396,12 +5404,9 @@ theorem instantiate_conj_eval_num : ∀ L e y f z p, L = language →
         (num p)) (num y)) (Formula.equal L (Term.app L (Language.functionFamilyMember L 0 f) (num
         p)) (num z)) := by
   intro L e y f z p languageEq
-  rw [languageEq, instantiate_eq_substWithDepth, Formula.conj, Formula.neg, Formula.neg,
-    substWithDepth_imp, substWithDepth_imp, substWithDepth_equal, subst_eval,
-    subst_var_zero_at_zero, Substitution.subst_num, substWithDepth_imp, substWithDepth_equal,
-    subst_eval, subst_var_zero_at_zero, Substitution.subst_num, substWithDepth_falsum,
-    Substitution.shift_num]
-  rfl
+  rw [languageEq, instantiate_eq_substWithDepth, substWithDepth_conj, substWithDepth_equal,
+    subst_eval, subst_var_zero_at_zero, Substitution.subst_num, substWithDepth_equal,
+    subst_eval, subst_var_zero_at_zero, Substitution.subst_num, Substitution.shift_num]
 
 derive_fol_pra instantiate_conj_eval_num as instantiate_conj_eval_num_inner
 

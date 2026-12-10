@@ -86,6 +86,9 @@ theorem bound_substWithDepth_le (f : Nat → Nat → Nat) : ∀ L n,
   · intro d
     rw [substWithDepth_falsum f L d, bound_falsum L]
     exact zero_le (n + d)
+  · intro d
+    rw [substWithDepth_verum f L d, bound_verum L]
+    exact zero_le (n + d)
   · intro t u d
     rw [substWithDepth_equal f L t u d, bound_equal L]
     exact max_le _ _ _ (Term.bound_subst_le (f d) L (n + d) (hf d) t)
@@ -99,8 +102,21 @@ theorem bound_substWithDepth_le (f : Nat → Nat → Nat) : ∀ L n,
   · intro A B d hA hB
     rw [substWithDepth_imp f L A B d, bound_imp L]
     exact max_le _ _ _ (hA d (le_refl d)) (hB d (le_refl d))
+  · intro A B d hA hB
+    rw [substWithDepth_conj f L A B d, bound_conj L]
+    exact max_le _ _ _ (hA d (le_refl d)) (hB d (le_refl d))
+  · intro A B d hA hB
+    rw [substWithDepth_disj f L A B d, bound_disj L]
+    exact max_le _ _ _ (hA d (le_refl d)) (hB d (le_refl d))
   · intro A d hA
     rw [substWithDepth_all f L A d, bound_all L]
+    have h := hA (S d) (le_refl (S d))
+    rw [add_succ] at h
+    change pred (bound L (substWithDepth f L A (S d))) - (n + d) = 0
+    rw [← pred_sub, ← sub_succ]
+    exact h
+  · intro A d hA
+    rw [substWithDepth_ex f L A d, bound_ex L]
     have h := hA (S d) (le_refl (S d))
     rw [add_succ] at h
     change pred (bound L (substWithDepth f L A (S d))) - (n + d) = 0

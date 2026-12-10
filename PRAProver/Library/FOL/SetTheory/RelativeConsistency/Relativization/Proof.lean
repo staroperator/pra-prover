@@ -32,22 +32,35 @@ For a class predicate, `C` may use only free variable `0` (`Formula.bound langua
 Each copy of `C` sits in the body of the quantifier it guards, where that quantifier binds
 its free variable `0`. Quantifiers already inside `C` stay as written. -/
 def relativize : Nat → Nat → Nat := fun C =>
-  Formula.rec (Formula.equal language) (Formula.rel language) Formula.imp
-    (fun A => Formula.all (Formula.imp C A)) language Formula.falsum
+  Formula.rec (Formula.equal language) (Formula.rel language) Formula.imp Formula.conj Formula.disj
+    (fun A => Formula.all (Formula.imp C A)) (fun A => Formula.neg (Formula.all
+      (Formula.imp C (Formula.neg A)))) language Formula.falsum Formula.verum
 
 theorem relativize_falsum : ∀ C, relativize C Formula.falsum = Formula.falsum :=
-  fun C => Formula.rec_falsum (Formula.equal language) (Formula.rel language) Formula.imp
-    (fun A => Formula.all (Formula.imp C A)) language Formula.falsum
+  fun C => Formula.rec_falsum (Formula.equal language) (Formula.rel language)
+    Formula.imp Formula.conj Formula.disj
+    (fun A => Formula.all (Formula.imp C A)) (fun A => Formula.neg (Formula.all
+      (Formula.imp C (Formula.neg A)))) language Formula.falsum Formula.verum
+
+theorem relativize_verum : ∀ C, relativize C Formula.verum = Formula.verum :=
+  fun C => Formula.rec_verum (Formula.equal language) (Formula.rel language)
+    Formula.imp Formula.conj Formula.disj
+    (fun A => Formula.all (Formula.imp C A)) (fun A => Formula.neg (Formula.all
+      (Formula.imp C (Formula.neg A)))) language Formula.falsum Formula.verum
 
 theorem relativize_equal : ∀ C t u,
     relativize C (Formula.equal language t u) = Formula.equal language t u :=
-  fun C => Formula.rec_equal (Formula.equal language) (Formula.rel language) Formula.imp
-    (fun A => Formula.all (Formula.imp C A)) language Formula.falsum
+  fun C => Formula.rec_equal (Formula.equal language) (Formula.rel language)
+    Formula.imp Formula.conj Formula.disj
+    (fun A => Formula.all (Formula.imp C A)) (fun A => Formula.neg (Formula.all
+      (Formula.imp C (Formula.neg A)))) language Formula.falsum Formula.verum
 
 theorem relativize_rel_of_isRelation : ∀ C j xs, Language.IsRelation language j →
     relativize C (Formula.rel language j xs) = Formula.rel language j xs :=
-  fun C => Formula.rec_rel (Formula.equal language) (Formula.rel language) Formula.imp
-    (fun A => Formula.all (Formula.imp C A)) language Formula.falsum
+  fun C => Formula.rec_rel (Formula.equal language) (Formula.rel language)
+    Formula.imp Formula.conj Formula.disj
+    (fun A => Formula.all (Formula.imp C A)) (fun A => Formula.neg (Formula.all
+      (Formula.imp C (Formula.neg A)))) language Formula.falsum Formula.verum
 
 theorem relativize_rel : ∀ C j xs, j < Language.relationCount language →
     relativize C (Formula.rel language j xs) = Formula.rel language j xs :=
@@ -55,13 +68,39 @@ theorem relativize_rel : ∀ C j xs, j < Language.relationCount language →
 
 theorem relativize_imp : ∀ C A B,
     relativize C (Formula.imp A B) = Formula.imp (relativize C A) (relativize C B) :=
-  fun C => Formula.rec_imp (Formula.equal language) (Formula.rel language) Formula.imp
-    (fun A => Formula.all (Formula.imp C A)) language Formula.falsum
+  fun C => Formula.rec_imp (Formula.equal language) (Formula.rel language)
+    Formula.imp Formula.conj Formula.disj
+    (fun A => Formula.all (Formula.imp C A)) (fun A => Formula.neg (Formula.all
+      (Formula.imp C (Formula.neg A)))) language Formula.falsum Formula.verum
+
+theorem relativize_conj : ∀ C A B,
+    relativize C (Formula.conj A B) = Formula.conj (relativize C A) (relativize C B) :=
+  fun C => Formula.rec_conj (Formula.equal language) (Formula.rel language)
+    Formula.imp Formula.conj Formula.disj
+    (fun A => Formula.all (Formula.imp C A)) (fun A => Formula.neg (Formula.all
+      (Formula.imp C (Formula.neg A)))) language Formula.falsum Formula.verum
+
+theorem relativize_disj : ∀ C A B,
+    relativize C (Formula.disj A B) = Formula.disj (relativize C A) (relativize C B) :=
+  fun C => Formula.rec_disj (Formula.equal language) (Formula.rel language)
+    Formula.imp Formula.conj Formula.disj
+    (fun A => Formula.all (Formula.imp C A)) (fun A => Formula.neg (Formula.all
+      (Formula.imp C (Formula.neg A)))) language Formula.falsum Formula.verum
 
 theorem relativize_all : ∀ C A,
     relativize C (Formula.all A) = Formula.all (Formula.imp C (relativize C A)) :=
-  fun C => Formula.rec_all (Formula.equal language) (Formula.rel language) Formula.imp
-    (fun A => Formula.all (Formula.imp C A)) language Formula.falsum
+  fun C => Formula.rec_all (Formula.equal language) (Formula.rel language)
+    Formula.imp Formula.conj Formula.disj
+    (fun A => Formula.all (Formula.imp C A)) (fun A => Formula.neg (Formula.all
+      (Formula.imp C (Formula.neg A)))) language Formula.falsum Formula.verum
+
+theorem relativize_ex_eq_neg : ∀ C A,
+    relativize C (Formula.ex A) =
+    Formula.neg (Formula.all (Formula.imp C (Formula.neg (relativize C A)))) :=
+  fun C => Formula.rec_ex (Formula.equal language) (Formula.rel language)
+    Formula.imp Formula.conj Formula.disj
+    (fun A => Formula.all (Formula.imp C A)) (fun A => Formula.neg (Formula.all
+      (Formula.imp C (Formula.neg A)))) language Formula.falsum Formula.verum
 
 open Formula
 
@@ -80,14 +119,7 @@ fol_def existsInClass over SetTheory : formula of 1 → formula of 1 → formula
 
 theorem relativize_ex : ∀ C A, relativize C (ex A) = existsInClass C (relativize C A) := by
   intro C A
-  rw [ex, relativize_neg C, relativize_all C, relativize_neg C]
-  rfl
-
-theorem relativize_conj : ∀ C A B,
-    relativize C (conj A B) = conj (relativize C A) (relativize C B) := by
-  intro C A B
-  rw [conj, relativize_neg C, relativize_imp C, relativize_neg C]
-  rfl
+  exact relativize_ex_eq_neg C A
 
 theorem relativize_all_all : ∀ C A,
     relativize C (Formula.all (Formula.all A)) =
@@ -109,6 +141,8 @@ theorem relativize_subst (f : Nat → Nat) : ∀ C,
       (fun A d => Formula.substWithDepth g language (relativize C A) d) language
     · intro d
       rw [Formula.substWithDepth_falsum g, relativize_falsum C, Formula.substWithDepth_falsum g]
+    · intro d
+      rw [Formula.substWithDepth_verum g, relativize_verum C, Formula.substWithDepth_verum g]
     · intro t u d
       rw [Formula.substWithDepth_equal g, relativize_equal C, relativize_equal C,
         Formula.substWithDepth_equal g]
@@ -118,10 +152,22 @@ theorem relativize_subst (f : Nat → Nat) : ∀ C,
     · intro A B d hA hB
       rw [Formula.substWithDepth_imp g, relativize_imp C, relativize_imp C,
         Formula.substWithDepth_imp g, hA, hB]
+    · intro A B d hA hB
+      rw [Formula.substWithDepth_conj g, relativize_conj C, relativize_conj C,
+        Formula.substWithDepth_conj g, hA, hB]
+    · intro A B d hA hB
+      rw [Formula.substWithDepth_disj g, relativize_disj C, relativize_disj C,
+        Formula.substWithDepth_disj g, hA, hB]
     · intro A d hA
       rw [Formula.substWithDepth_all g, relativize_all C, relativize_all C,
         Formula.substWithDepth_all g, Formula.substWithDepth_imp g,
         Formula.substWithDepth_liftSubst f language C (S d), hC d, hA]
+    · intro A d hA
+      rw [Formula.substWithDepth_ex g, relativize_ex_eq_neg C, relativize_ex_eq_neg C,
+        Formula.substWithDepth_neg g, Formula.substWithDepth_all g,
+        Formula.substWithDepth_imp g, Formula.substWithDepth_neg g,
+        Formula.substWithDepth_liftSubst f language C (S d),
+        hC d, hA]
   exact commute A 0
 
 /-- Capture-avoiding substitution commutes with relativization by a class predicate whose
@@ -149,6 +195,8 @@ theorem relativize_subst_of_bound_le_one (f : Nat → Nat) : ∀ C,
     induction B d using Formula.inductionWithDepth_of_bool _ language (by decide)
     · intro d _
       exact Formula.substWithDepth_falsum g language d
+    · intro d _
+      exact Formula.substWithDepth_verum g language d
     · intro t u d h
       rw [Formula.bound_equal language] at h
       rw [Formula.substWithDepth_equal g,
@@ -169,6 +217,16 @@ theorem relativize_subst_of_bound_le_one (f : Nat → Nat) : ∀ C,
       rw [Formula.substWithDepth_imp g,
         hB d (le_refl d) (le_trans _ _ _ (le_max_left _ _) h),
         hD d (le_refl d) (le_trans _ _ _ (le_max_right _ _) h)]
+    · intro B D d hB hD h
+      rw [Formula.bound_conj language] at h
+      rw [Formula.substWithDepth_conj g,
+        hB d (le_refl d) (le_trans _ _ _ (le_max_left _ _) h),
+        hD d (le_refl d) (le_trans _ _ _ (le_max_right _ _) h)]
+    · intro B D d hB hD h
+      rw [Formula.bound_disj language] at h
+      rw [Formula.substWithDepth_disj g,
+        hB d (le_refl d) (le_trans _ _ _ (le_max_left _ _) h),
+        hD d (le_refl d) (le_trans _ _ _ (le_max_right _ _) h)]
     · intro B d hB h
       rw [Formula.bound_all language] at h
       have hb : Formula.bound language B ≤ S d := by
@@ -178,6 +236,15 @@ theorem relativize_subst_of_bound_le_one (f : Nat → Nat) : ∀ C,
         · rw [hs]
           exact and_right (succ_le_succ _ _) h
       rw [Formula.substWithDepth_all g, hB (S d) (le_refl (S d)) hb]
+    · intro B d hB h
+      rw [Formula.bound_ex language] at h
+      have hb : Formula.bound language B ≤ S d := by
+        rcases zero_or_succ_pred (Formula.bound language B) with hz | hs
+        · rw [hz]
+          exact zero_le (S d)
+        · rw [hs]
+          exact and_right (succ_le_succ _ _) h
+      rw [Formula.substWithDepth_ex g, hB (S d) (le_refl (S d)) hb]
   apply relativize_subst f C
   intro d
   rw [← Formula.substWithDepth_liftSubst f language C (S d)]
@@ -213,14 +280,24 @@ theorem bound_relativize : ∀ C, bound language C ≤ 1 →
       (fun A d => bound language A) language
     · intro d
       rw [relativize_falsum C]
+    · intro d
+      rw [relativize_verum C]
     · intro t u d
       rw [relativize_equal C]
     · intro j xs d hj
       rw [relativize_rel_of_isRelation C j xs hj]
     · intro A B d hA hB
       rw [relativize_imp C, bound_imp, bound_imp language A B, hA, hB]
+    · intro A B d hA hB
+      rw [relativize_conj C, bound_conj, bound_conj language A B, hA, hB]
+    · intro A B d hA hB
+      rw [relativize_disj C, bound_disj, bound_disj language A B, hA, hB]
     · intro A d hA
       rw [relativize_all C, bound_all, bound_imp, bound_all language A, hA, underBinder]
+    · intro A d hA
+      rw [relativize_ex_eq_neg C, neg, neg, bound_imp, bound_falsum,
+        max_of_ge _ _ (zero_le _), bound_all, bound_imp, bound_imp, bound_falsum,
+        max_of_ge _ _ (zero_le _), bound_ex, hA, underBinder]
   exact fun A => same A 0
 
 end FOL.SetTheory
@@ -250,29 +327,48 @@ def shiftRelation : Nat → Nat → Nat := fun j xs =>
 fol_def allInSet over SetTheory : formula of 2 → formula of 1 := fun A a =>
   ∀ x, x ∈ a → A(x, a)
 
+fol_def exInSet over SetTheory : formula of 2 → formula of 1 := fun A a =>
+  ∃ x, x ∈ a ∧ A(x, a)
+
 /-- Relativize a formula to the set in the new free variable slot 0. -/
 def relativizeToSet : Nat → Nat :=
-  Formula.rec shiftEquality shiftRelation imp allInSet language falsum
+  Formula.rec shiftEquality shiftRelation imp conj disj allInSet exInSet language falsum verum
 
 theorem relativizeToSet_falsum : relativizeToSet falsum = falsum :=
-  Formula.rec_falsum shiftEquality shiftRelation imp allInSet language falsum
+  Formula.rec_falsum shiftEquality shiftRelation imp conj disj allInSet exInSet
+    language falsum verum
+
+theorem relativizeToSet_verum : relativizeToSet verum = verum :=
+  Formula.rec_verum shiftEquality shiftRelation imp conj disj allInSet exInSet language falsum verum
 
 theorem relativizeToSet_equal : ∀ t u, relativizeToSet (equal language t u) =
     equal language (Term.shift language 1 t) (Term.shift language 1 u) :=
-  Formula.rec_equal shiftEquality shiftRelation imp allInSet language falsum
+  Formula.rec_equal shiftEquality shiftRelation imp conj disj allInSet exInSet language falsum verum
 
 theorem relativizeToSet_rel_of_isRelation : ∀ j xs, Language.IsRelation language j →
     relativizeToSet (rel language j xs) = rel language j
       (Tuple.map (Term.shift language 1) (Language.relationSymbolArity language j) xs) :=
-  Formula.rec_rel shiftEquality shiftRelation imp allInSet language falsum
+  Formula.rec_rel shiftEquality shiftRelation imp conj disj allInSet exInSet language falsum verum
 
 theorem relativizeToSet_imp : ∀ A B, relativizeToSet (imp A B) =
     imp (relativizeToSet A) (relativizeToSet B) :=
-  Formula.rec_imp shiftEquality shiftRelation imp allInSet language falsum
+  Formula.rec_imp shiftEquality shiftRelation imp conj disj allInSet exInSet language falsum verum
+
+theorem relativizeToSet_disj : ∀ A B, relativizeToSet (disj A B) =
+    disj (relativizeToSet A) (relativizeToSet B) :=
+  Formula.rec_disj shiftEquality shiftRelation imp conj disj allInSet exInSet language falsum verum
+
+theorem relativizeToSet_conj : ∀ A B, relativizeToSet (conj A B) =
+    conj (relativizeToSet A) (relativizeToSet B) :=
+  Formula.rec_conj shiftEquality shiftRelation imp conj disj allInSet exInSet language falsum verum
 
 theorem relativizeToSet_all : ∀ A, relativizeToSet (all A) =
     all (imp setGuard (subst swap01 language (relativizeToSet A))) :=
-  Formula.rec_all shiftEquality shiftRelation imp allInSet language falsum
+  Formula.rec_all shiftEquality shiftRelation imp conj disj allInSet exInSet language falsum verum
+
+theorem relativizeToSet_ex : ∀ A, relativizeToSet (ex A) =
+    ex (conj setGuard (subst swap01 language (relativizeToSet A))) :=
+  Formula.rec_ex shiftEquality shiftRelation imp conj disj allInSet exInSet language falsum verum
 
 theorem swap01_zero : swap01 0 = Term.var language 1 :=
   consSubst_zero (Term.var language 1) (consSubst (Term.var language 0) (shiftSubst language 2))
@@ -1227,14 +1323,27 @@ def guardedLogicalAxiom (T : Nat → Nat → Nat) : Nat → Nat → Nat → Nat 
   let B := unpairRight args;
   let translated := relativize C F;
   let leaf := fun v => guardOpenLift C n translated (Proof.axiom translated v);
-  ite (eqb tag 0) (leaf (LogicalAxiom.implication (relativize C A) (relativize C B)))
-  (ite (eqb tag 1) (leaf (LogicalAxiom.implicationDistribution (relativize C A)
+  ite (eqb tag 0) (leaf LogicalAxiom.verum)
+  (ite (eqb tag 1) (leaf (LogicalAxiom.implication (relativize C A) (relativize C B)))
+  (ite (eqb tag 2) (leaf (LogicalAxiom.implicationDistribution (relativize C A)
     (relativize C (unpairLeft B)) (relativize C (unpairRight B))))
-  (ite (eqb tag 2) (leaf (LogicalAxiom.contraposition (relativize C A) (relativize C B)))
-  (ite (eqb tag 3) (guardedInstantiationAt T C n A B)
-  (ite (eqb tag 4) (guardOpenLift C n translated
+  (ite (eqb tag 3) (leaf (LogicalAxiom.contraposition (relativize C A) (relativize C B)))
+  (ite (eqb tag 4) (leaf (LogicalAxiom.conjunctionIntro (relativize C A) (relativize C B)))
+  (ite (eqb tag 5) (leaf (LogicalAxiom.conjunctionLeft (relativize C A) (relativize C B)))
+  (ite (eqb tag 6) (leaf (LogicalAxiom.conjunctionRight (relativize C A) (relativize C B)))
+  (ite (eqb tag 7) (leaf (LogicalAxiom.disjunctionLeft (relativize C A) (relativize C B)))
+  (ite (eqb tag 8) (leaf (LogicalAxiom.disjunctionRight (relativize C A) (relativize C B)))
+  (ite (eqb tag 9)
+      (leaf (LogicalAxiom.disjunctionElim (relativize C A) (relativize C (unpairLeft B))
+        (relativize C (unpairRight B))))
+  (ite (eqb tag 10) (guardedInstantiationAt T C n A B)
+  (ite (eqb tag 11) (guardOpenLift C n translated
     (relativize_quantifierImplication.witness T C A B))
-    (leaf w)))))
+  (ite (eqb tag 12) (guardOpenLift C n translated
+    (Provable.imp_refl.witness language T (neg (all (imp C (neg (relativize C args)))))))
+  (ite (eqb tag 13) (guardOpenLift C n translated
+    (Provable.imp_refl.witness language T (neg (all (imp C (neg (relativize C args)))))))
+    (leaf w))))))))))))))
 
 theorem guardedLogicalAxiom_correct (T : Nat → Nat → Nat) : ∀ C n F w, bound language C ≤ 1 →
     unpairRight (unpairRight w) < n → isLogicalAxiomOf language F w = 1 →
@@ -1250,17 +1359,29 @@ theorem guardedLogicalAxiom_correct (T : Nat → Nat → Nat) : ∀ C n F w, bou
   rw [guardedLogicalAxiom]
   by_cases tag : unpairLeft w = 0
   · rw [tag, eqb_self 0, ite_succ] at h
-    rw [tag, eqb_self 0, ite_succ]
+    rw [tag]
+    have shape := and_left (eqb_eq_one _ _) h
+    apply guardOpenLift_correct T C n
+    refine ⟨isProof_axiom L T _ _ ?_, Proof.conclusion_axiom _ _⟩
+    rw [shape]
+    repeat first | rw [relativize_imp C] | rw [relativize_conj C] | rw [relativize_disj C]
+      | rw [relativize_verum C]
+    exact isLogicalAxiomOf_verum L
+  rw [and_right (eqb_eq_zero _ 0) tag, ite_zero] at h
+  by_cases tag : unpairLeft w = 1
+  · rw [tag, eqb_self 1, ite_succ] at h
+    rw [tag]
+    repeat first | rw [ite_zero] | rw [ite_succ]
     have shape := and_left (eqb_eq_one _ _) h
     apply guardOpenLift_correct T C n
     refine ⟨isProof_axiom L T _ _ ?_, Proof.conclusion_axiom _ _⟩
     rw [shape, relativize_imp C A (imp B A), relativize_imp C B A]
     exact isLogicalAxiomOf_implication L _ _
-  rw [and_right (eqb_eq_zero _ 0) tag, ite_zero] at h
-  rw [and_right (eqb_eq_zero _ 0) tag, ite_zero]
-  by_cases tag : unpairLeft w = 1
-  · rw [tag, eqb_self 1, ite_succ] at h
-    rw [tag, eqb_self 1, ite_succ]
+  rw [and_right (eqb_eq_zero _ 1) tag, ite_zero] at h
+  by_cases tag : unpairLeft w = 2
+  · rw [tag, eqb_self 2, ite_succ] at h
+    rw [tag]
+    repeat first | rw [ite_zero] | rw [ite_succ]
     have shape := and_left (eqb_eq_one _ _) h
     apply guardOpenLift_correct T C n
     refine ⟨isProof_axiom L T _ _ ?_, Proof.conclusion_axiom _ _⟩
@@ -1268,11 +1389,11 @@ theorem guardedLogicalAxiom_correct (T : Nat → Nat → Nat) : ∀ C n F w, bou
       relativize_imp C A (imp D E), relativize_imp C D E, relativize_imp C (imp A D) (imp A E),
       relativize_imp C A D, relativize_imp C A E]
     exact isLogicalAxiomOf_implicationDistribution L _ _ _
-  rw [and_right (eqb_eq_zero _ 1) tag, ite_zero] at h
-  rw [and_right (eqb_eq_zero _ 1) tag, ite_zero]
-  by_cases tag : unpairLeft w = 2
-  · rw [tag, eqb_self 2, ite_succ] at h
-    rw [tag, eqb_self 2, ite_succ]
+  rw [and_right (eqb_eq_zero _ 2) tag, ite_zero] at h
+  by_cases tag : unpairLeft w = 3
+  · rw [tag, eqb_self 3, ite_succ] at h
+    rw [tag]
+    repeat first | rw [ite_zero] | rw [ite_succ]
     have shape := and_left (eqb_eq_one _ _) h
     apply guardOpenLift_correct T C n
     refine ⟨isProof_axiom L T _ _ ?_, Proof.conclusion_axiom _ _⟩
@@ -1280,57 +1401,146 @@ theorem guardedLogicalAxiom_correct (T : Nat → Nat → Nat) : ∀ C n F w, bou
       relativize_imp C (neg A) (neg B), relativize_neg C A, relativize_neg C B,
         relativize_imp C B A]
     exact isLogicalAxiomOf_contraposition L _ _
-  rw [and_right (eqb_eq_zero _ 2) tag, ite_zero] at h
-  rw [and_right (eqb_eq_zero _ 2) tag, ite_zero]
-  by_cases tag : unpairLeft w = 3
-  · rw [tag, eqb_self 3, ite_succ] at h
-    rw [tag, eqb_self 3, ite_succ]
+  rw [and_right (eqb_eq_zero _ 3) tag, ite_zero] at h
+  by_cases tag : unpairLeft w = 4
+  · rw [tag, eqb_self 4, ite_succ] at h
+    rw [tag]
+    have shape := and_left (eqb_eq_one _ _) h
+    apply guardOpenLift_correct T C n
+    refine ⟨isProof_axiom L T _ _ ?_, Proof.conclusion_axiom _ _⟩
+    rw [shape]
+    repeat first | rw [relativize_imp C] | rw [relativize_conj C] | rw [relativize_disj C]
+      | rw [relativize_verum C]
+    exact isLogicalAxiomOf_conjunctionIntro L _ _
+  rw [and_right (eqb_eq_zero _ 4) tag, ite_zero] at h
+  by_cases tag : unpairLeft w = 5
+  · rw [tag, eqb_self 5, ite_succ] at h
+    rw [tag]
+    have shape := and_left (eqb_eq_one _ _) h
+    apply guardOpenLift_correct T C n
+    refine ⟨isProof_axiom L T _ _ ?_, Proof.conclusion_axiom _ _⟩
+    rw [shape]
+    repeat first | rw [relativize_imp C] | rw [relativize_conj C] | rw [relativize_disj C]
+      | rw [relativize_verum C]
+    exact isLogicalAxiomOf_conjunctionLeft L _ _
+  rw [and_right (eqb_eq_zero _ 5) tag, ite_zero] at h
+  by_cases tag : unpairLeft w = 6
+  · rw [tag, eqb_self 6, ite_succ] at h
+    rw [tag]
+    have shape := and_left (eqb_eq_one _ _) h
+    apply guardOpenLift_correct T C n
+    refine ⟨isProof_axiom L T _ _ ?_, Proof.conclusion_axiom _ _⟩
+    rw [shape]
+    repeat first | rw [relativize_imp C] | rw [relativize_conj C] | rw [relativize_disj C]
+      | rw [relativize_verum C]
+    exact isLogicalAxiomOf_conjunctionRight L _ _
+  rw [and_right (eqb_eq_zero _ 6) tag, ite_zero] at h
+  by_cases tag : unpairLeft w = 7
+  · rw [tag, eqb_self 7, ite_succ] at h
+    rw [tag]
+    have shape := and_left (eqb_eq_one _ _) h
+    apply guardOpenLift_correct T C n
+    refine ⟨isProof_axiom L T _ _ ?_, Proof.conclusion_axiom _ _⟩
+    rw [shape]
+    repeat first | rw [relativize_imp C] | rw [relativize_conj C] | rw [relativize_disj C]
+      | rw [relativize_verum C]
+    exact isLogicalAxiomOf_disjunctionLeft L _ _
+  rw [and_right (eqb_eq_zero _ 7) tag, ite_zero] at h
+  by_cases tag : unpairLeft w = 8
+  · rw [tag, eqb_self 8, ite_succ] at h
+    rw [tag]
+    have shape := and_left (eqb_eq_one _ _) h
+    apply guardOpenLift_correct T C n
+    refine ⟨isProof_axiom L T _ _ ?_, Proof.conclusion_axiom _ _⟩
+    rw [shape]
+    repeat first | rw [relativize_imp C] | rw [relativize_conj C] | rw [relativize_disj C]
+      | rw [relativize_verum C]
+    exact isLogicalAxiomOf_disjunctionRight L _ _
+  rw [and_right (eqb_eq_zero _ 8) tag, ite_zero] at h
+  by_cases tag : unpairLeft w = 9
+  · rw [tag, eqb_self 9, ite_succ] at h
+    rw [tag]
+    have shape := and_left (eqb_eq_one _ _) h
+    apply guardOpenLift_correct T C n
+    refine ⟨isProof_axiom L T _ _ ?_, Proof.conclusion_axiom _ _⟩
+    rw [shape]
+    repeat first | rw [relativize_imp C] | rw [relativize_conj C] | rw [relativize_disj C]
+      | rw [relativize_verum C]
+    exact isLogicalAxiomOf_disjunctionElim L _ _ _
+  rw [and_right (eqb_eq_zero _ 9) tag, ite_zero] at h
+  by_cases tag : unpairLeft w = 10
+  · rw [tag, eqb_self 10, ite_succ] at h
+    rw [tag]
+    repeat first | rw [ite_zero] | rw [ite_succ]
     have shape := and_left (eqb_eq_one _ _) h
     have proofAt := guardedInstantiationAt_correct T C n A B hC within
     rw [var_eq_index B] at proofAt
     rw [shape]
     exact proofAt
-  rw [and_right (eqb_eq_zero _ 3) tag, ite_zero] at h
-  rw [and_right (eqb_eq_zero _ 3) tag, ite_zero]
-  by_cases tag : unpairLeft w = 4
-  · rw [tag, eqb_self 4, ite_succ] at h
-    rw [tag, eqb_self 4, ite_succ]
+  rw [and_right (eqb_eq_zero _ 10) tag, ite_zero] at h
+  by_cases tag : unpairLeft w = 11
+  · rw [tag, eqb_self 11, ite_succ] at h
+    rw [tag]
+    repeat first | rw [ite_zero] | rw [ite_succ]
     have shape := and_left (eqb_eq_one _ _) h
     rw [shape]
     exact guardOpenLift_correct T C n _ _ (relativize_quantifierImplication.witness_correct T C A B
       hC)
-  rw [and_right (eqb_eq_zero _ 4) tag, ite_zero] at h
-  rw [and_right (eqb_eq_zero _ 4) tag, ite_zero]
-  by_cases tag : unpairLeft w = 5
-  · rw [tag, eqb_self 5, ite_succ] at h
+  rw [and_right (eqb_eq_zero _ 11) tag, ite_zero] at h
+  by_cases tag : unpairLeft w = 12
+  · rw [tag, eqb_self 12, ite_succ] at h
+    rw [tag]
+    have shape := and_left (eqb_eq_one _ _) h
+    apply guardOpenLift_correct T C n
+    rw [shape, relativize_imp C, relativize_ex_eq_neg C, relativize_neg C, relativize_all C,
+      relativize_neg C]
+    exact Provable.imp_refl.witness_correct L T _
+  rw [and_right (eqb_eq_zero _ 12) tag, ite_zero] at h
+  by_cases tag : unpairLeft w = 13
+  · rw [tag, eqb_self 13, ite_succ] at h
+    rw [tag]
+    have shape := and_left (eqb_eq_one _ _) h
+    apply guardOpenLift_correct T C n
+    rw [shape, relativize_imp C, relativize_ex_eq_neg C, relativize_neg C, relativize_all C,
+      relativize_neg C]
+    exact Provable.imp_refl.witness_correct L T _
+  rw [and_right (eqb_eq_zero _ 13) tag, ite_zero] at h
+  by_cases tag : unpairLeft w = 14
+  · rw [tag, eqb_self 14, ite_succ] at h
+    rw [tag]
+    repeat first | rw [ite_zero] | rw [ite_succ]
     have shape := and_left (eqb_eq_one _ _) h
     apply guardOpenLift_correct T C n
     refine ⟨isProof_axiom L T _ _ ?_, Proof.conclusion_axiom _ _⟩
     have code := pair_unpair w
     rw [tag] at code
-    have witness : w = (pair 5 args) := by
+    have witness : w = (pair 14 args) := by
       exact eq_symm code
     apply eq_subst (fun v => isLogicalAxiomOf L (relativize C F) v = 1) (eq_symm witness)
     rw [shape, relativize_equal C]
     exact isLogicalAxiomOf_reflexivity L _
-  rw [and_right (eqb_eq_zero _ 5) tag, ite_zero] at h
-  by_cases tag : unpairLeft w = 6
-  · rw [tag, eqb_self 6, ite_succ] at h
+  rw [and_right (eqb_eq_zero _ 14) tag, ite_zero] at h
+  by_cases tag : unpairLeft w = 15
+  · rw [tag, eqb_self 15, ite_succ] at h
+    rw [tag]
+    repeat first | rw [ite_zero] | rw [ite_succ]
     have shape := and_left (eqb_eq_one _ _) h
     apply guardOpenLift_correct T C n
     refine ⟨isProof_axiom L T _ _ ?_, Proof.conclusion_axiom _ _⟩
     have code := pair_unpair w
     rw [tag] at code
     have payload := pair_unpair args
-    have witness : w = (pair 6 (pair A B)) := by
+    have witness : w = (pair 15 (pair A B)) := by
       rw [pair_unpair]
       exact eq_symm code
     apply eq_subst (fun v => isLogicalAxiomOf L (relativize C F) v = 1) (eq_symm witness)
     rw [shape, relativize_imp C, relativize_equal C, relativize_equal C]
     exact isLogicalAxiomOf_symmetry L _ _
-  rw [and_right (eqb_eq_zero _ 6) tag, ite_zero] at h
-  by_cases tag : unpairLeft w = 7
-  · rw [tag, eqb_self 7, ite_succ] at h
+  rw [and_right (eqb_eq_zero _ 15) tag, ite_zero] at h
+  by_cases tag : unpairLeft w = 16
+  · rw [tag, eqb_self 16, ite_succ] at h
+    rw [tag]
+    repeat first | rw [ite_zero] | rw [ite_succ]
     have shape := and_left (eqb_eq_one _ _) h
     apply guardOpenLift_correct T C n
     refine ⟨isProof_axiom L T _ _ ?_, Proof.conclusion_axiom _ _⟩
@@ -1338,22 +1548,26 @@ theorem guardedLogicalAxiom_correct (T : Nat → Nat → Nat) : ∀ C n F w, bou
     rw [tag] at code
     have payload := pair_unpair args
     have tail := pair_unpair B
-    have witness : w = (pair 7 (pair A (pair D E))) := by
+    have witness : w = (pair 16 (pair A (pair D E))) := by
       rw [pair_unpair, pair_unpair]
       exact eq_symm code
     apply eq_subst (fun v => isLogicalAxiomOf L (relativize C F) v = 1) (eq_symm witness)
     rw [shape, relativize_imp C, relativize_imp C, relativize_equal C, relativize_equal C,
       relativize_equal C]
     exact isLogicalAxiomOf_transitivity L _ _ _
-  rw [and_right (eqb_eq_zero _ 7) tag, ite_zero] at h
-  by_cases tag : unpairLeft w = 8
-  · rw [tag, eqb_self 8, ite_succ] at h
+  rw [and_right (eqb_eq_zero _ 16) tag, ite_zero] at h
+  by_cases tag : unpairLeft w = 17
+  · rw [tag, eqb_self 17, ite_succ] at h
+    rw [tag]
+    repeat first | rw [ite_zero] | rw [ite_succ]
     have checks := and_left (band_eq_one_of_bool _ _ (ltb_bool _ _) (eqb_bool _ _)) h
     have hj := and_left (ltb_eq_one _ _) (and_left checks)
     exact false_elim (not_isFunction A hj)
-  rw [and_right (eqb_eq_zero _ 8) tag, ite_zero] at h
-  by_cases tag : unpairLeft w = 9
-  · rw [tag, eqb_self 9, ite_succ] at h
+  rw [and_right (eqb_eq_zero _ 17) tag, ite_zero] at h
+  by_cases tag : unpairLeft w = 18
+  · rw [tag, eqb_self 18, ite_succ] at h
+    rw [tag]
+    repeat first | rw [ite_zero] | rw [ite_succ]
     have checks := and_left (band_eq_one_of_bool _ _ (ltb_bool _ _) (eqb_bool _ _)) h
     have hj := and_left (ltb_eq_one _ _) (and_left checks)
     have shape := and_left (eqb_eq_one _ _) (and_right checks)
@@ -1363,13 +1577,13 @@ theorem guardedLogicalAxiom_correct (T : Nat → Nat → Nat) : ∀ C n F w, bou
     rw [tag] at code
     have payload := pair_unpair args
     have tail := pair_unpair B
-    have witness : w = (pair 9 (pair A (pair D E))) := by
+    have witness : w = (pair 18 (pair A (pair D E))) := by
       rw [pair_unpair, pair_unpair]
       exact eq_symm code
     apply eq_subst (fun v => isLogicalAxiomOf L (relativize C F) v = 1) (eq_symm witness)
     rw [shape, relativize_relationCongruence C A D E hj]
     exact isLogicalAxiomOf_relationCongruence L _ _ _ hj
-  rw [and_right (eqb_eq_zero _ 9) tag, ite_zero] at h
+  rw [and_right (eqb_eq_zero _ 18) tag, ite_zero] at h
   exact false_elim (zero_ne_succ 0 h)
 
 end FOL.SetTheory

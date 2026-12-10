@@ -102,7 +102,10 @@ private def instantiateFormula (actuals : Array Actual) (numbers : List Term) :
   | .indexedRelation i k args =>
     .indexedRelation i (k.instantiate numbers) (args.map (instantiateTerm actuals numbers))
   | .imp a b => .imp (instantiateFormula actuals numbers a) (instantiateFormula actuals numbers b)
+  | .conj a b => .conj (instantiateFormula actuals numbers a) (instantiateFormula actuals numbers b)
+  | .disj a b => .disj (instantiateFormula actuals numbers a) (instantiateFormula actuals numbers b)
   | .all x a => .all x (instantiateFormula actuals numbers a)
+  | .ex x a => .ex x (instantiateFormula actuals numbers a)
   | a => a
 
 def instantiateSchema (actuals : Array Actual) (template : FormulaView) : FormulaView :=
@@ -145,8 +148,17 @@ def encodeTemplate (L : Term) (actuals : Array Term) (bound : List Name) :
   | .imp a b => do
     return applyDefinition `FOL.Formula.imp
       [← encodeTemplate L actuals bound a, ← encodeTemplate L actuals bound b]
+  | .conj a b => do
+    return applyDefinition `FOL.Formula.conj
+      [← encodeTemplate L actuals bound a, ← encodeTemplate L actuals bound b]
+  | .disj a b => do
+    return applyDefinition `FOL.Formula.disj
+      [← encodeTemplate L actuals bound a, ← encodeTemplate L actuals bound b]
   | .all x a => do
     return applyDefinition `FOL.Formula.all
+      [← encodeTemplate L actuals (x :: bound) a]
+  | .ex x a => do
+    return applyDefinition `FOL.Formula.ex
       [← encodeTemplate L actuals (x :: bound) a]
   | .equal t u => do
     return applyDefinition `FOL.Formula.equal

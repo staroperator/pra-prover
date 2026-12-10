@@ -420,6 +420,8 @@ private partial def substFormula (k : Nat) (A : Term) : SubstitutionM (Term × P
   match head, args with
   | .definition `FOL.Formula.falsum [], [] =>
     return (A, applyTheorem `FOL.Formula.substWithDepth_falsum [L, depth] [F])
+  | .definition `FOL.Formula.verum [], [] =>
+    return (A, applyTheorem `FOL.Formula.substWithDepth_verum [L, depth] [F])
   | .definition `FOL.Formula.equal [], [_, x, y] =>
     let s ← lifted k
     let build (ts : List Term) := applyDefinition `FOL.Formula.equal [L, ts[0]!, ts[1]!]
@@ -468,43 +470,29 @@ private partial def substFormula (k : Nat) (A : Term) : SubstitutionM (Term × P
         (congruence (fun ts => rel ts[0]!)
           [(applyDefinition `Tuple.map [arity.value, xs] [entrywise], xs', proof)]))
     | _, _ => throwError "relation arity did not reduce to a numeral"
-  | .definition `FOL.Formula.imp [], [a, b] =>
-    let build (ts : List Term) := imp ts[0]! ts[1]!
+  | .definition name@`FOL.Formula.imp [], [a, b]
+  | .definition name@`FOL.Formula.conj [], [a, b]
+  | .definition name@`FOL.Formula.disj [], [a, b] =>
+    let build (ts : List Term) := applyDefinition name ts
     let (a', pa) ← substFormula k a
     let (b', pb) ← substFormula k b
     let middle := build [at_ a k, at_ b k]
     return (build [a', b'], mkEqTrans source middle (build [a', b'])
-      (applyTheorem `FOL.Formula.substWithDepth_imp [L, a, b, depth] [F])
+      (applyTheorem (name.getPrefix ++ Name.mkSimple ("substWithDepth_" ++ name.getString!))
+        [L, a, b, depth] [F])
       (congruence build [(at_ a k, a', pa), (at_ b k, b', pb)]))
-  | .definition `FOL.Formula.all [], [a] =>
-    let build (ts : List Term) := applyDefinition `FOL.Formula.all [ts[0]!]
+  | .definition name@`FOL.Formula.all [], [a] | .definition name@`FOL.Formula.ex [], [a] =>
+    let build (ts : List Term) := applyDefinition name [ts[0]!]
     let (a', pa) ← substFormula (k + 1) a
     let middle := build [at_ a (k + 1)]
     return (build [a'], mkEqTrans source middle (build [a'])
-      (applyTheorem `FOL.Formula.substWithDepth_all [L, a, depth] [F])
+      (applyTheorem (name.getPrefix ++ Name.mkSimple ("substWithDepth_" ++ name.getString!))
+        [L, a, depth] [F])
       (congruence build [(at_ a (k + 1), a', pa)]))
   | .definition `FOL.Formula.neg [], [a] =>
     let (result, proof) ← substFormula k (imp a falsum)
     let (_, [a', _]) := getAppFnArgs result | throwError "unexpected negation result"
     return (applyDefinition `FOL.Formula.neg [a'], proof)
-  | .definition `FOL.Formula.conj [], [a, b] =>
-    let (result, proof) ← substFormula k (imp (imp a (imp b falsum)) falsum)
-    let (_, [inner, _]) := getAppFnArgs result | throwError "unexpected conjunction result"
-    let (_, [a', rest]) := getAppFnArgs inner | throwError "unexpected conjunction result"
-    let (_, [b', _]) := getAppFnArgs rest | throwError "unexpected conjunction result"
-    return (applyDefinition `FOL.Formula.conj [a', b'], proof)
-  | .definition `FOL.Formula.disj [], [a, b] =>
-    let (result, proof) ← substFormula k (imp (imp a falsum) b)
-    let (_, [negated, b']) := getAppFnArgs result | throwError "unexpected disjunction result"
-    let (_, [a', _]) := getAppFnArgs negated | throwError "unexpected disjunction result"
-    return (applyDefinition `FOL.Formula.disj [a', b'], proof)
-  | .definition `FOL.Formula.ex [], [a] =>
-    let all (a : Term) := applyDefinition `FOL.Formula.all [a]
-    let (result, proof) ← substFormula k (imp (all (imp a falsum)) falsum)
-    let (_, [quantified, _]) := getAppFnArgs result | throwError "unexpected existence result"
-    let (_, [body]) := getAppFnArgs quantified | throwError "unexpected existence result"
-    let (_, [a', _]) := getAppFnArgs body | throwError "unexpected existence result"
-    return (applyDefinition `FOL.Formula.ex [a'], proof)
   | .parameter _, [] =>
     let some p := g.parameters.lookup A | throwError "expected a formula parameter"
     unless p.isFormula && k == p.arity do throwError "unexpected formula parameter context"

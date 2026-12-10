@@ -346,7 +346,7 @@ theorem ZF.relativize_pairing_of_closed :
     exact lt_succ_self 0
   have memEq : relativize C member = member := relativize_rel C language.mem _ index
   have disjEq : relativize C either = either := by
-    rw [disj, relativize_imp C (neg eqX) eqY, relativize_neg C eqX,
+    rw [relativize_disj C eqX eqY,
       relativize_equal C (Term.var language 0) (Term.var language 3),
       relativize_equal C (Term.var language 0) (Term.var language 2)]
   rw [code, pairEq, relativize_all_all C, relativize_ex C (all body), relativize_all C body]
@@ -502,8 +502,8 @@ theorem ZF.relativize_infinity_of_inductiveSet :
   have mem02 : relativize C (member 0 2) = member 0 2 :=
     relativize_rel C language.mem (pair (Term.var language 0) (Term.var language 2)) index
   have eitherEq : relativize C either = either := by
-    rw [disj, relativize_imp C (neg (member 0 2)) eqX, relativize_neg C, mem02]
-    exact eq_congr (imp (neg (member 0 2)))
+    rw [relativize_disj C (member 0 2) eqX, mem02]
+    exact eq_congr (disj (member 0 2))
       (relativize_equal C (Term.var language 0) (Term.var language 2))
   have emptyEq : hasEmpty = ex (conj (member 0 1) (all (neg (member 0 1)))) := by
     rw [empty, Term.shift_var language 1 0]

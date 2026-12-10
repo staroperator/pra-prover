@@ -103,12 +103,8 @@ theorem subst_outputSubst_rangePredicate : ∀ P,
   let f := liftSubst outputSubst language 1
   let B := subst rangeSubst language P
   let M := member 0 3
-  change subst outputSubst language (imp (all (imp (imp (imp M (imp B falsum)) falsum)
-    falsum)) falsum) = _
-  rw [subst_imp outputSubst, subst_all outputSubst, subst_falsum outputSubst]
-  change imp (all (subst f language (imp (imp (imp M (imp B falsum)) falsum) falsum)))
-    falsum = _
-  rw [subst_imp f, subst_imp f, subst_imp f, subst_imp f, subst_falsum f]
+  change subst outputSubst language (ex (conj M B)) = _
+  rw [subst_ex outputSubst language (conj M B), subst_conj f language M B]
   have atoms : subst f language M = member 0 4 := by
     rw [subst_member f 0 3]
     have first : f 0 = Term.var language 0 :=
@@ -125,7 +121,6 @@ theorem subst_outputSubst_rangePredicate : ∀ P,
     eq_trans (subst_comp f rangeSubst language P)
       (subst_congr _ rangeOutputSubst language subst_liftOutputSubst_rangeSubst P)
   rw [atoms, composed]
-  rfl
 
 theorem relativize_rangePredicate : ∀ C, bound language C ≤ 1 → ∀ P,
     relativize C (rangePredicate P) =

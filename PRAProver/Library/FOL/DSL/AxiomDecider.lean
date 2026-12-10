@@ -258,11 +258,35 @@ private partial def RecoveryContext.inFormula (ctx : RecoveryContext) (a : Formu
     let step : RecoveryStep := ⟨arg, tupleCode [lhs, rhs],
       applyTheorem `FOL.Formula.arg_imp [L, lhs, rhs]⟩
     return some (step :: pairStep lhs rhs antecedent.isNone :: path)
+  | .conj a b =>
+    let antecedent ← ctx.inFormula a
+    let path ← if antecedent.isSome then pure antecedent else ctx.inFormula b
+    let some path := path | return none
+    let lhs ← ctx.formula a
+    let rhs ← ctx.formula b
+    let step : RecoveryStep := ⟨arg, tupleCode [lhs, rhs],
+      applyTheorem `FOL.Formula.arg_conj [L, lhs, rhs]⟩
+    return some (step :: pairStep lhs rhs antecedent.isNone :: path)
+  | .disj a b =>
+    let antecedent ← ctx.inFormula a
+    let path ← if antecedent.isSome then pure antecedent else ctx.inFormula b
+    let some path := path | return none
+    let lhs ← ctx.formula a
+    let rhs ← ctx.formula b
+    let step : RecoveryStep := ⟨arg, tupleCode [lhs, rhs],
+      applyTheorem `FOL.Formula.arg_disj [L, lhs, rhs]⟩
+    return some (step :: pairStep lhs rhs antecedent.isNone :: path)
   | .all x a =>
     let inner := { ctx with bound := x :: ctx.bound }
     let some path ← inner.inFormula a | return none
     let value ← inner.formula a
     let step : RecoveryStep := ⟨arg, value, applyTheorem `FOL.Formula.arg_all [L, value]⟩
+    return some (step :: path)
+  | .ex x a =>
+    let inner := { ctx with bound := x :: ctx.bound }
+    let some path ← inner.inFormula a | return none
+    let value ← inner.formula a
+    let step : RecoveryStep := ⟨arg, value, applyTheorem `FOL.Formula.arg_ex [L, value]⟩
     return some (step :: path)
   | .relation i args =>
     ctx.inSymbolArguments true args (numeral i) do

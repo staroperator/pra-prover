@@ -12,7 +12,7 @@ syntax and proof functions shared by first-order proof checkers.
 - `FOL.isLogicalAxiomOf` tests whether a witness produces a given formula code as an instance of a
   logical axiom schema.
 - `FOL.Formula.successorInstance` computes the successor substitution used in induction axioms.
-- `FOL.Formula.isQuantifierFree` tests whether a formula contains no universal quantifiers.
+- `FOL.Formula.isQuantifierFree` tests whether a formula contains no quantifiers.
 - `FOL.Proof.rule`, `FOL.Proof.conclusion`, and `FOL.Proof.premises` extract the fields of an
   encoded proof tree node.
 - `FOL.isProof.code L e` builds the program code of a unary proof checker for language code `L` and
@@ -34,17 +34,20 @@ derive_primrec Language.make Language.constants Language.functions Language.rela
 derive_primrec Term.const Term.var Term.app Term.head Term.arg Term.rec Term.subst
   Term.shift Term.instantiateAt
 
-derive_primrec Formula.falsum Formula.equal Formula.rel Formula.imp Formula.all Formula.neg
-  Formula.conj Formula.ex Formula.head Formula.arg Formula.relationIndex Formula.equalPremises
-  Formula.recWithDepth Formula.rec Formula.isQuantifierFree
+derive_primrec Formula.falsum Formula.verum Formula.equal Formula.rel Formula.imp Formula.conj
+  Formula.disj Formula.all Formula.ex Formula.neg Formula.head Formula.arg Formula.relationIndex
+  Formula.equalPremises Formula.recWithDepth Formula.rec Formula.isQuantifierFree
   Formula.substWithDepth Formula.instantiateAt Formula.instantiate Formula.shift
   Formula.successorInstance
 
 derive_primrec consSubst shiftSubst liftSubst Formula.subst
 
-derive_primrec LogicalAxiom.implication LogicalAxiom.implicationDistribution
-  LogicalAxiom.contraposition
-  LogicalAxiom.instantiation LogicalAxiom.quantifierImplication LogicalAxiom.reflexivity
+derive_primrec LogicalAxiom.verum LogicalAxiom.implication LogicalAxiom.implicationDistribution
+  LogicalAxiom.contraposition LogicalAxiom.conjunctionIntro LogicalAxiom.conjunctionLeft
+  LogicalAxiom.conjunctionRight LogicalAxiom.disjunctionLeft LogicalAxiom.disjunctionRight
+  LogicalAxiom.disjunctionElim
+  LogicalAxiom.instantiation LogicalAxiom.quantifierImplication LogicalAxiom.existentialIntro
+  LogicalAxiom.existentialElim LogicalAxiom.reflexivity
   LogicalAxiom.symmetry LogicalAxiom.transitivity LogicalAxiom.functionCongruence
   LogicalAxiom.relationCongruence
 

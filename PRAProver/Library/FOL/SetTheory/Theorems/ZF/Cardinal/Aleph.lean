@@ -399,10 +399,7 @@ fol_theorem aleph_limitOrdinal : ZF ⊢ ∀ i k, limitOrdinal i → aleph(i, k) 
   · pintro xk
     phave ox : ordinal x := ordinal_of_mem(k, x)[ok, xk]
     pcases exists_omega with ⟨w, hw⟩
-    phave cases : finiteOrdinal x ∨ ¬ finiteOrdinal x
-    · pcontradiction
-      pintro neither
-      pexact and_left[neither, and_right[neither]]
+    phave cases : finiteOrdinal x ∨ ¬ finiteOrdinal x := lem
     pcases cases with finite | notFinite
     · pcases exists_empty_mem_of_ordinal(i)[oi, and_left[and_right[limit]]] with ⟨e, he, ei⟩
       pexact ⟨e, w, ei, aleph_empty(e, w)[he, hw], and_right[hw(x), finite]⟩
@@ -475,10 +472,7 @@ fol_theorem exists_aleph_self : ZF ⊢ ∀ i, ordinal i → ∃ k, i ∈ k ∧ a
   · papply (exists_set_closed_under_iteration (fun u v =>
         (∃ s, successor u s ∧ aleph(s, v)) ∨ v = u ∧ ¬ ordinal u))
     · pintro u
-      phave cases : ordinal u ∨ ¬ ordinal u
-      · pcontradiction
-        pintro neither
-        pexact and_left[neither, and_right[neither]]
+      phave cases : ordinal u ∨ ¬ ordinal u := lem
       pcases cases with ou | notOrdinal
       · pcases successor_exists(u) with ⟨s, succ⟩
         pcases exists_aleph(s)[ordinal_successor(u, s)[ou, succ]] with ⟨v, sv⟩

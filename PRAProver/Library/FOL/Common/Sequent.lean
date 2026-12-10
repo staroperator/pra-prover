@@ -205,7 +205,8 @@ theorem ex_intro (L : Nat) (T : Nat → Nat → Nat) : ∀ Γ A t,
   have step := Provable.mp L T (imp (all (neg A)) (neg (instantiate L A t)))
     (imp (instantiate L A t) (neg (all (neg A))))
     (Provable.imp_neg_swap L T (all (neg A)) (instantiate L A t)) inst
-  rw [ex]
+  apply mp L T Γ (neg (all (neg A))) (ex A)
+    (lift L T Γ _ (Provable.ex_of_neg_all_neg L T A))
   exact mp L T Γ (instantiate L A t) (neg (all (neg A)))
     (lift L T Γ (imp (instantiate L A t) (neg (all (neg A)))) step) h
 
@@ -224,11 +225,12 @@ theorem ex_elim (L : Nat) (T : Nat → Nat → Nat) : ∀ Γ A B,
   rw [← shift_neg L B, ← Sequence.map_cons (shift L) (neg B) Γ] at k₃
   have k₄ := imp_intro L T Γ (neg B) (all (neg A))
     (all_intro L T (Sequence.cons (neg B) Γ) (neg A) k₃)
-  rw [ex] at h
+  have hn := mp L T Γ (ex A) (neg (all (neg A)))
+    (lift L T Γ _ (Provable.neg_all_neg_of_ex L T A)) h
   exact neg_neg_elim L T Γ B (mp L T Γ (neg (all (neg A))) (neg (neg B))
     (mp L T Γ (imp (neg B) (all (neg A))) (imp (neg (all (neg A))) (neg (neg B)))
       (lift L T Γ (imp (imp (neg B) (all (neg A))) (imp (neg (all (neg A))) (neg (neg B))))
-        (Provable.imp_contrapos L T (neg B) (all (neg A)))) k₄) h)
+        (Provable.imp_contrapos L T (neg B) (all (neg A)))) k₄) hn)
 
 /-- Eliminate an existential statement when the branch is stated with a quantifier: from `Γ ⊢ ∃ A`
 and `Γ ⊢ ∀ (A → B)`, where `B` does not mention the quantified variable, conclude `Γ ⊢ B`. -/

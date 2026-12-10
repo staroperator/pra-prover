@@ -143,6 +143,88 @@ theorem imp_congr_under (L : Nat) (T : Nat → Nat → Nat) (E A B C D : Nat) :
   exact mp L T _ _ (imp_curry L T (imp E (conj (imp A C) (imp C A)))
     (imp E (conj (imp B D) (imp D B))) _) conditional
 
+theorem conj_mono_under (L : Nat) (T : Nat → Nat → Nat) {E A B C D : Nat} :
+    Provable L T (imp E (imp A C)) → Provable L T (imp E (imp B D)) →
+      Provable L T (imp E (imp (conj A B) (conj C D))) := by
+  intro hac hbd
+  let p := conj A B
+  let h := conj E p
+  have hE := conj_left L T E p
+  have hp := conj_right L T E p
+  have hc := imp_trans_of_provable L T hE hac
+  have hd := imp_trans_of_provable L T hE hbd
+  have hC := mp_under L T hc (imp_trans_of_provable L T hp (conj_left L T A B))
+  have hD := mp_under L T hd (imp_trans_of_provable L T hp (conj_right L T A B))
+  exact mp L T _ _ (imp_curry L T E p _) (conj_intro_under L T hC hD)
+
+theorem conj_congr_under (L : Nat) (T : Nat → Nat → Nat) (E A B C D : Nat) :
+    Provable L T (imp (imp E (conj (imp A C) (imp C A)))
+      (imp (imp E (conj (imp B D) (imp D B)))
+        (imp E (conj (imp (conj A B) (conj C D)) (imp (conj C D) (conj A B)))))) := by
+  let premises := conj
+    (imp E (conj (imp A C) (imp C A))) (imp E (conj (imp B D) (imp D B)))
+  have hE := conj_right L T premises E
+  have hac := mp_under L T
+    (imp_trans_of_provable L T (conj_left L T premises E)
+      (conj_left L T (imp E (conj (imp A C) (imp C A)))
+        (imp E (conj (imp B D) (imp D B))))) hE
+  have hbd := mp_under L T
+    (imp_trans_of_provable L T (conj_left L T premises E)
+      (conj_right L T (imp E (conj (imp A C) (imp C A)))
+        (imp E (conj (imp B D) (imp D B))))) hE
+  have forward := conj_mono_under L T
+    (imp_trans_of_provable L T hac (conj_left L T (imp A C) (imp C A)))
+    (imp_trans_of_provable L T hbd (conj_left L T (imp B D) (imp D B)))
+  have backward := conj_mono_under L T
+    (imp_trans_of_provable L T hac (conj_right L T (imp A C) (imp C A)))
+    (imp_trans_of_provable L T hbd (conj_right L T (imp B D) (imp D B)))
+  have equivalent := conj_intro_under L T forward backward
+  have conditional := mp L T _ _ (imp_curry L T premises E _) equivalent
+  exact mp L T _ _ (imp_curry L T (imp E (conj (imp A C) (imp C A)))
+    (imp E (conj (imp B D) (imp D B))) _) conditional
+
+theorem disj_mono_under (L : Nat) (T : Nat → Nat → Nat) {E A B C D : Nat} :
+    Provable L T (imp E (imp A C)) → Provable L T (imp E (imp B D)) →
+      Provable L T (imp E (imp (disj A B) (disj C D))) := by
+  intro hac hbd
+  let p := disj A B
+  let h := conj E p
+  have hE := conj_left L T E p
+  have hp := conj_right L T E p
+  have hc := imp_trans_of_provable L T hE hac
+  have hd := imp_trans_of_provable L T hE hbd
+  have left := imp_trans_under_of_provable L T hc
+    (imp_of_provable L T (disj_intro_left L T C D))
+  have right := imp_trans_under_of_provable L T hd
+    (imp_of_provable L T (disj_intro_right L T C D))
+  exact mp L T _ _ (imp_curry L T E p _) (disj_elim_under L T hp left right)
+
+theorem disj_congr_under (L : Nat) (T : Nat → Nat → Nat) (E A B C D : Nat) :
+    Provable L T (imp (imp E (conj (imp A C) (imp C A)))
+      (imp (imp E (conj (imp B D) (imp D B)))
+        (imp E (conj (imp (disj A B) (disj C D)) (imp (disj C D) (disj A B)))))) := by
+  let premises := conj
+    (imp E (conj (imp A C) (imp C A))) (imp E (conj (imp B D) (imp D B)))
+  have hE := conj_right L T premises E
+  have hac := mp_under L T
+    (imp_trans_of_provable L T (conj_left L T premises E)
+      (conj_left L T (imp E (conj (imp A C) (imp C A)))
+        (imp E (conj (imp B D) (imp D B))))) hE
+  have hbd := mp_under L T
+    (imp_trans_of_provable L T (conj_left L T premises E)
+      (conj_right L T (imp E (conj (imp A C) (imp C A)))
+        (imp E (conj (imp B D) (imp D B))))) hE
+  have forward := disj_mono_under L T
+    (imp_trans_of_provable L T hac (conj_left L T (imp A C) (imp C A)))
+    (imp_trans_of_provable L T hbd (conj_left L T (imp B D) (imp D B)))
+  have backward := disj_mono_under L T
+    (imp_trans_of_provable L T hac (conj_right L T (imp A C) (imp C A)))
+    (imp_trans_of_provable L T hbd (conj_right L T (imp B D) (imp D B)))
+  have equivalent := conj_intro_under L T forward backward
+  have conditional := mp L T _ _ (imp_curry L T premises E _) equivalent
+  exact mp L T _ _ (imp_curry L T (imp E (conj (imp A C) (imp C A)))
+    (imp E (conj (imp B D) (imp D B))) _) conditional
+
 /-- Pointwise equivalence gives equivalence of universal formulas. The assumption is shifted
 under the quantifier so that the quantified variable is fresh for it. -/
 theorem all_congr_under (L : Nat) (T : Nat → Nat → Nat) (E A B : Nat) :
@@ -158,8 +240,53 @@ theorem all_congr_under (L : Nat) (T : Nat → Nat → Nat) (E A B : Nat) :
   exact imp_trans_of_provable L T (quantifierImplication L T E (conj (imp A B) (imp B A)))
     (imp_mono_right_of_provable L T equivalent)
 
+/-- A universally valid implication maps existential witnesses in the same direction. -/
+theorem ex_imp (L : Nat) (T : Nat → Nat → Nat) (A B : Nat) :
+    Provable L T (imp (all (imp A B)) (imp (ex A) (ex B))) := by
+  let H := all (imp A B)
+  have h := imp_trans_of_provable L T (all_mono L T (imp_contrapos L T A B))
+    (all_imp L T (neg B) (neg A))
+  have dual := imp_trans_of_provable L T h (imp_contrapos L T (all (neg B)) (all (neg A)))
+  have left := imp_trans_under_of_provable L T
+    (imp_of_provable L T (neg_all_neg_of_ex L T A)) dual
+  exact imp_trans_under_of_provable L T left (imp_of_provable L T (ex_of_neg_all_neg L T B))
+
+/-- Pointwise equivalence gives equivalence of existential formulas. The assumption is shifted
+under the quantifier so that the quantified variable is fresh for it. -/
+theorem ex_congr_under (L : Nat) (T : Nat → Nat → Nat) (E A B : Nat) :
+    Provable L T (imp
+      (all (imp (subst (FOL.shiftSubst L 1) L E) (conj (imp A B) (imp B A))))
+      (imp E (conj (imp (ex A) (ex B)) (imp (ex B) (ex A))))) := by
+  rw [← shift_eq_subst L E]
+  have forward := imp_trans_of_provable L T
+    (all_mono L T (conj_left L T (imp A B) (imp B A))) (ex_imp L T A B)
+  have backward := imp_trans_of_provable L T
+    (all_mono L T (conj_right L T (imp A B) (imp B A))) (ex_imp L T B A)
+  have equivalent := conj_intro_under L T forward backward
+  exact imp_trans_of_provable L T (quantifierImplication L T E (conj (imp A B) (imp B A)))
+    (imp_mono_right_of_provable L T equivalent)
+
+theorem conj_mono (L : Nat) (T : Nat → Nat → Nat) {A B C D : Nat} :
+    Provable L T (imp A C) → Provable L T (imp B D) →
+      Provable L T (imp (conj A B) (conj C D)) := by
+  intro h g
+  exact mp L T verum _ (conj_mono_under L T
+    (imp_of_provable L T h) (imp_of_provable L T g)) (verum_intro L T)
+
+theorem disj_mono (L : Nat) (T : Nat → Nat → Nat) {A B C D : Nat} :
+    Provable L T (imp A C) → Provable L T (imp B D) →
+      Provable L T (imp (disj A B) (disj C D)) := by
+  intro h g
+  exact mp L T verum _ (disj_mono_under L T
+    (imp_of_provable L T h) (imp_of_provable L T g)) (verum_intro L T)
+
+theorem ex_mono (L : Nat) (T : Nat → Nat → Nat) {A B : Nat} :
+    Provable L T (imp A B) → Provable L T (imp (ex A) (ex B)) :=
+  fun h => mp L T _ _ (ex_imp L T A B) (gen L T _ h)
+
 extract_witness equal_refl_under iff_refl_under imp_mp_trans_under equal_symm_under
-  iff_intro_under equal_congr_under imp_congr_under all_congr_under
+  iff_intro_under equal_congr_under imp_congr_under conj_congr_under disj_congr_under
+  all_congr_under ex_congr_under
 
 end FOL.Provable
 

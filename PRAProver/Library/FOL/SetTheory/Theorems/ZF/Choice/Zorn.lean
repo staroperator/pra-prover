@@ -66,10 +66,7 @@ fol_theorem chainStep_exists_unique : ZF ⊢ ∀ r e z i k d, functionOn e d →
     ∃ t, chainStep(r, e, z, i, k, t) ∧ ∀ u, chainStep(r, e, z, i, k, u) → u = t := by
   pintro r e z i k d graph
   phave cases : (∃ x, chainExtension(r, e, z, i, k, x)) ∨
-      ¬ ∃ x, chainExtension(r, e, z, i, k, x)
-  · pcontradiction
-    pintro denied
-    pexact and_left[denied, and_right[denied]]
+      ¬ ∃ x, chainExtension(r, e, z, i, k, x) := lem
   pcases cases with ⟨x, hx⟩ | missing
   · pexists x
     pconstructor

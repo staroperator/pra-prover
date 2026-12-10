@@ -26,8 +26,9 @@ derive_primrec Term.const.code Term.var.code Term.app.code Term.head.code Term.a
   Term.rec.internal.code Term.subst.internal.code Term.shift.code
   Term.instantiateAt.code
 
-derive_primrec Formula.falsum.code Formula.equal.code Formula.rel.code Formula.imp.code
-  Formula.all.code Formula.neg.code Formula.head.code Formula.arg.code Formula.relationIndex.code
+derive_primrec Formula.falsum.code Formula.verum.code Formula.equal.code Formula.rel.code
+  Formula.imp.code Formula.conj.code Formula.disj.code Formula.all.code Formula.ex.code
+  Formula.neg.code Formula.head.code Formula.arg.code Formula.relationIndex.code
   Formula.equalPremises.code
   Formula.recWithDepth.internal.code Formula.substWithDepth.internal.code Formula.instantiateAt.code
   Formula.instantiate.code Formula.shift.code

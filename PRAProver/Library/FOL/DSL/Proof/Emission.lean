@@ -132,32 +132,36 @@ def derivationProof (T : TheoryInfo) (graph : Derivation) (root : Nat)
             let eq (a b : Term) := applyDefinition `FOL.Formula.equal [L, a, b]
             let neg (a : Term) := applyDefinition `FOL.Formula.neg [a]
             let (schema, lemma, params) ← match tag with
-              | 0 => pure (imp a (imp b a), `FOL.Provable.implication, [L, a, b])
-              | 1 => pure (imp (imp a (imp b c)) (imp (imp a b) (imp a c)),
+              | 1 => pure (imp a (imp b a), `FOL.Provable.implication, [L, a, b])
+              | 2 => pure (imp (imp a (imp b c)) (imp (imp a b) (imp a c)),
                   `FOL.Provable.implicationDistribution, [L, a, b, c])
-              | 2 => pure (imp (imp (neg a) (neg b)) (imp b a),
+              | 3 => pure (imp (imp (neg a) (neg b)) (imp b a),
                   `FOL.Provable.contraposition, [L, a, b])
-              | 3 => pure (imp (all a) (applyDefinition `FOL.Formula.instantiate [L, a, b]),
+              | 10 => pure (imp (all a) (applyDefinition `FOL.Formula.instantiate [L, a, b]),
                   `FOL.Provable.instantiate, [L, a, b])
-              | 4 => pure (imp (all (imp (applyDefinition `FOL.Formula.shift [L, a]) b))
+              | 11 => pure (imp (all (imp (applyDefinition `FOL.Formula.shift [L, a]) b))
                   (imp a (all b)), `FOL.Provable.quantifierImplication, [L, a, b])
-              | 6 => pure (eq a a, `FOL.Provable.reflexivity, [L, a])
-              | 7 => pure (imp (eq a b) (eq b a), `FOL.Provable.symmetry, [L, a, b])
-              | 8 => pure (imp (eq a b) (imp (eq b c) (eq a c)),
+              | 12 => pure (imp (neg (all (neg a))) (applyDefinition `FOL.Formula.ex [a]),
+                  `FOL.Provable.ex_of_neg_all_neg, [L, a])
+              | 13 => pure (imp (applyDefinition `FOL.Formula.ex [a]) (neg (all (neg a))),
+                  `FOL.Provable.neg_all_neg_of_ex, [L, a])
+              | 14 => pure (eq a a, `FOL.Provable.reflexivity, [L, a])
+              | 15 => pure (imp (eq a b) (eq b a), `FOL.Provable.symmetry, [L, a, b])
+              | 16 => pure (imp (eq a b) (imp (eq b c) (eq a c)),
                   `FOL.Provable.transitivity, [L, a, b, c])
-              | 9 => pure (applyDefinition `FOL.Formula.equalPremises
+              | 17 => pure (applyDefinition `FOL.Formula.equalPremises
                   [L, applyDefinition `FOL.Language.functionSymbolArity [L, a], b, c,
                    eq (applyDefinition `FOL.Term.app [L, a, b])
                       (applyDefinition `FOL.Term.app [L, a, c])],
                   `FOL.Provable.functionCongruence, [L, a, b, c])
-              | 10 => pure (applyDefinition `FOL.Formula.equalPremises
+              | 18 => pure (applyDefinition `FOL.Formula.equalPremises
                   [L, applyDefinition `FOL.Language.relationSymbolArity [L, a], b, c,
                    imp (applyDefinition `FOL.Formula.rel [L, a, b])
                        (applyDefinition `FOL.Formula.rel [L, a, c])],
                   `FOL.Provable.relationCongruence, [L, a, b, c])
               | _ => throwError "unknown logical axiom family"
-            let conditions ← if tag == 9 || tag == 10 then do
-                pure [← (symbolProof L a (tag == 10)).run' {}]
+            let conditions ← if tag == 17 || tag == 18 then do
+                pure [← (symbolProof L a (tag == 18)).run' {}]
               else pure []
             let proof := applyTheorem lemma [] (L :: theory :: params.tail) conditions
             transportProvable L theory schema A proof

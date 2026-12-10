@@ -67,49 +67,7 @@ end FOL
 
 namespace FOL.SetTheory.Reflection
 
-open Formula
-
-fol_def levelRule over SetTheory : formula of 2 → formula of 1 → formula of 2 → formula :=
-  fun w p q => reflectsPacked w p q → reflectingLevels p q
-
-theorem levelRule_provable : ∀ w p q, Provable language ZF.isAxiomOf (levelRule w p q) :=
-  fun w p q => ZF.exists_level_of_reflectsPacked w p q
-
-extract_scoped_witness levelRule_provable
-
-def reflectingLevelsProof (implicationProof : Nat → Nat → Nat → Nat → Nat → Nat → Nat)
-    (universalProof levelProof : Nat → Nat → Nat → Nat) : Nat → Nat := fun A =>
-  let atomProof := fun p => ZF.reflectsPacked_atom.witness falsum p;
-  let d := formulaDescription A;
-  Proof.mp (reflectingLevels (inL d) (atLevel d)) (levelProof (query d) (inL d) (atLevel d))
-    (unpairRight (reflectFormula atomProof implicationProof universalProof A))
-
-theorem reflectingLevelsProof_correct (implicationProof : Nat → Nat → Nat → Nat → Nat → Nat → Nat)
-    (universalProof levelProof : Nat → Nat → Nat → Nat) :
-    (∀ w v p r q s, IsProofOf language ZF.isAxiomOf (impRule w v p r q s)
-      (implicationProof w v p r q s)) →
-    (∀ w p q, IsProofOf language ZF.isAxiomOf (allRule w p q) (universalProof w p q)) →
-    (∀ w p q, IsProofOf language ZF.isAxiomOf (levelRule w p q) (levelProof w p q)) →
-    ∀ A, IsProofOf language ZF.isAxiomOf
-      (reflectingLevels (inL (formulaDescription A)) (atLevel (formulaDescription A)))
-      (reflectingLevelsProof implicationProof universalProof levelProof A) := by
-  intro implications universals levels A
-  let d := formulaDescription A
-  let atomProof := fun p => ZF.reflectsPacked_atom.witness falsum p
-  let run := reflectFormula atomProof implicationProof universalProof
-  have atoms : ∀ p, Valid (atom atomProof p) := fun p =>
-    atom_valid atomProof p (ZF.reflectsPacked_atom.witness_correct falsum p)
-  have checked : IsProofOf language ZF.isAxiomOf (claim (unpairLeft (run A)))
-      (unpairRight (run A)) :=
-    reflectFormula_valid atomProof implicationProof universalProof atoms
-      (implication_valid implicationProof implications)
-      (universal_valid universalProof universals) A
-  have premise := eq_subst
-    (fun x => IsProofOf language ZF.isAxiomOf (claim x) (unpairRight (run A)))
-    (reflectFormula_description atomProof implicationProof universalProof A) checked
-  have rule := levels (query d) (inL d) (atLevel d)
-  exact IsProofOf.mp language ZF.isAxiomOf (claim d) (reflectingLevels (inL d) (atLevel d))
-    (levelProof (query d) (inL d) (atLevel d)) (unpairRight (run A)) rule premise
+extract_scoped_witness reflectingLevels_provable classAdequacy_provable
 
 end FOL.SetTheory.Reflection
 
@@ -120,35 +78,27 @@ open SetTheory Formula SetTheory.Reflection
 /-- Construct the ZF proof of the guarded `L`-relativized Separation instance for predicate `p`
 from the reflection, coded-section, class-adequacy, and tuple-packing rule witnesses. -/
 def ZF.relativizeSeparationProof
-    (implications : Nat → Nat → Nat → Nat → Nat → Nat → Nat)
     (packing sectionRule : Nat → Nat → Nat → Nat → Nat)
-    (impProof : Nat → Nat → Nat → Nat → Nat)
-    (universals levels testRule : Nat → Nat → Nat → Nat)
-    (packRule eqProof memProof allProof : Nat → Nat → Nat)
-    (rule rows tail : Nat → Nat)
-    (base head zeroProof : Nat) : Nat → Nat := fun p =>
-  let rec := classAdequacyRec zeroProof eqProof memProof impProof allProof;
+    (testRule : Nat → Nat → Nat → Nat)
+    (packRule : Nat → Nat → Nat)
+    (reflect rule rows tail adequacy : Nat → Nat)
+    (base head : Nat) : Nat → Nat := fun p =>
   let prepend := prependGuardProof tail head;
-  let reflect := reflectingLevelsProof implications universals levels;
   let test := fun q =>
     let n := S (bound language (ZF.separation.formula q));
     let a := conj (ZF.separation.member 0 1) q;
-    testRule q (prepend n) (unpairRight (rec a));
+    testRule q (prepend n) (adequacy a);
   let packed := fun k => sectionPackingProof tail packRule head base k;
   let sections := ZF.separation.guardedSectionProof packing sectionRule reflect rows test packed;
   ZF.separation.proofOfSection rule sections p
 
 theorem ZF.relativizeSeparationProof_correct
-    (implications : Nat → Nat → Nat → Nat → Nat → Nat → Nat)
     (packing sectionRule : Nat → Nat → Nat → Nat → Nat)
-    (impProof : Nat → Nat → Nat → Nat → Nat)
-    (universals levels testRule : Nat → Nat → Nat → Nat)
-    (packRule eqProof memProof allProof : Nat → Nat → Nat)
-    (rule rows tail : Nat → Nat) : ∀ base head zeroProof,
-    (∀ w v p r q s, IsProofOf language ZF.isAxiomOf (impRule w v p r q s)
-      (implications w v p r q s)) →
-    (∀ w p q, IsProofOf language ZF.isAxiomOf (allRule w p q) (universals w p q)) →
-    (∀ w p q, IsProofOf language ZF.isAxiomOf (levelRule w p q) (levels w p q)) →
+    (testRule : Nat → Nat → Nat → Nat)
+    (packRule : Nat → Nat → Nat)
+    (reflect rule rows tail adequacy : Nat → Nat) : ∀ base head,
+    (∀ A, let d := formulaDescription A;
+      IsProofOf language ZF.isAxiomOf (reflectingLevels (inL d) (atLevel d)) (reflect A)) →
     (∀ G H D P, IsProofOf language ZF.isAxiomOf (imp (sectionTest G H D P)
       (imp (sectionPacking G) (sectionParameterWitness H D P))) (packing G H D P)) →
     (∀ H D Q P, IsProofOf language ZF.isAxiomOf (imp (reflectingLevels H Q)
@@ -170,44 +120,24 @@ theorem ZF.relativizeSeparationProof_correct
       (imp prependPair (coordinateValue 0 (Term.var language 0) (Term.var language 1))) head →
     (∀ i, IsProofOf language ZF.isAxiomOf (prependCoordinateRule i) (tail i)) →
     (∀ P Q, IsProofOf language ZF.isAxiomOf (packTupleRule P Q) (packRule P Q)) →
-    IsProofOf language ZF.isAxiomOf (classAdequacy falsum) zeroProof →
-    (∀ i j, IsProofOf language ZF.isAxiomOf (classAdequacy (equal language
-      (Term.var language i) (Term.var language j))) (eqProof i j)) →
-    (∀ i j, IsProofOf language ZF.isAxiomOf (classAdequacy (ZF.separation.member i j))
-      (memProof i j)) →
-    (∀ A B p, IsProofOf language ZF.isAxiomOf (classAdequacy A) p →
-      ∀ q, IsProofOf language ZF.isAxiomOf (classAdequacy B) q →
-      IsProofOf language ZF.isAxiomOf (classAdequacy (imp A B)) (impProof A B p q)) →
-    (∀ A p, IsProofOf language ZF.isAxiomOf (classAdequacy A) p →
-      IsProofOf language ZF.isAxiomOf (classAdequacy (all A)) (allProof A p)) →
+    (∀ A, IsProofOf language ZF.isAxiomOf (classAdequacy A) (adequacy A)) →
     ∀ p, IsProofOf language ZF.isAxiomOf (ZFL.openInL (ZF.separation.formula p))
-      (ZF.relativizeSeparationProof implications packing sectionRule impProof universals levels
-        testRule packRule eqProof memProof allProof rule rows tail base head zeroProof p) := by
-  intro base head zeroProof impCorrect allCorrect levelCorrect packCorrect sectionCorrect
+      (ZF.relativizeSeparationProof packing sectionRule testRule packRule
+      reflect rule rows tail adequacy base head p) := by
+  intro base head reflected packCorrect sectionCorrect
     rules rowProofs testCorrect baseCorrect headCorrect tailCorrect packRuleCorrect
-    hz he hm hi ha
-  let rec := classAdequacyRec zeroProof eqProof memProof impProof allProof
-  have classImp : ∀ A B p q, IsProofOf language ZF.isAxiomOf (classAdequacy A) p →
-      IsProofOf language ZF.isAxiomOf (classAdequacy B) q →
-      IsProofOf language ZF.isAxiomOf (classAdequacy (imp A B)) (impProof A B p q) := by
-    intro A B p q hp hq
-    exact hi A B p hp q hq
-  have adequate := classAdequacyRec_correct zeroProof eqProof memProof impProof allProof
-    hz he hm classImp ha
+    adequate
   let prepend := prependGuardProof tail head
   have prepended := prependGuardProof_correct tail head headCorrect tailCorrect
   let n := fun q => S (bound language (ZF.separation.formula q))
   let a := fun q => conj (ZF.separation.member 0 1) q
-  let test := fun q => testRule q (prepend (n q)) (unpairRight (rec (a q)))
+  let test := fun q => testRule q (prepend (n q)) (adequacy (a q))
   have tests : ∀ q, IsProofOf language ZF.isAxiomOf (sectionTestFormula q) (test q) := by
     intro q
-    exact testCorrect q (prepend (n q)) (unpairRight (rec (a q))) (prepended (n q)) (adequate (a q))
+    exact testCorrect q (prepend (n q)) (adequacy (a q)) (prepended (n q)) (adequate (a q))
   let packed := fun k => sectionPackingProof tail packRule head base k
   have tupleProofs := sectionPackingProof_correct tail packRule head base headCorrect baseCorrect
     tailCorrect packRuleCorrect
-  let reflect := reflectingLevelsProof implications universals levels
-  have reflected := reflectingLevelsProof_correct implications universals levels
-    impCorrect allCorrect levelCorrect
   let sections := ZF.separation.guardedSectionProof packing sectionRule reflect rows test packed
   have checkedSections := ZF.separation.guardedSectionProof_correct packing sectionRule reflect
     rows test packed packCorrect sectionCorrect reflected rowProofs tests tupleProofs
@@ -217,9 +147,7 @@ theorem ZF.relativizeSeparationProof_correct
 theorem ZF.relativize_separation : ∀ p,
     Provable language ZF.isAxiomOf (ZFL.openInL (ZF.separation.formula p)) := by
   obtain_witness
-    implications, impCorrect from impRule_provable
-    universals, allCorrect from allRule_provable
-    levels, levelCorrect from levelRule_provable
+    reflect, reflected from reflectingLevels_provable
     packing, packCorrect from ZF.sectionPacking_rule
     sectionRule, sectionCorrect from ZF.reflectingSection_rule
     rule, rules from ZF.separation.sectionImplication_provable
@@ -229,18 +157,14 @@ theorem ZF.relativize_separation : ∀ p,
     head, headCorrect from ZF.coordinateValue_zero_under_pair
     tail, tailCorrect from prependCoordinate_provable
     packRule, packRuleCorrect from packTupleRule_provable
-    zeroProof, hz from classAdequacy_falsum
-    eqProof, he from classAdequacy_equal
-    memProof, hm from classAdequacy_mem
-    impProof, hi from classAdequacy_imp
-    allProof, ha from classAdequacy_all_provable
+    adequacy, adequate from classAdequacy_provable
   intro p
-  exact ⟨ZF.relativizeSeparationProof implications packing sectionRule impProof universals levels
-      testRule packRule eqProof memProof allProof rule rows tail base head zeroProof p,
-    ZF.relativizeSeparationProof_correct implications packing sectionRule impProof universals levels
-      testRule packRule eqProof memProof allProof rule rows tail base head zeroProof
-      impCorrect allCorrect levelCorrect packCorrect sectionCorrect rules rowProofs testCorrect
-      baseCorrect headCorrect tailCorrect packRuleCorrect hz he hm hi ha p⟩
+  exact ⟨ZF.relativizeSeparationProof packing sectionRule testRule packRule
+      reflect rule rows tail adequacy base head p,
+    ZF.relativizeSeparationProof_correct packing sectionRule testRule packRule
+      reflect rule rows tail adequacy base head
+      reflected packCorrect sectionCorrect rules rowProofs testCorrect
+      baseCorrect headCorrect tailCorrect packRuleCorrect adequate p⟩
 
 end FOL
 
@@ -276,9 +200,7 @@ theorem ZF.exists_translateSingleAxiom_in_L :
 theorem ZF.relativize_replacement : ∀ p,
     Provable language ZF.isAxiomOf (ZFL.openInL (ZF.replacement.formula p)) := by
   obtain_witness
-    implications, impCorrect from impRule_provable
-    universals, allCorrect from allRule_provable
-    levels, levelCorrect from levelRule_provable
+    reflect, reflected from reflectingLevels_provable
     packing, packCorrect from ZF.sectionPacking_rule
     sectionRule, sectionCorrect from ZF.reflectingSection_rule
     rule, rules from ZF.separation.sectionImplication_provable
@@ -288,17 +210,13 @@ theorem ZF.relativize_replacement : ∀ p,
     head, headCorrect from ZF.coordinateValue_zero_under_pair
     tail, tailCorrect from prependCoordinate_provable
     packRule, packRuleCorrect from packTupleRule_provable
-    zeroProof, hz from classAdequacy_falsum
-    eqProof, he from classAdequacy_equal
-    memProof, hm from classAdequacy_mem
-    impProof, hi from classAdequacy_imp
-    allProof, ha from classAdequacy_all_provable
-  let sep := ZF.relativizeSeparationProof implications packing sectionRule impProof universals
-    levels testRule packRule eqProof memProof allProof rule rows tail base head zeroProof
-  have separation := ZF.relativizeSeparationProof_correct implications packing sectionRule impProof
-    universals levels testRule packRule eqProof memProof allProof rule rows tail base head zeroProof
-    impCorrect allCorrect levelCorrect packCorrect sectionCorrect rules rowProofs testCorrect
-    baseCorrect headCorrect tailCorrect packRuleCorrect hz he hm hi ha
+    adequacy, adequate from classAdequacy_provable
+  let sep := ZF.relativizeSeparationProof packing sectionRule testRule packRule
+      reflect rule rows tail adequacy base head
+  have separation := ZF.relativizeSeparationProof_correct packing sectionRule testRule packRule
+      reflect rule rows tail adequacy base head
+    reflected packCorrect sectionCorrect rules rowProofs testCorrect
+    baseCorrect headCorrect tailCorrect packRuleCorrect adequate
   rcases ZF.constructible_inhabited with ⟨inhabited, hInhabited⟩
   rcases ZF.constructibleRangeBounds_provable with ⟨bounds, hBounds⟩
   intro p
@@ -325,9 +243,7 @@ theorem ZF.provable_in_L_of_separation (sep : Nat → Nat) :
 theorem ZF.provable_in_L : ∀ A,
     Provable language ZF.isAxiomOf A → Provable language ZF.isAxiomOf (ZFL.openInL A) := by
   obtain_witness
-    implications, impCorrect from impRule_provable
-    universals, allCorrect from allRule_provable
-    levels, levelCorrect from levelRule_provable
+    reflect, reflected from reflectingLevels_provable
     packing, packCorrect from ZF.sectionPacking_rule
     sectionRule, sectionCorrect from ZF.reflectingSection_rule
     rule, rules from ZF.separation.sectionImplication_provable
@@ -337,18 +253,14 @@ theorem ZF.provable_in_L : ∀ A,
     head, headCorrect from ZF.coordinateValue_zero_under_pair
     tail, tailCorrect from prependCoordinate_provable
     packRule, packRuleCorrect from packTupleRule_provable
-    zeroProof, hz from classAdequacy_falsum
-    eqProof, he from classAdequacy_equal
-    memProof, hm from classAdequacy_mem
-    impProof, hi from classAdequacy_imp
-    allProof, ha from classAdequacy_all_provable
+    adequacy, adequate from classAdequacy_provable
   exact ZF.provable_in_L_of_separation
-    (ZF.relativizeSeparationProof implications packing sectionRule impProof universals levels
-      testRule packRule eqProof memProof allProof rule rows tail base head zeroProof)
-    (ZF.relativizeSeparationProof_correct implications packing sectionRule impProof universals
-      levels testRule packRule eqProof memProof allProof rule rows tail base head zeroProof
-      impCorrect allCorrect levelCorrect packCorrect sectionCorrect rules rowProofs testCorrect
-      baseCorrect headCorrect tailCorrect packRuleCorrect hz he hm hi ha)
+    (ZF.relativizeSeparationProof packing sectionRule testRule packRule
+      reflect rule rows tail adequacy base head)
+    (ZF.relativizeSeparationProof_correct packing sectionRule testRule packRule
+      reflect rule rows tail adequacy base head
+      reflected packCorrect sectionCorrect rules rowProofs testCorrect
+      baseCorrect headCorrect tailCorrect packRuleCorrect adequate)
 
 /-- Every closed sentence provable in ZF has its `L`-relativization provable in ZF. -/
 theorem ZF.relativize_of_provable : ∀ A, Closed language A →
@@ -507,9 +419,7 @@ theorem relativize_of_provable : ∀ A, Formula.Closed language A →
     Provable language isAxiomOf A →
     Provable language ZF.isAxiomOf (relativize L A) := by
   obtain_witness
-    implications, impCorrect from SetTheory.Reflection.impRule_provable
-    universals, allCorrect from SetTheory.Reflection.allRule_provable
-    levels, levelCorrect from SetTheory.Reflection.levelRule_provable
+    reflect, reflected from SetTheory.Reflection.reflectingLevels_provable
     packing, packCorrect from ZF.sectionPacking_rule
     sectionRule, sectionCorrect from ZF.reflectingSection_rule
     rule, rules from ZF.separation.sectionImplication_provable
@@ -519,18 +429,14 @@ theorem relativize_of_provable : ∀ A, Formula.Closed language A →
     head, headCorrect from ZF.coordinateValue_zero_under_pair
     tail, tailCorrect from SetTheory.Reflection.prependCoordinate_provable
     packRule, packRuleCorrect from SetTheory.Reflection.packTupleRule_provable
-    zeroProof, hz from SetTheory.Reflection.classAdequacy_falsum
-    eqProof, he from SetTheory.Reflection.classAdequacy_equal
-    memProof, hm from SetTheory.Reflection.classAdequacy_mem
-    impProof, hi from SetTheory.Reflection.classAdequacy_imp
-    allProof, ha from SetTheory.Reflection.classAdequacy_all_provable
+    adequacy, adequate from SetTheory.Reflection.classAdequacy_provable
   exact relativize_of_provable_of_separation
-    (ZF.relativizeSeparationProof implications packing sectionRule impProof universals levels
-      testRule packRule eqProof memProof allProof rule rows tail base head zeroProof)
-    (ZF.relativizeSeparationProof_correct implications packing sectionRule impProof universals
-      levels testRule packRule eqProof memProof allProof rule rows tail base head zeroProof
-      impCorrect allCorrect levelCorrect packCorrect sectionCorrect rules rowProofs testCorrect
-      baseCorrect headCorrect tailCorrect packRuleCorrect hz he hm hi ha)
+    (ZF.relativizeSeparationProof packing sectionRule testRule packRule
+      reflect rule rows tail adequacy base head)
+    (ZF.relativizeSeparationProof_correct packing sectionRule testRule packRule
+      reflect rule rows tail adequacy base head
+      reflected packCorrect sectionCorrect rules rowProofs testCorrect
+      baseCorrect headCorrect tailCorrect packRuleCorrect adequate)
 
 /-- The consistency of ZF implies the consistency of ZF + V = L. -/
 theorem consistent_of_ZF :

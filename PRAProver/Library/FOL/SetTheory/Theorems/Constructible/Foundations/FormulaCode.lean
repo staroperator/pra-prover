@@ -18,42 +18,44 @@ pra
 
 /-!
 ## External formula code equations
-- `SetTheory.falsum_code`, `SetTheory.equal_code`, `SetTheory.mem_code`, `SetTheory.imp_code`,
-  and `SetTheory.all_code` record the numerical encodings of membership-language formulas.
-- `ZF.equalCode_unique`, `ZF.memCode_unique`, `ZF.impCode_unique`, and `ZF.allCode_unique` show
-  that the components of a formula determine its internal code uniquely.
+The equations below give the exact codes of the two constants, the two kinds of atom, the three
+binary connectives, and the two quantifiers in the membership language.
 -/
 
 namespace FOL.SetTheory
 
 theorem falsum_code : Formula.falsum = 0 := rfl
 
-theorem equal_code : ∀ i j, Formula.equal language i j = 6 * pair i j + 1 := by
+theorem verum_code : Formula.verum = 1 := rfl
+
+theorem equal_code : ∀ i j, Formula.equal language i j = 12 * pair i j + 2 := by
   intro i j
   rw [Formula.equal, relationCount_language, relationFamilyCount_language, add_zero,
-    ← mul_assoc 3 2 (pair i j)]
+    ← mul_assoc 6 2 (pair i j)]
   rfl
 
-theorem mem_code : ∀ i j, Formula.rel language language.mem (pair i j) = 6 * pair i j + 4 := by
+theorem mem_code : ∀ i j, Formula.rel language language.mem (pair i j) = 12 * pair i j + 8 := by
   intro i j
   rw [Formula.rel, relationCount_language, relationFamilyCount_language]
-  change S (3 * (2 * pair i j + 1)) = 6 * pair i j + 4
-  rw [mul_add_left_distrib, ← mul_assoc 3 2 (pair i j)]
+  change S (S (6 * (2 * pair i j + 1))) = 12 * pair i j + 8
+  rw [mul_add_left_distrib, ← mul_assoc 6 2 (pair i j)]
   rfl
 
-theorem imp_code : ∀ p q, Formula.imp p q = 3 * pair p q + 2 := fun p q => rfl
+theorem imp_code : ∀ p q, Formula.imp p q = 6 * pair p q + 3 := fun p q => rfl
 
-theorem all_code : ∀ p, Formula.all p = 3 * p + 3 := fun p => rfl
+theorem conj_code : ∀ p q, Formula.conj p q = 6 * pair p q + 4 := fun p q => rfl
+
+theorem disj_code : ∀ p q, Formula.disj p q = 6 * pair p q + 5 := fun p q => rfl
+
+theorem all_code : ∀ p, Formula.all p = 6 * p + 6 := fun p => rfl
+
+theorem ex_code : ∀ p, Formula.ex p = 6 * p + 7 := fun p => rfl
 
 /-- The left variable index comes first, as shown for the index pairs (0, 1) and (1, 0). -/
 theorem mem_codes_zero_one :
-    Formula.rel language language.mem (pair 0 1) = 10 ∧ Formula.rel language language.mem
-      (pair 1 0) = 16 := by
-  constructor
-  · rw [mem_code]
-    rfl
-  · rw [mem_code]
-    rfl
+    Formula.rel language language.mem (pair 0 1) = 20 ∧ Formula.rel language language.mem
+      (pair 1 0) = 32 := by
+  exact ⟨mem_code 0 1, mem_code 1 0⟩
 
 end FOL.SetTheory
 
@@ -71,68 +73,11 @@ fol_theorem natNumStep_unique (P : formula of 1) : ZF ⊢
   prw [← same] at hy
   pexact successor_unique(a, x, y)[hx, hy]
 
-fol_theorem natNum_three_unique : ZF ⊢ ∀ x y, natNum 3 x → natNum 3 y → x = y := by
-  papply (natNumStep_unique (fun n => (natNum 2 n)))
-  papply (natNumStep_unique (fun n => (natNum 1 n)))
-  papply (natNumStep_unique (fun n => (natNum 0 n)))
-  pexact natZero_unique
-
-fol_theorem natNum_six_unique : ZF ⊢ ∀ x y, natNum 6 x → natNum 6 y → x = y := by
-  papply (natNumStep_unique (fun n => (natNum 5 n)))
-  papply (natNumStep_unique (fun n => (natNum 4 n)))
-  papply (natNumStep_unique (fun n => (natNum 3 n)))
-  pexact natNum_three_unique
-
-fol_theorem equalCode_unique : ZF ⊢
-    ∀ i j x y, equalCode i j x → equalCode i j y → x = y := by
-  pintro i j x y ⟨p, a, n, hp, ha, hn, hx⟩ ⟨q, b, m, hq, hb, hm, hy⟩
-  phave paired := natPair_unique(i, j, p, q)[hp, hq]
-  phave tag := natNum_six_unique(a, b)[ha, hb]
-  prw [← paired, ← tag] at hm
-  phave product := natMul_unique(a, p, n, m)[hn, hm]
-  prw [← product] at hy
-  pexact successor_unique(n, x, y)[hx, hy]
-
-fol_theorem memCode_unique : ZF ⊢
-    ∀ i j x y, memCode i j x → memCode i j y → x = y := by
-  pintro i j x y hx hy
-  pcases hx with ⟨p, a, n, c, k, hp, ha, hn, hc, hk, hx⟩
-  pcases hy with ⟨q, b, m, d, l, hq, hb, hm, hd, hl, hy⟩
-  phave paired := natPair_unique(i, j, p, q)[hp, hq]
-  phave tag := natNum_six_unique(a, b)[ha, hb]
-  prw [← paired, ← tag] at hm
-  phave product := natMul_unique(a, p, n, m)[hn, hm]
-  phave three := natNum_three_unique(c, d)[hc, hd]
-  prw [← product, ← three] at hl
-  phave shifted := natAdd_unique(n, c, k, l)[hk, hl]
-  prw [← shifted] at hy
-  pexact successor_unique(k, x, y)[hx, hy]
-
-fol_theorem impCode_unique : ZF ⊢
-    ∀ i j x y, impCode i j x → impCode i j y → x = y := by
-  pintro i j x y ⟨p, a, n, k, hp, ha, hn, hk, hx⟩ ⟨q, b, m, l, hq, hb, hm, hl, hy⟩
-  phave paired := natPair_unique(i, j, p, q)[hp, hq]
-  phave tag := natNum_three_unique(a, b)[ha, hb]
-  prw [← paired, ← tag] at hm
-  phave product := natMul_unique(a, p, n, m)[hn, hm]
-  prw [← product] at hl
-  phave shifted := successor_unique(n, k, l)[hk, hl]
-  prw [← shifted] at hy
-  pexact successor_unique(k, x, y)[hx, hy]
-
-fol_theorem allCode_unique : ZF ⊢ ∀ p x y, allCode p x → allCode p y → x = y := by
-  pintro p x y ⟨a, n, ha, hn, hx⟩ ⟨b, m, hb, hm, hy⟩
-  phave tag := natNum_three_unique(a, b)[ha, hb]
-  prw [← tag] at hm
-  phave product := natMul_unique(a, p, n, m)[hn, hm]
-  prw [← product, ← tag] at hy
-  pexact natAdd_unique(n, a, x, y)[hx, hy]
-
-/-!
-## Existence of numerical syntax codes in ZF
-`ZF.exists_equalCode`, `ZF.exists_memCode`, `ZF.exists_impCode`, and `ZF.exists_allCode`
-construct the internal formula codes from finite ordinal components.
--/
+fol_theorem natNum_unique (k : Nat) : ZF ⊢ ∀ x y, natNum k x → natNum k y → x = y := by
+  sigma_induction k with i ih
+  · pexact natZero_unique
+  · papply (natNumStep_unique (fun n => (natNum i n)))
+    exact ih
 
 fol_theorem exists_natNum_zero : ZF ⊢ ∃ z, finiteOrdinal z ∧ natNum 0 z := by
   pcases ZF.emptySet with ⟨z, hz⟩
@@ -145,118 +90,217 @@ fol_theorem exists_natNumStep (P : formula of 1) : ZF ⊢
   pcases exists_finiteOrdinal_successor(m)[hm] with ⟨n, hn, succ⟩
   pexact ⟨n, hn, m, hp, succ⟩
 
-fol_theorem exists_natNum_three : ZF ⊢ ∃ three, finiteOrdinal three ∧ natNum 3 three := by
-  papply (exists_natNumStep (fun n => (natNum 2 n)))
-  papply (exists_natNumStep (fun n => (natNum 1 n)))
-  papply (exists_natNumStep (fun n => (natNum 0 n)))
-  pexact exists_natNum_zero
+fol_theorem exists_natNum (k : Nat) : ZF ⊢ ∃ n, finiteOrdinal n ∧ natNum k n := by
+  sigma_induction k with i ih
+  · pexact exists_natNum_zero
+  · papply (exists_natNumStep (fun n => (natNum i n)))
+    exact ih
 
-fol_theorem exists_natNum_six : ZF ⊢ ∃ six, finiteOrdinal six ∧ natNum 6 six := by
-  papply (exists_natNumStep (fun n => (natNum 5 n)))
-  papply (exists_natNumStep (fun n => (natNum 4 n)))
-  papply (exists_natNumStep (fun n => (natNum 3 n)))
-  pexact exists_natNum_three
+fol_theorem natNum_three_unique : ZF ⊢ ∀ x y, natNum 3 x → natNum 3 y → x = y := by
+  pexact (natNum_unique 3)
 
-fol_theorem exists_equalCode : ZF ⊢ ∀ i j, finiteOrdinal i → finiteOrdinal j →
-    ∃ e, finiteOrdinal e ∧ equalCode i j e := by
-  pintro i j hi hj
-  pcases exists_natPair(i, j)[hi, hj] with ⟨p, hp, paired⟩
-  pcases exists_natNum_six with ⟨six, hs, sixCode⟩
-  pcases exists_natMul(six, p)[hs, hp] with ⟨n, hn, mul⟩
-  pcases exists_finiteOrdinal_successor(n)[hn] with ⟨e, he, succ⟩
-  pexact ⟨e, he, p, six, n, paired, sixCode, mul, succ⟩
+fol_theorem exists_natNum_three : ZF ⊢ ∃ n, finiteOrdinal n ∧ natNum 3 n := by
+  pexact (exists_natNum 3)
 
-fol_theorem exists_memCode : ZF ⊢ ∀ i j, finiteOrdinal i → finiteOrdinal j →
-    ∃ e, finiteOrdinal e ∧ memCode i j e := by
-  pintro i j hi hj
-  pcases exists_natPair(i, j)[hi, hj] with ⟨p, hp, paired⟩
-  pcases exists_natNum_six with ⟨six, hs, sixCode⟩
-  pcases exists_natMul(six, p)[hs, hp] with ⟨n, hn, mul⟩
-  pcases exists_natNum_three with ⟨three, ht, threeCode⟩
-  pcases exists_natAdd(n, three)[hn, ht] with ⟨k, hk, add⟩
-  pcases exists_finiteOrdinal_successor(k)[hk] with ⟨e, he, succ⟩
-  pexact ⟨e, he, p, six, n, three, k, paired, sixCode, mul, threeCode, add, succ⟩
+fol_theorem natNum_six_unique : ZF ⊢ ∀ x y, natNum 6 x → natNum 6 y → x = y := by
+  pexact (natNum_unique 6)
+
+fol_theorem exists_natNum_six : ZF ⊢ ∃ n, finiteOrdinal n ∧ natNum 6 n := by
+  pexact (exists_natNum 6)
+
+fol_theorem mulAddCode_unique (k j : Nat) : ZF ⊢
+    ∀ p x y, mulAddCode k j p x → mulAddCode k j p y → x = y := by
+  pintro p x y ⟨a, t, n, ha, ht, hn, hx⟩ ⟨b, u, m, hb, hu, hm, hy⟩
+  phave stride := (natNum_unique k)(a, b)[ha, hb]
+  phave tag := (natNum_unique j)(t, u)[ht, hu]
+  prw [← stride] at hm
+  phave product := natMul_unique(a, p, n, m)[hn, hm]
+  prw [← product, ← tag] at hy
+  pexact natAdd_unique(n, t, x, y)[hx, hy]
+
+fol_theorem exists_mulAddCode (k j : Nat) : ZF ⊢ ∀ p, finiteOrdinal p →
+    ∃ e, finiteOrdinal e ∧ mulAddCode k j p e := by
+  pintro p hp
+  pcases (exists_natNum k) with ⟨a, fa, ha⟩
+  pcases (exists_natNum j) with ⟨t, ft, ht⟩
+  pcases exists_natMul(a, p)[fa, hp] with ⟨n, fn, mul⟩
+  pcases exists_natAdd(n, t)[fn, ft] with ⟨e, fe, add⟩
+  pexact ⟨e, fe, a, t, n, ha, ht, mul, add⟩
+
+fol_theorem formulaNodeCode_unique (j : Nat) : ZF ⊢
+    ∀ p x y, formulaNodeCode j p x → formulaNodeCode j p y → x = y := by
+  pintro p x y ⟨n, hn, hx⟩ ⟨m, hm, hy⟩
+  phave same := (mulAddCode_unique 6 j)(p, n, m)[hn, hm]
+  prw [← same] at hy
+  pexact successor_unique(n, x, y)[hx, hy]
+
+fol_theorem exists_formulaNodeCode (j : Nat) : ZF ⊢ ∀ p, finiteOrdinal p →
+    ∃ e, finiteOrdinal e ∧ formulaNodeCode j p e := by
+  pintro p hp
+  pcases (exists_mulAddCode 6 j)(p)[hp] with ⟨n, fn, hn⟩
+  pcases exists_finiteOrdinal_successor(n)[fn] with ⟨e, fe, next⟩
+  pexact ⟨e, fe, n, hn, next⟩
+
+fol_theorem finiteOrdinal_of_formulaNodeCode (j : Nat) : ZF ⊢
+    ∀ p e, formulaNodeCode j p e → finiteOrdinal e := by
+  pintro p e ⟨m, ⟨a, t, n, _, _, _, add⟩, next⟩
+  pexact finiteOrdinal_successor(m, e)[finiteOrdinal_of_natAdd_result(n, t, m)[add], next]
+
+fol_theorem formulaNodeCode_child_mem (j : Nat) : ZF ⊢
+    ∀ p e, formulaNodeCode j p e → p ∈ e := by
+  pintro p e ⟨m, ⟨a, t, n, ⟨b, _, succ⟩, _, mul, add⟩, next⟩
+  phave pn := natMul_right_mem_or_eq(a, p, n, b)[mul, successor_mem_self(b, a)[succ]]
+  phave nm := and_left[natAdd_left_mem_or_eq(n, t, m)[add]]
+  phave fm := finiteOrdinal_of_natAdd_result(n, t, m)[add]
+  pexact and_right[next(p), mem_or_eq_trans_of_ordinal(p, n, m)[and_left[fm], pn, nm]]
+
+fol_theorem binaryCode_unique (j : Nat) : ZF ⊢
+    ∀ p q x y, binaryCode j p q x → binaryCode j p q y → x = y := by
+  pintro p q x y ⟨r, hr, hx⟩ ⟨s, hs, hy⟩
+  phave same := natPair_unique(p, q, r, s)[hr, hs]
+  prw [← same] at hy
+  pexact (formulaNodeCode_unique j)(r, x, y)[hx, hy]
+
+fol_theorem exists_binaryCode (j : Nat) : ZF ⊢ ∀ p q, finiteOrdinal p → finiteOrdinal q →
+    ∃ e, finiteOrdinal e ∧ binaryCode j p q e := by
+  pintro p q hp hq
+  pcases exists_natPair(p, q)[hp, hq] with ⟨r, fr, pair⟩
+  pcases (exists_formulaNodeCode j)(r)[fr] with ⟨e, fe, node⟩
+  pexact ⟨e, fe, r, pair, node⟩
+
+fol_theorem finiteOrdinal_of_binaryCode (j : Nat) : ZF ⊢
+    ∀ p q e, binaryCode j p q e → finiteOrdinal e := by
+  pintro p q e ⟨r, _, node⟩
+  pexact (finiteOrdinal_of_formulaNodeCode j)(r, e)[node]
+
+fol_theorem binaryCode_children_mem (j : Nat) : ZF ⊢
+    ∀ p q e, binaryCode j p q e → p ∈ e ∧ q ∈ e := by
+  pintro p q e ⟨r, pair, node⟩
+  phave re := (formulaNodeCode_child_mem j)(r, e)[node]
+  phave fe := (finiteOrdinal_of_formulaNodeCode j)(r, e)[node]
+  pcases natPair_arguments_mem_or_eq(p, q, r)[pair] with ⟨pr, qr⟩
+  phave before : ∀ x, x ∈ r ∨ x = r → x ∈ e
+  · pintro x h
+    pcases h with member | same
+    · pexact mem_of_mem_of_ordinal(e, r, x)[and_left[fe], re, member]
+    · psubst same
+      pexact re
+  pexact ⟨before(p)[pr], before(q)[qr]⟩
+
+fol_theorem atomCode_unique (j : Nat) : ZF ⊢
+    ∀ a b x y, atomCode j a b x → atomCode j a b y → x = y := by
+  pintro a b x y ⟨p, q, hp, hq, hx⟩ ⟨r, s, hr, hs, hy⟩
+  phave pair := natPair_unique(a, b, p, r)[hp, hr]
+  prw [← pair] at hs
+  phave same := (mulAddCode_unique 2 j)(p, q, s)[hq, hs]
+  prw [← same] at hy
+  pexact (formulaNodeCode_unique 1)(q, x, y)[hx, hy]
+
+fol_theorem exists_atomCode (j : Nat) : ZF ⊢ ∀ a b, finiteOrdinal a → finiteOrdinal b →
+    ∃ e, finiteOrdinal e ∧ atomCode j a b e := by
+  pintro a b ha hb
+  pcases exists_natPair(a, b)[ha, hb] with ⟨p, fp, pair⟩
+  pcases (exists_mulAddCode 2 j)(p)[fp] with ⟨q, fq, tag⟩
+  pcases (exists_formulaNodeCode 1)(q)[fq] with ⟨e, fe, node⟩
+  pexact ⟨e, fe, p, q, pair, tag, node⟩
+
+fol_theorem finiteOrdinal_of_atomCode (j : Nat) : ZF ⊢
+    ∀ a b e, atomCode j a b e → finiteOrdinal e := by
+  pintro a b e ⟨p, q, _, _, node⟩
+  pexact (finiteOrdinal_of_formulaNodeCode 1)(q, e)[node]
+
+fol_theorem equalCode_unique : ZF ⊢ ∀ p q x y, equalCode p q x → equalCode p q y → x = y := by
+  pexact (atomCode_unique 0)
+
+fol_theorem exists_equalCode : ZF ⊢ ∀ p q, finiteOrdinal p → finiteOrdinal q →
+    ∃ e, finiteOrdinal e ∧ equalCode p q e := by
+  pexact (exists_atomCode 0)
+
+fol_theorem finiteOrdinal_of_equalCode : ZF ⊢ ∀ p q e, equalCode p q e → finiteOrdinal e := by
+  pexact (finiteOrdinal_of_atomCode 0)
+
+fol_theorem memCode_unique : ZF ⊢ ∀ p q x y, memCode p q x → memCode p q y → x = y := by
+  pexact (atomCode_unique 1)
+
+fol_theorem exists_memCode : ZF ⊢ ∀ p q, finiteOrdinal p → finiteOrdinal q →
+    ∃ e, finiteOrdinal e ∧ memCode p q e := by
+  pexact (exists_atomCode 1)
+
+fol_theorem finiteOrdinal_of_memCode : ZF ⊢ ∀ p q e, memCode p q e → finiteOrdinal e := by
+  pexact (finiteOrdinal_of_atomCode 1)
+
+fol_theorem impCode_unique : ZF ⊢ ∀ p q x y, impCode p q x → impCode p q y → x = y := by
+  pexact (binaryCode_unique 2)
 
 fol_theorem exists_impCode : ZF ⊢ ∀ p q, finiteOrdinal p → finiteOrdinal q →
     ∃ e, finiteOrdinal e ∧ impCode p q e := by
-  pintro p q hp hq
-  pcases exists_natPair(p, q)[hp, hq] with ⟨r, hr, paired⟩
-  pcases exists_natNum_three with ⟨three, ht, threeCode⟩
-  pcases exists_natMul(three, r)[ht, hr] with ⟨n, hn, mul⟩
-  pcases exists_finiteOrdinal_successor(n)[hn] with ⟨k, hk, firstSucc⟩
-  pcases exists_finiteOrdinal_successor(k)[hk] with ⟨e, he, succ⟩
-  pexact ⟨e, he, r, three, n, k, paired, threeCode, mul, firstSucc, succ⟩
+  pexact (exists_binaryCode 2)
+
+fol_theorem finiteOrdinal_of_impCode : ZF ⊢ ∀ p q e, impCode p q e → finiteOrdinal e := by
+  pexact (finiteOrdinal_of_binaryCode 2)
+
+fol_theorem impCode_children_mem : ZF ⊢ ∀ p q e, impCode p q e → p ∈ e ∧ q ∈ e := by
+  pexact (binaryCode_children_mem 2)
+
+fol_theorem conjCode_unique : ZF ⊢ ∀ p q x y, conjCode p q x → conjCode p q y → x = y := by
+  pexact (binaryCode_unique 3)
+
+fol_theorem exists_conjCode : ZF ⊢ ∀ p q, finiteOrdinal p → finiteOrdinal q →
+    ∃ e, finiteOrdinal e ∧ conjCode p q e := by
+  pexact (exists_binaryCode 3)
+
+fol_theorem finiteOrdinal_of_conjCode : ZF ⊢ ∀ p q e, conjCode p q e → finiteOrdinal e := by
+  pexact (finiteOrdinal_of_binaryCode 3)
+
+fol_theorem conjCode_children_mem : ZF ⊢ ∀ p q e, conjCode p q e → p ∈ e ∧ q ∈ e := by
+  pexact (binaryCode_children_mem 3)
+
+fol_theorem disjCode_unique : ZF ⊢ ∀ p q x y, disjCode p q x → disjCode p q y → x = y := by
+  pexact (binaryCode_unique 4)
+
+fol_theorem exists_disjCode : ZF ⊢ ∀ p q, finiteOrdinal p → finiteOrdinal q →
+    ∃ e, finiteOrdinal e ∧ disjCode p q e := by
+  pexact (exists_binaryCode 4)
+
+fol_theorem finiteOrdinal_of_disjCode : ZF ⊢ ∀ p q e, disjCode p q e → finiteOrdinal e := by
+  pexact (finiteOrdinal_of_binaryCode 4)
+
+fol_theorem disjCode_children_mem : ZF ⊢ ∀ p q e, disjCode p q e → p ∈ e ∧ q ∈ e := by
+  pexact (binaryCode_children_mem 4)
+
+fol_theorem allCode_unique : ZF ⊢ ∀ p x y, allCode p x → allCode p y → x = y := by
+  pexact (formulaNodeCode_unique 5)
 
 fol_theorem exists_allCode : ZF ⊢ ∀ p, finiteOrdinal p →
     ∃ e, finiteOrdinal e ∧ allCode p e := by
-  pintro p hp
-  pcases exists_natNum_three with ⟨three, ht, threeCode⟩
-  pcases exists_natMul(three, p)[ht, hp] with ⟨n, hn, mul⟩
-  pcases exists_natAdd(n, three)[hn, ht] with ⟨e, he, add⟩
-  pexact ⟨e, he, three, n, threeCode, mul, add⟩
-
-end ZF
-
-end FOL
-
-/-!
-## Ordinal bounds for formula constructors
-`ZF.impCode_children_mem` and `ZF.allCode_child_mem` show that direct subformulas belong to
-the ordinal code of a compound formula.
--/
-
-namespace FOL.ZF
-
-open SetTheory
-
-fol_theorem finiteOrdinal_of_equalCode : ZF ⊢
-    ∀ i j e, equalCode i j e → finiteOrdinal e := by
-  pintro i j e ⟨p, six, n, _, _, mul, next⟩
-  pexact finiteOrdinal_successor(n, e)[finiteOrdinal_of_natMul_result(six, p, n)[mul], next]
-
-fol_theorem finiteOrdinal_of_memCode : ZF ⊢ ∀ i j e, memCode i j e → finiteOrdinal e := by
-  pintro i j e ⟨p, six, n, three, k, _, _, _, _, add, next⟩
-  pexact finiteOrdinal_successor(k, e)[finiteOrdinal_of_natAdd_result(n, three, k)[add], next]
-
-fol_theorem finiteOrdinal_of_impCode : ZF ⊢ ∀ p q e, impCode p q e → finiteOrdinal e := by
-  pintro p q e ⟨r, three, n, k, _, _, mul, nextK, nextE⟩
-  phave fn := finiteOrdinal_of_natMul_result(three, r, n)[mul]
-  pexact finiteOrdinal_successor(k, e)[finiteOrdinal_successor(n, k)[fn, nextK], nextE]
+  pexact (exists_formulaNodeCode 5)
 
 fol_theorem finiteOrdinal_of_allCode : ZF ⊢ ∀ p e, allCode p e → finiteOrdinal e := by
-  pintro p e ⟨three, n, _, _, add⟩
-  pexact finiteOrdinal_of_natAdd_result(n, three, e)[add]
+  pexact (finiteOrdinal_of_formulaNodeCode 5)
+
+fol_theorem allCode_child_mem : ZF ⊢ ∀ p e, allCode p e → p ∈ e := by
+  pexact (formulaNodeCode_child_mem 5)
+
+fol_theorem exCode_unique : ZF ⊢ ∀ p x y, exCode p x → exCode p y → x = y := by
+  pexact (formulaNodeCode_unique 6)
+
+fol_theorem exists_exCode : ZF ⊢ ∀ p, finiteOrdinal p →
+    ∃ e, finiteOrdinal e ∧ exCode p e := by
+  pexact (exists_formulaNodeCode 6)
+
+fol_theorem finiteOrdinal_of_exCode : ZF ⊢ ∀ p e, exCode p e → finiteOrdinal e := by
+  pexact (finiteOrdinal_of_formulaNodeCode 6)
+
+fol_theorem exCode_child_mem : ZF ⊢ ∀ p e, exCode p e → p ∈ e := by
+  pexact (formulaNodeCode_child_mem 6)
 
 fol_theorem exists_mem_of_natNum_three : ZF ⊢
     ∀ three, natNum 3 three → ∃ two, two ∈ three := by
   pintro three ⟨two, _, next⟩
   pexact ⟨two, successor_mem_self(two, three)[next]⟩
 
-/-- Both immediate subformulas of an implication have smaller numerical codes. -/
-fol_theorem impCode_children_mem : ZF ⊢ ∀ p q e, impCode p q e → p ∈ e ∧ q ∈ e := by
-  pintro p q e ⟨r, three, n, k, pair, hThree, mul, nextK, nextE⟩
-  pcases exists_mem_of_natNum_three(three)[hThree] with ⟨two, ht⟩
-  phave rn := natMul_right_mem_or_eq(three, r, n, two)[mul, ht]
-  phave fn := finiteOrdinal_of_natMul_result(three, r, n)[mul]
-  pcases natPair_arguments_mem_or_eq(p, q, r)[pair] with ⟨beforeP, beforeQ⟩
-  phave advance : ∀ x, x ∈ r ∨ x = r → x ∈ e
-  · pintro x before
-    phave xn : x ∈ n ∨ x = n := mem_or_eq_trans_of_ordinal(x, r, n)[and_left[fn], before, rn]
-    pexact and_right[nextE(x), or_left[and_right[nextK(x), xn]]]
-  pexact ⟨advance(p)[beforeP], advance(q)[beforeQ]⟩
+end ZF
 
-/-- The immediate subformula of a universal quantifier has a smaller numerical code. -/
-fol_theorem allCode_child_mem : ZF ⊢ ∀ p e, allCode p e → p ∈ e := by
-  pintro p e ⟨three, n, hThree, mul, add⟩
-  pcases exists_mem_of_natNum_three(three)[hThree] with ⟨two, ht⟩
-  phave pn := natMul_right_mem_or_eq(three, p, n, two)[mul, ht]
-  phave ne : n ∈ e := and_right[natAdd_left_mem_or_eq(n, three, e)[add]](two)[ht]
-  pcases pn with member | same
-  · phave fe := finiteOrdinal_of_natAdd_result(n, three, e)[add]
-    pexact mem_of_mem_of_ordinal(e, n, p)[and_left[fe], ne, member]
-  · psubst same
-    pexact ne
-
-end FOL.ZF
+end FOL
 
 end

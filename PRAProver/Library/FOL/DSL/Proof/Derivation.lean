@@ -39,7 +39,7 @@ private partial def sameTerm (env : List (Name × Name)) : TermView → TermView
 
 def FormulaView.equiv : FormulaView → FormulaView → Bool := go [] where
   go env a b := match a, b with
-    | .falsum, .falsum => true
+    | .falsum, .falsum | .verum, .verum => true
     | .code L a xs, .code M b ys => L == M && a == b && xs.length == ys.length &&
         (xs.zip ys).all (fun (a, b) => sameTerm env a b)
     | .equal a b, .equal c d => sameTerm env a c && sameTerm env b d
@@ -49,8 +49,8 @@ def FormulaView.equiv : FormulaView → FormulaView → Bool := go [] where
     | .indexedRelation i k xs, .indexedRelation j l ys =>
       i == j && k == l && xs.length == ys.length &&
         (xs.zip ys).all (fun (a, b) => sameTerm env a b)
-    | .imp a b, .imp c d => go env a c && go env b d
-    | .all x a, .all y b => go ((x, y) :: env) a b
+    | .imp a b, .imp c d | .conj a b, .conj c d | .disj a b, .disj c d => go env a c && go env b d
+    | .all x a, .all y b | .ex x a, .ex y b => go ((x, y) :: env) a b
     | _, _ => false
 
 inductive SchemaArg where
@@ -110,10 +110,10 @@ def mp (i j : Nat) : DeriveM Nat := do
   addNode b (.mp i j)
 
 def axK (a b : FormulaView) : DeriveM Nat :=
-  logical (.imp a (.imp b a)) 0 [.formula a, .formula b, .number 0]
+  logical (.imp a (.imp b a)) 1 [.formula a, .formula b, .number 0]
 
 def axS (a b c : FormulaView) : DeriveM Nat :=
-  logical (.imp (.imp a (.imp b c)) (.imp (.imp a b) (.imp a c))) 1
+  logical (.imp (.imp a (.imp b c)) (.imp (.imp a b) (.imp a c))) 2
     [.formula a, .formula b, .formula c]
 
 def identity (a : FormulaView) : DeriveM Nat := do
@@ -162,7 +162,7 @@ partial def deduct (h : Name) (a : FormulaView) (i : Nat) : DeriveM Nat := do
         throwError "cannot discharge a hypothesis depending on the generalized position"
       let c ← conclusion p
       let q ← generalize x (← deduct h a p)
-      let quantifierAxiom ← logical (.imp (.all x (.imp a c)) (.imp a (.all x c))) 4
+      let quantifierAxiom ← logical (.imp (.all x (.imp a c)) (.imp a (.all x c))) 11
         [.formula a, .formula c [x], .number 0]
       mp quantifierAxiom q
     | _ => throwError "invalid deduction dependency"
@@ -173,7 +173,7 @@ partial def deduct (h : Name) (a : FormulaView) (i : Nat) : DeriveM Nat := do
 def instantiate (i : Nat) (t : TermView) : DeriveM Nat := do
   let .all x a ← conclusion i | throwError "universal instantiation requires a quantifier"
   let result := a.replace x t
-  mp (← logical (.imp (.all x a) result) 3 [.formula a [x],
+  mp (← logical (.imp (.all x a) result) 10 [.formula a [x],
     if a.variables.contains x then .term t else .number 0, .number 0]) i
 
 /-- Apply `operation` behind the first `count` premises of a step: from `A₁ → ⋯ → Aₙ → B` and
@@ -188,12 +188,12 @@ def behind (count : Nat) (i : Nat) (operation : Nat → DeriveM Nat) : DeriveM N
     deduct name a (← behind count (← mp i premise) operation)
 
 def eqRefl (t : TermView) : DeriveM Nat :=
-  logical (.equal t t) 6 [.term t, .number 0, .number 0]
+  logical (.equal t t) 14 [.term t, .number 0, .number 0]
 
 def eqSymm (i : Nat) : DeriveM Nat := do
   let .equal a b ← conclusion i | throwError "equality symmetry requires an equation"
   if a == b then return i
-  mp (← logical (.imp (.equal a b) (.equal b a)) 7 [.term a, .term b, .number 0]) i
+  mp (← logical (.imp (.equal a b) (.equal b a)) 15 [.term a, .term b, .number 0]) i
 
 def eqTrans (i j : Nat) : DeriveM Nat := do
   let .equal a b ← conclusion i | throwError "equality transitivity requires an equation"
@@ -201,7 +201,7 @@ def eqTrans (i j : Nat) : DeriveM Nat := do
   unless b == c do throwError "equality transitivity endpoints disagree"
   if a == b then return j
   if c == d then return i
-  mp (← mp (← logical (.imp (.equal a b) (.imp (.equal b d) (.equal a d))) 8
+  mp (← mp (← logical (.imp (.equal a b) (.imp (.equal b d) (.equal a d))) 16
     [.term a, .term b, .term d]) i) j
 
 def eqCongr (index : Nat) (proofs : List Nat) (member : Option Core.Term := none) :
@@ -218,7 +218,7 @@ def eqCongr (index : Nat) (proofs : List Nat) (member : Option Core.Term := none
   let result := FormulaView.equal (app xs) (app ys)
   let schema := pairs.foldr (fun (a, b) r => .imp (.equal a b) r) result
   let symbol := member.map (fun k => SchemaArg.member index k) |>.getD (.symbol index)
-  let mut p ← logical schema 9 [symbol, .tuple xs, .tuple ys]
+  let mut p ← logical schema 17 [symbol, .tuple xs, .tuple ys]
   for q in proofs do p ← mp p q
   return p
 

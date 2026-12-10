@@ -180,8 +180,8 @@ fol_theorem formulaExtension_of_membershipIsomorphism : ZF ⊢
   pinduction a n e r using formulaExtension_induction
   · pintro a n e r h fn rule ih b f iso
     pcases evaluationOperations_provable(b, n, e)[fn]
-        with ⟨emptyOp, equalOp, memOp, impOp, allOp⟩
-    pcases rule with bot | equal | member | impl | all
+        with ⟨emptyOp, topOp, equalOp, memOp, impOp, conjOp, disjOp, allOp, exOp⟩
+    pcases rule with bot | top | equal | member | impl | conj | disj | all | ex
     · pcases bot with ⟨zero, empty⟩
       pexists e
       pconstructor
@@ -192,6 +192,16 @@ fol_theorem formulaExtension_of_membershipIsomorphism : ZF ⊢
           pexact false_elim[empty(s)[sr]]
         · pintro te
           pexact false_elim[zero(t)[te]]
+    · pcases topOp[and_left[top]] with ⟨v, hv, other⟩
+      pexists v
+      pconstructor
+      · pexact hv
+      · pintro s t sa tb matchRow
+        pconstructor
+        · pintro sr
+          pexact and_right[other(t), tb]
+        · pintro tv
+          pexact and_right[and_right[top](s), sa]
     · pcases equal with ⟨i, j, code, hi, hj, truth⟩
       pcases equalOp(i, j)[code, hi, hj] with ⟨v, hv, other⟩
       pexists v
@@ -242,6 +252,60 @@ fol_theorem formulaExtension_of_membershipIsomorphism : ZF ⊢
           · pexact sa
           · pintro su
             pexact and_right[rk, implies[and_left[lj, su]]]
+    · pcases conj with ⟨p, q, u, v, code, left, right, truth⟩
+      pcases conjCode_children_mem(p, q, e)[code] with ⟨pe, qe⟩
+      pcases ih(n, p, u)[left, pe](b, f)[iso] with ⟨j, hj, compareLeft⟩
+      pcases ih(n, q, v)[right, qe](b, f)[iso] with ⟨k, hk, compareRight⟩
+      pcases conjOp(p, q, j, k)[code, hj, hk] with ⟨z, hz, other⟩
+      pexists z
+      pconstructor
+      · pexact hz
+      · pintro s t sa tb matchRow
+        phave lj : s ∈ u ↔ t ∈ j := compareLeft(s, t)[sa, tb, matchRow]
+        phave rk : s ∈ v ↔ t ∈ k := compareRight(s, t)[sa, tb, matchRow]
+        pconstructor
+        · pintro h
+          phave parts := and_right[and_left[truth(s), h]]
+          papply and_right[other(t)]
+          pconstructor
+          · pexact tb
+          · pcases parts with ⟨lhs, rhs⟩
+            pexact ⟨and_left[lj, lhs], and_left[rk, rhs]⟩
+        · pintro h
+          phave parts := and_right[and_left[other(t), h]]
+          papply and_right[truth(s)]
+          pconstructor
+          · pexact sa
+          · pcases parts with ⟨lhs, rhs⟩
+            pexact ⟨and_right[lj, lhs], and_right[rk, rhs]⟩
+    · pcases disj with ⟨p, q, u, v, code, left, right, truth⟩
+      pcases disjCode_children_mem(p, q, e)[code] with ⟨pe, qe⟩
+      pcases ih(n, p, u)[left, pe](b, f)[iso] with ⟨j, hj, compareLeft⟩
+      pcases ih(n, q, v)[right, qe](b, f)[iso] with ⟨k, hk, compareRight⟩
+      pcases disjOp(p, q, j, k)[code, hj, hk] with ⟨z, hz, other⟩
+      pexists z
+      pconstructor
+      · pexact hz
+      · pintro s t sa tb matchRow
+        phave lj : s ∈ u ↔ t ∈ j := compareLeft(s, t)[sa, tb, matchRow]
+        phave rk : s ∈ v ↔ t ∈ k := compareRight(s, t)[sa, tb, matchRow]
+        pconstructor
+        · pintro h
+          phave parts := and_right[and_left[truth(s), h]]
+          papply and_right[other(t)]
+          pconstructor
+          · pexact tb
+          · pcases parts with lhs | rhs
+            · pexact or_left[and_left[lj, lhs]]
+            · pexact or_right[and_left[rk, rhs]]
+        · pintro h
+          phave parts := and_right[and_left[other(t), h]]
+          papply and_right[truth(s)]
+          pconstructor
+          · pexact sa
+          · pcases parts with lhs | rhs
+            · pexact or_left[and_right[lj, lhs]]
+            · pexact or_right[and_right[rk, rhs]]
     · pcases all with ⟨p, m, u, code, next, child, truth⟩
       pcases ih(m, p, u)[child, allCode_child_mem(p, e)[code]](b, f)[iso]
           with ⟨v, hv, compare⟩
@@ -275,6 +339,31 @@ fol_theorem formulaExtension_of_membershipIsomorphism : ZF ⊢
             phave equiv : l ∈ u ↔ w ∈ v := compare(l, w)[la, wb,
                 matchingAssignments_prepend(f, s, t, x, y, l, w)[matchRow, fxy, sc, tc]]
             pexact and_right[equiv, allRows(y, w)[yb, tc, wb]]
+    · pcases ex with ⟨p, m, u, code, next, child, truth⟩
+      pcases ih(m, p, u)[child, exCode_child_mem(p, e)[code]](b, f)[iso]
+          with ⟨v, hv, compare⟩
+      pcases exOp(p, m, v)[code, next, hv] with ⟨z, hz, other⟩
+      pcases iso with ⟨fa, into, onto, _, _⟩
+      pexists z
+      pconstructor
+      · pexact hz
+      · pintro s t sa tb matchRow
+        pconstructor
+        · pintro sr
+          pcases and_left[truth(s), sr] with ⟨_, x, l, xa, sc, la, pos⟩
+          pcases and_right[fa](x)[xa] with ⟨y, fxy, _⟩
+          phave yb := into(x, y)[fxy]
+          pcases prependAssignment_exists(b, n, m, t, y)[fn, next, tb, yb] with ⟨w, wb, tc⟩
+          phave equiv := compare(l, w)[la, wb,
+              matchingAssignments_prepend(f, s, t, x, y, l, w)[matchRow, fxy, sc, tc]]
+          pexact and_right[other(t), ⟨tb, y, w, yb, tc, wb, and_left[equiv, pos]⟩]
+        · pintro tz
+          pcases and_left[other(t), tz] with ⟨_, y, w, yb, tc, wb, pos⟩
+          pcases onto(y)[yb] with ⟨x, xa, fxy⟩
+          pcases prependAssignment_exists(a, n, m, s, x)[fn, next, sa, xa] with ⟨l, la, sc⟩
+          phave equiv := compare(l, w)[la, wb,
+              matchingAssignments_prepend(f, s, t, x, y, l, w)[matchRow, fxy, sc, tc]]
+          pexact and_right[truth(s), ⟨sa, x, l, xa, sc, la, and_right[equiv, pos]⟩]
   · pexact evaluation
 
 /-- With matching parameters, a section and its image have the same membership test. -/

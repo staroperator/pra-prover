@@ -433,10 +433,7 @@ fol_theorem equinumerous_of_injectsInto : ZF ⊢ ∀ a b,
   · papply (functionGraph_exists (fun x y =>
       y ∈ b ∧ (x ∈ c ∧ valueAt f x y ∨ x ∉ c ∧ valueAt g y x)))(a)
     pintro x hx
-    phave cases : x ∈ c ∨ x ∉ c
-    · pcontradiction
-      pintro neither
-      pexact and_left[neither, and_right[neither]]
+    phave cases : x ∈ c ∨ x ∉ c := lem
     pcases cases with inside | outside
     · pcases and_right[hf](x)[hx] with ⟨y, hxy, unique⟩
       pexists y
@@ -466,10 +463,7 @@ fol_theorem equinumerous_of_injectsInto : ZF ⊢ ∀ a b,
     · pintro x y hx hxy
       pexact and_left[and_left[and_left[values(x, y), hxy]]]
     · pintro y hy
-      phave cases : (∃ x, x ∈ c ∧ valueAt f x y) ∨ ¬ ∃ x, x ∈ c ∧ valueAt f x y
-      · pcontradiction
-        pintro neither
-        pexact and_left[neither, and_right[neither]]
+      phave cases : (∃ x, x ∈ c ∧ valueAt f x y) ∨ ¬ ∃ x, x ∈ c ∧ valueAt f x y := lem
       pcases cases with ⟨x, hx, hxy⟩ | omitted
       · phave ha := sub(x)[hx]
         pexists x

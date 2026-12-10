@@ -58,10 +58,7 @@ fol_theorem dedekindInfinite_of_omega_injectsInto : ZF ⊢ ∀ w a, omega(w) →
       (∃ n m, valueAt e n x ∧ successor n m ∧ valueAt e m y) ∨
         (¬ ∃ n, valueAt e n x) ∧ y = x))(a, b)
     · pintro x xa
-      phave cases : (∃ n, valueAt e n x) ∨ ¬ ∃ n, valueAt e n x
-      · pcontradiction
-        pintro neither
-        pexact and_left[neither, and_right[neither]]
+      phave cases : (∃ n, valueAt e n x) ∨ ¬ ∃ n, valueAt e n x := lem
       pcases cases with ⟨n, en⟩ | outside
       · phave nw : n ∈ w := mem_of_valueAt(e, w, n, x)[eGraph, en]
         pcases successor_exists(n) with ⟨m, succ⟩
@@ -155,10 +152,7 @@ fol_theorem omega_injectsInto_of_dedekindInfinite : ZF ⊢ ∀ w a, omega(w) →
           valueAt h n u → valueAt h m v → (valueAt g u v ∨ u ∉ a ∧ v = u)
   · papply (exists_omega_iteration (fun u v => valueAt g u v ∨ u ∉ a ∧ v = u))
     pintro u
-    phave cases : u ∈ a ∨ u ∉ a
-    · pcontradiction
-      pintro neither
-      pexact and_left[neither, and_right[neither]]
+    phave cases : u ∈ a ∨ u ∉ a := lem
     pcases cases with ua | outside
     · pcases and_right[gGraph](u)[ua] with ⟨v, gv, unique⟩
       pexists v

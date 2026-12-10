@@ -61,6 +61,7 @@ the first keeps an argument of the application form atomic. -/
 syntax:max (name := formulaTerm) (priority := low) folTerm:max : folFormula
 syntax:lead (name := formulaTermWide) (priority := 1) folTerm : folFormula
 syntax:max "⊥" : folFormula
+syntax:max "⊤" : folFormula
 syntax:max (name := formulaSplice) (priority := high) "$" "{" praExpr "}" : folFormula
 syntax:max (name := formulaSpliceApplication) (priority := high)
   "$" "{" praExpr "}" noWs "(" folTerm,* ")" : folFormula

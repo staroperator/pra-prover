@@ -93,6 +93,10 @@ theorem falsum_imp (L : Nat) (T : Nat → Nat → Nat) (A : Nat) :
     Provable L T (imp falsum A) :=
   mp L T _ _ (contraposition L T A falsum) (imp_of_provable L T (imp_refl L T falsum))
 
+theorem verum_intro (L : Nat) (T : Nat → Nat → Nat) :
+    Provable L T verum :=
+  FOL.Provable.axiom L T _ _ (isLogicalAxiomOf_verum L)
+
 theorem neg_neg_elim (L : Nat) (T : Nat → Nat → Nat) (A : Nat) :
     Provable L T (imp (neg (neg A)) A) :=
   mp L T _ _ (contraposition L T A (neg (neg A)))
@@ -110,23 +114,44 @@ theorem imp_neg_swap (L : Nat) (T : Nat → Nat → Nat) (A B : Nat) :
   exact imp_trans_of_provable L T (implicationDistribution L T A B falsum) flip
 
 theorem conj_intro (L : Nat) (T : Nat → Nat → Nat) (A B : Nat) :
-    Provable L T (imp A (imp B (conj A B))) := by
-  -- Given B, a proof of ¬B from A → ¬B contradicts that implication.
-  have contradiction := imp_trans_of_provable L T (imp_mp L T B falsum)
-    (imp_mono_right L T (imp A (neg B)) (neg B) falsum)
-  exact imp_trans_of_provable L T (imp_mp L T A (neg B)) (imp_swap L T contradiction)
+    Provable L T (imp A (imp B (conj A B))) :=
+  FOL.Provable.axiom L T _ _ (isLogicalAxiomOf_conjunctionIntro L A B)
 
 theorem conj_left (L : Nat) (T : Nat → Nat → Nat) (A B : Nat) :
-    Provable L T (imp (conj A B) A) := by
-  have deny := imp_trans_of_provable L T (imp_mono_right_of_provable L T (falsum_imp L T (neg B)))
-    (imp_mp L T (imp A (neg B)) falsum)
-  exact mp L T _ _ (contraposition L T A (conj A B)) deny
+    Provable L T (imp (conj A B) A) :=
+  FOL.Provable.axiom L T _ _ (isLogicalAxiomOf_conjunctionLeft L A B)
 
 theorem conj_right (L : Nat) (T : Nat → Nat → Nat) (A B : Nat) :
-    Provable L T (imp (conj A B) B) := by
-  have deny := imp_trans_of_provable L T (implication L T (neg B) A)
-    (imp_mp L T (imp A (neg B)) falsum)
-  exact mp L T _ _ (contraposition L T B (conj A B)) deny
+    Provable L T (imp (conj A B) B) :=
+  FOL.Provable.axiom L T _ _ (isLogicalAxiomOf_conjunctionRight L A B)
+
+theorem disj_intro_left (L : Nat) (T : Nat → Nat → Nat) (A B : Nat) :
+    Provable L T (imp A (disj A B)) :=
+  FOL.Provable.axiom L T _ _ (isLogicalAxiomOf_disjunctionLeft L A B)
+
+theorem disj_intro_right (L : Nat) (T : Nat → Nat → Nat) (A B : Nat) :
+    Provable L T (imp B (disj A B)) :=
+  FOL.Provable.axiom L T _ _ (isLogicalAxiomOf_disjunctionRight L A B)
+
+theorem disj_elim (L : Nat) (T : Nat → Nat → Nat) (A B C : Nat) :
+    Provable L T (imp (disj A B) (imp (imp A C) (imp (imp B C) C))) :=
+  FOL.Provable.axiom L T _ _ (isLogicalAxiomOf_disjunctionElim L A B C)
+
+/-- Classical excluded middle for every formula. -/
+theorem disj_neg (L : Nat) (T : Nat → Nat → Nat) (A : Nat) :
+    Provable L T (disj A (neg A)) := by
+  let D := disj A (neg A)
+  have h := mp L T _ _ (imp_contrapos L T A D) (disj_intro_left L T A (neg A))
+  have k := mp L T _ _ (imp_contrapos L T (neg A) D) (disj_intro_right L T A (neg A))
+  exact mp L T _ _ (neg_neg_elim L T D) (mp_under L T k h)
+
+theorem ex_of_neg_all_neg (L : Nat) (T : Nat → Nat → Nat) (A : Nat) :
+    Provable L T (imp (neg (all (neg A))) (ex A)) :=
+  FOL.Provable.axiom L T _ _ (isLogicalAxiomOf_existentialIntro L A)
+
+theorem neg_all_neg_of_ex (L : Nat) (T : Nat → Nat → Nat) (A : Nat) :
+    Provable L T (imp (ex A) (neg (all (neg A)))) :=
+  FOL.Provable.axiom L T _ _ (isLogicalAxiomOf_existentialElim L A)
 
 /-- Assemble two conclusions under a shared assumption. -/
 theorem conj_intro_under (L : Nat) (T : Nat → Nat → Nat) {E A B : Nat} :
@@ -144,40 +169,14 @@ theorem imp_uncurry (L : Nat) (T : Nat → Nat → Nat) (G A B : Nat) :
     (imp_of_provable L T (conj_left L T G A))
   exact mp_under L T hleft (imp_of_provable L T (conj_right L T G A))
 
-theorem disj_intro_left (L : Nat) (T : Nat → Nat → Nat) (A B : Nat) :
-    Provable L T (imp A (disj A B)) :=
-  imp_trans_of_provable L T (imp_mp L T A falsum)
-    (imp_mono_right_of_provable L T (falsum_imp L T B))
-
-theorem disj_intro_right (L : Nat) (T : Nat → Nat → Nat) (A B : Nat) :
-    Provable L T (imp B (disj A B)) :=
-  implication L T B (neg A)
-
 /-- Reason by cases while keeping a shared assumption. -/
 theorem disj_elim_under (L : Nat) (T : Nat → Nat → Nat) {E A B C : Nat} :
     Provable L T (imp E (disj A B)) →
       Provable L T (imp E (imp A C)) → Provable L T (imp E (imp B C)) →
         Provable L T (imp E C) := by
   intro hcases hleft hright
-  -- If C were false, both branches would be false; the disjunction then gives B.
-  have denyA := imp_trans_of_provable L T hleft (imp_contrapos L T A C)
-  have denyB := imp_trans_of_provable L T hright (imp_contrapos L T B C)
-  have obtainB := imp_trans_under_of_provable L T denyA hcases
-  have contradiction := mp_under L T
-    (imp_trans_of_provable L T denyB (implicationDistribution L T (neg C) B falsum)) obtainB
-  exact imp_trans_of_provable L T contradiction (neg_neg_elim L T C)
-
-theorem disj_elim (L : Nat) (T : Nat → Nat → Nat) (A B C : Nat) :
-    Provable L T (imp (disj A B) (imp (imp A C) (imp (imp B C) C))) := by
-  -- Collect the three premises in one conjunction, then curry the result.
-  let branches := conj (imp A C) (imp B C)
-  have hleft := imp_trans_of_provable L T (conj_right L T (disj A B) branches)
-    (conj_left L T (imp A C) (imp B C))
-  have hright := imp_trans_of_provable L T (conj_right L T (disj A B) branches)
-    (conj_right L T (imp A C) (imp B C))
-  have conclusion := disj_elim_under L T (conj_left L T (disj A B) branches) hleft hright
-  have curried := mp L T _ _ (imp_curry L T (disj A B) branches C) conclusion
-  exact imp_trans_of_provable L T curried (imp_curry L T (imp A C) (imp B C) C)
+  have h := imp_trans_of_provable L T hcases (disj_elim L T A B C)
+  exact mp_under L T (mp_under L T h hleft) hright
 
 /-- Combine proofs of two formulas into a proof of their conjunction. -/
 theorem conj' (L : Nat) (T : Nat → Nat → Nat) : ∀ A B,
@@ -185,7 +184,8 @@ theorem conj' (L : Nat) (T : Nat → Nat → Nat) : ∀ A B,
   intro A B h k
   exact mp L T B _ (mp L T A _ (conj_intro L T A B) h) k
 
-extract_witness imp_refl imp_trans imp_imp_right imp_distrib imp_trans_under
+extract_witness verum_intro ex_of_neg_all_neg neg_all_neg_of_ex disj_intro_right imp_refl imp_trans
+  imp_imp_right imp_distrib imp_trans_under
   imp_trans_under_of_provable falsum_imp neg_neg_elim imp_contrapos imp_neg_swap conj_intro
   conj_left conj_right conj_intro_under imp_curry disj_intro_left disj_elim_under disj_elim
 

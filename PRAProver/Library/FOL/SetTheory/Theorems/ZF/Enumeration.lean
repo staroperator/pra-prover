@@ -76,7 +76,7 @@ fol_theorem enumerationStep_exists_unique : ZF ⊢ ∀ a f i h, subsetChoiceFunc
     papply denied
     pleft
     pintro t ht
-    pexact and_right[denied](t)[ht]
+    pexact denied[or_right[⟨t, ht⟩]]
   pcases cases with empty | inhabited
   · pexists a
     pconstructor

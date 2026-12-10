@@ -124,6 +124,50 @@ fol_theorem codedTupleRelation_imp (M P Q : formula of 2) : ZF ⊢ ∀ a n,
     · pintro hs
       pexact and_right[rhs, implication[and_left[lhs, hs]]]
 
+fol_theorem codedTupleRelation_conj (M P Q : formula of 2) : ZF ⊢ ∀ a n,
+    finiteOrdinal n → codedTupleRelation M P a n → codedTupleRelation M Q a n →
+    codedTupleRelation M (packedLevelConj P Q) a n := by
+  pintro a n finite ⟨p, u, fp, extP, agreeP⟩ ⟨q, v, fq, extQ, agreeQ⟩
+  pcases exists_conjCode(p, q)[fp, fq] with ⟨e, fe, he⟩
+  pcases (assignment_separation (fun s => s ∈ u ∧ s ∈ v))(a, n) with ⟨r, truth⟩
+  pexists e, r
+  pconstructor
+  · pexact fe
+  pconstructor
+  · pexact formulaExtension_conj(a, n, e, r, p, q, u, v)[finite, he, extP, extQ, truth]
+  pintro s t row matching
+  phave lhs : s ∈ u ↔ P(a, t) := agreeP(s, t)[row, matching]
+  phave rhs : s ∈ v ↔ Q(a, t) := agreeQ(s, t)[row, matching]
+  pconstructor
+  · pintro hs
+    pcases and_left[truth(s), hs] with ⟨_, hu, hv⟩
+    pexact ⟨and_left[lhs, hu], and_left[rhs, hv]⟩
+  · pintro ⟨hp, hq⟩
+    pexact and_right[truth(s), ⟨row, and_right[lhs, hp], and_right[rhs, hq]⟩]
+
+fol_theorem codedTupleRelation_disj (M P Q : formula of 2) : ZF ⊢ ∀ a n,
+    finiteOrdinal n → codedTupleRelation M P a n → codedTupleRelation M Q a n →
+    codedTupleRelation M (packedLevelDisj P Q) a n := by
+  pintro a n finite ⟨p, u, fp, extP, agreeP⟩ ⟨q, v, fq, extQ, agreeQ⟩
+  pcases exists_disjCode(p, q)[fp, fq] with ⟨e, fe, he⟩
+  pcases (assignment_separation (fun s => s ∈ u ∨ s ∈ v))(a, n) with ⟨r, truth⟩
+  pexists e, r
+  pconstructor
+  · pexact fe
+  pconstructor
+  · pexact formulaExtension_disj(a, n, e, r, p, q, u, v)[finite, he, extP, extQ, truth]
+  pintro s t row matching
+  phave lhs : s ∈ u ↔ P(a, t) := agreeP(s, t)[row, matching]
+  phave rhs : s ∈ v ↔ Q(a, t) := agreeQ(s, t)[row, matching]
+  pconstructor
+  · pintro hs
+    pcases and_left[truth(s), hs] with ⟨_, hu | hv⟩
+    · pexact or_left[and_left[lhs, hu]]
+    · pexact or_right[and_left[rhs, hv]]
+  · pintro (hp | hq)
+    · pexact and_right[truth(s), ⟨row, or_left[and_right[lhs, hp]]⟩]
+    · pexact and_right[truth(s), ⟨row, or_right[and_right[rhs, hq]]⟩]
+
 /-- Prepending x to the graph and pairing x with the tuple give the two assignments on which the
 subformula of a universal quantifier is evaluated. -/
 fol_theorem codedTupleRelation_all (M Q : formula of 2) : ZF ⊢ ∀ a n m,
@@ -156,6 +200,29 @@ fol_theorem codedTupleRelation_all (M Q : formula of 2) : ZF ⊢ ∀ a n m,
     · pintro x v hx cons assigned
       pcases orderedPair_exists(x, t) with ⟨f, pair⟩
       pexact and_right[extended(x, v, f)[cons, pair, assigned], allTuples(x)[hx](f)[pair]]
+
+fol_theorem codedTupleRelation_ex (M Q : formula of 2) : ZF ⊢ ∀ a n m,
+    finiteOrdinal n → successor n m → codedTupleRelation (extendedRowTuple M) Q a m →
+    codedTupleRelation M (exPackedLevel Q) a n := by
+  pintro a n m finite succ ⟨p, u, fp, child, agree⟩
+  pcases exists_exCode(p)[fp] with ⟨e, fe, he⟩
+  pcases (assignment_separation (fun s => ∃ x v, x ∈ a ∧ prependAssignment s x v ∧
+      assignment a m v ∧ v ∈ u))(a, n) with ⟨r, truth⟩
+  pexists e, r
+  pconstructor
+  · pexact fe
+  pconstructor
+  · pexact formulaExtension_ex(a, n, e, r, p, m, u)[finite, he, succ, child, truth]
+  pintro s t row matching
+  pconstructor
+  · pintro hs
+    pcases and_left[truth(s), hs] with ⟨_, x, v, hx, cons, assigned, hv⟩
+    pcases orderedPair_exists(x, t) with ⟨f, pair⟩
+    pexact ⟨x, f, hx, pair, and_left[agree(v, f)[assigned, ⟨s, t, x, matching, cons, pair⟩], hv]⟩
+  · pintro ⟨x, f, hx, pair, holds⟩
+    pcases prependAssignment_exists(a, n, m, s, x)[finite, succ, row, hx] with ⟨v, assigned, cons⟩
+    phave hv := and_right[agree(v, f)[assigned, ⟨s, t, x, matching, cons, pair⟩], holds]
+    pexact and_right[truth(s), ⟨row, x, v, hx, cons, assigned, hv⟩]
 
 /-- Fixing the parameter tail in a coded tuple relation gives the row test required for
 Separation. The predicate on extended tuples includes membership in the domain d. -/
@@ -219,6 +286,23 @@ fol_theorem codedTupleRelation_false (M : formula of 2) : ZF ⊢ ∀ a n,
     pconstructor
     all_goals pintro absurd
     all_goals pexact absurd
+
+fol_theorem codedTupleRelation_verum (M : formula of 2) : ZF ⊢ ∀ a n,
+    finiteOrdinal n → codedTupleRelation M (fun a t => ⊤) a n := by
+  pintro a n finite
+  pcases (exists_natNum 1) with ⟨e, fe, code⟩
+  pcases assignmentSet_exists(a, n) with ⟨r, truth⟩
+  pexists e, r
+  pconstructor
+  · pexact fe
+  pconstructor
+  · pexact formulaExtension_verum(a, n, e, r)[finite, code, truth]
+  pintro s t row matching
+  pconstructor
+  · pintro hs
+    pconstructor
+  · pintro h
+    pexact and_right[truth(s), row]
 
 /-- Equality of the tuple values is computed by the coded equality test at indices i and j
 when the matching graph gives the same lookups. -/

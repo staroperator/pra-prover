@@ -207,7 +207,7 @@ theorem relativize_unorderedPair : ∀ i j k,
     rfl
   have disjunction : relativize C D = D := by
     change relativize C (disj A B) = disj A B
-    rw [disj, relativize_imp C, relativize_neg C, relativize_equal C, relativize_equal C]
+    rw [relativize_disj C, relativize_equal C, relativize_equal C]
   rw [code, guardedCode, relativize_all C, relativize_conj C, relativize_imp C, relativize_imp C,
     relativize_membership C, disjunction]
 
@@ -606,7 +606,7 @@ theorem relativize_successor : ∀ i j,
     rfl
   have disjunction : relativize C D = D := by
     change relativize C (disj N E) = disj N E
-    rw [disj, relativize_imp C, relativize_neg C, relativize_membership C, relativize_equal C]
+    rw [relativize_disj C, relativize_membership C, relativize_equal C]
   rw [code, restricted, relativize_all C, relativize_conj C, relativize_imp C, relativize_imp C,
     relativize_membership C, disjunction]
 
@@ -632,10 +632,9 @@ theorem relativize_prependedValue : ∀ i j k l,
     rw [prependedValueInL, Term.shift_var language 1 i, Term.shift_var language 1 k,
       Term.shift_var language 1 l]
     rfl
-  rw [code, restricted, disj, relativize_imp C, relativize_neg C, relativize_conj C,
+  rw [code, restricted, relativize_disj C, relativize_conj C,
     relativize_empty k, relativize_equal C, relativize_ex C, relativize_conj C,
     relativize_successor 0 (k + 1), relativize_valueAt (i + 1) 0 (l + 1)]
-  rfl
 
 /-- The computed relativization of assignment extension on variables is `prependAssignmentInL`. -/
 theorem relativize_prependAssignment : ∀ i j k,

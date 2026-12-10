@@ -212,6 +212,7 @@ partial def readFormulaWith (reduce : Term → CommandElabM Term) (L : LanguageI
   let (head, args) := getAppFnArgs value
   match head, args with
   | .definition `FOL.Formula.falsum _, [] => return .falsum
+  | .definition `FOL.Formula.verum _, [] => return .verum
   | .definition `FOL.Formula.equal _, [_, a, b] =>
     return .equal (← readTermWith reduce L bound free a) (← readTermWith reduce L bound free b)
   | .definition `FOL.Formula.rel _, [_, i, values] =>
@@ -229,9 +230,18 @@ partial def readFormulaWith (reduce : Term → CommandElabM Term) (L : LanguageI
   | .definition `FOL.Formula.imp _, [a, b] =>
     return .imp (← readFormulaWith reduce L bound free a (some fuel))
       (← readFormulaWith reduce L bound free b (some fuel))
+  | .definition `FOL.Formula.conj _, [a, b] =>
+    return .conj (← readFormulaWith reduce L bound free a (some fuel))
+      (← readFormulaWith reduce L bound free b (some fuel))
+  | .definition `FOL.Formula.disj _, [a, b] =>
+    return .disj (← readFormulaWith reduce L bound free a (some fuel))
+      (← readFormulaWith reduce L bound free b (some fuel))
   | .definition `FOL.Formula.all _, [a] =>
     let name ← liftCoreM (mkFreshUserName `x)
     return .all name (← readFormulaWith reduce L (name :: bound) free a (some fuel))
+  | .definition `FOL.Formula.ex _, [a] =>
+    let name ← liftCoreM (mkFreshUserName `x)
+    return .ex name (← readFormulaWith reduce L (name :: bound) free a (some fuel))
   | _, _ => pure ()
   if let .letE _ v body := value then
     return ← readFormulaWith reduce L bound free (body.subst0 v) (some (fuel - 1))
@@ -284,8 +294,7 @@ partial def readFormulaWith (reduce : Term → CommandElabM Term) (L : LanguageI
   if let some (canonical, arguments) ← formulaBuilderArguments (languageTerm L) value then
     return .code (languageTerm L) canonical (← arguments.mapM (readTermWith reduce L bound free ·))
   if let .definition n _ := head then
-    if (definitions.getState (← getEnv)).any (fun d => d.name == n) ||
-        [`FOL.Formula.neg, `FOL.Formula.conj, `FOL.Formula.disj, `FOL.Formula.ex].contains n then
+    if (definitions.getState (← getEnv)).any (fun d => d.name == n) || n == `FOL.Formula.neg then
       if let some next ← unfoldCode value then
         return ← readFormulaWith reduce L bound free next (some (fuel - 1))
   return .code (languageTerm L) value ((bound ++ free).map TermView.var)

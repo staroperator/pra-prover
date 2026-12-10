@@ -379,10 +379,7 @@ fol_theorem smaller_square_injectsInto_below : ZF ⊢ ∀ w i k p,
     ∃ j, j ∈ k ∧ injectsInto(p, j) := by
   pintro w i k p numbers ck hw hi product induction
   phave ok : ordinal k := and_left[ck]
-  phave sizes : finiteOrdinal i ∨ ¬ finiteOrdinal i
-  · pcontradiction
-    pintro neither
-    pexact and_left[neither, and_right[neither]]
+  phave sizes : finiteOrdinal i ∨ ¬ finiteOrdinal i := lem
   pcases sizes with finite | notFinite
   · phave iw : i ∈ w := and_right[numbers(i), finite]
     phave iInto : injectsInto(i, w)

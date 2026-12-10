@@ -135,10 +135,7 @@ fol_theorem unorderedPair_injectsInto_omega : ZF ⊢ ∀ a b p w,
   papply (injectsInto_of_relation (fun x y =>
     (x = a ∧ y = e) ∨ (¬ (x = a) ∧ y = one)))(p, w)
   · pintro x hx
-    phave cases : x = a ∨ ¬ x = a
-    · pcontradiction
-      pintro none
-      pexact and_left[none, and_right[none]]
+    phave cases : x = a ∨ ¬ x = a := lem
     pcases cases with eq | ne
     · pexists e
       pconstructor

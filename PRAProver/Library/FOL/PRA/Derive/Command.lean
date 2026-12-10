@@ -142,9 +142,11 @@ private def falsum : Term := applyDefinition `FOL.Formula.falsum
 
 private def neg (a : Term) : Term := imp a falsum
 
-private def conj (a b : Term) : Term := neg (imp a (neg b))
+private def conj (a b : Term) : Term := applyDefinition `FOL.Formula.conj [a, b]
 
-private def ex (a : Term) : Term := neg (all (neg a))
+private def disj (a b : Term) : Term := applyDefinition `FOL.Formula.disj [a, b]
+
+private def ex (a : Term) : Term := applyDefinition `FOL.Formula.ex [a]
 
 private def pack : List Term → Term
   | [] => zeroTerm
@@ -198,30 +200,35 @@ private def openMotive (a : Predicate) : Predicate := .app a.shift (.bvar 0)
 
 private inductive FormulaSyntax where
   | falsum
+  | verum
   | equal (locals : Nat) (lhs rhs lhsCode rhsCode : Term)
+  | conj (lhs rhs : FormulaSyntax)
+  | disj (lhs rhs : FormulaSyntax)
   | imp (lhs rhs : FormulaSyntax)
   | all (body : FormulaSyntax)
+  | ex (body : FormulaSyntax)
 
 private def FormulaSyntax.code : FormulaSyntax → Term
   | .falsum => Command.falsum
+  | .verum => applyDefinition `FOL.Formula.verum
   | .equal _ _ _ a b => Command.equal a b
   | .imp a b => Command.imp a.code b.code
+  | .conj a b => Command.conj a.code b.code
+  | .disj a b => Command.disj a.code b.code
   | .all a => Command.all a.code
+  | .ex a => Command.ex a.code
 
 private partial def quoteFormula (locals : Nat) (formula : Predicate) :
     DeriveM FormulaSyntax := do
   match ← whnf formula with
   | .false => return .falsum
-  | .true => return .imp .falsum .falsum
+  | .true => return .verum
   | .equal a b => return .equal locals a b (← encodeTerm locals a) (← encodeTerm locals b)
   | .imp a b => return .imp (← quoteFormula locals a) (← quoteFormula locals b)
-  | .and a b => return .imp (.imp (← quoteFormula locals a)
-      (.imp (← quoteFormula locals b) .falsum)) .falsum
-  | .or a b => return .imp (.imp (← quoteFormula locals a) .falsum) (← quoteFormula locals b)
+  | .and a b => return .conj (← quoteFormula locals a) (← quoteFormula locals b)
+  | .or a b => return .disj (← quoteFormula locals a) (← quoteFormula locals b)
   | .all a => return .all (← quoteFormula (locals + 1) (openMotive a))
-  | .ex a =>
-    let body ← quoteFormula (locals + 1) (openMotive a)
-    return .imp (.all (.imp body .falsum)) .falsum
+  | .ex a => return .ex (← quoteFormula (locals + 1) (openMotive a))
   | a => throwError "unsupported formula {repr a}"
 
 private def encodeFormula (locals : Nat) (formula : Predicate) : DeriveM Term :=
@@ -490,6 +497,14 @@ private partial def formulaImplication (a b : FormulaSyntax)
     let hs := mp Γ Q S (lift Γ (imp Q S) (← formulaImplication q s termEquality)) hq
     let h := introduce emptyList A B (introduce context R S hs)
     return ofSequent language axioms emptyList (imp A B) h
+  | .conj p q, .conj r s =>
+    return lemma `FOL.Provable.conj_mono [p.code, q.code, r.code, s.code]
+      [← formulaImplication p r termEquality, ← formulaImplication q s termEquality]
+  | .disj p q, .disj r s =>
+    return lemma `FOL.Provable.disj_mono [p.code, q.code, r.code, s.code]
+      [← formulaImplication p r termEquality, ← formulaImplication q s termEquality]
+  | .ex p, .ex q =>
+    return lemma `FOL.Provable.ex_mono [p.code, q.code] [← formulaImplication p q termEquality]
   | .all p, .all q =>
     return lemma `FOL.Provable.all_mono [p.code, q.code] [← formulaImplication p q termEquality]
   | _, _ => throwError "source conversion gives different first-order formula shapes"
@@ -591,19 +606,24 @@ private def eliminateExists (s : Scope) (motive target : Predicate) : DeriveM Pr
 
 -- The test examines formula constructors, so the guard works for symbolic program indices.
 private partial def quantifierFree (body : Term) : DeriveM Proof := do
-  match getAppFnArgs body with
-  | (.definition `FOL.Formula.falsum [], []) =>
-    return applyTheorem `FOL.Formula.isQuantifierFree_falsum [language]
-  | (.definition `FOL.Formula.equal [], [_, a, b]) =>
-    return applyTheorem `FOL.Formula.isQuantifierFree_equal [language, a, b]
-  | (.definition `FOL.Formula.imp [], [a, b]) =>
+  let binary (equation : Name) (a b : Term) : DeriveM Proof := do
     let test := fun f => applyDefinition `FOL.Formula.isQuantifierFree [language, f]
     let ha ← quantifierFree a
     let hb ← quantifierFree b
     let band := applyDefinition `band [test a, test b]
-    let unfold := applyTheorem `FOL.Formula.isQuantifierFree_imp [language, a, b]
+    let unfold := applyTheorem equation [language, a, b]
     let guard := applyTheorem `band_eq_one_of_eq_one [test a, test b] [] [ha, hb]
     return mkEqTrans (test body) band (numeral 1) unfold guard
+  match getAppFnArgs body with
+  | (.definition `FOL.Formula.falsum [], []) =>
+    return applyTheorem `FOL.Formula.isQuantifierFree_falsum [language]
+  | (.definition `FOL.Formula.verum [], []) =>
+    return applyTheorem `FOL.Formula.isQuantifierFree_verum [language]
+  | (.definition `FOL.Formula.equal [], [_, a, b]) =>
+    return applyTheorem `FOL.Formula.isQuantifierFree_equal [language, a, b]
+  | (.definition `FOL.Formula.imp [], [a, b]) => binary `FOL.Formula.isQuantifierFree_imp a b
+  | (.definition `FOL.Formula.conj [], [a, b]) => binary `FOL.Formula.isQuantifierFree_conj a b
+  | (.definition `FOL.Formula.disj [], [a, b]) => binary `FOL.Formula.isQuantifierFree_disj a b
   | _ => throwError "expected a quantifier-free formula in source induction"
 
 private def replayInduction (s : Scope) (motive type : Predicate) : DeriveM Proof := do
@@ -698,11 +718,17 @@ private partial def FormulaSyntax.withCode (a : FormulaSyntax) (code : Term) :
     Option FormulaSyntax := do
   match a, getAppFnArgs code with
   | .falsum, (.definition `FOL.Formula.falsum [], []) => return .falsum
+  | .verum, (.definition `FOL.Formula.verum [], []) => return .verum
   | .equal n lhs rhs _ _, (.definition `FOL.Formula.equal [], [_, x, y]) =>
     return .equal n lhs rhs x y
   | .imp p q, (.definition `FOL.Formula.imp [], [pCode, qCode]) =>
     return .imp (← p.withCode pCode) (← q.withCode qCode)
+  | .conj p q, (.definition `FOL.Formula.conj [], [pCode, qCode]) =>
+    return .conj (← p.withCode pCode) (← q.withCode qCode)
+  | .disj p q, (.definition `FOL.Formula.disj [], [pCode, qCode]) =>
+    return .disj (← p.withCode pCode) (← q.withCode qCode)
   | .all p, (.definition `FOL.Formula.all [], [pCode]) => return .all (← p.withCode pCode)
+  | .ex p, (.definition `FOL.Formula.ex [], [pCode]) => return .ex (← p.withCode pCode)
   | _, _ => none
 
 -- A contextual theorem proved at depth zero has free variables for its callback environments.
@@ -742,7 +768,7 @@ private partial def replay (s : Scope) (context : Core.Context) (p : Proof)
     let some (code, h) := assumptionProof language axioms s.Γ i |
       throwError "missing source hypothesis {i}"
     return ⟨a, ← convertCode s.Γ code (← s.encode a) h⟩
-  | .trueIntro => leaf `FOL.Provable.imp_refl [falsum]
+  | .trueIntro => leaf `FOL.Provable.verum_intro []
   | .impIntro _ a body =>
     let A ← s.encode a
     let conclusion ← match expected with
@@ -778,7 +804,7 @@ private partial def replay (s : Scope) (context : Core.Context) (p : Proof)
   | .orRight a b => leaf `FOL.Provable.disj_intro_right [← s.encode a, ← s.encode b]
   | .orElim a b c => leaf `FOL.Provable.disj_elim [← s.encode a, ← s.encode b, ← s.encode c]
   | .falseElim a => leaf `FOL.Provable.falsum_imp [← s.encode a]
-  | .lem a => leaf `FOL.Provable.imp_refl [neg (← s.encode a)]
+  | .lem a => leaf `FOL.Provable.disj_neg [← s.encode a]
   | .forallIntro _ motive body =>
     let inner ← s.bind
     let a := openMotive motive
@@ -957,8 +983,12 @@ private partial def replay (s : Scope) (context : Core.Context) (p : Proof)
 private def FormulaSyntax.specialize (env : Core.Environment) : FormulaSyntax → FormulaSyntax
   | .equal n a b x y => .equal n a b (specializeTerm env x).rhs (specializeTerm env y).rhs
   | .imp p q => .imp (p.specialize env) (q.specialize env)
+  | .conj p q => .conj (p.specialize env) (q.specialize env)
+  | .disj p q => .disj (p.specialize env) (q.specialize env)
   | .all p => .all (p.specialize env)
+  | .ex p => .ex (p.specialize env)
   | .falsum => .falsum
+  | .verum => .verum
 
 private def specializedTermEquality (env : Core.Environment) (_ : Nat) (_ _ x y : Term) :
     DeriveM Proof := do

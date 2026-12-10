@@ -6,7 +6,7 @@ public import PRAProver.Library.Nat.Tuple
 /-!
 # First-order syntax
 
-Terms and formulas are encoded in `Nat` such that there is an one-to-one correspondence between each
+Terms and formulas are encoded in `Nat` such that there is a one-to-one correspondence between each
 number and each term or formula.
 
 Variables use de Bruijn indices. Index zero refers to the nearest binder, and larger indices refer
@@ -34,20 +34,18 @@ families and `s + 1` otherwise.
 - `Term.app L j args` is encoded as `c + (k * args + S j)` for an ordinary function `j < p`.
   For `j = Language.functionFamilyMember L b i`, its code is `c + (k * pair i args + S (p + b))`.
 
-For formulas, let `q = Language.relationCount L` and `m = S (q + Language.relationFamilyCount L)`.
+For formulas, let `m = S (Language.relationCount L + Language.relationFamilyCount L)`.
+Falsum and verum have codes 0 and 1. Every other formula has code `2 + 6 * payload + tag`.
 
-- `Formula.falsum` is encoded as `0`.
-- `Formula.equal L t u` is encoded as `S (3 * (m * pair t u))`.
-- `Formula.rel L j args` is encoded as `S (3 * (m * args + S j))` for an ordinary relation `j < q`.
-  For `j = Language.relationFamilyMember L b i`, its code is
-  `S (3 * (m * pair i args + S (q + b)))`.
-- `Formula.imp A B` is encoded as `S (3 * pair A B + 1)`.
-- `Formula.all A` is encoded as `S (3 * A + 2)`.
+- Tag 0 denotes an atom. Equality has payload `m * pair t u`. An ordinary relation has payload
+  `m * args + S j`. A relation family uses `pair i args` in place of `args` and its signature
+  entry in place of `j`.
+- Tags 1, 2, and 3 denote implication, conjunction, and disjunction. Their payload is `pair A B`.
+- Tags 4 and 5 denote universal and existential quantification. Their payload is the body code.
 
 Here `t`, `u` are term codes, and `A`, `B` are formula codes. The tuple `args` contains one term
 code per argument. One argument has its own code, and a longer
-tuple pairs its first argument with the remaining tuple. When the language has no indexed families,
-these equations give the original finite-language codes.
+tuple pairs its first argument with the remaining tuple.
 -/
 
 namespace Term
@@ -93,12 +91,15 @@ namespace Formula
 /-- `Formula.falsum` is the formula code for falsity (`0`). -/
 def falsum : Nat := 0
 
+/-- The formula code for truth (⊤). -/
+def verum : Nat := 1
+
 /--
 `Formula.equal L t u` encodes the equality formula between term codes `t` and `u`
 in language code `L`.
 -/
 def equal : Nat → Nat → Nat → Nat :=
-  fun L t u => S (3 * (S (relationCount L + relationFamilyCount L) * pair t u))
+  fun L t u => S (S (6 * (S (relationCount L + relationFamilyCount L) * pair t u)))
 
 /--
 `Formula.rel L j args` encodes the atomic formula for relation symbol `j` in language code `L`,
@@ -111,32 +112,29 @@ def rel : Nat → Nat → Nat → Nat := fun L j args =>
   let b := ite (ltb j p) j (p + ((j - p) % f));
   let k := (j - p) / f;
   let xs := ite (ltb b p) args (pair k args);
-  S (3 * (S (p + f) * xs + S b))
+  S (S (6 * (S (p + f) * xs + S b)))
 
 /-- `Formula.imp A B` encodes implication from formula code `A` to formula code `B`. -/
-def imp : Nat → Nat → Nat := fun A B => S (3 * pair A B + 1)
+def imp : Nat → Nat → Nat := fun A B => S (S (6 * pair A B + 1))
+
+/-- Conjunction pairs its two formula codes. -/
+def conj : Nat → Nat → Nat := fun A B => S (S (6 * pair A B + 2))
+
+/-- Disjunction pairs its two formula codes. -/
+def disj : Nat → Nat → Nat := fun A B => S (S (6 * pair A B + 3))
+
+/-- `Formula.neg A` encodes negation of formula code `A` as `A → ⊥`. -/
+def neg : Nat → Nat := fun A => imp A falsum
 
 /--
 `Formula.all A` encodes universal quantification with formula code `A` as its body.
 The new binder binds index `0` at the root of `A`, index `1` beneath one inner quantifier,
 and so on.
 -/
-def all : Nat → Nat := fun A => S (3 * A + 2)
+def all : Nat → Nat := fun A => S (S (6 * A + 4))
 
-/-- `Formula.neg A` encodes negation of formula code `A` as `A → ⊥`. -/
-def neg : Nat → Nat := fun A => imp A falsum
-
-/-- `Formula.conj A B` encodes conjunction of formula codes `A` and `B` as `¬ (A → ¬ B)`. -/
-def conj : Nat → Nat → Nat := fun A B => neg (imp A (neg B))
-
-/-- `Formula.disj A B` encodes disjunction of formula codes `A` and `B` as `¬ A → B`. -/
-def disj : Nat → Nat → Nat := fun A B => imp (neg A) B
-
-/--
-`Formula.ex A` encodes existential quantification with formula code `A` as its body,
-as `¬ ∀ ¬ A`. Variable indices follow the convention of `Formula.all`.
--/
-def ex : Nat → Nat := fun A => neg (all (neg A))
+/-- Existential quantification binds variable zero in its body, as in `all`. -/
+def ex : Nat → Nat := fun A => S (S (6 * A + 5))
 
 end Formula
 
@@ -368,47 +366,40 @@ end Term
 
 /-! ## Destructing formulas
 
-For positive formulas, the predecessor's remainder modulo `3` distinguishes an atom from an
-implication or a universal quantifier. Let
-`m = S (Language.relationCount L + Language.relationFamilyCount L)`.
-For an atom, dividing the predecessor by `3` and taking the remainder modulo `m` gives zero for
-equality or the successor of the relation entry. For a relation family, unpairing the quotient
-recovers the member number and the argument tuple. `Formula.head`, `Formula.arg`, and
-`Formula.relationIndex` recover the constructor, arguments, and relation symbol.
-
-- `Formula.cases` recovers the constructor represented by any formula code.
+The head and argument projections decode each formula of code two or greater.
 -/
 
 namespace Formula
 
 /--
-`Formula.head L A` reads the head code of positive formula code `A` in language code `L`:
-`0` for equality, `1` for implication, `2` for universal quantification, and `3` for a relation.
-Falsity is recognized by `A = 0`.
+`Formula.head L A` reads the head code of nonconstant formula code `A` in language code `L`:
+`0` for equality, `1` for implication, `2` for conjunction, `3` for disjunction,
+`4` for universal quantification, `5` for existential quantification, and `6` for a relation.
+Codes 0 and 1 denote falsity and truth.
 -/
 def head : Nat → Nat → Nat := fun L A =>
-  ite (pred A % 3) (pred A % 3)
-    (ite ((pred A / 3) % S (relationCount L + relationFamilyCount L)) 3 0)
+  ite (pred (pred A) % 6) (pred (pred A) % 6)
+    (ite ((pred (pred A) / 6) % S (relationCount L + relationFamilyCount L)) 6 0)
 
 /--
-`Formula.arg L A` reads the arguments of positive formula code `A` in language code `L`:
+`Formula.arg L A` reads the arguments of nonconstant formula code `A` in language code `L`:
 a pair of term codes for equality, a tuple code of term codes for a relation, a pair of formula
-codes for implication, or the body formula code for universal quantification.
+codes for a binary connective, or the body code for either quantifier.
 -/
 def arg : Nat → Nat → Nat := fun L A =>
-  let u := pred A / 3;
+  let u := pred (pred A) / 6;
   let m := S (relationCount L + relationFamilyCount L);
   let b := pred (u % m);
   let xs := u / m;
-  ite (pred A % 3) u
+  ite (pred (pred A) % 6) u
     (ite (u % m) (ite (ltb b (relationCount L)) xs (unpairRight xs)) xs)
 
 /--
 `Formula.relationIndex L A` reads the relation symbol index from relation formula code `A`
-in language code `L`. Use with `Formula.head L A = 3` and `0 < A`.
+in language code `L`. Use with `Formula.head L A = 6` and `0 < A`.
 -/
 def relationIndex : Nat → Nat → Nat := fun L A =>
-  let u := pred A / 3;
+  let u := pred (pred A) / 6;
   let m := S (relationCount L + relationFamilyCount L);
   let b := pred (u % m);
   ite (ltb b (relationCount L)) b
@@ -420,24 +411,36 @@ theorem equal_ne_zero : ∀ L t u, ¬ equal L t u = 0 :=
 theorem rel_ne_zero : ∀ L j args, ¬ rel L j args = 0 :=
   fun L j args => succ_ne_zero _
 
-theorem imp_ne_zero : ∀ A B, ¬ imp A B = 0 := fun A B => succ_ne_zero (3 * pair A B + 1)
+theorem imp_ne_zero : ∀ A B, ¬ imp A B = 0 := fun A B => succ_ne_zero _
 
-theorem all_ne_zero : ∀ A, ¬ all A = 0 := fun A => succ_ne_zero (3 * A + 2)
+theorem conj_ne_zero : ∀ A B, ¬ conj A B = 0 := fun A B => succ_ne_zero _
+
+theorem disj_ne_zero : ∀ A B, ¬ disj A B = 0 := fun A B => succ_ne_zero _
+
+theorem all_ne_zero : ∀ A, ¬ all A = 0 := fun A => succ_ne_zero _
+
+theorem ex_ne_zero : ∀ A, ¬ ex A = 0 := fun A => succ_ne_zero _
+
+theorem head_verum : ∀ L, head L verum = 0 := by
+  intro L
+  change ite 0 0 (ite (0 % S (relationCount L + relationFamilyCount L)) 6 0) = 0
+  rw [zero_mod]
+  rfl
 
 theorem head_equal : ∀ L t u, head L (equal L t u) = 0 := by
   intro L t u
-  rw [head, equal, pred_succ, mod_mul, div_mul 3 _ (succ_ne_zero 2),
+  rw [head, equal, pred_succ, pred_succ, mod_mul, div_mul 6 _ (succ_ne_zero 5),
     mod_mul, ite_zero, ite_zero]
 
 theorem arg_equal : ∀ L t u, arg L (equal L t u) = pair t u := by
   intro L t u
-  rw [arg, equal, pred_succ, mod_mul,
-    div_mul 3 _ (succ_ne_zero 2), mod_mul, div_mul _ _ (succ_ne_zero _),
+  rw [arg, equal, pred_succ, pred_succ, mod_mul,
+    div_mul 6 _ (succ_ne_zero 5), mod_mul, div_mul _ _ (succ_ne_zero _),
     ite_zero, ite_zero]
 
-theorem head_rel : ∀ L j args, IsRelation L j → head L (rel L j args) = 3 := by
+theorem head_rel : ∀ L j args, IsRelation L j → head L (rel L j args) = 6 := by
   intro L j args h
-  rw [head, rel, pred_succ, mod_mul, ite_zero, div_mul 3 _ (succ_ne_zero 2),
+  rw [head, rel, pred_succ, pred_succ, mod_mul, ite_zero, div_mul 6 _ (succ_ne_zero 5),
     mod_mul_add_of_lt _ _ _ (succ_ne_zero _) (and_right (succ_le_succ _ _) h), ite_succ]
 
 theorem arg_rel : ∀ L j args, IsRelation L j → arg L (rel L j args) = args := by
@@ -445,7 +448,7 @@ theorem arg_rel : ∀ L j args, IsRelation L j → arg L (rel L j args) = args :
   let p := relationCount L
   let f := relationFamilyCount L
   have hb := and_right (succ_le_succ _ _) h
-  rw [arg, rel, pred_succ, mod_mul, ite_zero, div_mul 3 _ (succ_ne_zero 2),
+  rw [arg, rel, pred_succ, pred_succ, mod_mul, ite_zero, div_mul 6 _ (succ_ne_zero 5),
     mod_mul_add_of_lt _ _ _ (succ_ne_zero _) hb, ite_succ, pred_succ,
     div_mul_add_of_lt _ _ _ (succ_ne_zero _) hb]
   let b := ite (ltb j p) j (p + ((j - p) % f))
@@ -459,7 +462,7 @@ theorem relationIndex_rel : ∀ L j args, IsRelation L j →
   let p := relationCount L
   let f := relationFamilyCount L
   have hb := and_right (succ_le_succ _ _) h
-  rw [relationIndex, rel, pred_succ, div_mul 3 _ (succ_ne_zero 2),
+  rw [relationIndex, rel, pred_succ, pred_succ, div_mul 6 _ (succ_ne_zero 5),
     mod_mul_add_of_lt _ _ _ (succ_ne_zero _) hb, pred_succ,
     div_mul_add_of_lt _ _ _ (succ_ne_zero _) hb]
   by_cases ho : j < p
@@ -472,66 +475,142 @@ theorem relationIndex_rel : ∀ L j args, IsRelation L j →
 
 theorem head_imp : ∀ L A B, head L (imp A B) = 1 := by
   intro L A B
-  rw [head, imp, pred_succ, mod_mul_add_of_lt 3 _ 1 (succ_ne_zero 2) rfl]
+  rw [head, imp, pred_succ, pred_succ, mod_mul_add_of_lt 6 _ 1 (succ_ne_zero 5) rfl]
+  rfl
+
+theorem head_conj : ∀ L A B, head L (conj A B) = 2 := by
+  intro L A B
+  rw [head, conj, pred_succ, pred_succ, mod_mul_add_of_lt 6 _ 2 (succ_ne_zero 5) rfl]
+  rfl
+
+theorem head_disj : ∀ L A B, head L (disj A B) = 3 := by
+  intro L A B
+  rw [head, disj, pred_succ, pred_succ, mod_mul_add_of_lt 6 _ 3 (succ_ne_zero 5) rfl]
   rfl
 
 theorem arg_imp : ∀ L A B, arg L (imp A B) = pair A B := by
   intro L A B
-  rw [arg, imp, pred_succ, mod_mul_add_of_lt 3 _ 1 (succ_ne_zero 2) rfl,
-    div_mul_add_of_lt 3 _ 1 (succ_ne_zero 2) rfl]
+  rw [arg, imp, pred_succ, pred_succ, mod_mul_add_of_lt 6 _ 1 (succ_ne_zero 5) rfl,
+    div_mul_add_of_lt 6 _ 1 (succ_ne_zero 5) rfl]
   rfl
 
-theorem head_all : ∀ L A, head L (all A) = 2 := by
+theorem arg_conj : ∀ L A B, arg L (conj A B) = pair A B := by
+  intro L A B
+  rw [arg, conj, pred_succ, pred_succ, mod_mul_add_of_lt 6 _ 2 (succ_ne_zero 5) rfl,
+    div_mul_add_of_lt 6 _ 2 (succ_ne_zero 5) rfl]
+  rfl
+
+theorem arg_disj : ∀ L A B, arg L (disj A B) = pair A B := by
+  intro L A B
+  rw [arg, disj, pred_succ, pred_succ, mod_mul_add_of_lt 6 _ 3 (succ_ne_zero 5) rfl,
+    div_mul_add_of_lt 6 _ 3 (succ_ne_zero 5) rfl]
+  rfl
+
+theorem head_all : ∀ L A, head L (all A) = 4 := by
   intro L A
-  rw [head, all, pred_succ, mod_mul_add_of_lt 3 _ 2 (succ_ne_zero 2) rfl]
+  rw [head, all, pred_succ, pred_succ, mod_mul_add_of_lt 6 _ 4 (succ_ne_zero 5) rfl]
+  rfl
+
+theorem head_ex : ∀ L A, head L (ex A) = 5 := by
+  intro L A
+  rw [head, ex, pred_succ, pred_succ, mod_mul_add_of_lt 6 _ 5 (succ_ne_zero 5) rfl]
   rfl
 
 theorem arg_all : ∀ L A, arg L (all A) = A := by
   intro L A
-  rw [arg, all, pred_succ, mod_mul_add_of_lt 3 _ 2 (succ_ne_zero 2) rfl,
-    div_mul_add_of_lt 3 _ 2 (succ_ne_zero 2) rfl]
+  rw [arg, all, pred_succ, pred_succ, mod_mul_add_of_lt 6 _ 4 (succ_ne_zero 5) rfl,
+    div_mul_add_of_lt 6 _ 4 (succ_ne_zero 5) rfl]
+  rfl
+
+theorem arg_ex : ∀ L A, arg L (ex A) = A := by
+  intro L A
+  rw [arg, ex, pred_succ, pred_succ, mod_mul_add_of_lt 6 _ 5 (succ_ne_zero 5) rfl,
+    div_mul_add_of_lt 6 _ 5 (succ_ne_zero 5) rfl]
   rfl
 
 theorem left_lt_imp : ∀ A B, A < imp A B := by
   intro A B
-  apply and_right (lt_succ A (3 * pair A B + 1))
+  apply and_right (lt_succ A (S (6 * pair A B + 1)))
+  apply le_succ_of_le
   exact le_trans _ _ _ (left_le_pair A B)
-    (le_trans _ _ _ (le_mul_of_pos (pair A B) 3 (succ_ne_zero 2))
-      (le_add_right (3 * pair A B) 1))
+    (le_trans _ _ _ (le_mul_of_pos (pair A B) 6 (succ_ne_zero 5))
+      (le_add_right (6 * pair A B) 1))
+
+theorem left_lt_conj : ∀ A B, A < conj A B := by
+  intro A B
+  apply and_right (lt_succ A (S (6 * pair A B + 2)))
+  apply le_succ_of_le
+  exact le_trans _ _ _ (left_le_pair A B)
+    (le_trans _ _ _ (le_mul_of_pos (pair A B) 6 (succ_ne_zero 5))
+      (le_add_right (6 * pair A B) 2))
+
+theorem left_lt_disj : ∀ A B, A < disj A B := by
+  intro A B
+  apply and_right (lt_succ A (S (6 * pair A B + 3)))
+  apply le_succ_of_le
+  exact le_trans _ _ _ (left_le_pair A B)
+    (le_trans _ _ _ (le_mul_of_pos (pair A B) 6 (succ_ne_zero 5))
+      (le_add_right (6 * pair A B) 3))
 
 theorem right_lt_imp : ∀ A B, B < imp A B := by
   intro A B
-  apply and_right (lt_succ B (3 * pair A B + 1))
+  apply and_right (lt_succ B (S (6 * pair A B + 1)))
+  apply le_succ_of_le
   exact le_trans _ _ _ (right_le_pair A B)
-    (le_trans _ _ _ (le_mul_of_pos (pair A B) 3 (succ_ne_zero 2))
-      (le_add_right (3 * pair A B) 1))
+    (le_trans _ _ _ (le_mul_of_pos (pair A B) 6 (succ_ne_zero 5))
+      (le_add_right (6 * pair A B) 1))
+
+theorem right_lt_conj : ∀ A B, B < conj A B := by
+  intro A B
+  apply and_right (lt_succ B (S (6 * pair A B + 2)))
+  apply le_succ_of_le
+  exact le_trans _ _ _ (right_le_pair A B)
+    (le_trans _ _ _ (le_mul_of_pos (pair A B) 6 (succ_ne_zero 5))
+      (le_add_right (6 * pair A B) 2))
+
+theorem right_lt_disj : ∀ A B, B < disj A B := by
+  intro A B
+  apply and_right (lt_succ B (S (6 * pair A B + 3)))
+  apply le_succ_of_le
+  exact le_trans _ _ _ (right_le_pair A B)
+    (le_trans _ _ _ (le_mul_of_pos (pair A B) 6 (succ_ne_zero 5))
+      (le_add_right (6 * pair A B) 3))
 
 theorem body_lt_all : ∀ A, A < all A := by
   intro A
-  apply and_right (lt_succ A (3 * A + 2))
-  exact le_trans _ _ _ (le_mul_of_pos A 3 (succ_ne_zero 2)) (le_add_right (3 * A) 2)
+  apply and_right (lt_succ A (S (6 * A + 4)))
+  apply le_succ_of_le
+  exact le_trans _ _ _ (le_mul_of_pos A 6 (succ_ne_zero 5)) (le_add_right (6 * A) 4)
+
+theorem body_lt_ex : ∀ A, A < ex A := by
+  intro A
+  apply and_right (lt_succ A (S (6 * A + 5)))
+  apply le_succ_of_le
+  exact le_trans _ _ _ (le_mul_of_pos A 6 (succ_ne_zero 5)) (le_add_right (6 * A) 5)
 
 theorem le_equal_left : ∀ L t u, t ≤ equal L t u := by
   intro L t u
   let m := S (relationCount L + relationFamilyCount L)
-  change t ≤ S (3 * (m * pair t u))
+  apply le_succ_of_le
+  change t ≤ S (6 * (m * pair t u))
   exact le_trans _ _ _ (left_le_pair t u)
     (le_trans _ _ _
       (le_mul_of_pos (pair t u) m (succ_ne_zero _))
       (le_trans _ _ _
-        (le_mul_of_pos (m * pair t u) 3 (succ_ne_zero 2))
-        (le_succ_self (3 * (m * pair t u)))))
+        (le_mul_of_pos (m * pair t u) 6 (succ_ne_zero 5))
+        (le_succ_self (6 * (m * pair t u)))))
 
 theorem le_equal_right : ∀ L t u, u ≤ equal L t u := by
   intro L t u
   let m := S (relationCount L + relationFamilyCount L)
-  change u ≤ S (3 * (m * pair t u))
+  apply le_succ_of_le
+  change u ≤ S (6 * (m * pair t u))
   exact le_trans _ _ _ (right_le_pair t u)
     (le_trans _ _ _
       (le_mul_of_pos (pair t u) m (succ_ne_zero _))
       (le_trans _ _ _
-        (le_mul_of_pos (m * pair t u) 3 (succ_ne_zero 2))
-        (le_succ_self (3 * (m * pair t u)))))
+        (le_mul_of_pos (m * pair t u) 6 (succ_ne_zero 5))
+        (le_succ_self (6 * (m * pair t u)))))
 
 theorem args_le_rel : ∀ L j xs, xs ≤ rel L j xs := by
   intro L j xs
@@ -544,43 +623,76 @@ theorem args_le_rel : ∀ L j xs, xs ≤ rel L j xs := by
   have hp := le_ite (ltb b p) xs xs (pair k xs) (le_refl xs) (right_le_pair k xs)
   have hm := le_mul_of_pos args m (succ_ne_zero _)
   have ha := le_add_right (m * args) (S b)
-  have ht := le_mul_of_pos (m * args + S b) 3 (succ_ne_zero 2)
+  have ht := le_mul_of_pos (m * args + S b) 6 (succ_ne_zero 5)
+  apply le_succ_of_le
   exact le_trans _ _ _ hp (le_trans _ _ _ hm
     (le_trans _ _ _ ha (le_trans _ _ _ ht (le_succ_self _))))
 
-/-- Every number denotes falsity, an atomic formula, an implication, or a quantifier. -/
-theorem cases (P : Nat → Prop) : ∀ L, P falsum →
+/-- Every number denotes one of the formula constructors. -/
+theorem cases (P : Nat → Prop) : ∀ L, P falsum → P verum →
     (∀ t u, P (equal L t u)) →
     (∀ j xs, IsRelation L j → P (rel L j xs)) →
-    (∀ A B, P (imp A B)) → (∀ A, P (all A)) → ∀ A, P A := by
-  intro L hf he hr hi ha A
+    (∀ A B, P (imp A B)) → (∀ A B, P (conj A B)) → (∀ A B, P (disj A B)) →
+    (∀ A, P (all A)) → (∀ A, P (ex A)) → ∀ A, P A := by
+  intro L hf hv he hr hi hc hd ha hx A
   by_cases hz : A = 0
   · rw [hz]
     exact hf
-  · let r := pred A % 3
-    have residues : r = 0 ∨ r = 1 ∨ r = 2 := by
-      have bound : r < 3 := mod_lt (pred A) 3 (succ_ne_zero 2)
-      rcases zero_or_succ_pred r with h0 | h0
-      · left
-        exact h0
-      · rcases zero_or_succ_pred (pred r) with h1 | h1
-        · right
-          left
-          rw [h0, h1]
-        · rcases zero_or_succ_pred (pred (pred r)) with h2 | h2
-          · right
-            right
-            rw [h0, h1, h2]
-          · rw [h0, h1, h2] at bound
-            exact false_elim (succ_ne_zero (pred (pred (pred r))) bound)
-    rcases residues with h0 | hrest
-    · let q := pred A / 3
+  · by_cases ho : pred A = 0
+    · rw [← succ_pred A hz, ho]
+      exact hv
+    · let n := pred (pred A)
+      have hA : S (S n) = A := eq_trans (eq_congr S (succ_pred (pred A) ho)) (succ_pred A hz)
+      let r := n % 6
+      have hrng := mod_lt n 6 (succ_ne_zero 5)
+      let q := n / 6
+      by_cases htag : r = 5
+      · have h := div_mod n 6
+        rw [htag] at h
+        have form : ex q = A := by rw [ex, h, hA]
+        rw [← form]
+        exact hx q
+      have hrng := or_elim (and_left (lt_succ_iff r 5) hrng) (fun h => h)
+        (fun h => false_elim (htag h))
+      by_cases htag : r = 4
+      · have h := div_mod n 6
+        rw [htag] at h
+        have form : all q = A := by rw [all, h, hA]
+        rw [← form]
+        exact ha q
+      have hrng := or_elim (and_left (lt_succ_iff r 4) hrng) (fun h => h)
+        (fun h => false_elim (htag h))
+      by_cases htag : r = 3
+      · have h := div_mod n 6
+        rw [htag] at h
+        have form : disj (unpairLeft q) (unpairRight q) = A := by rw [disj, pair_unpair, h, hA]
+        rw [← form]
+        exact hd (unpairLeft q) (unpairRight q)
+      have hrng := or_elim (and_left (lt_succ_iff r 3) hrng) (fun h => h)
+        (fun h => false_elim (htag h))
+      by_cases htag : r = 2
+      · have h := div_mod n 6
+        rw [htag] at h
+        have form : conj (unpairLeft q) (unpairRight q) = A := by rw [conj, pair_unpair, h, hA]
+        rw [← form]
+        exact hc (unpairLeft q) (unpairRight q)
+      have hrng := or_elim (and_left (lt_succ_iff r 2) hrng) (fun h => h)
+        (fun h => false_elim (htag h))
+      by_cases htag : r = 1
+      · have h := div_mod n 6
+        rw [htag] at h
+        have form : imp (unpairLeft q) (unpairRight q) = A := by rw [imp, pair_unpair, h, hA]
+        rw [← form]
+        exact hi (unpairLeft q) (unpairRight q)
+      have hrng := or_elim (and_left (lt_succ_iff r 1) hrng) (fun h => h)
+        (fun h => false_elim (htag h))
+      have htag : r = 0 := le_zero _ (and_left (lt_succ r 0) hrng)
       let p := relationCount L
       let f := relationFamilyCount L
       let m := S (p + f)
-      have outer : 3 * q = pred A := by
-        have h := div_mod (pred A) 3
-        rw [h0, add_zero] at h
+      have outer : 6 * q = n := by
+        have h := div_mod n 6
+        rw [htag, add_zero] at h
         exact h
       by_cases hq : q % m = 0
       · have inner : m * (q / m) = q := by
@@ -588,7 +700,7 @@ theorem cases (P : Nat → Prop) : ∀ L, P falsum →
           rw [hq, add_zero] at h
           exact h
         have form : equal L (unpairLeft (q / m)) (unpairRight (q / m)) = A := by
-          rw [equal, pair_unpair, inner, outer, succ_pred A hz]
+          rw [equal, pair_unpair, inner, outer, hA]
         rw [← form]
         exact he (unpairLeft (q / m)) (unpairRight (q / m))
       · let b := pred (q % m)
@@ -614,23 +726,11 @@ theorem cases (P : Nat → Prop) : ∀ L, P falsum →
               rw [ltb_eq_zero_of_ge b p hle, ite_zero, ite_zero, relationFamilyMember,
                 add_sub_self_left, div_mul_add_of_lt f _ (b - p) hnz hf]
               exact pair_unpair v
-          rw [hx, succ_pred (q % m) hq, div_mod, outer, succ_pred A hz]
+          rw [hx, succ_pred (q % m) hq, div_mod, outer, hA]
         rw [← form]
         apply hr
         rw [IsRelation, hentry]
         exact hb
-    · let q := pred A / 3
-      have h := div_mod (pred A) 3
-      rcases hrest with h1 | h2
-      · rw [h1] at h
-        have form : imp (unpairLeft q) (unpairRight q) = A := by
-          rw [imp, pair_unpair, h, succ_pred A hz]
-        rw [← form]
-        exact hi (unpairLeft q) (unpairRight q)
-      · rw [h2] at h
-        have form : all q = A := by rw [all, h, succ_pred A hz]
-        rw [← form]
-        exact ha q
 
 theorem imp_arg_of_head_eq_one : ∀ L A, ¬ A = 0 → head L A = 1 →
     imp (unpairLeft (arg L A)) (unpairRight (arg L A)) = A := by
@@ -638,33 +738,57 @@ theorem imp_arg_of_head_eq_one : ∀ L A, ¬ A = 0 → head L A = 1 →
   apply cases (fun A => ¬ A = 0 → head L A = 1 →
     imp (unpairLeft (arg L A)) (unpairRight (arg L A)) = A) L
   · exact fun hz hh => false_elim (hz rfl)
+  · intro hz hh
+    rw [head_verum] at hh
+    exact false_elim (zero_ne_succ _ hh)
   · intro t u hz hh
     rw [head_equal] at hh
     exact false_elim (zero_ne_succ 0 hh)
   · intro j xs hj hz hh
     rw [head_rel L j xs hj] at hh
-    exact false_elim (succ_ne_zero 1 (eq_congr pred hh))
+    exact false_elim (succ_ne_zero _ (eq_congr pred hh))
   · intro A B hz hh
     rw [arg_imp, unpairLeft_pair, unpairRight_pair]
+  · intro A B hz hh
+    rw [head_conj] at hh
+    exact false_elim (succ_ne_zero _ (eq_congr pred hh))
+  · intro A B hz hh
+    rw [head_disj] at hh
+    exact false_elim (succ_ne_zero _ (eq_congr pred hh))
   · intro A hz hh
     rw [head_all] at hh
-    exact false_elim (succ_ne_zero 0 (eq_congr pred hh))
+    exact false_elim (succ_ne_zero _ (eq_congr pred hh))
+  · intro A hz hh
+    rw [head_ex] at hh
+    exact false_elim (succ_ne_zero _ (eq_congr pred hh))
 
-theorem all_arg_of_head_eq_two : ∀ L A, ¬ A = 0 → head L A = 2 → all (arg L A) = A := by
+theorem all_arg_of_head_eq_four : ∀ L A, ¬ A = 0 → head L A = 4 → all (arg L A) = A := by
   intro L
-  apply cases (fun A => ¬ A = 0 → head L A = 2 → all (arg L A) = A) L
+  apply cases (fun A => ¬ A = 0 → head L A = 4 → all (arg L A) = A) L
   · exact fun hz hh => false_elim (hz rfl)
+  · intro hz hh
+    rw [head_verum] at hh
+    exact false_elim (zero_ne_succ _ hh)
   · intro t u hz hh
     rw [head_equal] at hh
-    exact false_elim (zero_ne_succ 1 hh)
+    exact false_elim (zero_ne_succ _ hh)
   · intro j xs hj hz hh
     rw [head_rel L j xs hj] at hh
-    exact false_elim (succ_ne_zero 0 (eq_congr pred (eq_congr pred hh)))
+    exact false_elim (succ_ne_zero _ (succ_inj (succ_inj (succ_inj (succ_inj hh)))))
   · intro A B hz hh
     rw [head_imp] at hh
-    exact false_elim (zero_ne_succ 0 (eq_congr pred hh))
+    exact false_elim (zero_ne_succ _ (succ_inj hh))
+  · intro A B hz hh
+    rw [head_conj] at hh
+    exact false_elim (zero_ne_succ _ (succ_inj (succ_inj hh)))
+  · intro A B hz hh
+    rw [head_disj] at hh
+    exact false_elim (zero_ne_succ _ (succ_inj (succ_inj (succ_inj hh))))
   · intro A hz hh
     rw [arg_all]
+  · intro A hz hh
+    rw [head_ex] at hh
+    exact false_elim (succ_ne_zero _ (succ_inj (succ_inj (succ_inj (succ_inj hh)))))
 
 /--
 `Formula.allN n A` adds `n` universal quantifiers around formula code `A`.
@@ -828,40 +952,63 @@ namespace Formula
 theorem binder_rank_lt : ∀ A d, pair A (S d) < pair (all A) d := by
   intro A d
   apply pair_lt_of_sum_lt A (S d) (all A) d
-  have h : S A < all A := by
-    apply and_right (lt_succ (S A) (3 * A + 2))
-    exact le_trans _ _ _
-      (and_right (succ_le_succ A (3 * A)) (le_mul_of_pos A 3 (succ_ne_zero 2)))
-      (le_succ_self (S (3 * A)))
+  have h : S A < all A := and_right (succ_le_succ _ _) (and_right (lt_succ A _) (le_trans _ _ _
+    (le_mul_of_pos A 6 (succ_ne_zero 5)) (le_add_right (6 * A) 4)))
   rw [add_succ, ← succ_add]
   exact add_lt_add_right (S A) (all A) d h
 
+theorem ex_rank_lt : ∀ A d, pair A (S d) < pair (ex A) d := by
+  intro A d
+  apply pair_lt_of_sum_lt A (S d) (ex A) d
+  have h : S A < ex A := and_right (succ_le_succ _ _) (and_right (lt_succ A _) (le_trans _ _ _
+    (le_mul_of_pos A 6 (succ_ne_zero 5)) (le_add_right (6 * A) 5)))
+  rw [add_succ, ← succ_add]
+  exact add_lt_add_right (S A) (ex A) d h
+
 /-- Structural induction with a binder depth for a predicate decided by the numerical test
-`f`. At depth `d`, implication cases may use either child at depths at most `d`; the quantified
-case may use its body at depths at most `S d`. Atomic cases receive their term codes directly.
+`f`. At depth `d`, each binary connective may use either child at depths up to `d`.
+Either quantifier may use its body at depths up to `S d`. Atomic cases receive their term codes.
 This allows comparisons between a traversal at its current depth and at a smaller depth. -/
 theorem inductionWithDepth_of_bool (P : Nat → Nat → Prop) (f : Nat → Nat → Nat) : ∀ L,
     (∀ A, PredDecidedBy (P A) (f A)) →
     (∀ d, P falsum d) →
+    (∀ d, P verum d) →
     (∀ t u d, P (equal L t u) d) →
     (∀ j xs d, IsRelation L j → P (rel L j xs) d) →
     (∀ A B d, (∀ e, e ≤ d → P A e) → (∀ e, e ≤ d → P B e) → P (imp A B) d) →
-    (∀ A d, (∀ e, e ≤ S d → P A e) → P (all A) d) → ∀ A d, P A d := by
-  intro L spec hf he hr hi ha
+    (∀ A B d, (∀ e, e ≤ d → P A e) → (∀ e, e ≤ d → P B e) → P (conj A B) d) →
+    (∀ A B d, (∀ e, e ≤ d → P A e) → (∀ e, e ≤ d → P B e) → P (disj A B) d) →
+    (∀ A d, (∀ e, e ≤ S d → P A e) → P (all A) d) →
+    (∀ A d, (∀ e, e ≤ S d → P A e) → P (ex A) d) → ∀ A d, P A d := by
+  intro L spec hf hv he hr hi hc hd ha hx
   have step : ∀ A d, (∀ B e, pair B e < pair A d → P B e) → P A d := by
     apply cases (fun A => ∀ d, (∀ B e, pair B e < pair A d → P B e) → P A d) L
     · exact fun d ih => hf d
+    · exact fun d ih => hv d
     · exact fun t u d ih => he t u d
     · exact fun j xs hj d ih => hr j xs d hj
     · intro A B d ih
       exact hi A B d
         (fun e h => ih A e (pair_lt_left A e (imp A B) d (left_lt_imp A B) h))
         (fun e h => ih B e (pair_lt_left B e (imp A B) d (right_lt_imp A B) h))
+    · intro A B d ih
+      exact hc A B d
+        (fun e h => ih A e (pair_lt_left A e (conj A B) d (left_lt_conj A B) h))
+        (fun e h => ih B e (pair_lt_left B e (conj A B) d (right_lt_conj A B) h))
+    · intro A B d ih
+      exact hd A B d
+        (fun e h => ih A e (pair_lt_left A e (disj A B) d (left_lt_disj A B) h))
+        (fun e h => ih B e (pair_lt_left B e (disj A B) d (right_lt_disj A B) h))
     · intro A d ih
       apply ha A d
       intro e h
       exact ih A e (lt_of_le_of_lt _ _ _
         (pair_mono A e A (S d) (le_refl A) h) (binder_rank_lt A d))
+    · intro A d ih
+      apply hx A d
+      intro e h
+      exact ih A e (lt_of_le_of_lt _ _ _
+        (pair_mono A e A (S d) (le_refl A) h) (ex_rank_lt A d))
   have total : ∀ k, P (unpairLeft k) (unpairRight k) := by
     apply strong_induction_of_bool
       (fun k => P (unpairLeft k) (unpairRight k))
@@ -883,100 +1030,124 @@ theorem inductionWithDepth_of_bool (P : Nat → Nat → Prop) (f : Nat → Nat �
 Implication has one hypothesis for each child, and quantification has one for its body.
 Equality and relation cases receive term codes; use term induction when reasoning about them. -/
 theorem induction_of_bool (P : Nat → Prop) (f : Nat → Nat) : ∀ L,
-    PredDecidedBy P f → P falsum →
+    PredDecidedBy P f → P falsum → P verum →
     (∀ t u, P (equal L t u)) →
     (∀ j xs, IsRelation L j → P (rel L j xs)) →
     (∀ A B, P A → P B → P (imp A B)) →
-    (∀ A, P A → P (all A)) → ∀ A, P A := by
-  intro L spec hf he hr hi ha A
+    (∀ A B, P A → P B → P (conj A B)) → (∀ A B, P A → P B → P (disj A B)) →
+    (∀ A, P A → P (all A)) → (∀ A, P A → P (ex A)) → ∀ A, P A := by
+  intro L spec hf hv he hr hi hc hd ha hx A
   exact inductionWithDepth_of_bool (fun A d => P A) (fun A d => f A) L
-    (fun A d => spec A) (fun d => hf) (fun t u d => he t u)
+    (fun A d => spec A) (fun d => hf) (fun _ => hv)
+    (fun t u d => he t u)
     (fun j xs d hj => hr j xs hj)
     (fun A B d hA hB => hi A B (hA d (le_refl d)) (hB d (le_refl d)))
-    (fun A d hA => ha A (hA (S d) (le_refl (S d)))) A 0
+    (fun A B d hA hB => hc A B (hA d (le_refl d)) (hB d (le_refl d)))
+    (fun A B d hA hB => hd A B (hA d (le_refl d)) (hB d (le_refl d)))
+    (fun A d hA => ha A (hA (S d) (le_refl (S d))))
+    (fun A d hA => hx A (hA (S d) (le_refl (S d)))) A 0
 
 /-- Prove equations on formula codes and binder depths from their constructor cases.
-The quantified-body hypothesis is at depth `S d`; implication hypotheses are at depth `d`. -/
+The body of a quantifier is at depth `S d`. Both sides of a binary connective are at depth `d`. -/
 theorem induction_eq (f g : Nat → Nat → Nat) : ∀ L,
     (∀ d, f falsum d = g falsum d) →
+    (∀ d, f verum d = g verum d) →
     (∀ t u d, f (equal L t u) d = g (equal L t u) d) →
     (∀ j xs d, IsRelation L j → f (rel L j xs) d = g (rel L j xs) d) →
     (∀ A B d, f A d = g A d → f B d = g B d → f (imp A B) d = g (imp A B) d) →
+    (∀ A B d, f A d = g A d → f B d = g B d → f (conj A B) d = g (conj A B) d) →
+    (∀ A B d, f A d = g A d → f B d = g B d → f (disj A B) d = g (disj A B) d) →
     (∀ A d, f A (S d) = g A (S d) → f (all A) d = g (all A) d) →
+    (∀ A d, f A (S d) = g A (S d) → f (ex A) d = g (ex A) d) →
     ∀ A d, f A d = g A d := by
-  intro L hf he hr hi ha A d
+  intro L hf hv he hr hi hc hd ha hx A d
   induction A d using inductionWithDepth_of_bool _ L (by decide)
   · exact hf
+  · exact hv
   · exact he
   · exact hr
   · exact fun A B d hA hB => hi A B d (hA d (le_refl d)) (hB d (le_refl d))
+  · exact fun A B d hA hB => hc A B d (hA d (le_refl d)) (hB d (le_refl d))
+  · exact fun A B d hA hB => hd A B d (hA d (le_refl d)) (hB d (le_refl d))
   · exact fun A d hA => ha A d (hA (S d) (le_refl (S d)))
+  · exact fun A d hA => hx A d (hA (S d) (le_refl (S d)))
 
 /--
-`Formula.recWithDepth falsum equal rel imp all L A d` processes formula code `A` in language
-code `L`, starting at binder depth `d`. Every handler receives the current depth `k`:
-
-- `falsum k` is the value for falsity.
-- `equal k t s` handles equality of term codes `t` and `s`.
-- `rel k j xs` handles relation symbol index `j`, with a tuple `xs` of term codes of length
-  `Language.relationSymbolArity L j`.
-- `imp k x y` combines the recursive results for the antecedent and consequent at depth `k`.
-- `all k x` handles a quantified body whose recursive result `x` is computed at depth `S k`.
-
-The equality and relation handlers receive term codes; they can use `Term.rec` to process them.
+Fold a formula starting at binder depth `d`. Every handler receives the current depth.
+The falsum and verum handlers take only the depth. Equality receives two term codes, and a
+relation receives its symbol and argument tuple. Each binary connective combines the results for
+its two children at the current depth. Both quantifiers visit their body one level deeper.
 -/
-def recWithDepth (falsum : Nat → Nat) (equal rel imp : Nat → Nat → Nat → Nat)
-    (all : Nat → Nat → Nat) :
+def recWithDepth (falsum verum : Nat → Nat) (equal rel imp conj disj : Nat → Nat → Nat → Nat)
+    (all ex : Nat → Nat → Nat) :
     Nat → Nat → Nat → Nat :=
   fun L A d => covrec (fun n history =>
     let A := unpairLeft n;
     let d := unpairRight n;
-    ite A
-      (ite (head L A)
-        (ite (eqb (head L A) 1)
-          (imp d (Sequence.rget history (pair (unpairLeft (arg L A)) d))
-            (Sequence.rget history (pair (unpairRight (arg L A)) d)))
-          (ite (eqb (head L A) 2)
-            (all d (Sequence.rget history (pair (arg L A) (S d))))
-            (rel d (relationIndex L A) (arg L A))))
-        (equal d (unpairLeft (arg L A)) (unpairRight (arg L A)))) (falsum d)) (pair A d)
+    let h := head L A;
+    let x := arg L A;
+    let left := Sequence.rget history (pair (unpairLeft x) d);
+    let right := Sequence.rget history (pair (unpairRight x) d);
+    let body := Sequence.rget history (pair x (S d));
+    ite (pred A)
+      (ite h
+        (ite (eqb h 1) (imp d left right)
+          (ite (eqb h 2) (conj d left right)
+            (ite (eqb h 3) (disj d left right)
+              (ite (eqb h 4) (all d body)
+                (ite (eqb h 5) (ex d body) (rel d (relationIndex L A) x))))))
+        (equal d (unpairLeft x) (unpairRight x))) (ite A (verum d) (falsum d))) (pair A d)
 
-theorem recWithDepth_falsum (falsum : Nat → Nat) (equal rel imp : Nat → Nat → Nat → Nat)
-    (all : Nat → Nat → Nat) : ∀ L d,
-    recWithDepth falsum equal rel imp all L Formula.falsum d = falsum d := by
+theorem recWithDepth_falsum (falsum verum : Nat → Nat)
+    (equal rel imp conj disj : Nat → Nat → Nat → Nat)
+    (all ex : Nat → Nat → Nat) : ∀ L d,
+    recWithDepth falsum verum equal rel imp conj disj all ex L Formula.falsum d = falsum d := by
   intro L d
   rw [recWithDepth, covrec, unpairLeft_pair, unpairRight_pair]
   rfl
 
-theorem recWithDepth_equal (falsum : Nat → Nat) (equal rel imp : Nat → Nat → Nat → Nat)
-    (all : Nat → Nat → Nat) : ∀ L t s d,
-    recWithDepth falsum equal rel imp all L (Formula.equal L t s) d = equal d t s := by
+theorem recWithDepth_verum (falsum verum : Nat → Nat)
+    (equal rel imp conj disj : Nat → Nat → Nat → Nat)
+    (all ex : Nat → Nat → Nat) : ∀ L d,
+    recWithDepth falsum verum equal rel imp conj disj all ex L Formula.verum d = verum d := by
+  intro L d
+  rw [recWithDepth, covrec, unpairLeft_pair, unpairRight_pair]
+  rfl
+
+theorem recWithDepth_equal (falsum verum : Nat → Nat)
+    (equal rel imp conj disj : Nat → Nat → Nat → Nat)
+    (all ex : Nat → Nat → Nat) : ∀ L t s d,
+    recWithDepth falsum verum equal rel imp conj disj all ex L (Formula.equal L t s) d =
+      equal d t s := by
   intro L t s d
   rw [recWithDepth, covrec, unpairLeft_pair, unpairRight_pair]
-  change ite (Formula.equal L t s) _ (falsum d) = _
-  rw [ite_of_ne_zero _ _ _ (equal_ne_zero L t s), head_equal,
+  have hn : ¬ pred (Formula.equal L t s) = 0 := succ_ne_zero _
+  rw [ite_of_ne_zero _ _ _ hn, head_equal,
     arg_equal, unpairLeft_pair, unpairRight_pair]
   rfl
 
-theorem recWithDepth_rel (falsum : Nat → Nat) (equal rel imp : Nat → Nat → Nat → Nat)
-    (all : Nat → Nat → Nat) : ∀ L j xs d, IsRelation L j →
-    recWithDepth falsum equal rel imp all L (Formula.rel L j xs) d = rel d j xs := by
+theorem recWithDepth_rel (falsum verum : Nat → Nat)
+    (equal rel imp conj disj : Nat → Nat → Nat → Nat)
+    (all ex : Nat → Nat → Nat) : ∀ L j xs d, IsRelation L j →
+    recWithDepth falsum verum equal rel imp conj disj all ex L (Formula.rel L j xs) d =
+      rel d j xs := by
   intro L j xs d hj
   rw [recWithDepth, covrec, unpairLeft_pair, unpairRight_pair]
-  change ite (Formula.rel L j xs) _ (falsum d) = _
-  rw [ite_of_ne_zero _ _ _ (rel_ne_zero L j xs), head_rel L j xs hj,
+  have hn : ¬ pred (Formula.rel L j xs) = 0 := succ_ne_zero _
+  rw [ite_of_ne_zero _ _ _ hn, head_rel L j xs hj,
     relationIndex_rel L j xs hj, arg_rel L j xs hj]
   rfl
 
-theorem recWithDepth_imp (falsum : Nat → Nat) (equal rel imp : Nat → Nat → Nat → Nat)
-    (all : Nat → Nat → Nat) : ∀ L A B d,
-    recWithDepth falsum equal rel imp all L (Formula.imp A B) d =
-      imp d (recWithDepth falsum equal rel imp all L A d)
-        (recWithDepth falsum equal rel imp all L B d) := by
+theorem recWithDepth_imp (falsum verum : Nat → Nat)
+    (equal rel imp conj disj : Nat → Nat → Nat → Nat)
+    (all ex : Nat → Nat → Nat) : ∀ L A B d,
+    recWithDepth falsum verum equal rel imp conj disj all ex L (Formula.imp A B) d =
+      imp d (recWithDepth falsum verum equal rel imp conj disj all ex L A d)
+        (recWithDepth falsum verum equal rel imp conj disj all ex L B d) := by
   intro L A B d
   rw [recWithDepth, covrec, unpairLeft_pair, unpairRight_pair]
-  change ite (Formula.imp A B) _ (falsum d) = _
-  rw [ite_of_ne_zero _ _ _ (imp_ne_zero A B), head_imp, arg_imp,
+  have hn : ¬ pred (Formula.imp A B) = 0 := succ_ne_zero _
+  rw [ite_of_ne_zero _ _ _ hn, head_imp, arg_imp,
     unpairLeft_pair, unpairRight_pair]
   change imp d (Sequence.rget _ (pair A d)) (Sequence.rget _ (pair B d)) = _
   rw [Sequence.rget_generate _ (pair A d) (pair (Formula.imp A B) d)
@@ -985,134 +1156,250 @@ theorem recWithDepth_imp (falsum : Nat → Nat) (equal rel imp : Nat → Nat →
       (pair_lt_left B d (Formula.imp A B) d (right_lt_imp A B) (le_refl d))]
   rfl
 
-theorem recWithDepth_all (falsum : Nat → Nat) (equal rel imp : Nat → Nat → Nat → Nat)
-    (all : Nat → Nat → Nat) : ∀ L A d,
-    recWithDepth falsum equal rel imp all L (Formula.all A) d =
-      all d (recWithDepth falsum equal rel imp all L A (S d)) := by
+theorem recWithDepth_conj (falsum verum : Nat → Nat)
+    (equal rel imp conj disj : Nat → Nat → Nat → Nat)
+    (all ex : Nat → Nat → Nat) : ∀ L A B d,
+    recWithDepth falsum verum equal rel imp conj disj all ex L (Formula.conj A B) d =
+      conj d (recWithDepth falsum verum equal rel imp conj disj all ex L A d)
+        (recWithDepth falsum verum equal rel imp conj disj all ex L B d) := by
+  intro L A B d
+  rw [recWithDepth, covrec, unpairLeft_pair, unpairRight_pair]
+  have hn : ¬ pred (Formula.conj A B) = 0 := succ_ne_zero _
+  rw [ite_of_ne_zero _ _ _ hn, head_conj, arg_conj,
+    unpairLeft_pair, unpairRight_pair]
+  change conj d (Sequence.rget _ (pair A d)) (Sequence.rget _ (pair B d)) = _
+  rw [Sequence.rget_generate _ (pair A d) (pair (Formula.conj A B) d)
+      (pair_lt_left A d (Formula.conj A B) d (left_lt_conj A B) (le_refl d)),
+    Sequence.rget_generate _ (pair B d) (pair (Formula.conj A B) d)
+      (pair_lt_left B d (Formula.conj A B) d (right_lt_conj A B) (le_refl d))]
+  rfl
+
+theorem recWithDepth_disj (falsum verum : Nat → Nat)
+    (equal rel imp conj disj : Nat → Nat → Nat → Nat)
+    (all ex : Nat → Nat → Nat) : ∀ L A B d,
+    recWithDepth falsum verum equal rel imp conj disj all ex L (Formula.disj A B) d =
+      disj d (recWithDepth falsum verum equal rel imp conj disj all ex L A d)
+        (recWithDepth falsum verum equal rel imp conj disj all ex L B d) := by
+  intro L A B d
+  rw [recWithDepth, covrec, unpairLeft_pair, unpairRight_pair]
+  have hn : ¬ pred (Formula.disj A B) = 0 := succ_ne_zero _
+  rw [ite_of_ne_zero _ _ _ hn, head_disj, arg_disj,
+    unpairLeft_pair, unpairRight_pair]
+  change disj d (Sequence.rget _ (pair A d)) (Sequence.rget _ (pair B d)) = _
+  rw [Sequence.rget_generate _ (pair A d) (pair (Formula.disj A B) d)
+      (pair_lt_left A d (Formula.disj A B) d (left_lt_disj A B) (le_refl d)),
+    Sequence.rget_generate _ (pair B d) (pair (Formula.disj A B) d)
+      (pair_lt_left B d (Formula.disj A B) d (right_lt_disj A B) (le_refl d))]
+  rfl
+
+theorem recWithDepth_all (falsum verum : Nat → Nat)
+    (equal rel imp conj disj : Nat → Nat → Nat → Nat)
+    (all ex : Nat → Nat → Nat) : ∀ L A d,
+    recWithDepth falsum verum equal rel imp conj disj all ex L (Formula.all A) d =
+      all d (recWithDepth falsum verum equal rel imp conj disj all ex L A (S d)) := by
   intro L A d
   rw [recWithDepth, covrec, unpairLeft_pair, unpairRight_pair]
-  change ite (Formula.all A) _ (falsum d) = _
-  rw [ite_of_ne_zero _ _ _ (all_ne_zero A), head_all, arg_all]
+  have hn : ¬ pred (Formula.all A) = 0 := succ_ne_zero _
+  rw [ite_of_ne_zero _ _ _ hn, head_all, arg_all]
   change all d (Sequence.rget _ (pair A (S d))) = _
   rw [Sequence.rget_generate _ (pair A (S d)) (pair (Formula.all A) d) (binder_rank_lt A d)]
   rfl
 
-/-- Ignoring depth in every handler makes the result independent of the starting depth. -/
-theorem recWithDepth_eq_zero_depth (equal rel imp : Nat → Nat → Nat) (all : Nat → Nat) :
-    ∀ L falsum A d,
-    recWithDepth (fun _ => falsum) (fun _ t s => equal t s) (fun _ j xs => rel j xs)
-      (fun _ x y => imp x y) (fun _ x => all x) L A d =
-    recWithDepth (fun _ => falsum) (fun _ t s => equal t s) (fun _ j xs => rel j xs)
-      (fun _ x y => imp x y) (fun _ x => all x) L A 0 := by
-  intro L falsum
-  let R := recWithDepth (fun _ => falsum) (fun _ t s => equal t s) (fun _ j xs => rel j xs)
-    (fun _ x y => imp x y) (fun _ x => all x) L
-  intro A d
+theorem recWithDepth_ex (falsum verum : Nat → Nat) (equal rel imp conj disj : Nat → Nat → Nat → Nat)
+    (all ex : Nat → Nat → Nat) : ∀ L A d,
+    recWithDepth falsum verum equal rel imp conj disj all ex L (Formula.ex A) d =
+      ex d (recWithDepth falsum verum equal rel imp conj disj all ex L A (S d)) := by
+  intro L A d
+  rw [recWithDepth, covrec, unpairLeft_pair, unpairRight_pair]
+  have hn : ¬ pred (Formula.ex A) = 0 := succ_ne_zero _
+  rw [ite_of_ne_zero _ _ _ hn, head_ex, arg_ex]
+  change ex d (Sequence.rget _ (pair A (S d))) = _
+  rw [Sequence.rget_generate _ (pair A (S d)) (pair (Formula.ex A) d) (ex_rank_lt A d)]
+  rfl
+
+/-- When the handlers ignore binder depth, the result is independent of the starting depth. -/
+theorem recWithDepth_eq_zero_depth (equal rel imp conj disj : Nat → Nat → Nat)
+    (all ex : Nat → Nat) :
+    ∀ L falsum verum A d,
+    recWithDepth (fun _ => falsum) (fun _ => verum)
+    (fun _ => equal) (fun _ => rel) (fun _ => imp) (fun _ => conj) (fun _ => disj)
+    (fun _ => all) (fun _ => ex) L A d =
+    recWithDepth (fun _ => falsum) (fun _ => verum)
+    (fun _ => equal) (fun _ => rel) (fun _ => imp) (fun _ => conj) (fun _ => disj)
+    (fun _ => all) (fun _ => ex) L A 0 := by
+  intro L falsum verum A d
   induction A d using inductionWithDepth_of_bool _ L (by decide)
   · intro d
-    exact eq_trans
-      (recWithDepth_falsum (fun _ => falsum) (fun _ t s => equal t s) (fun _ j xs => rel j xs)
-        (fun _ x y => imp x y) (fun _ x => all x) L d)
-      (eq_symm (recWithDepth_falsum (fun _ => falsum) (fun _ t s => equal t s)
-        (fun _ j xs => rel j xs) (fun _ x y => imp x y) (fun _ x => all x) L 0))
+    rw [recWithDepth_falsum _ _ _ _ _ _ _ _ _ L d,
+      recWithDepth_falsum _ _ _ _ _ _ _ _ _ L 0]
+  · intro d
+    rw [recWithDepth_verum _ _ _ _ _ _ _ _ _ L d,
+      recWithDepth_verum _ _ _ _ _ _ _ _ _ L 0]
   · intro t s d
-    exact eq_trans
-      (recWithDepth_equal (fun _ => falsum) (fun _ t s => equal t s) (fun _ j xs => rel j xs)
-        (fun _ x y => imp x y) (fun _ x => all x) L t s d)
-      (eq_symm (recWithDepth_equal (fun _ => falsum) (fun _ t s => equal t s)
-        (fun _ j xs => rel j xs) (fun _ x y => imp x y) (fun _ x => all x) L t s 0))
+    rw [recWithDepth_equal _ _ _ _ _ _ _ _ _ L t s d,
+      recWithDepth_equal _ _ _ _ _ _ _ _ _ L t s 0]
   · intro j xs d hj
-    exact eq_trans
-      (recWithDepth_rel (fun _ => falsum) (fun _ t s => equal t s) (fun _ j xs => rel j xs)
-        (fun _ x y => imp x y) (fun _ x => all x) L j xs d hj)
-      (eq_symm (recWithDepth_rel (fun _ => falsum) (fun _ t s => equal t s)
-        (fun _ j xs => rel j xs) (fun _ x y => imp x y) (fun _ x => all x) L j xs 0 hj))
+    rw [recWithDepth_rel _ _ _ _ _ _ _ _ _ L j xs d hj,
+      recWithDepth_rel _ _ _ _ _ _ _ _ _ L j xs 0 hj]
   · intro A B d hA hB
-    exact eq_trans
-      (recWithDepth_imp (fun _ => falsum) (fun _ t s => equal t s) (fun _ j xs => rel j xs)
-        (fun _ x y => imp x y) (fun _ x => all x) L A B d)
-      (eq_trans (eq_congr₂ imp (hA d (le_refl d)) (hB d (le_refl d)))
-        (eq_symm (recWithDepth_imp (fun _ => falsum) (fun _ t s => equal t s)
-          (fun _ j xs => rel j xs) (fun _ x y => imp x y) (fun _ x => all x) L A B 0)))
+    rw [recWithDepth_imp _ _ _ _ _ _ _ _ _ L A B d,
+      recWithDepth_imp _ _ _ _ _ _ _ _ _ L A B 0]
+    exact eq_congr₂ imp (hA d (le_refl d)) (hB d (le_refl d))
+  · intro A B d hA hB
+    rw [recWithDepth_conj _ _ _ _ _ _ _ _ _ L A B d,
+      recWithDepth_conj _ _ _ _ _ _ _ _ _ L A B 0]
+    exact eq_congr₂ conj (hA d (le_refl d)) (hB d (le_refl d))
+  · intro A B d hA hB
+    rw [recWithDepth_disj _ _ _ _ _ _ _ _ _ L A B d,
+      recWithDepth_disj _ _ _ _ _ _ _ _ _ L A B 0]
+    exact eq_congr₂ disj (hA d (le_refl d)) (hB d (le_refl d))
   · intro A d hA
-    have body := eq_trans (hA (S d) (le_refl (S d)))
-      (eq_symm (hA 1 (and_right (succ_le_succ 0 d) (zero_le d))))
-    exact eq_trans
-      (recWithDepth_all (fun _ => falsum) (fun _ t s => equal t s) (fun _ j xs => rel j xs)
-        (fun _ x y => imp x y) (fun _ x => all x) L A d)
-      (eq_trans (eq_congr all body)
-        (eq_symm (recWithDepth_all (fun _ => falsum) (fun _ t s => equal t s)
-          (fun _ j xs => rel j xs) (fun _ x y => imp x y) (fun _ x => all x) L A 0)))
+    rw [recWithDepth_all _ _ _ _ _ _ _ _ _ L A d,
+      recWithDepth_all _ _ _ _ _ _ _ _ _ L A 0]
+    exact eq_congr all (eq_trans (hA (S d) (le_refl (S d)))
+      (eq_symm (hA 1 (and_right (succ_le_succ 0 d) (zero_le d)))))
+  · intro A d hA
+    rw [recWithDepth_ex _ _ _ _ _ _ _ _ _ L A d,
+      recWithDepth_ex _ _ _ _ _ _ _ _ _ L A 0]
+    exact eq_congr ex (eq_trans (hA (S d) (le_refl (S d)))
+      (eq_symm (hA 1 (and_right (succ_le_succ 0 d) (zero_le d)))))
 
-/--
-`Formula.rec equal rel imp all L falsum A` processes formula code `A` in language code `L`.
-It uses `recWithDepth` with handlers that ignore binder depth:
+/-- Fold a formula with one handler per constructor. Quantifier handlers receive the folded body. -/
+def rec (equal rel imp conj disj : Nat → Nat → Nat)
+    (all ex : Nat → Nat) :
+    Nat → Nat → Nat → Nat → Nat := fun L falsum verum A =>
+  recWithDepth (fun _ => falsum) (fun _ => verum)
+    (fun _ => equal) (fun _ => rel) (fun _ => imp) (fun _ => conj) (fun _ => disj)
+    (fun _ => all) (fun _ => ex) L A 0
 
-- `falsum` is the value for falsity.
-- `equal t s` handles equality of term codes `t`, `s`.
-- `rel j xs` handles relation symbol index `j` and its tuple `xs` of term codes.
-- `imp x y` combines the results for the antecedent and consequent.
-- `all x` handles the result for a quantified body.
--/
-def rec (equal rel imp : Nat → Nat → Nat) (all : Nat → Nat) :
-    Nat → Nat → Nat → Nat := fun L falsum A =>
-  recWithDepth (fun _ => falsum) (fun _ t s => equal t s) (fun _ j xs => rel j xs)
-    (fun _ x y => imp x y) (fun _ x => all x) L A 0
+theorem rec_falsum (equal rel imp conj disj : Nat → Nat → Nat)
+    (all ex : Nat → Nat) :
+    ∀ L falsum verum,
+    rec equal rel imp conj disj all ex L falsum verum Formula.falsum =
+      falsum := by
+  intro L falsum verum
+  rw [rec]
+  rw [recWithDepth_falsum _ _ _ _ _ _ _ _ _ L 0]
 
-theorem rec_falsum (equal rel imp : Nat → Nat → Nat) (all : Nat → Nat) :
-    ∀ L falsum, rec equal rel imp all L falsum Formula.falsum = falsum :=
-  fun L falsum => recWithDepth_falsum
-    (fun _ => falsum) (fun _ t s => equal t s) (fun _ j xs => rel j xs)
-    (fun _ x y => imp x y) (fun _ x => all x) L 0
+theorem rec_verum (equal rel imp conj disj : Nat → Nat → Nat)
+    (all ex : Nat → Nat) :
+    ∀ L falsum verum,
+    rec equal rel imp conj disj all ex L falsum verum Formula.verum =
+      verum := by
+  intro L falsum verum
+  rw [rec]
+  rw [recWithDepth_verum _ _ _ _ _ _ _ _ _ L 0]
 
-theorem rec_equal (equal rel imp : Nat → Nat → Nat) (all : Nat → Nat) :
-    ∀ L falsum t s, rec equal rel imp all L falsum (Formula.equal L t s) = equal t s :=
-  fun L falsum t s => recWithDepth_equal
-    (fun _ => falsum) (fun _ t s => equal t s) (fun _ j xs => rel j xs)
-    (fun _ x y => imp x y) (fun _ x => all x) L t s 0
+theorem rec_equal (equal rel imp conj disj : Nat → Nat → Nat)
+    (all ex : Nat → Nat) :
+    ∀ L falsum verum t s,
+    rec equal rel imp conj disj all ex L falsum verum (Formula.equal L t s) =
+      equal t s := by
+  intro L falsum verum t s
+  rw [rec]
+  rw [recWithDepth_equal _ _ _ _ _ _ _ _ _ L t s 0]
 
-theorem rec_rel (equal rel imp : Nat → Nat → Nat) (all : Nat → Nat) :
-    ∀ L falsum j xs, IsRelation L j →
-    rec equal rel imp all L falsum (Formula.rel L j xs) = rel j xs :=
-  fun L falsum j xs hj => recWithDepth_rel
-    (fun _ => falsum) (fun _ t s => equal t s) (fun _ j xs => rel j xs)
-    (fun _ x y => imp x y) (fun _ x => all x) L j xs 0 hj
+theorem rec_rel (equal rel imp conj disj : Nat → Nat → Nat)
+    (all ex : Nat → Nat) :
+    ∀ L falsum verum j xs, IsRelation L j →
+    rec equal rel imp conj disj all ex L falsum verum (Formula.rel L j xs) =
+      rel j xs := by
+  intro L falsum verum j xs hj
+  rw [rec]
+  rw [recWithDepth_rel _ _ _ _ _ _ _ _ _ L j xs 0 hj]
 
-theorem rec_imp (equal rel imp : Nat → Nat → Nat) (all : Nat → Nat) : ∀ L falsum A B,
-    rec equal rel imp all L falsum (Formula.imp A B) =
-      imp (rec equal rel imp all L falsum A) (rec equal rel imp all L falsum B) :=
-  fun L falsum A B => recWithDepth_imp
-    (fun _ => falsum) (fun _ t s => equal t s) (fun _ j xs => rel j xs)
-    (fun _ x y => imp x y) (fun _ x => all x) L A B 0
+theorem rec_imp (equal rel imp conj disj : Nat → Nat → Nat)
+    (all ex : Nat → Nat) :
+    ∀ L falsum verum A B,
+    rec equal rel imp conj disj all ex L falsum verum (Formula.imp A B) =
+      imp (rec equal rel imp conj disj all ex L falsum verum A)
+        (rec equal rel imp conj disj all ex L falsum verum B) := by
+  intro L falsum verum A B
+  rw [rec]
+  rw [recWithDepth_imp _ _ _ _ _ _ _ _ _ L A B 0]
+  rfl
 
-theorem rec_all (equal rel imp : Nat → Nat → Nat) (all : Nat → Nat) : ∀ L falsum A,
-    rec equal rel imp all L falsum (Formula.all A) =
-      all (rec equal rel imp all L falsum A) :=
-  fun L falsum A => eq_trans (recWithDepth_all
-    (fun _ => falsum) (fun _ t s => equal t s) (fun _ j xs => rel j xs)
-    (fun _ x y => imp x y) (fun _ x => all x) L A 0)
-    (eq_congr all (recWithDepth_eq_zero_depth equal rel imp all L falsum A 1))
+theorem rec_conj (equal rel imp conj disj : Nat → Nat → Nat)
+    (all ex : Nat → Nat) :
+    ∀ L falsum verum A B,
+    rec equal rel imp conj disj all ex L falsum verum (Formula.conj A B) =
+      conj (rec equal rel imp conj disj all ex L falsum verum A)
+        (rec equal rel imp conj disj all ex L falsum verum B) := by
+  intro L falsum verum A B
+  rw [rec]
+  rw [recWithDepth_conj _ _ _ _ _ _ _ _ _ L A B 0]
+  rfl
 
-/-- Test whether a formula contains no quantifiers. Equality, relation atoms, and falsity
-are quantifier-free in every language. -/
+theorem rec_disj (equal rel imp conj disj : Nat → Nat → Nat)
+    (all ex : Nat → Nat) :
+    ∀ L falsum verum A B,
+    rec equal rel imp conj disj all ex L falsum verum (Formula.disj A B) =
+      disj (rec equal rel imp conj disj all ex L falsum verum A)
+        (rec equal rel imp conj disj all ex L falsum verum B) := by
+  intro L falsum verum A B
+  rw [rec]
+  rw [recWithDepth_disj _ _ _ _ _ _ _ _ _ L A B 0]
+  rfl
+
+theorem rec_all (equal rel imp conj disj : Nat → Nat → Nat)
+    (all ex : Nat → Nat) :
+    ∀ L falsum verum A,
+    rec equal rel imp conj disj all ex L falsum verum (Formula.all A) =
+      all (rec equal rel imp conj disj all ex L falsum verum A) := by
+  intro L falsum verum A
+  rw [rec]
+  rw [recWithDepth_all _ _ _ _ _ _ _ _ _ L A 0]
+  exact eq_congr all (recWithDepth_eq_zero_depth equal rel imp conj disj all ex L falsum verum A 1)
+
+theorem rec_ex (equal rel imp conj disj : Nat → Nat → Nat)
+    (all ex : Nat → Nat) :
+    ∀ L falsum verum A,
+    rec equal rel imp conj disj all ex L falsum verum (Formula.ex A) =
+      ex (rec equal rel imp conj disj all ex L falsum verum A) := by
+  intro L falsum verum A
+  rw [rec]
+  rw [recWithDepth_ex _ _ _ _ _ _ _ _ _ L A 0]
+  exact eq_congr ex (recWithDepth_eq_zero_depth equal rel imp conj disj all ex L falsum verum A 1)
+
+/-- Test whether a formula contains no quantifiers. Both constants and all atomic formulas are
+quantifier-free in every language. -/
 def isQuantifierFree : Nat → Nat → Nat := fun L =>
-  rec (fun _ _ => 1) (fun _ _ => 1) band (fun _ => 0) L 1
+  rec (fun _ _ => 1) (fun _ _ => 1) band band band (fun _ => 0) (fun _ => 0) L 1 1
 
 theorem isQuantifierFree_falsum : ∀ L, isQuantifierFree L falsum = 1 :=
-  fun L => rec_falsum (fun _ _ => 1) (fun _ _ => 1) band (fun _ => 0) L 1
+  fun L => rec_falsum (fun _ _ => 1) (fun _ _ => 1) band band band (fun _ => 0) (fun _ => 0) L 1 1
+
+theorem isQuantifierFree_verum : ∀ L, isQuantifierFree L verum = 1 :=
+  fun L => rec_verum (fun _ _ => 1) (fun _ _ => 1) band band band (fun _ => 0) (fun _ => 0) L 1 1
 
 theorem isQuantifierFree_equal : ∀ L t u, isQuantifierFree L (equal L t u) = 1 :=
-  fun L t u => rec_equal (fun _ _ => 1) (fun _ _ => 1) band (fun _ => 0) L 1 t u
+  fun L t u =>
+    rec_equal (fun _ _ => 1) (fun _ _ => 1) band band band (fun _ => 0) (fun _ => 0) L 1 1 t u
 
 theorem isQuantifierFree_rel : ∀ L j ts, IsRelation L j → isQuantifierFree L (rel L j ts) = 1 :=
-  fun L j ts h => rec_rel (fun _ _ => 1) (fun _ _ => 1) band (fun _ => 0) L 1 j ts h
+  fun L j ts h =>
+    rec_rel (fun _ _ => 1) (fun _ _ => 1) band band band (fun _ => 0) (fun _ => 0) L 1 1 j ts h
 
 theorem isQuantifierFree_imp : ∀ L A B, isQuantifierFree L (imp A B) =
     band (isQuantifierFree L A) (isQuantifierFree L B) :=
-  fun L A B => rec_imp (fun _ _ => 1) (fun _ _ => 1) band (fun _ => 0) L 1 A B
+  fun L A B =>
+    rec_imp (fun _ _ => 1) (fun _ _ => 1) band band band (fun _ => 0) (fun _ => 0) L 1 1 A B
+
+theorem isQuantifierFree_conj : ∀ L A B, isQuantifierFree L (conj A B) =
+    band (isQuantifierFree L A) (isQuantifierFree L B) :=
+  fun L A B =>
+    rec_conj (fun _ _ => 1) (fun _ _ => 1) band band band (fun _ => 0) (fun _ => 0) L 1 1 A B
+
+theorem isQuantifierFree_disj : ∀ L A B, isQuantifierFree L (disj A B) =
+    band (isQuantifierFree L A) (isQuantifierFree L B) :=
+  fun L A B =>
+    rec_disj (fun _ _ => 1) (fun _ _ => 1) band band band (fun _ => 0) (fun _ => 0) L 1 1 A B
 
 theorem isQuantifierFree_all : ∀ L A, isQuantifierFree L (all A) = 0 :=
-  fun L A => rec_all (fun _ _ => 1) (fun _ _ => 1) band (fun _ => 0) L 1 A
+  fun L A => rec_all (fun _ _ => 1) (fun _ _ => 1) band band band (fun _ => 0) (fun _ => 0) L 1 1 A
+
+theorem isQuantifierFree_ex : ∀ L A, isQuantifierFree L (ex A) = 0 :=
+  fun L A => rec_ex (fun _ _ => 1) (fun _ _ => 1) band band band (fun _ => 0) (fun _ => 0) L 1 1 A
 
 end Formula
 
@@ -1165,14 +1452,14 @@ namespace Formula
 
 /--
 `Formula.bound L A` gives the number of surrounding variable positions needed by formula
-code `A` in language code `L`. Equality and relations take the maximum of their term bounds;
-implication takes the maximum of its two formula bounds. A quantifier decreases its body's
-bound by one, down to `0`. Falsity has bound `0`.
+code `A` in language code `L`. Atoms take the maximum of their term bounds. Binary
+connectives take the maximum of their formula bounds. A quantifier decreases its body's bound by
+one, down to `0`. Both constants have bound `0`.
 -/
 def bound : Nat → Nat → Nat := fun L =>
   rec (fun t s => max (Term.bound L t) (Term.bound L s))
     (fun j xs => Tuple.max (Language.relationSymbolArity L j)
-      (Tuple.map (Term.bound L) (Language.relationSymbolArity L j) xs)) max pred L 0
+      (Tuple.map (Term.bound L) (Language.relationSymbolArity L j) xs)) max max max pred pred L 0 0
 
 /-- `Formula.Closed L A` states that formula code `A` has no free variable positions in
 language code `L`. Such a formula is a sentence. -/
@@ -1188,14 +1475,21 @@ theorem bound_falsum : ∀ L, bound L falsum = 0 :=
   fun L => rec_falsum
     (fun t s => max (Term.bound L t) (Term.bound L s))
     (fun j xs => Tuple.max (Language.relationSymbolArity L j)
-      (Tuple.map (Term.bound L) (Language.relationSymbolArity L j) xs)) max pred L 0
+      (Tuple.map (Term.bound L) (Language.relationSymbolArity L j) xs)) max max max pred pred L 0 0
+
+theorem bound_verum : ∀ L, bound L verum = 0 :=
+  fun L => rec_verum
+    (fun t s => max (Term.bound L t) (Term.bound L s))
+    (fun j xs => Tuple.max (Language.relationSymbolArity L j)
+      (Tuple.map (Term.bound L) (Language.relationSymbolArity L j) xs)) max max max pred pred L 0 0
 
 theorem bound_equal : ∀ L t s,
     bound L (equal L t s) = max (Term.bound L t) (Term.bound L s) :=
   fun L t s => rec_equal
     (fun t s => max (Term.bound L t) (Term.bound L s))
     (fun j xs => Tuple.max (Language.relationSymbolArity L j)
-      (Tuple.map (Term.bound L) (Language.relationSymbolArity L j) xs)) max pred L 0 t s
+      (Tuple.map (Term.bound L) (Language.relationSymbolArity L j) xs))
+    max max max pred pred L 0 0 t s
 
 theorem bound_rel : ∀ L j xs, IsRelation L j →
     bound L (rel L j xs) = Tuple.max (Language.relationSymbolArity L j)
@@ -1203,19 +1497,43 @@ theorem bound_rel : ∀ L j xs, IsRelation L j →
   fun L j xs hj => rec_rel
     (fun t s => max (Term.bound L t) (Term.bound L s))
     (fun j xs => Tuple.max (Language.relationSymbolArity L j)
-      (Tuple.map (Term.bound L) (Language.relationSymbolArity L j) xs)) max pred L 0 j xs hj
+      (Tuple.map (Term.bound L) (Language.relationSymbolArity L j) xs))
+    max max max pred pred L 0 0 j xs hj
 
 theorem bound_imp : ∀ L A B, bound L (imp A B) = max (bound L A) (bound L B) :=
   fun L A B => rec_imp
     (fun t s => max (Term.bound L t) (Term.bound L s))
     (fun j xs => Tuple.max (Language.relationSymbolArity L j)
-      (Tuple.map (Term.bound L) (Language.relationSymbolArity L j) xs)) max pred L 0 A B
+      (Tuple.map (Term.bound L) (Language.relationSymbolArity L j) xs))
+    max max max pred pred L 0 0 A B
+
+theorem bound_conj : ∀ L A B, bound L (conj A B) = max (bound L A) (bound L B) :=
+  fun L A B => rec_conj
+    (fun t s => max (Term.bound L t) (Term.bound L s))
+    (fun j xs => Tuple.max (Language.relationSymbolArity L j)
+      (Tuple.map (Term.bound L) (Language.relationSymbolArity L j) xs))
+    max max max pred pred L 0 0 A B
+
+theorem bound_disj : ∀ L A B, bound L (disj A B) = max (bound L A) (bound L B) :=
+  fun L A B => rec_disj
+    (fun t s => max (Term.bound L t) (Term.bound L s))
+    (fun j xs => Tuple.max (Language.relationSymbolArity L j)
+      (Tuple.map (Term.bound L) (Language.relationSymbolArity L j) xs))
+    max max max pred pred L 0 0 A B
 
 theorem bound_all : ∀ L A, bound L (all A) = pred (bound L A) :=
   fun L A => rec_all
     (fun t s => max (Term.bound L t) (Term.bound L s))
     (fun j xs => Tuple.max (Language.relationSymbolArity L j)
-      (Tuple.map (Term.bound L) (Language.relationSymbolArity L j) xs)) max pred L 0 A
+      (Tuple.map (Term.bound L) (Language.relationSymbolArity L j) xs))
+    max max max pred pred L 0 0 A
+
+theorem bound_ex : ∀ L A, bound L (ex A) = pred (bound L A) :=
+  fun L A => rec_ex
+    (fun t s => max (Term.bound L t) (Term.bound L s))
+    (fun j xs => Tuple.max (Language.relationSymbolArity L j)
+      (Tuple.map (Term.bound L) (Language.relationSymbolArity L j) xs))
+    max max max pred pred L 0 0 A
 
 end Formula
 

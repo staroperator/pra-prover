@@ -57,24 +57,26 @@ def shownFormula (g : ProofGoal) (a : FormulaView) : TacticM MessageData :=
   return indentD (← formatFormula (← getGoal).names g a)
 
 def isExistence : FormulaView → Bool
-  | .imp (.all _ (.imp _ .falsum)) .falsum => true
+  | .ex _ _ => true
   | _ => false
 
 def isConjunction : FormulaView → Bool
-  | .imp (.imp _ (.imp _ .falsum)) .falsum => true
+  | .conj _ _ => true
   | _ => false
 
 def isDisjunction : FormulaView → Bool
-  | .imp (.imp _ .falsum) _ => true
+  | .disj _ _ => true
   | _ => false
 
 private def isQuantified : FormulaView → Bool
   | .all _ _ => true
   | _ => false
 
-private def isImplication : FormulaView → Bool
-  | .imp _ _ => true
-  | _ => false
+/-- A bracket supplies an implication premise or rules out the left disjunct. -/
+private def bracketPremise? : FormulaView → Option (FormulaView × FormulaView)
+  | .imp a b => some (a, b)
+  | .disj a b => some (a.neg, b)
+  | _ => none
 
 private def isEquation : FormulaView → Bool
   | .equal _ _ => true
@@ -198,7 +200,7 @@ partial def matchTerm (binders : List Name) (pattern target : TermView)
 partial def matchFormula (binders : List Name) (pattern target : FormulaView)
     (env : List (Name × TermView)) : Option (List (Name × TermView)) :=
   match pattern, target with
-  | .falsum, .falsum => some env
+  | .falsum, .falsum | .verum, .verum => some env
   | .equal a b, .equal c d => do matchTerm binders b d (← matchTerm binders a c env)
   | .relation i xs, .relation j ys =>
     if i != j || xs.length != ys.length then none else
@@ -209,8 +211,9 @@ partial def matchFormula (binders : List Name) (pattern target : FormulaView)
   | .code L a xs, .code M b ys =>
     if L != M || a != b || xs.length != ys.length then none else
       (xs.zip ys).foldlM (fun e (a, b) => matchTerm binders a b e) env
-  | .imp a b, .imp c d => do matchFormula binders b d (← matchFormula binders a c env)
-  | .all x a, .all y b => matchFormula binders a (b.replace y (.var x)) env
+  | .imp a b, .imp c d | .conj a b, .conj c d | .disj a b, .disj c d => do
+    matchFormula binders b d (← matchFormula binders a c env)
+  | .all x a, .all y b | .ex x a, .ex y b => matchFormula binders a (b.replace y (.var x)) env
   | _, _ => none
 
 /-- The body of the closed definition at the head of `a`, read with the variables `free`. -/
@@ -260,6 +263,8 @@ never written: they are read from that proof or from the statement that the posi
 inductive Rule where
   /-- `rfl` proves `t = t`. -/
   | reflexivity
+  /-- `lem` proves `A ∨ ¬ A` by excluded middle. -/
+  | excludedMiddle
   /-- `eq_symm[p]` proves `b = a` from a proof `p` of `a = b`. -/
   | symmetry
   /-- `and_left[p]` proves `A` from a proof `p` of `A ∧ B`. -/
@@ -278,6 +283,7 @@ def Rule.text : Rule → String
   | .reflexivity => "rfl" | .symmetry => "eq_symm" | .andLeft => "and_left"
   | .andRight => "and_right" | .orLeft => "or_left" | .orRight => "or_right"
   | .falseElim => "false_elim"
+  | .excludedMiddle => "lem"
 
 /-- The rule that an atom names. A local assumption of the same name comes first. -/
 private def rule? (g : ProofGoal) (atom : TSyntax `folProof) : Option Rule :=
@@ -287,6 +293,7 @@ private def rule? (g : ProofGoal) (atom : TSyntax `folProof) : Option Rule :=
     if g.context.entries.any (·.1 == name) then none else
     match name with
     | `rfl => some .reflexivity
+    | `lem => some .excludedMiddle
     | `eq_symm => some .symmetry
     | `and_left => some .andLeft
     | `and_right => some .andRight
@@ -323,7 +330,8 @@ private def needsExpected (g : ProofGoal) (stx : TSyntax `folProof) : Bool :=
   let (atom, _) := groupsOf stx
   atom.raw.isOfKind ``tupleProof ||
     match rule? g atom with
-    | some .reflexivity | some .orLeft | some .orRight | some .falseElim => true
+    | some .reflexivity | some .excludedMiddle | some .orLeft | some .orRight
+    | some .falseElim => true
     | _ => false
 
 /-- The reading of an item of an introduction as a proof term or as a term. -/
@@ -376,7 +384,8 @@ private partial def unknownTerms (g : ProofGoal) (statement : FormulaView)
     | .premises proofs =>
       for proof in proofs do
         let free := g.free ++ unknown.toList.map (·.1)
-        let .imp a b ← exposedView g free statement isImplication |
+        let head ← exposedView g free statement (fun a => (bracketPremise? a).isSome)
+        let some (a, b) := bracketPremise? head |
           throwFinalAt proof m!"no premise is left for this proof. The statement is\
             {← shownFormula g (statement.substitute found)}"
         let premise := a.substitute found
@@ -432,6 +441,7 @@ partial def proofTerm (g : ProofGoal) (stx : TSyntax `folProof)
       if let `(folProof| $id:ident) := atom then
         let type := match rule with
           | .reflexivity => "t = t"
+          | .excludedMiddle => "A ∨ ¬ A"
           | .symmetry => "(a = b) → b = a"
           | .andLeft => "(A ∧ B) → A"
           | .andRight => "(A ∧ B) → B"
@@ -481,16 +491,16 @@ partial def proofTerm (g : ProofGoal) (stx : TSyntax `folProof)
       row := row + 1
     | .premises proofs =>
       for q in proofs do
-        step ← withRef q do exposeStep g step isImplication
+        step ← withRef q do exposeStep g step (fun a => (bracketPremise? a).isSome)
+        let statement ← stepFormula step
         let premise ← withRef q do
-          let statement ← stepFormula step
           if isConjunction statement || isExistence statement then
             throwFinal m!"the statement at this proof is a conjunction, an equivalence, or an \
               existential statement, so it has no premise to discharge. Take a side or a \
               direction with `and_left[…]` or `and_right[…]`, or take the statement apart \
               with `pcases`. The statement is{← shownFormula g statement}"
+          if let some (a, _) := bracketPremise? statement then return a
           match statement with
-          | .imp a _ => pure a
           | .all x a =>
             throwFinal m!"the statement at this proof starts with a universal quantifier. \
               Supply a term in parentheses before the proof. The statement is\
@@ -500,7 +510,16 @@ partial def proofTerm (g : ProofGoal) (stx : TSyntax `folProof)
               {← shownFormula g a}"
         let proof ← provedBy g q premise
         let previous := step
-        step := do mp (← previous) (← proof)
+        step := do
+          let h ← previous
+          let given ← proof
+          if let .disj a b := statement then
+            let x ← liftCoreM (mkFreshUserName `_folDisj)
+            let ha ← addNode a (.hypothesis x)
+            let left ← deduct x a (← falseElim b (← mp given ha))
+            disjunctionElim h left (← identity b)
+          else
+            mp h given
   checkBracket
   return step
 
@@ -518,6 +537,14 @@ private partial def ruleStep (g : ProofGoal) (rule : Rule) (groups : Array Group
   let needsExpected {α : Type} : TacticM α :=
     throwFinal m!"`{name}` proves the statement that its position expects: use it where a \
       goal, a stated formula, or a premise determines that statement"
+  if rule matches .excludedMiddle then
+    unless groups.isEmpty do throwFinal "`lem` takes no terms or proofs"
+    let some target := expected | needsExpected
+    let opened ← openedFormula g target isDisjunction
+    if let .disj a b := opened.formula then
+      if b.equiv a.neg then
+        return (← opened.restate (addNode (.disj a a.neg) (.lemma `FOL.Provable.disj_neg [a])), #[])
+    throwFinal m!"`lem` proves `A ∨ ¬ A`, but the statement here is{← shownFormula g target}"
   if rule matches .reflexivity then
     unless groups.isEmpty do throwFinal m!"`rfl` takes no terms or proofs"
     let some target := expected | needsExpected
@@ -559,7 +586,7 @@ private partial def ruleStep (g : ProofGoal) (rule : Rule) (groups : Array Group
       let proof ← provedBy g q .falsum
       return (do falseElim target (← proof), #[])
     let opened ← openedFormula g target isDisjunction
-    let .imp (.imp a .falsum) b := opened.formula |
+    let .disj a b := opened.formula |
       throwFinal m!"`{name}` proves a disjunction, but the statement here is\
         {← shownFormula g target}"
     if rule matches .orLeft then
@@ -593,14 +620,14 @@ private partial def introduction (g : ProofGoal) (target : FormulaView)
     if items.size == 2 then withRef items[1]! do provedBy g (← proofReading items[1]!) rest
     else introduction g rest (items.extract 1 items.size)
   match opened.formula with
-  | .imp (.all x (.imp body .falsum)) .falsum =>
+  | .ex x body =>
     let some reading := itemReading? items[0]! ``termItem |
       throwFinalAt items[0]! m!"expected a term at this position of the introduction: the \
         statement is existential"
     let witness ← withRef items[0]! do termArgument g ⟨reading⟩
     let proof ← remaining (body.replace x witness)
     opened.restate do existsIntro x body witness (← proof)
-  | .imp (.imp a (.imp b .falsum)) .falsum =>
+  | .conj a b =>
     let left ← withRef items[0]! do provedBy g (← proofReading items[0]!) a
     let right ← remaining b
     opened.restate do conjunctionIntro (← left) (← right)

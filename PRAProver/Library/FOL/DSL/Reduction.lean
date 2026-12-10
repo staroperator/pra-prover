@@ -374,8 +374,7 @@ private def smallArithmetic (n : Name) (args : List Nat) : Option Nat :=
 private def transparent (n : Name) : Bool :=
   [`primrec, `iter, `eqb, `ltb, `leb, `max, `FOL.Formula.instantiate, `FOL.Formula.shift,
     `FOL.Formula.instantiateAt, `FOL.Term.shift, `FOL.Term.instantiateAt,
-    `FOL.Formula.neg, `FOL.Formula.conj, `FOL.Formula.disj, `FOL.Formula.ex,
-    `FOL.Formula.isClosed,
+    `FOL.Formula.neg, `FOL.Formula.isClosed,
     `FOL.Formula.equalPremises, `Tuple.get, `Tuple.map, `Tuple.max, `FOL.Language.functionCount,
     `FOL.Formula.successorInstance,
     `FOL.Language.relationCount, `FOL.Language.functionFamilyCount,
@@ -868,6 +867,8 @@ mutual
                 return ← follow t (applyDefinition name [L, next] [f]) (.forallElim .eqRefl t)
           if let some (_, []) := named A `FOL.Formula.falsum then
             return ⟨A, applyTheorem `FOL.Formula.subst_falsum [L] [f]⟩
+          if let some (_, []) := named A `FOL.Formula.verum then
+            return ⟨A, applyTheorem `FOL.Formula.subst_verum [L] [f]⟩
           if let some (_, [_, x, y]) := named A `FOL.Formula.equal then
             return ← follow t (applyDefinition `FOL.Formula.equal
               [L, applyDefinition `FOL.Term.subst [L, x] [f],
@@ -877,11 +878,24 @@ mutual
             return ← follow t (applyDefinition `FOL.Formula.imp
               [applyDefinition name [L, a] [f], applyDefinition name [L, b] [f]])
               (applyTheorem `FOL.Formula.subst_imp [L, a, b] [f])
+          if let some (_, [a, b]) := named A `FOL.Formula.conj then
+            return ← follow t (applyDefinition `FOL.Formula.conj
+              [applyDefinition name [L, a] [f], applyDefinition name [L, b] [f]])
+              (applyTheorem `FOL.Formula.subst_conj [L, a, b] [f])
+          if let some (_, [a, b]) := named A `FOL.Formula.disj then
+            return ← follow t (applyDefinition `FOL.Formula.disj
+              [applyDefinition name [L, a] [f], applyDefinition name [L, b] [f]])
+              (applyTheorem `FOL.Formula.subst_disj [L, a, b] [f])
           if let some (_, [a]) := named A `FOL.Formula.all then
             return ← follow t (applyDefinition `FOL.Formula.all
               [applyDefinition name [L, a]
                 [applyDefinition `FOL.liftSubst [L, numeral 1] [f]]])
               (applyTheorem `FOL.Formula.subst_all [L, a] [f])
+          if let some (_, [a]) := named A `FOL.Formula.ex then
+            return ← follow t (applyDefinition `FOL.Formula.ex
+              [applyDefinition name [L, a]
+                [applyDefinition `FOL.liftSubst [L, numeral 1] [f]]])
+              (applyTheorem `FOL.Formula.subst_ex [L, a] [f])
           if (← formulaBuilderArguments L A).isSome || (named A `FOL.Formula.rel).isSome then
             if let some next ← unfoldOnce t then return ← follow t next (.forallElim .eqRefl t)
     if let some ns := args.mapM numeralValue? then
@@ -998,6 +1012,8 @@ mutual
         match getAppFnArgs A with
         | (.definition `FOL.Formula.falsum [], []) | (.zero, []) =>
           return ⟨numeral 1, applyTheorem `FOL.Formula.isQuantifierFree_falsum [L]⟩
+        | (.definition `FOL.Formula.verum [], []) =>
+          return ⟨numeral 1, applyTheorem `FOL.Formula.isQuantifierFree_verum [L]⟩
         | (.definition `FOL.Formula.equal [], [L', x, y]) =>
           if L == L' then
             return ⟨numeral 1, applyTheorem `FOL.Formula.isQuantifierFree_equal [L, x, y]⟩
@@ -1009,8 +1025,18 @@ mutual
           let quantifierFree := fun formula => applyDefinition name [L, formula]
           let both := applyDefinition `band [quantifierFree a, quantifierFree b]
           return ← follow t both (applyTheorem `FOL.Formula.isQuantifierFree_imp [L, a, b])
+        | (.definition `FOL.Formula.conj [], [a, b]) =>
+          let quantifierFree := fun formula => applyDefinition name [L, formula]
+          let both := applyDefinition `band [quantifierFree a, quantifierFree b]
+          return ← follow t both (applyTheorem `FOL.Formula.isQuantifierFree_conj [L, a, b])
+        | (.definition `FOL.Formula.disj [], [a, b]) =>
+          let quantifierFree := fun formula => applyDefinition name [L, formula]
+          let both := applyDefinition `band [quantifierFree a, quantifierFree b]
+          return ← follow t both (applyTheorem `FOL.Formula.isQuantifierFree_disj [L, a, b])
         | (.definition `FOL.Formula.all [], [p]) =>
           return ⟨numeral 0, applyTheorem `FOL.Formula.isQuantifierFree_all [L, p]⟩
+        | (.definition `FOL.Formula.ex [], [p]) =>
+          return ⟨numeral 0, applyTheorem `FOL.Formula.isQuantifierFree_ex [L, p]⟩
         | (.definition `FOL.Formula.subst [f], [L', B]) =>
           if L == L' then
             return ← follow t (applyDefinition name [L, B])
@@ -1039,6 +1065,8 @@ mutual
         if let [L, A, d] := args then
           if let some (_, []) := named A `FOL.Formula.falsum then
             return ⟨A, applyTheorem `FOL.Formula.substWithDepth_falsum [L, d] [f]⟩
+          if let some (_, []) := named A `FOL.Formula.verum then
+            return ⟨A, applyTheorem `FOL.Formula.substWithDepth_verum [L, d] [f]⟩
           if let some (_, [_, x, y]) := named A `FOL.Formula.equal then
             let result := applyDefinition `FOL.Formula.equal
               [L, applyDefinition `FOL.Term.subst [L, x] [.app f d],
@@ -1057,10 +1085,24 @@ mutual
             let result := applyDefinition `FOL.Formula.imp
               [applyDefinition name [L, a, d] [f], applyDefinition name [L, b, d] [f]]
             return ← follow t result (applyTheorem `FOL.Formula.substWithDepth_imp [L, a, b, d] [f])
+          if let some (_, [a, b]) := named A `FOL.Formula.conj then
+            let result := applyDefinition `FOL.Formula.conj
+              [applyDefinition name [L, a, d] [f], applyDefinition name [L, b, d] [f]]
+            return ← follow t result
+              (applyTheorem `FOL.Formula.substWithDepth_conj [L, a, b, d] [f])
+          if let some (_, [a, b]) := named A `FOL.Formula.disj then
+            let result := applyDefinition `FOL.Formula.disj
+              [applyDefinition name [L, a, d] [f], applyDefinition name [L, b, d] [f]]
+            return ← follow t result
+              (applyTheorem `FOL.Formula.substWithDepth_disj [L, a, b, d] [f])
           if let some (_, [a]) := named A `FOL.Formula.all then
             let result := applyDefinition `FOL.Formula.all
               [applyDefinition name [L, a, .app .succ d] [f]]
             return ← follow t result (applyTheorem `FOL.Formula.substWithDepth_all [L, a, d] [f])
+          if let some (_, [a]) := named A `FOL.Formula.ex then
+            let result := applyDefinition `FOL.Formula.ex
+              [applyDefinition name [L, a, .app .succ d] [f]]
+            return ← follow t result (applyTheorem `FOL.Formula.substWithDepth_ex [L, a, d] [f])
           if (← closedDefinition? A).isSome then
             if let some next ← unfoldOnce A then
               return ← follow t (applyDefinition name [L, next, d] [f]) (.forallElim .eqRefl t)
@@ -1154,6 +1196,8 @@ mutual
       if let [L, A] := args then
         if let some (_, []) := named A `FOL.Formula.falsum then
           return ⟨numeral 0, applyTheorem `FOL.Formula.bound_falsum [L]⟩
+        if let some (_, []) := named A `FOL.Formula.verum then
+          return ⟨numeral 0, applyTheorem `FOL.Formula.bound_verum [L]⟩
         if let some (_, [_, x, y]) := named A `FOL.Formula.equal then
           return ← follow t
             (applyDefinition `max
@@ -1170,9 +1214,20 @@ mutual
           return ← follow t
             (applyDefinition `max [applyDefinition name [L, a], applyDefinition name [L, b]])
             (applyTheorem `FOL.Formula.bound_imp [L, a, b])
+        if let some (_, [a, b]) := named A `FOL.Formula.conj then
+          return ← follow t
+            (applyDefinition `max [applyDefinition name [L, a], applyDefinition name [L, b]])
+            (applyTheorem `FOL.Formula.bound_conj [L, a, b])
+        if let some (_, [a, b]) := named A `FOL.Formula.disj then
+          return ← follow t
+            (applyDefinition `max [applyDefinition name [L, a], applyDefinition name [L, b]])
+            (applyTheorem `FOL.Formula.bound_disj [L, a, b])
         if let some (_, [a]) := named A `FOL.Formula.all then
           return ← follow t (applyDefinition `pred [applyDefinition name [L, a]])
             (applyTheorem `FOL.Formula.bound_all [L, a])
+        if let some (_, [a]) := named A `FOL.Formula.ex then
+          return ← follow t (applyDefinition `pred [applyDefinition name [L, a]])
+            (applyTheorem `FOL.Formula.bound_ex [L, a])
         if (← closedDefinition? A).isSome then
           if let some next ← unfoldOnce A then
             return ← follow t (applyDefinition name [L, next]) (.forallElim .eqRefl t)

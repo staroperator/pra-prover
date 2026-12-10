@@ -515,6 +515,16 @@ fol_def packedImp over SetTheory (P R : formula of 1) : term → formula := fun 
 fol_def packedLevelImp over SetTheory (Q S : formula of 2) : term → term → formula :=
   fun b t => Q(b, t) → S(b, t)
 
+fol_def packedConj over SetTheory (P R : formula of 1) : term → formula := fun t => P(t) ∧ R(t)
+
+fol_def packedLevelConj over SetTheory (Q S : formula of 2) : term → term → formula :=
+  fun b t => Q(b, t) ∧ S(b, t)
+
+fol_def packedDisj over SetTheory (P R : formula of 1) : term → formula := fun t => P(t) ∨ R(t)
+
+fol_def packedLevelDisj over SetTheory (Q S : formula of 2) : term → term → formula :=
+  fun b t => Q(b, t) ∨ S(b, t)
+
 end SetTheory
 
 namespace ZF
@@ -543,6 +553,40 @@ fol_theorem reflectsPacked_imp (W V : formula of 2) (P R : formula of 1)
     pexact and_left[right, f[and_right[left, q]]]
   · pintro f p
     pexact and_right[right, f[and_left[left, p]]]
+
+fol_theorem reflectsPacked_conj (W V : formula of 2) (P R : formula of 1)
+    (Q S : formula of 2) : ZF ⊢
+    reflectsPacked W P Q → reflectsPacked V R S →
+    reflectsPacked (combineWitnessQueries W V) (packedConj P R) (packedLevelConj Q S) := by
+  pintro agreeP agreeR d b limit level closed
+  pcases (witness_closed_of_combineWitnessQueries W V)(d, b)[limit, level, closed]
+    with ⟨closedW, closedV⟩
+  pintro t ht
+  phave left : P(t) ↔ Q(b, t) := agreeP(d, b)[limit, level, closedW](t)[ht]
+  phave right : R(t) ↔ S(b, t) := agreeR(d, b)[limit, level, closedV](t)[ht]
+  pconstructor
+  · pintro ⟨p, r⟩
+    pexact ⟨and_left[left, p], and_left[right, r]⟩
+  · pintro ⟨q, s⟩
+    pexact ⟨and_right[left, q], and_right[right, s]⟩
+
+fol_theorem reflectsPacked_disj (W V : formula of 2) (P R : formula of 1)
+    (Q S : formula of 2) : ZF ⊢
+    reflectsPacked W P Q → reflectsPacked V R S →
+    reflectsPacked (combineWitnessQueries W V) (packedDisj P R) (packedLevelDisj Q S) := by
+  pintro agreeP agreeR d b limit level closed
+  pcases (witness_closed_of_combineWitnessQueries W V)(d, b)[limit, level, closed]
+    with ⟨closedW, closedV⟩
+  pintro t ht
+  phave left : P(t) ↔ Q(b, t) := agreeP(d, b)[limit, level, closedW](t)[ht]
+  phave right : R(t) ↔ S(b, t) := agreeR(d, b)[limit, level, closedV](t)[ht]
+  pconstructor
+  · pintro (p | r)
+    · pexact or_left[and_left[left, p]]
+    · pexact or_right[and_left[right, r]]
+  · pintro (q | s)
+    · pexact or_left[and_right[left, q]]
+    · pexact or_right[and_right[right, s]]
 
 /-- A query certifying agreement supplies arbitrarily high levels reflecting the formula. -/
 fol_theorem exists_level_of_reflectsPacked (W : formula of 2) (P : formula of 1)
@@ -573,14 +617,11 @@ end ZF
 end FOL
 
 /-!
-## Universal quantification with ordered-pair environments
-- `SetTheory.allPackedL` and `SetTheory.allPackedLevel` extend an environment by pairing
-  the quantified value with the previous environment.
-- `SetTheory.allPackedWitnessQuery` combines the subformula's query with the search for
-  a quantified value that makes the subformula false.
-- `ZF.allPackedL_iff_of_orderedPair` transfers agreement with an open formula through a binder.
-- `ZF.reflect_all_packed_of_witness_closed` proves agreement for the universal quantifier
-  at a limit level closed under the combined query.
+## Quantification with ordered-pair environments
+Both quantifiers extend a tuple by pairing the quantified value with the previous tuple.
+`allPackedWitnessQuery` asks for a counterexample to the body, and `exPackedWitnessQuery` asks
+for a witness satisfying it. Each query also includes the query for the body itself. Closure
+under the combined query lets the class and level interpretations agree at the quantifier.
 -/
 
 namespace FOL
@@ -601,6 +642,16 @@ fol_def allPackedLevel over SetTheory (Q : formula of 2) : term → term → for
 fol_def allPackedWitnessQuery over SetTheory (W : formula of 2) (P : formula of 1) :
     term → term → formula :=
   fun e y => combineWitnessQueries W (fun t x => ∃ u, (orderedPair x t u) ∧ ¬ P(u)) e y
+
+fol_def exPackedL over SetTheory (P : formula of 1) : term → formula :=
+  fun e => ∃ x t, L(x) ∧ orderedPair x e t ∧ P(t)
+
+fol_def exPackedLevel over SetTheory (Q : formula of 2) : term → term → formula :=
+  fun b e => ∃ x t, x ∈ b ∧ orderedPair x e t ∧ Q(b, t)
+
+fol_def exPackedWitnessQuery over SetTheory (W : formula of 2) (P : formula of 1) :
+    term → term → formula :=
+  fun e y => combineWitnessQueries W (fun t x => ∃ u, orderedPair x t u ∧ P(u)) e y
 
 end SetTheory
 
@@ -652,6 +703,29 @@ fol_theorem reflect_all_packed_of_witness_closed (W : formula of 2) (P : formula
     pcases closedCounter(e)[he, ⟨x, lx, t, pair, counter⟩] with ⟨z, hz, u, pairZ, fails⟩
     phave hu : u ∈ b := pairMem(z, u)[hz, pairZ]
     pexact fails[and_right[agree(u)[hu], allB(z)[hz](u)[pairZ]]]
+
+fol_theorem reflectsPacked_ex (W : formula of 2) (P : formula of 1) (Q : formula of 2) : ZF ⊢
+    reflectsPacked W P Q →
+    reflectsPacked (exPackedWitnessQuery W P) (exPackedL P) (exPackedLevel Q) := by
+  pintro subformula d b limit level closed
+  phave closures : witnessClosed W b ∧
+      ∀ e, e ∈ b → (∃ x, L(x) ∧ ∃ t, orderedPair x e t ∧ P(t)) →
+        ∃ x, x ∈ b ∧ ∃ t, orderedPair x e t ∧ P(t)
+  · papply (witness_closed_of_combineWitnessQueries W
+        (fun e x => ∃ t, orderedPair x e t ∧ P(t)))(d, b)[limit, level]
+    prw [witnessClosed, exPackedWitnessQuery] at closed
+    pexact closed
+  pcases closures with ⟨closedW, witnesses⟩
+  phave agree := subformula(d, b)[limit, level, closedW]
+  pintro e he
+  pconstructor
+  · pintro ⟨x, t, lx, pair, holds⟩
+    pcases witnesses(e)[he, ⟨x, lx, t, pair, holds⟩] with ⟨y, hy, u, yu, hu⟩
+    phave ub := orderedPair_mem_limit_level(d, b, y, e, u)[limit, level, hy, he, yu]
+    pexact ⟨y, u, hy, yu, and_left[agree(u)[ub], hu]⟩
+  · pintro ⟨x, t, hx, pair, holds⟩
+    phave ht := orderedPair_mem_limit_level(d, b, x, e, t)[limit, level, hx, he, pair]
+    pexact ⟨x, t, ⟨d, b, level, hx⟩, pair, and_right[agree(t)[ht], holds]⟩
 
 end ZF
 
@@ -715,7 +789,7 @@ theorem bound_neg : ∀ A, bound language (neg A) = bound language A := by
 
 theorem bound_ex_le : ∀ A n, bound language A ≤ S n → bound language (ex A) ≤ n := by
   intro A n h
-  rw [ex, bound_neg, bound_all language, bound_neg]
+  rw [Formula.bound_ex language]
   change pred (bound language A) - n = 0
   rw [← pred_sub, ← sub_succ]
   exact h
@@ -723,13 +797,13 @@ theorem bound_ex_le : ∀ A n, bound language A ≤ S n → bound language (ex A
 theorem bound_conj_le : ∀ A B n, bound language A ≤ n → bound language B ≤ n →
     bound language (conj A B) ≤ n := by
   intro A B n hA hB
-  rw [conj, bound_neg, bound_imp language, bound_neg]
+  rw [Formula.bound_conj language]
   exact max_le _ _ _ hA hB
 
 theorem bound_disj_le : ∀ A B n, bound language A ≤ n → bound language B ≤ n →
     bound language (disj A B) ≤ n := by
   intro A B n hA hB
-  rw [disj, bound_imp language, bound_neg]
+  rw [Formula.bound_disj language]
   exact max_le _ _ _ hA hB
 
 theorem bound_unorderedPair_var_le : ∀ x y p n, x < n → y < n → p < n →
@@ -1049,16 +1123,12 @@ theorem subst_neg (h : Nat → Nat) : ∀ a,
   rfl
 
 theorem subst_ex (h : Nat → Nat) : ∀ a,
-    subst h language (ex a) = ex (subst (liftSubst h language 1) language a) := by
-  intro a
-  rw [ex, subst_neg h, subst_all h, subst_neg (liftSubst h language 1)]
-  rfl
+    subst h language (ex a) = ex (subst (liftSubst h language 1) language a) :=
+  Formula.subst_ex h language
 
 theorem subst_conj (h : Nat → Nat) : ∀ a b,
-    subst h language (conj a b) = conj (subst h language a) (subst h language b) := by
-  intro a b
-  rw [conj, subst_neg h, subst_imp h, subst_neg h]
-  rfl
+    subst h language (conj a b) = conj (subst h language a) (subst h language b) :=
+  Formula.subst_conj h language
 
 theorem subst_coordinateTestCode (f : Nat → Nat) : ∀ P Q R,
     bound language P ≤ 2 → bound language Q ≤ 2 → bound language R ≤ 2 →
@@ -1305,21 +1375,10 @@ theorem claim_description : ∀ w p q, claim (description w p q) = reflectsPacke
   change reflectsPacked (query d) (inL d) (atLevel d) = _
   rw [hw, hp, hq]
 
-def Valid (a : Nat) : QFProp :=
-  IsProofOf language ZF.isAxiomOf (claim (unpairLeft a)) (unpairRight a)
-
-theorem valid_pair : ∀ d proof, IsProofOf language ZF.isAxiomOf (claim d) proof →
-    Valid (pair d proof) := by
-  intro d proof checked
-  change IsProofOf language ZF.isAxiomOf (claim (unpairLeft (pair d proof)))
-    (unpairRight (pair d proof))
-  rw [unpairLeft_pair d proof, unpairRight_pair d proof]
-  exact checked
-
 def atomLevel (p : Nat) : Nat :=
   packedAtomLevel (underOne 2 p) (Term.var language 1) (Term.var language 0)
 
-def impQuery (w v : Nat) : Nat :=
+def binaryQuery (w v : Nat) : Nat :=
   combineWitnessQueries (underTwo 2 w) (underTwo 2 v) (Term.var language 1) (Term.var language 0)
 
 def impInL (p r : Nat) : Nat :=
@@ -1327,6 +1386,18 @@ def impInL (p r : Nat) : Nat :=
 
 def impAtLevel (q s : Nat) : Nat :=
   packedLevelImp (underTwo 2 q) (underTwo 2 s) (Term.var language 1) (Term.var language 0)
+
+def conjInL (p r : Nat) : Nat :=
+  packedConj (underOne 1 p) (underOne 1 r) (Term.var language 0)
+
+def conjAtLevel (q s : Nat) : Nat :=
+  packedLevelConj (underTwo 2 q) (underTwo 2 s) (Term.var language 1) (Term.var language 0)
+
+def disjInL (p r : Nat) : Nat :=
+  packedDisj (underOne 1 p) (underOne 1 r) (Term.var language 0)
+
+def disjAtLevel (q s : Nat) : Nat :=
+  packedLevelDisj (underTwo 2 q) (underTwo 2 s) (Term.var language 1) (Term.var language 0)
 
 def allQuery (w p : Nat) : Nat :=
   allPackedWitnessQuery (underTwo 2 w) (underOne 2 p) (Term.var language 1) (Term.var language 0)
@@ -1336,163 +1407,59 @@ def allInL (p : Nat) : Nat := allPackedL (underOne 1 p) (Term.var language 0)
 def allAtLevel (q : Nat) : Nat :=
   allPackedLevel (underTwo 2 q) (Term.var language 1) (Term.var language 0)
 
-/-- Reapplying a schematic predicate to its own argument slots preserves the formula. -/
-def instanceClaim (a : Nat) : Nat := claim a
+def exQuery (w p : Nat) : Nat :=
+  exPackedWitnessQuery (underTwo 2 w) (underOne 2 p) (Term.var language 1) (Term.var language 0)
 
-theorem instanceClaim_eq : ∀ a, instanceClaim a = claim a := fun a => rfl
+def exInL (p : Nat) : Nat := exPackedL (underOne 1 p) (Term.var language 0)
 
-theorem valid_instance : ∀ a, Valid a →
-    IsProofOf language ZF.isAxiomOf (instanceClaim (unpairLeft a)) (unpairRight a) := by
-  intro a h
-  exact h
+def exAtLevel (q : Nat) : Nat :=
+  exPackedLevel (underTwo 2 q) (Term.var language 1) (Term.var language 0)
 
 def atomDescription (p : Nat) : Nat := description falsum p (atomLevel p)
 
-def impDescription (a b : Nat) : Nat :=
-  description (impQuery (query a) (query b)) (impInL (inL a) (inL b))
+def impDescription : Nat → Nat → Nat := fun a b =>
+  description (binaryQuery (query a) (query b)) (impInL (inL a) (inL b))
     (impAtLevel (atLevel a) (atLevel b))
 
-def allDescription (a : Nat) : Nat :=
+def conjDescription : Nat → Nat → Nat := fun a b =>
+  description (binaryQuery (query a) (query b)) (conjInL (inL a) (inL b))
+    (conjAtLevel (atLevel a) (atLevel b))
+
+def disjDescription : Nat → Nat → Nat := fun a b =>
+  description (binaryQuery (query a) (query b)) (disjInL (inL a) (inL b))
+    (disjAtLevel (atLevel a) (atLevel b))
+
+def allDescription : Nat → Nat := fun a =>
   description (allQuery (query a) (inL a)) (allInL (inL a)) (allAtLevel (atLevel a))
 
-def atom (witness : Nat → Nat) : Nat → Nat := fun p => pair (atomDescription p) (witness p)
+def exDescription : Nat → Nat := fun a =>
+  description (exQuery (query a) (inL a)) (exInL (inL a)) (exAtLevel (atLevel a))
 
-def implication (witness : Nat → Nat → Nat → Nat → Nat → Nat → Nat) : Nat → Nat → Nat := fun a b =>
-  let x := unpairLeft a;
-  let y := unpairLeft b;
-  let d := impDescription x y;
-  let rule := witness (query x) (query y) (inL x) (inL y) (atLevel x) (atLevel y);
-  let first := Proof.mp (imp (instanceClaim y) (claim d)) rule (unpairRight a);
-  pair d (Proof.mp (claim d) first (unpairRight b))
+def equalDescription : Nat → Nat → Nat := fun t u =>
+  atomDescription (equalPacked (Term.arg language t) (Term.arg language u))
 
-def universal (witness : Nat → Nat → Nat → Nat) : Nat → Nat := fun a =>
-  let x := unpairLeft a;
-  let d := allDescription x;
-  pair d (Proof.mp (claim d) (witness (query x) (inL x) (atLevel x)) (unpairRight a))
-
-fol_def atomRule over SetTheory (p : formula of 1) : formula :=
-  reflectsPacked ${falsum} p (packedAtomLevel p)
-
-fol_def impRule over SetTheory (w v : formula of 2) (p r : formula of 1)
-    (q s : formula of 2) : formula :=
-  reflectsPacked w p q → reflectsPacked v r s →
-    reflectsPacked (combineWitnessQueries w v) (packedImp p r) (packedLevelImp q s)
-
-fol_def allRule over SetTheory (w : formula of 2) (p : formula of 1) (q : formula of 2) : formula :=
-  reflectsPacked w p q →
-    reflectsPacked (allPackedWitnessQuery w p) (allPackedL p) (allPackedLevel q)
-
-theorem impRule_provable : ∀ w v p r q s, Provable language ZF.isAxiomOf (impRule w v p r q s) :=
-  fun w v p r q s => ZF.reflectsPacked_imp w v p r q s
-
-theorem allRule_provable : ∀ w p q, Provable language ZF.isAxiomOf (allRule w p q) :=
-  fun w p q => ZF.reflect_all_packed_of_witness_closed w p q
-
-theorem atom_valid (f : Nat → Nat) : ∀ p, IsProofOf language ZF.isAxiomOf (atomRule p) (f p) →
-    Valid (atom f p) := by
-  intro p checked
-  have target : atomRule p = claim (atomDescription p) :=
-    eq_symm (claim_description falsum p (atomLevel p))
-  exact valid_pair (atomDescription p) (f p)
-    (eq_subst (fun A => IsProofOf language ZF.isAxiomOf A (f p)) target checked)
-
-theorem implication_valid (f : Nat → Nat → Nat → Nat → Nat → Nat → Nat) :
-    (∀ w v p r q s, IsProofOf language ZF.isAxiomOf (impRule w v p r q s) (f w v p r q s)) →
-    ∀ a b, Valid a → Valid b → Valid (implication f a b) := by
-  intro checked a b ha hb
-  let x := unpairLeft a
-  let y := unpairLeft b
-  let d := impDescription x y
-  let rule := f (query x) (query y) (inL x) (inL y) (atLevel x) (atLevel y)
-  let first := Proof.mp (imp (instanceClaim y) (claim d)) rule (unpairRight a)
-  have eq := claim_description (impQuery (query x) (query y)) (impInL (inL x) (inL y))
-    (impAtLevel (atLevel x) (atLevel y))
-  have step := eq_subst (fun A => IsProofOf language ZF.isAxiomOf
-    (imp (instanceClaim x) (imp (instanceClaim y) A)) rule) (eq_symm eq)
-    (checked (query x) (query y) (inL x) (inL y) (atLevel x) (atLevel y))
-  have applied := IsProofOf.mp language ZF.isAxiomOf (instanceClaim x) (imp (instanceClaim y)
-    (claim d)) rule (unpairRight a) step (valid_instance a ha)
-  exact valid_pair d (Proof.mp (claim d) first (unpairRight b))
-    (IsProofOf.mp language ZF.isAxiomOf (instanceClaim y) (claim d) first (unpairRight b)
-      applied (valid_instance b hb))
-
-theorem universal_valid (f : Nat → Nat → Nat → Nat) :
-    (∀ w p q, IsProofOf language ZF.isAxiomOf (allRule w p q) (f w p q)) →
-    ∀ a, Valid a → Valid (universal f a) := by
-  intro checked a ha
-  let x := unpairLeft a
-  let d := allDescription x
-  let rule := f (query x) (inL x) (atLevel x)
-  have eq := claim_description (allQuery (query x) (inL x)) (allInL (inL x))
-    (allAtLevel (atLevel x))
-  have step := eq_subst (fun A => IsProofOf language ZF.isAxiomOf (imp (instanceClaim x) A) rule)
-    (eq_symm eq) (checked (query x) (inL x) (atLevel x))
-  exact valid_pair d (Proof.mp (claim d) rule (unpairRight a))
-    (IsProofOf.mp language ZF.isAxiomOf (instanceClaim x) (claim d) rule (unpairRight a)
-      step (valid_instance a ha))
-
-def equality (atomProof : Nat → Nat) : Nat → Nat → Nat := fun t u =>
-  atom atomProof (equalPacked (Term.arg language t) (Term.arg language u))
-
-def membership (atomProof : Nat → Nat) : Nat → Nat → Nat := fun _ xs =>
-  atom atomProof (memPacked (Term.arg language (unpairLeft xs))
+def memDescription : Nat → Nat → Nat := fun _ xs =>
+  atomDescription (memPacked (Term.arg language (unpairLeft xs))
     (Term.arg language (unpairRight xs)))
-
-/-- Starting from the atomic coordinate tests, compute the query and its proof together.
-Membership is the only relation symbol of the language. -/
-def reflectFormula (atomProof : Nat → Nat) (impProof : Nat → Nat → Nat → Nat → Nat → Nat → Nat)
-    (allProof : Nat → Nat → Nat → Nat) : Nat → Nat :=
-  Formula.rec (equality atomProof) (membership atomProof) (implication impProof)
-    (universal allProof) language (atom atomProof falsum)
-
-theorem reflectFormula_valid (atomProof : Nat → Nat)
-    (impProof : Nat → Nat → Nat → Nat → Nat → Nat → Nat) (allProof : Nat → Nat → Nat → Nat) :
-    (∀ p, Valid (atom atomProof p)) →
-    (∀ a b, Valid a → Valid b → Valid (implication impProof a b)) →
-    (∀ a, Valid a → Valid (universal allProof a)) →
-    ∀ A, Valid (reflectFormula atomProof impProof allProof A) := by
-  intro atoms implications quantifiers
-  let run := reflectFormula atomProof impProof allProof
-  intro A
-  induction A using Formula.induction_of_bool _ language (by decide)
-  · rw [reflectFormula, Formula.rec_falsum (equality atomProof) (membership atomProof)
-      (implication impProof) (universal allProof)]
-    exact atoms falsum
-  · intro t u
-    rw [reflectFormula, Formula.rec_equal (equality atomProof) (membership atomProof)
-      (implication impProof) (universal allProof)]
-    exact atoms (equalPacked (Term.arg language t) (Term.arg language u))
-  · intro j xs hj
-    rw [reflectFormula, Formula.rec_rel (equality atomProof) (membership atomProof)
-      (implication impProof) (universal allProof) language (atom atomProof falsum) j xs hj]
-    exact atoms (memPacked (Term.arg language (unpairLeft xs)) (Term.arg language (unpairRight xs)))
-  · intro A B hA hB
-    rw [reflectFormula, Formula.rec_imp (equality atomProof) (membership atomProof)
-      (implication impProof) (universal allProof)]
-    exact implications (run A) (run B) hA hB
-  · intro A h
-    rw [reflectFormula, Formula.rec_all (equality atomProof) (membership atomProof)
-      (implication impProof) (universal allProof)]
-    exact quantifiers (run A) h
 
 /-- The query and interpretations computed by formula recursion without building a proof. -/
 def formulaDescription : Nat → Nat :=
-  Formula.rec
-    (fun t u => atomDescription (equalPacked (Term.arg language t) (Term.arg language u)))
-    (fun j xs => atomDescription (memPacked (Term.arg language (unpairLeft xs))
-      (Term.arg language (unpairRight xs))))
-    (fun a b => impDescription a b) (fun a => allDescription a)
-    language (atomDescription falsum)
+  Formula.rec equalDescription memDescription impDescription conjDescription disjDescription
+    allDescription exDescription language (atomDescription falsum) (atomDescription verum)
 
 theorem formulaDescription_falsum : formulaDescription falsum = atomDescription falsum := by
-  rw [formulaDescription, Formula.rec_falsum _ _ _ _ language _]
+  rw [formulaDescription, Formula.rec_falsum _ _ _ _ _ _ _ language _ _]
+
+theorem formulaDescription_verum : formulaDescription verum = atomDescription verum := by
+  rw [formulaDescription, Formula.rec_verum _ _ _ _ _ _ _ language _ _]
 
 theorem formulaDescription_equal : ∀ i j,
     formulaDescription (equal language (Term.var language i) (Term.var language j)) =
       atomDescription (equalPacked i j) := by
   intro i j
-  rw [formulaDescription, Formula.rec_equal _ _ _ _ language _
-    (Term.var language i) (Term.var language j), Term.arg_var language i, Term.arg_var language j]
+  rw [formulaDescription, Formula.rec_equal _ _ _ _ _ _ _ language _ _
+    (Term.var language i) (Term.var language j), equalDescription,
+    Term.arg_var language i, Term.arg_var language j]
 
 theorem formulaDescription_mem : ∀ i j,
     formulaDescription (ZF.separation.member i j) = atomDescription (memPacked i j) := by
@@ -1500,93 +1467,181 @@ theorem formulaDescription_mem : ∀ i j,
   let t := Term.var language i
   let u := Term.var language j
   change formulaDescription (rel language language.mem (pair t u)) = _
-  rw [formulaDescription, Formula.rec_rel _ _ _ _ language _ language.mem (pair t u) isRelation_mem,
+  rw [formulaDescription, Formula.rec_rel _ _ _ _ _ _ _ language _ _ language.mem (pair t u)
+    isRelation_mem, memDescription,
     unpairLeft_pair t u, unpairRight_pair t u, Term.arg_var language i, Term.arg_var language j]
 
 theorem formulaDescription_imp : ∀ A B, formulaDescription (imp A B) =
     impDescription (formulaDescription A) (formulaDescription B) := by
   intro A B
-  rw [formulaDescription, Formula.rec_imp _ _ _ _ language _ A B]
+  rw [formulaDescription, Formula.rec_imp _ _ _ _ _ _ _ language _ _ A B]
+  rfl
+
+theorem formulaDescription_conj : ∀ A B, formulaDescription (conj A B) =
+    conjDescription (formulaDescription A) (formulaDescription B) := by
+  intro A B
+  rw [formulaDescription, Formula.rec_conj _ _ _ _ _ _ _ language _ _ A B]
+  rfl
+
+theorem formulaDescription_disj : ∀ A B, formulaDescription (disj A B) =
+    disjDescription (formulaDescription A) (formulaDescription B) := by
+  intro A B
+  rw [formulaDescription, Formula.rec_disj _ _ _ _ _ _ _ language _ _ A B]
   rfl
 
 theorem formulaDescription_all : ∀ A,
     formulaDescription (all A) = allDescription (formulaDescription A) := by
   intro A
-  rw [formulaDescription, Formula.rec_all _ _ _ _ language _ A]
+  rw [formulaDescription, Formula.rec_all _ _ _ _ _ _ _ language _ _ A]
   rfl
 
-/-- The description component of reflection is independent of the proof builders. -/
-theorem reflectFormula_description (atomProof : Nat → Nat)
-    (impProof : Nat → Nat → Nat → Nat → Nat → Nat → Nat)
-    (allProof : Nat → Nat → Nat → Nat) :
-    ∀ A, unpairLeft (reflectFormula atomProof impProof allProof A) = formulaDescription A := by
-  let run := reflectFormula atomProof impProof allProof
-  have projection : ∀ A d, unpairLeft (run A) = formulaDescription A := by
-    apply Formula.induction_eq (fun A d => unpairLeft (run A))
-      (fun A d => formulaDescription A) language
-    · intro d
-      rw [reflectFormula, Formula.rec_falsum _ _ _ _ language _, formulaDescription_falsum]
-      exact unpairLeft_pair (atomDescription falsum) (atomProof falsum)
-    · intro t u d
-      rw [reflectFormula, Formula.rec_equal _ _ _ _ language
-        (atom atomProof falsum) t u]
-      rw [formulaDescription, Formula.rec_equal _ _ _ _
-        language (atomDescription falsum) t u]
-      let p := equalPacked (Term.arg language t) (Term.arg language u)
-      exact unpairLeft_pair (atomDescription p) (atomProof p)
-    · intro j xs d hj
-      rw [reflectFormula, Formula.rec_rel (equality atomProof) (membership atomProof)
-        (implication impProof) (universal allProof) language (atom atomProof falsum) j xs hj]
-      rw [formulaDescription, Formula.rec_rel _ _ _ _
-        language (atomDescription falsum) j xs hj]
-      let p := memPacked (Term.arg language (unpairLeft xs))
-        (Term.arg language (unpairRight xs))
-      exact unpairLeft_pair (atomDescription p) (atomProof p)
-    · intro A B d hA hB
-      rw [reflectFormula, Formula.rec_imp _ _ _ _ language
-        (atom atomProof falsum) A B]
-      rw [formulaDescription_imp A B]
-      let x := unpairLeft (run A)
-      let y := unpairLeft (run B)
-      let desc := impDescription x y
-      let rule := impProof (query x) (query y) (inL x) (inL y) (atLevel x) (atLevel y)
-      let first := Proof.mp (imp (instanceClaim y) (claim desc)) rule (unpairRight (run A))
-      have head : unpairLeft (implication impProof (run A) (run B)) = desc :=
-        unpairLeft_pair desc (Proof.mp (claim desc) first (unpairRight (run B)))
-      exact eq_trans head (eq_congr₂ (fun a b => impDescription a b) hA hB)
-    · intro A d hA
-      rw [reflectFormula, Formula.rec_all _ _ _ _ language
-        (atom atomProof falsum) A]
-      rw [formulaDescription_all A]
-      let x := unpairLeft (run A)
-      let desc := allDescription x
-      let rule := allProof (query x) (inL x) (atLevel x)
-      have head : unpairLeft (universal allProof (run A)) = desc :=
-        unpairLeft_pair desc (Proof.mp (claim desc) rule (unpairRight (run A)))
-      exact eq_trans head (eq_congr (fun a => allDescription a) hA)
+theorem formulaDescription_ex : ∀ A,
+    formulaDescription (ex A) = exDescription (formulaDescription A) := by
   intro A
-  exact projection A 0
+  rw [formulaDescription, Formula.rec_ex _ _ _ _ _ _ _ language _ _ A]
+  rfl
 
-extract_scoped_witness impRule_provable allRule_provable
+theorem impDescription_provable : ∀ x y, Provable language ZF.isAxiomOf
+    (imp (claim x) (imp (claim y) (claim (impDescription x y)))) := by
+  intro x y
+  rw [impDescription, claim_description]
+  exact ZF.reflectsPacked_imp (query x) (query y) (inL x) (inL y) (atLevel x) (atLevel y)
 
-/-- For every membership-language formula, ZF proves that the two tuple interpretations
-agree on every limit level closed under the query computed from the formula. -/
+theorem conjDescription_provable : ∀ x y, Provable language ZF.isAxiomOf
+    (imp (claim x) (imp (claim y) (claim (conjDescription x y)))) := by
+  intro x y
+  rw [conjDescription, claim_description]
+  exact ZF.reflectsPacked_conj (query x) (query y) (inL x) (inL y) (atLevel x) (atLevel y)
+
+theorem disjDescription_provable : ∀ x y, Provable language ZF.isAxiomOf
+    (imp (claim x) (imp (claim y) (claim (disjDescription x y)))) := by
+  intro x y
+  rw [disjDescription, claim_description]
+  exact ZF.reflectsPacked_disj (query x) (query y) (inL x) (inL y) (atLevel x) (atLevel y)
+
+theorem allDescription_provable : ∀ x, Provable language ZF.isAxiomOf
+    (imp (claim x) (claim (allDescription x))) := by
+  intro x
+  rw [allDescription, claim_description]
+  exact ZF.reflect_all_packed_of_witness_closed (query x) (inL x) (atLevel x)
+
+theorem exDescription_provable : ∀ x, Provable language ZF.isAxiomOf
+    (imp (claim x) (claim (exDescription x))) := by
+  intro x
+  rw [exDescription, claim_description]
+  exact ZF.reflectsPacked_ex (query x) (inL x) (atLevel x)
+
+/-- A reflection step pairs its description with a checked ZF proof of agreement. -/
+def ProvesDescription (d r : Nat) : QFProp :=
+  unpairLeft r = d ∧ IsProofOf language ZF.isAxiomOf (claim d) (unpairRight r)
+
+theorem provesDescription_pair : ∀ d p, IsProofOf language ZF.isAxiomOf (claim d) p →
+    ProvesDescription d (pair d p) := by
+  intro d p checked
+  rw [ProvesDescription, unpairLeft_pair, unpairRight_pair]
+  exact ⟨rfl, checked⟩
+
+def reflectAtom (p : Nat) : Nat :=
+  pair (atomDescription p) (ZF.reflectsPacked_atom.witness falsum p)
+
+theorem reflectAtom_correct : ∀ p, ProvesDescription (atomDescription p) (reflectAtom p) := by
+  intro p
+  apply provesDescription_pair
+  rw [atomDescription, claim_description]
+  exact ZF.reflectsPacked_atom.witness_correct falsum p
+
+def reflectBinary (desc rule : Nat → Nat → Nat) : Nat → Nat → Nat := fun a b =>
+  let x := unpairLeft a;
+  let y := unpairLeft b;
+  let d := desc x y;
+  let first := Proof.mp (imp (claim y) (claim d)) (rule x y) (unpairRight a);
+  pair d (Proof.mp (claim d) first (unpairRight b))
+
+theorem reflectBinary_correct (desc rule : Nat → Nat → Nat) :
+    (∀ x y, IsProofOf language ZF.isAxiomOf (imp (claim x) (imp (claim y) (claim (desc x y))))
+      (rule x y)) → ∀ x y a b, ProvesDescription x a → ProvesDescription y b →
+      ProvesDescription (desc x y) (reflectBinary desc rule a b) := by
+  rintro checked x y a b ⟨hx, left⟩ ⟨hy, right⟩
+  rw [reflectBinary, hx, hy]
+  apply provesDescription_pair
+  exact IsProofOf.mp language ZF.isAxiomOf _ _ _ _
+    (IsProofOf.mp language ZF.isAxiomOf _ _ _ _ (checked x y) left) right
+
+def reflectQuantifier (desc rule : Nat → Nat) : Nat → Nat := fun a =>
+  let x := unpairLeft a;
+  let d := desc x;
+  pair d (Proof.mp (claim d) (rule x) (unpairRight a))
+
+theorem reflectQuantifier_correct (desc rule : Nat → Nat) :
+    (∀ x, IsProofOf language ZF.isAxiomOf (imp (claim x) (claim (desc x))) (rule x)) →
+    ∀ x a, ProvesDescription x a → ProvesDescription (desc x) (reflectQuantifier desc rule a) := by
+  rintro checked x a ⟨hx, child⟩
+  rw [reflectQuantifier, hx]
+  apply provesDescription_pair
+  exact IsProofOf.mp language ZF.isAxiomOf _ _ _ _ (checked x) child
+
+def reflectFormula (i c d : Nat → Nat → Nat) (a e : Nat → Nat) : Nat → Nat :=
+  Formula.rec (fun t u => reflectAtom (equalPacked (Term.arg language t) (Term.arg language u)))
+    (fun j xs => reflectAtom (memPacked (Term.arg language (unpairLeft xs))
+      (Term.arg language (unpairRight xs))))
+    (reflectBinary impDescription i) (reflectBinary conjDescription c)
+    (reflectBinary disjDescription d) (reflectQuantifier allDescription a)
+    (reflectQuantifier exDescription e) language (reflectAtom falsum) (reflectAtom verum)
+
+extract_scoped_witness impDescription_provable conjDescription_provable disjDescription_provable
+  allDescription_provable exDescription_provable
+
 theorem claim_provable : ∀ A, Provable language ZF.isAxiomOf (claim (formulaDescription A)) := by
   obtain_witness
-    impProof, checkedImp from impRule_provable
-    allProof, checkedAll from allRule_provable
-  let atomProof := fun p => ZF.reflectsPacked_atom.witness falsum p
-  have atoms : ∀ p, Valid (atom atomProof p) := fun p =>
-    atom_valid atomProof p (ZF.reflectsPacked_atom.witness_correct falsum p)
-  let run := reflectFormula atomProof impProof allProof
-  have checked := reflectFormula_valid atomProof impProof allProof atoms
-    (implication_valid impProof checkedImp) (universal_valid allProof checkedAll)
+    i, hi from impDescription_provable
+    c, hc from conjDescription_provable
+    d, hd from disjDescription_provable
+    a, ha from allDescription_provable
+    e, he from exDescription_provable
+  let run := reflectFormula i c d a e
+  have result : ∀ A, ProvesDescription (formulaDescription A) (run A) := by
+    intro A
+    induction A using Formula.induction_of_bool _ language (by decide)
+    · rw [reflectFormula, Formula.rec_falsum _ _ _ _ _ _ _ language _ _,
+        formulaDescription_falsum]
+      exact reflectAtom_correct falsum
+    · rw [reflectFormula, Formula.rec_verum _ _ _ _ _ _ _ language _ _,
+        formulaDescription_verum]
+      exact reflectAtom_correct verum
+    · intro t u
+      rw [reflectFormula, Formula.rec_equal _ _ _ _ _ _ _ language _ _ t u,
+        formulaDescription, Formula.rec_equal _ _ _ _ _ _ _ language _ _ t u]
+      exact reflectAtom_correct (equalPacked (Term.arg language t) (Term.arg language u))
+    · intro j xs hj
+      rw [reflectFormula, Formula.rec_rel _ _ _ _ _ _ _ language _ _ j xs hj,
+        formulaDescription, Formula.rec_rel _ _ _ _ _ _ _ language _ _ j xs hj]
+      exact reflectAtom_correct (memPacked (Term.arg language (unpairLeft xs))
+        (Term.arg language (unpairRight xs)))
+    · intro A B hA hB
+      rw [reflectFormula, Formula.rec_imp _ _ _ _ _ _ _ language _ _ A B,
+        formulaDescription_imp]
+      exact reflectBinary_correct impDescription i hi (formulaDescription A)
+        (formulaDescription B) (run A) (run B) hA hB
+    · intro A B hA hB
+      rw [reflectFormula, Formula.rec_conj _ _ _ _ _ _ _ language _ _ A B,
+        formulaDescription_conj]
+      exact reflectBinary_correct conjDescription c hc (formulaDescription A)
+        (formulaDescription B) (run A) (run B) hA hB
+    · intro A B hA hB
+      rw [reflectFormula, Formula.rec_disj _ _ _ _ _ _ _ language _ _ A B,
+        formulaDescription_disj]
+      exact reflectBinary_correct disjDescription d hd (formulaDescription A)
+        (formulaDescription B) (run A) (run B) hA hB
+    · intro A hA
+      rw [reflectFormula, Formula.rec_all _ _ _ _ _ _ _ language _ _ A,
+        formulaDescription_all]
+      exact reflectQuantifier_correct allDescription a ha (formulaDescription A) (run A) hA
+    · intro A hA
+      rw [reflectFormula, Formula.rec_ex _ _ _ _ _ _ _ language _ _ A,
+        formulaDescription_ex]
+      exact reflectQuantifier_correct exDescription e he (formulaDescription A) (run A) hA
   intro A
-  have accepted : IsProofOf language ZF.isAxiomOf
-      (claim (unpairLeft (run A))) (unpairRight (run A)) := checked A
-  exact ⟨unpairRight (run A), eq_subst
-    (fun d => IsProofOf language ZF.isAxiomOf (claim d) (unpairRight (run A)))
-    (reflectFormula_description atomProof impProof allProof A) accepted⟩
+  exact ⟨unpairRight (run A), and_right (result A)⟩
 
 /-- At arbitrarily high levels the interpretations computed from A agree on all tuples. -/
 theorem reflectingLevels_provable : ∀ A, Provable language ZF.isAxiomOf

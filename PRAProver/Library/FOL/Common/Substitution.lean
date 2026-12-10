@@ -453,52 +453,90 @@ current depth `k`. Each quantifier increases `k` by one. The replacement functio
 determines how bound variables are treated.
 -/
 def substWithDepth (f : Nat → Nat → Nat) : Nat → Nat → Nat → Nat := fun L =>
-  recWithDepth (fun _ => falsum)
+  recWithDepth (fun _ => falsum) (fun _ => verum)
     (fun d t s => equal L (Term.subst (f d) L t) (Term.subst (f d) L s))
     (fun d j xs => rel L j
       (Tuple.map (Term.subst (f d) L) (Language.relationSymbolArity L j) xs))
-    (fun _ x y => imp x y) (fun _ x => all x) L
+    (fun _ => imp) (fun _ => conj) (fun _ => disj) (fun _ => all) (fun _ => ex) L
 
 theorem substWithDepth_falsum (f : Nat → Nat → Nat) : ∀ L d,
     substWithDepth f L falsum d = falsum :=
-  fun L d => recWithDepth_falsum (fun _ => falsum)
+  fun L d => recWithDepth_falsum (fun _ => falsum) (fun _ => verum)
     (fun d t s => equal L (Term.subst (f d) L t) (Term.subst (f d) L s))
     (fun d j xs => rel L j
       (Tuple.map (Term.subst (f d) L) (Language.relationSymbolArity L j) xs))
-    (fun _ x y => imp x y) (fun _ x => all x) L d
+    (fun _ => imp) (fun _ => conj) (fun _ => disj) (fun _ => all) (fun _ => ex) L d
+
+theorem substWithDepth_verum (f : Nat → Nat → Nat) : ∀ L d,
+    substWithDepth f L verum d = verum :=
+  fun L d => recWithDepth_verum (fun _ => falsum) (fun _ => verum)
+    (fun d t s => equal L (Term.subst (f d) L t) (Term.subst (f d) L s))
+    (fun d j xs => rel L j
+      (Tuple.map (Term.subst (f d) L) (Language.relationSymbolArity L j) xs))
+    (fun _ => imp) (fun _ => conj) (fun _ => disj) (fun _ => all) (fun _ => ex) L d
 
 theorem substWithDepth_equal (f : Nat → Nat → Nat) : ∀ L t s d,
     substWithDepth f L (equal L t s) d = equal L (Term.subst (f d) L t) (Term.subst (f d) L s) :=
-  fun L t s d => recWithDepth_equal (fun _ => falsum)
+  fun L t s d => recWithDepth_equal (fun _ => falsum) (fun _ => verum)
     (fun d t s => equal L (Term.subst (f d) L t) (Term.subst (f d) L s))
     (fun d j xs => rel L j
       (Tuple.map (Term.subst (f d) L) (Language.relationSymbolArity L j) xs))
-    (fun _ x y => imp x y) (fun _ x => all x) L t s d
+    (fun _ => imp) (fun _ => conj) (fun _ => disj) (fun _ => all) (fun _ => ex) L t s d
 
 theorem substWithDepth_rel (f : Nat → Nat → Nat) : ∀ L j xs d, Language.IsRelation L j →
     substWithDepth f L (rel L j xs) d =
       rel L j (Tuple.map (Term.subst (f d) L) (Language.relationSymbolArity L j) xs) :=
-  fun L j xs d hj => recWithDepth_rel (fun _ => falsum)
+  fun L j xs d hj => recWithDepth_rel (fun _ => falsum) (fun _ => verum)
     (fun d t s => equal L (Term.subst (f d) L t) (Term.subst (f d) L s))
     (fun d j xs => rel L j
       (Tuple.map (Term.subst (f d) L) (Language.relationSymbolArity L j) xs))
-    (fun _ x y => imp x y) (fun _ x => all x) L j xs d hj
+    (fun _ => imp) (fun _ => conj) (fun _ => disj) (fun _ => all) (fun _ => ex) L j xs d hj
 
 theorem substWithDepth_imp (f : Nat → Nat → Nat) : ∀ L A B d,
     substWithDepth f L (imp A B) d = imp (substWithDepth f L A d) (substWithDepth f L B d) :=
-  fun L A B d => recWithDepth_imp (fun _ => falsum)
+  fun L A B d => recWithDepth_imp (fun _ => falsum) (fun _ => verum)
     (fun d t s => equal L (Term.subst (f d) L t) (Term.subst (f d) L s))
     (fun d j xs => rel L j
       (Tuple.map (Term.subst (f d) L) (Language.relationSymbolArity L j) xs))
-    (fun _ x y => imp x y) (fun _ x => all x) L A B d
+    (fun _ => imp) (fun _ => conj) (fun _ => disj) (fun _ => all) (fun _ => ex) L A B d
+
+theorem substWithDepth_neg (f : Nat → Nat → Nat) : ∀ L A d,
+    substWithDepth f L (neg A) d = neg (substWithDepth f L A d) := by
+  intro L A d
+  exact eq_trans (substWithDepth_imp f L A falsum d)
+    (eq_congr (imp (substWithDepth f L A d)) (substWithDepth_falsum f L d))
+
+theorem substWithDepth_conj (f : Nat → Nat → Nat) : ∀ L A B d,
+    substWithDepth f L (conj A B) d = conj (substWithDepth f L A d) (substWithDepth f L B d) :=
+  fun L A B d => recWithDepth_conj (fun _ => falsum) (fun _ => verum)
+    (fun d t s => equal L (Term.subst (f d) L t) (Term.subst (f d) L s))
+    (fun d j xs => rel L j
+      (Tuple.map (Term.subst (f d) L) (Language.relationSymbolArity L j) xs))
+    (fun _ => imp) (fun _ => conj) (fun _ => disj) (fun _ => all) (fun _ => ex) L A B d
+
+theorem substWithDepth_disj (f : Nat → Nat → Nat) : ∀ L A B d,
+    substWithDepth f L (disj A B) d = disj (substWithDepth f L A d) (substWithDepth f L B d) :=
+  fun L A B d => recWithDepth_disj (fun _ => falsum) (fun _ => verum)
+    (fun d t s => equal L (Term.subst (f d) L t) (Term.subst (f d) L s))
+    (fun d j xs => rel L j
+      (Tuple.map (Term.subst (f d) L) (Language.relationSymbolArity L j) xs))
+    (fun _ => imp) (fun _ => conj) (fun _ => disj) (fun _ => all) (fun _ => ex) L A B d
 
 theorem substWithDepth_all (f : Nat → Nat → Nat) : ∀ L A d,
     substWithDepth f L (all A) d = all (substWithDepth f L A (S d)) :=
-  fun L A d => recWithDepth_all (fun _ => falsum)
+  fun L A d => recWithDepth_all (fun _ => falsum) (fun _ => verum)
     (fun d t s => equal L (Term.subst (f d) L t) (Term.subst (f d) L s))
     (fun d j xs => rel L j
       (Tuple.map (Term.subst (f d) L) (Language.relationSymbolArity L j) xs))
-    (fun _ x y => imp x y) (fun _ x => all x) L A d
+    (fun _ => imp) (fun _ => conj) (fun _ => disj) (fun _ => all) (fun _ => ex) L A d
+
+theorem substWithDepth_ex (f : Nat → Nat → Nat) : ∀ L A d,
+    substWithDepth f L (ex A) d = ex (substWithDepth f L A (S d)) :=
+  fun L A d => recWithDepth_ex (fun _ => falsum) (fun _ => verum)
+    (fun d t s => equal L (Term.subst (f d) L t) (Term.subst (f d) L s))
+    (fun d j xs => rel L j
+      (Tuple.map (Term.subst (f d) L) (Language.relationSymbolArity L j) xs))
+    (fun _ => imp) (fun _ => conj) (fun _ => disj) (fun _ => all) (fun _ => ex) L A d
 
 /--
 `Formula.instantiateAt L k A t` substitutes term code `t` for surrounding position `k` in
@@ -540,6 +578,8 @@ theorem substWithDepth_congr (f g : Nat → Nat → Nat) : ∀ L,
   apply induction_eq (substWithDepth f L) (substWithDepth g L) L
   · intro d
     exact eq_trans (substWithDepth_falsum f L d) (eq_symm (substWithDepth_falsum g L d))
+  · intro d
+    exact eq_trans (substWithDepth_verum f L d) (eq_symm (substWithDepth_verum g L d))
   · intro t u d
     exact eq_trans (substWithDepth_equal f L t u d)
       (eq_trans (eq_congr₂ (equal L)
@@ -555,9 +595,18 @@ theorem substWithDepth_congr (f g : Nat → Nat → Nat) : ∀ L,
   · intro A B d hA hB
     exact eq_trans (substWithDepth_imp f L A B d)
       (eq_trans (eq_congr₂ imp hA hB) (eq_symm (substWithDepth_imp g L A B d)))
+  · intro A B d hA hB
+    exact eq_trans (substWithDepth_conj f L A B d)
+      (eq_trans (eq_congr₂ conj hA hB) (eq_symm (substWithDepth_conj g L A B d)))
+  · intro A B d hA hB
+    exact eq_trans (substWithDepth_disj f L A B d)
+      (eq_trans (eq_congr₂ disj hA hB) (eq_symm (substWithDepth_disj g L A B d)))
   · intro A d hA
     exact eq_trans (substWithDepth_all f L A d)
       (eq_trans (eq_congr all hA) (eq_symm (substWithDepth_all g L A d)))
+  · intro A d hA
+    exact eq_trans (substWithDepth_ex f L A d)
+      (eq_trans (eq_congr ex hA) (eq_symm (substWithDepth_ex g L A d)))
 
 /-- Nested substitutions compose their replacement terms at the same quantifier depth. -/
 theorem substWithDepth_comp (f g : Nat → Nat → Nat) : ∀ L A d,
@@ -570,6 +619,9 @@ theorem substWithDepth_comp (f g : Nat → Nat → Nat) : ∀ L A d,
   · intro d
     exact eq_trans (eq_congr (fun A => substWithDepth f L A d) (substWithDepth_falsum g L d))
       (eq_trans (substWithDepth_falsum f L d) (eq_symm (substWithDepth_falsum h L d)))
+  · intro d
+    exact eq_trans (eq_congr (fun A => substWithDepth f L A d) (substWithDepth_verum g L d))
+      (eq_trans (substWithDepth_verum f L d) (eq_symm (substWithDepth_verum h L d)))
   · intro t u d
     exact eq_trans (eq_congr (fun A => substWithDepth f L A d) (substWithDepth_equal g L t u d))
       (eq_trans (substWithDepth_equal f L (Term.subst (g d) L t) (Term.subst (g d) L u) d)
@@ -591,10 +643,22 @@ theorem substWithDepth_comp (f g : Nat → Nat → Nat) : ∀ L A d,
     exact eq_trans (eq_congr (fun C => substWithDepth f L C d) (substWithDepth_imp g L A B d))
       (eq_trans (substWithDepth_imp f L (substWithDepth g L A d) (substWithDepth g L B d) d)
         (eq_trans (eq_congr₂ imp hA hB) (eq_symm (substWithDepth_imp h L A B d))))
+  · intro A B d hA hB
+    exact eq_trans (eq_congr (fun C => substWithDepth f L C d) (substWithDepth_conj g L A B d))
+      (eq_trans (substWithDepth_conj f L (substWithDepth g L A d) (substWithDepth g L B d) d)
+        (eq_trans (eq_congr₂ conj hA hB) (eq_symm (substWithDepth_conj h L A B d))))
+  · intro A B d hA hB
+    exact eq_trans (eq_congr (fun C => substWithDepth f L C d) (substWithDepth_disj g L A B d))
+      (eq_trans (substWithDepth_disj f L (substWithDepth g L A d) (substWithDepth g L B d) d)
+        (eq_trans (eq_congr₂ disj hA hB) (eq_symm (substWithDepth_disj h L A B d))))
   · intro A d hA
     exact eq_trans (eq_congr (fun C => substWithDepth f L C d) (substWithDepth_all g L A d))
       (eq_trans (substWithDepth_all f L (substWithDepth g L A (S d)) d)
         (eq_trans (eq_congr all hA) (eq_symm (substWithDepth_all h L A d))))
+  · intro A d hA
+    exact eq_trans (eq_congr (fun C => substWithDepth f L C d) (substWithDepth_ex g L A d))
+      (eq_trans (substWithDepth_ex f L (substWithDepth g L A (S d)) d)
+        (eq_trans (eq_congr ex hA) (eq_symm (substWithDepth_ex h L A d))))
 
 /-- A substitution that preserves every variable index preserves every formula code. -/
 theorem substWithDepth_id : ∀ L A d, substWithDepth (fun _ i => Term.var L i) L A d = A := by
@@ -602,6 +666,7 @@ theorem substWithDepth_id : ∀ L A d, substWithDepth (fun _ i => Term.var L i) 
   let f := fun _ i => Term.var L i
   apply induction_eq (substWithDepth f L) (fun A _ => A) L
   · exact substWithDepth_falsum f L
+  · exact substWithDepth_verum f L
   · intro t u d
     exact eq_trans (substWithDepth_equal f L t u d)
       (eq_congr₂ (equal L) (Term.subst_id L t) (Term.subst_id L u))
@@ -611,8 +676,14 @@ theorem substWithDepth_id : ∀ L A d, substWithDepth (fun _ i => Term.var L i) 
       (Term.subst_id L) (Language.relationSymbolArity L j) xs) (Tuple.map_id _ xs))
   · intro A B d hA hB
     rw [substWithDepth_imp f, hA, hB]
+  · intro A B d hA hB
+    rw [substWithDepth_conj f, hA, hB]
+  · intro A B d hA hB
+    rw [substWithDepth_disj f, hA, hB]
   · intro A d hA
     rw [substWithDepth_all f, hA]
+  · intro A d hA
+    rw [substWithDepth_ex f, hA]
 
 /-- `Formula.subst f L A` simultaneously replaces each free variable `i` in formula code `A`
 with the term code `f i`. Beneath quantifiers, bound variables stay fixed and replacement terms
@@ -696,19 +767,31 @@ theorem substWithDepth_offset (f : Nat → Nat → Nat) : ∀ L e A d,
   let g := fun k i => f (k + e) i
   exact induction_eq (fun A d => substWithDepth f L A (d + e)) (substWithDepth g L) L
     (fun d => eq_trans (substWithDepth_falsum f L (d + e)) (eq_symm (substWithDepth_falsum g L d)))
+    (fun d => eq_trans (substWithDepth_verum f L (d + e)) (eq_symm (substWithDepth_verum g L d)))
     (fun t u d => eq_trans (substWithDepth_equal f L t u (d + e))
       (eq_symm (substWithDepth_equal g L t u d)))
     (fun j xs d hj => eq_trans (substWithDepth_rel f L j xs (d + e) hj)
       (eq_symm (substWithDepth_rel g L j xs d hj)))
     (fun A B d hA hB => eq_trans (substWithDepth_imp f L A B (d + e))
       (eq_trans (eq_congr₂ imp hA hB) (eq_symm (substWithDepth_imp g L A B d))))
+    (fun A B d hA hB => eq_trans (substWithDepth_conj f L A B (d + e))
+      (eq_trans (eq_congr₂ conj hA hB) (eq_symm (substWithDepth_conj g L A B d))))
+    (fun A B d hA hB => eq_trans (substWithDepth_disj f L A B (d + e))
+      (eq_trans (eq_congr₂ disj hA hB) (eq_symm (substWithDepth_disj g L A B d))))
     (fun A d hA => eq_trans (substWithDepth_all f L A (d + e))
       (eq_trans (eq_congr all
         (eq_trans (eq_congr (substWithDepth f L A) (eq_symm (succ_add d e))) hA))
         (eq_symm (substWithDepth_all g L A d))))
+    (fun A d hA => eq_trans (substWithDepth_ex f L A (d + e))
+      (eq_trans (eq_congr ex
+        (eq_trans (eq_congr (substWithDepth f L A) (eq_symm (succ_add d e))) hA))
+        (eq_symm (substWithDepth_ex g L A d))))
 
 theorem subst_falsum (f : Nat → Nat) : ∀ L,
     subst f L falsum = falsum := fun L => substWithDepth_falsum (FOL.liftSubst f L) L 0
+
+theorem subst_verum (f : Nat → Nat) : ∀ L,
+    subst f L verum = verum := fun L => substWithDepth_verum (FOL.liftSubst f L) L 0
 
 theorem subst_equal (f : Nat → Nat) : ∀ L t u,
     subst f L (equal L t u) = equal L (Term.subst f L t) (Term.subst f L u) := by
@@ -722,6 +805,14 @@ theorem subst_imp (f : Nat → Nat) : ∀ L A B,
     subst f L (imp A B) = imp (subst f L A) (subst f L B) :=
   fun L A B => substWithDepth_imp (FOL.liftSubst f L) L A B 0
 
+theorem subst_conj (f : Nat → Nat) : ∀ L A B,
+    subst f L (conj A B) = conj (subst f L A) (subst f L B) :=
+  fun L A B => substWithDepth_conj (FOL.liftSubst f L) L A B 0
+
+theorem subst_disj (f : Nat → Nat) : ∀ L A B,
+    subst f L (disj A B) = disj (subst f L A) (subst f L B) :=
+  fun L A B => substWithDepth_disj (FOL.liftSubst f L) L A B 0
+
 theorem subst_all (f : Nat → Nat) : ∀ L A,
     subst f L (all A) = all (subst (FOL.liftSubst f L 1) L A) := by
   intro L A
@@ -733,6 +824,17 @@ theorem subst_all (f : Nat → Nat) : ∀ L A,
   exact eq_congr all (eq_trans (substWithDepth_offset g L 1 A 0)
     (substWithDepth_congr (fun d i => g (d + 1) i) h L pointwise A 0))
 
+theorem subst_ex (f : Nat → Nat) : ∀ L A,
+    subst f L (ex A) = ex (subst (FOL.liftSubst f L 1) L A) := by
+  intro L A
+  let g := FOL.liftSubst f L
+  let h := FOL.liftSubst (FOL.liftSubst f L 1) L
+  have pointwise : ∀ d i, g (d + 1) i = h d i :=
+    fun d i => eq_symm (FOL.liftSubst_liftSubst f L d 1 i)
+  rw [subst, substWithDepth_ex g, subst]
+  exact eq_congr ex (eq_trans (substWithDepth_offset g L 1 A 0)
+    (substWithDepth_congr (fun d i => g (d + 1) i) h L pointwise A 0))
+
 theorem isQuantifierFree_substWithDepth (f : Nat → Nat → Nat) : ∀ L A d,
     isQuantifierFree L (substWithDepth f L A d) = isQuantifierFree L A := by
   intro L
@@ -740,6 +842,8 @@ theorem isQuantifierFree_substWithDepth (f : Nat → Nat → Nat) : ∀ L A d,
     (fun A _ => isQuantifierFree L A) L
   · intro d
     rw [substWithDepth_falsum f L d]
+  · intro d
+    rw [substWithDepth_verum f L d]
   · intro t u d
     rw [substWithDepth_equal f L t u d, isQuantifierFree_equal L (Term.subst (f d) L t)
       (Term.subst (f d) L u), isQuantifierFree_equal L t u]
@@ -750,15 +854,49 @@ theorem isQuantifierFree_substWithDepth (f : Nat → Nat → Nat) : ∀ L A d,
   · intro A B d hA hB
     rw [substWithDepth_imp f L A B d, isQuantifierFree_imp L (substWithDepth f L A d)
       (substWithDepth f L B d), isQuantifierFree_imp L A B, hA, hB]
+  · intro A B d hA hB
+    rw [substWithDepth_conj f L A B d, isQuantifierFree_conj L (substWithDepth f L A d)
+      (substWithDepth f L B d), isQuantifierFree_conj L A B, hA, hB]
+  · intro A B d hA hB
+    rw [substWithDepth_disj f L A B d, isQuantifierFree_disj L (substWithDepth f L A d)
+      (substWithDepth f L B d), isQuantifierFree_disj L A B, hA, hB]
   · intro A d hA
     rw [substWithDepth_all f L A d, isQuantifierFree_all L (substWithDepth f L A (S d)),
       isQuantifierFree_all L A]
+  · intro A d hA
+    rw [substWithDepth_ex f L A d, isQuantifierFree_ex L (substWithDepth f L A (S d)),
+      isQuantifierFree_ex L A]
 
 /-- Substitution never introduces or removes quantifiers. -/
 theorem isQuantifierFree_subst (f : Nat → Nat) : ∀ L A,
     isQuantifierFree L (subst f L A) = isQuantifierFree L A := by
   intro L A
   exact isQuantifierFree_substWithDepth (FOL.liftSubst f L) L A 0
+
+theorem shift_falsum : ∀ L, shift L falsum = falsum := by
+  intro L
+  rw [shift_eq_subst L falsum]
+  exact subst_falsum (FOL.shiftSubst L 1) L
+
+theorem shift_verum : ∀ L, shift L verum = verum := by
+  intro L
+  rw [shift_eq_subst L verum]
+  exact subst_verum (FOL.shiftSubst L 1) L
+
+theorem shift_imp : ∀ L A B, shift L (imp A B) = imp (shift L A) (shift L B) := by
+  intro L A B
+  rw [shift_eq_subst L (imp A B), shift_eq_subst L A, shift_eq_subst L B]
+  exact subst_imp (FOL.shiftSubst L 1) L A B
+
+theorem shift_conj : ∀ L A B, shift L (conj A B) = conj (shift L A) (shift L B) := by
+  intro L A B
+  rw [shift_eq_subst L (conj A B), shift_eq_subst L A, shift_eq_subst L B]
+  exact subst_conj (FOL.shiftSubst L 1) L A B
+
+theorem shift_disj : ∀ L A B, shift L (disj A B) = disj (shift L A) (shift L B) := by
+  intro L A B
+  rw [shift_eq_subst L (disj A B), shift_eq_subst L A, shift_eq_subst L B]
+  exact subst_disj (FOL.shiftSubst L 1) L A B
 
 /-- Shifting a quantified formula shifts its body beneath the quantifier. -/
 theorem shift_all : ∀ L A,
@@ -767,15 +905,11 @@ theorem shift_all : ∀ L A,
   rw [shift_eq_subst L (all A)]
   exact subst_all (FOL.shiftSubst L 1) L A
 
-theorem shift_imp : ∀ L A B, shift L (imp A B) = imp (shift L A) (shift L B) := by
-  intro L A B
-  rw [shift_eq_subst L (imp A B), shift_eq_subst L A, shift_eq_subst L B]
-  exact subst_imp (FOL.shiftSubst L 1) L A B
-
-theorem shift_falsum : ∀ L, shift L falsum = falsum := by
-  intro L
-  rw [shift_eq_subst L falsum]
-  exact subst_falsum (FOL.shiftSubst L 1) L
+theorem shift_ex : ∀ L A,
+    shift L (ex A) = ex (subst (FOL.liftSubst (FOL.shiftSubst L 1) L 1) L A) := by
+  intro L A
+  rw [shift_eq_subst L (ex A)]
+  exact subst_ex (FOL.shiftSubst L 1) L A
 
 theorem shift_neg : ∀ L A, shift L (neg A) = neg (shift L A) := by
   intro L A

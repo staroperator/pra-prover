@@ -44,12 +44,16 @@ inductive TermView where
 
 inductive FormulaView where
   | falsum
+  | verum
   | equal (lhs rhs : TermView)
   | relation (index : Nat) (args : List TermView)
   | indexedRelation (family : Nat) (member : Core.Term) (args : List TermView)
   | parameter (index : Nat) (args : List TermView)
+  | conj (lhs rhs : FormulaView)
+  | disj (lhs rhs : FormulaView)
   | imp (lhs rhs : FormulaView)
   | all (name : Name) (body : FormulaView)
+  | ex (name : Name) (body : FormulaView)
   | code (language value : Core.Term) (arguments : List TermView)
   deriving BEq, Hashable, Repr, Inhabited
 
@@ -272,12 +276,6 @@ def findDefinition (name : Name) : CommandElabM (Option DefinitionInfo) := do
 
 def FormulaView.neg (a : FormulaView) : FormulaView := .imp a .falsum
 
-def FormulaView.conj (a b : FormulaView) : FormulaView := (FormulaView.imp a b.neg).neg
-
-def FormulaView.disj (a b : FormulaView) : FormulaView := .imp a.neg b
-
-def FormulaView.ex (n : Name) (a : FormulaView) : FormulaView := (FormulaView.all n a.neg).neg
-
 partial def TermView.replace (target : TermView) (x : Name) (t : TermView) : TermView :=
   match target with
   | .var y => if x == y then t else .var y
@@ -290,13 +288,17 @@ partial def TermView.replace (target : TermView) (x : Name) (t : TermView) : Ter
 
 def FormulaView.replace (x : Name) (t : TermView) : FormulaView → FormulaView
   | .falsum => .falsum
+  | .verum => .verum
   | .code L value args => .code L value (args.map (·.replace x t))
   | .equal a b => .equal (a.replace x t) (b.replace x t)
   | .relation i args => .relation i (args.map (·.replace x t))
   | .indexedRelation i k args => .indexedRelation i k (args.map (·.replace x t))
   | .parameter i args => .parameter i (args.map (·.replace x t))
   | .imp a b => .imp (replace x t a) (replace x t b)
+  | .conj a b => .conj (replace x t a) (replace x t b)
+  | .disj a b => .disj (replace x t a) (replace x t b)
   | .all y a => if x == y then .all y a else .all y (replace x t a)
+  | .ex y a => if x == y then .ex y a else .ex y (replace x t a)
 
 /-- Replace free variables simultaneously; inserted terms are left untouched. -/
 partial def TermView.substitute (values : List (Name × TermView)) : TermView → TermView
@@ -310,13 +312,17 @@ partial def TermView.substitute (values : List (Name × TermView)) : TermView �
 
 def FormulaView.substitute (values : List (Name × TermView)) : FormulaView → FormulaView
   | .falsum => .falsum
+  | .verum => .verum
   | .equal t u => .equal (t.substitute values) (u.substitute values)
   | .relation i args => .relation i (args.map (·.substitute values))
   | .indexedRelation i k args => .indexedRelation i k (args.map (·.substitute values))
   | .parameter i args => .parameter i (args.map (·.substitute values))
   | .code L value args => .code L value (args.map (·.substitute values))
   | .imp a b => .imp (substitute values a) (substitute values b)
+  | .conj a b => .conj (substitute values a) (substitute values b)
+  | .disj a b => .disj (substitute values a) (substitute values b)
   | .all x a => .all x (substitute (values.filter (·.1 != x)) a)
+  | .ex x a => .ex x (substitute (values.filter (·.1 != x)) a)
 
 partial def TermView.variables : TermView → List Name
   | .var n => [n]
@@ -326,12 +332,16 @@ partial def TermView.variables : TermView → List Name
 
 def FormulaView.variables : FormulaView → List Name
   | .falsum => []
+  | .verum => []
   | .code _ _ args => args.flatMap TermView.variables
   | .equal a b => a.variables ++ b.variables
   | .relation _ args | .indexedRelation _ _ args | .parameter _ args =>
     args.flatMap TermView.variables
   | .imp a b => a.variables ++ b.variables
+  | .conj a b => a.variables ++ b.variables
+  | .disj a b => a.variables ++ b.variables
   | .all x a => a.variables.filter (· != x)
+  | .ex x a => a.variables.filter (· != x)
 
 /-- Rebuild a closed definition from the explicit term arguments in its view. For a definition
 with places, the first values fill the places and the term arguments follow; the result is
@@ -392,6 +402,7 @@ def FormulaView.encode (L : Term) (bound fvars : List Name) : FormulaView → Co
       [SubstitutionView.encode L ⟨values, scope.length⟩]
   | .parameter _ _ => throwError "a formula parameter requires a schema instance"
   | .falsum => pure (applyDefinition `FOL.Formula.falsum)
+  | .verum => pure (applyDefinition `FOL.Formula.verum)
   | .equal a b => do
     return applyDefinition `FOL.Formula.equal
       [L, ← a.encode L bound fvars, ← b.encode L bound fvars]
@@ -404,8 +415,14 @@ def FormulaView.encode (L : Term) (bound fvars : List Name) : FormulaView → Co
        tupleCode (← args.mapM (TermView.encode L bound fvars))]
   | .imp a b => do
     return applyDefinition `FOL.Formula.imp [← a.encode L bound fvars, ← b.encode L bound fvars]
+  | .conj a b => do
+    return applyDefinition `FOL.Formula.conj [← a.encode L bound fvars, ← b.encode L bound fvars]
+  | .disj a b => do
+    return applyDefinition `FOL.Formula.disj [← a.encode L bound fvars, ← b.encode L bound fvars]
   | .all x a => do
     return applyDefinition `FOL.Formula.all [← a.encode L (x :: bound) fvars]
+  | .ex x a => do
+    return applyDefinition `FOL.Formula.ex [← a.encode L (x :: bound) fvars]
 
 def functionIndex (L : LanguageInfo) (n : Name) (arity : Nat) : CommandElabM Nat := do
   match L.functions.toList.findIdx? (fun (m, k) => m == n && k == arity) with
@@ -646,6 +663,7 @@ private partial def TemplateContext.formula (ctx : TemplateContext) (L : Languag
   match s with
   | `(folFormula| ($a:folFormula)) => ctx.formula L vars a
   | `(folFormula| ⊥) => pure .falsum
+  | `(folFormula| ⊤) => pure .verum
   | `(folFormula| $a:folTerm = $b:folTerm) =>
     return .equal (← ctx.term L vars a) (← ctx.term L vars b)
   | `(folFormula| $a:folTerm ≠ $b:folTerm) =>

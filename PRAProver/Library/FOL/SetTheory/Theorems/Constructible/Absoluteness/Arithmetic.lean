@@ -1,6 +1,7 @@
 module
 
 public import PRAProver.Library.FOL.SetTheory.Theorems.Constructible.Absoluteness.Assignment
+meta import PRAProver.Library.Tactic.Witness.Scoped
 
 /-!
 # Relativized formula calculation and absoluteness of finite arithmetic
@@ -48,8 +49,7 @@ theorem conj_of_eq : ∀ A B P Q, relativize guard A = P → relativize guard B 
 theorem disj_of_eq : ∀ A B P Q, relativize guard A = P → relativize guard B = Q →
     relativize guard (disj A B) = disj P Q := by
   intro A B P Q hA hB
-  rw [disj, relativize_imp guard, relativize_neg guard, hA, hB]
-  rfl
+  rw [relativize_disj guard, hA, hB]
 
 theorem iff_of_eq : ∀ A B P Q, relativize guard A = P → relativize guard B = Q →
     relativize guard (conj (imp A B) (imp B A)) = conj (imp P Q) (imp Q P) := by
@@ -483,6 +483,14 @@ pra
 `ZF.finiteOrdinal_iff_in_L_forall` proves absoluteness of finite ordinals in `L`.
 -/
 
+namespace FOL.SetTheory
+
+/-- The ambient and constructible numeral predicates agree on constructible sets. -/
+fol_def natNumAgreement over SetTheory (k : Nat) : formula :=
+  ∀ n, L(n) → (natNum k n ↔ natNumInL k n)
+
+end FOL.SetTheory
+
 namespace FOL.ZF
 
 open SetTheory Formula RelativizedFormulas
@@ -825,19 +833,32 @@ fol_theorem natNumStep_iff_in_L (P Q : formula of 1) : ZF ⊢
     pintro m lm data
     pexact denied(m)[and_right[witnesses(m)[lm], data]]
 
+theorem natNumAgreement_step : ∀ i, Provable language isAxiomOf
+    (Formula.imp (natNumAgreement i) (natNumAgreement (S i))) := by
+  intro i
+  rw [natNumAgreement, natNumAgreement, natNum_succ i, natNumInL_succ i]
+  pexact (natNumStep_iff_in_L (fun n => natNum i n) (fun n => natNumInL i n))
+
+extract_scoped_witness natNumAgreement_step
+
+fol_theorem natNum_iff_in_L (k : Nat) : ZF ⊢ ∀ n, L(n) → (natNum k n ↔ natNumInL k n) := by
+  obtain_witness step, correct from natNumAgreement_step
+  rcases natNum_zero_iff_in_L with ⟨p, hp⟩
+  change Provable language isAxiomOf (natNumAgreement k)
+  sigma_induction k with i ih
+  · exact ⟨p, hp⟩
+  · rcases ih with ⟨q, hq⟩
+    exact ⟨Proof.mp (natNumAgreement (S i)) (step i) q,
+      IsProofOf.mp language isAxiomOf (natNumAgreement i) (natNumAgreement (S i))
+        (step i) q (correct i) hq⟩
+
 fol_theorem natNum_three_iff_in_L : ZF ⊢ ∀ three, L(three) →
     (natNum 3 three ↔ natNumInL 3 three) := by
-  papply (natNumStep_iff_in_L (fun n => (natNum 2 n)) (fun n => (natNumInL 2 n)))
-  papply (natNumStep_iff_in_L (fun n => (natNum 1 n)) (fun n => (natNumInL 1 n)))
-  papply (natNumStep_iff_in_L (fun n => (natNum 0 n)) (fun n => (natNumInL 0 n)))
-  pexact natNum_zero_iff_in_L
+  pexact (natNum_iff_in_L 3)
 
 fol_theorem natNum_six_iff_in_L : ZF ⊢ ∀ six, L(six) →
     (natNum 6 six ↔ natNumInL 6 six) := by
-  papply (natNumStep_iff_in_L (fun n => (natNum 5 n)) (fun n => (natNumInL 5 n)))
-  papply (natNumStep_iff_in_L (fun n => (natNum 4 n)) (fun n => (natNumInL 4 n)))
-  papply (natNumStep_iff_in_L (fun n => (natNum 3 n)) (fun n => (natNumInL 3 n)))
-  pexact natNum_three_iff_in_L
+  pexact (natNum_iff_in_L 6)
 
 end FOL.ZF
 

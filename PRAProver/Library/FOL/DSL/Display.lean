@@ -25,8 +25,8 @@ every goal, hypothesis, and message.
 
 The names of the assumptions are read from their name markers. An object variable is shown by
 the local PRA name that stands for its code. A bound variable receives a fresh name, since a
-formula code stores de Bruijn indices rather than binder names. The derived connectives `¬`,
-`∧`, `∨`, `∃`, and `↔` are shown whenever a formula has their shape. A subformula or subterm
+formula code stores de Bruijn indices. The display recognizes negation and equivalence from their
+defining formulas and prints each primitive connective directly. A subformula or subterm
 given by an opaque PRA expression is shown as a splice `${…}`. Named formula codes stay visible
 even when their definitions have no substitution theorem. Rendering leaves the tactic goal
 unchanged.
@@ -222,7 +222,8 @@ private partial def codeSyntax (L : LanguageInfo) (names : Names) (value : Core.
     let (.definition head _, args) := getAppFnArgs t | return none
     let language := languageTerm L
     let isFormula ← match head, args with
-      | `FOL.Formula.falsum, [] | `FOL.Formula.imp, [_, _] | `FOL.Formula.all, [_]
+      | `FOL.Formula.verum, [] | `FOL.Formula.falsum, []
+      | `FOL.Formula.imp, [_, _] | `FOL.Formula.all, [_]
       | `FOL.Formula.neg, [_] | `FOL.Formula.ex, [_] | `FOL.Formula.conj, [_, _]
       | `FOL.Formula.disj, [_, _] => pure true
       | `FOL.Formula.equal, [l, _, _] | `FOL.Formula.rel, [l, _, _] =>
@@ -319,7 +320,7 @@ partial def formulaSyntax (L : LanguageInfo) (names : Names) (rename : Name → 
       | false, .all y b =>
         x := y
         body := b
-      | true, .imp (.all y (.imp b .falsum)) .falsum =>
+      | true, .ex y b =>
         x := y
         body := b
       | _, _ => break
@@ -329,13 +330,14 @@ partial def formulaSyntax (L : LanguageInfo) (names : Names) (rename : Name → 
       else `(folFormula| ∀ $binders:ident*, $inner:folFormula)
     parenthesizedFormula 1 level quantifier
   -- An equivalence is the conjunction of the two implications.
-  if let .imp (.imp (.imp b c) (.imp (.imp c' b') .falsum)) .falsum := a then
+  if let .conj (.imp b c) (.imp c' b') := a then
     if b.equiv b' && c.equiv c' then
       let b ← formulaSyntax L names rename used b 21
       let c ← formulaSyntax L names rename used c 21
       return ← parenthesizedFormula 20 level (← `(folFormula| $b:folFormula ↔ $c:folFormula))
   match a with
   | .falsum => `(folFormula| ⊥)
+  | .verum => `(folFormula| ⊤)
   | .equal s t =>
     let s ← term s
     let t ← term t
@@ -352,8 +354,8 @@ partial def formulaSyntax (L : LanguageInfo) (names : Names) (rename : Name → 
   | .parameter i args =>
     let args ← args.toArray.mapM term
     `(folFormula| $(mkIdent (Name.num `parameter i)):ident($args,*))
-  | .imp (.all x (.imp body .falsum)) .falsum => quantified x body true
-  | .imp (.imp b (.imp c .falsum)) .falsum =>
+  | .ex x body => quantified x body true
+  | .conj b c =>
     let b ← formulaSyntax L names rename used b 36
     let c ← formulaSyntax L names rename used c 35
     parenthesizedFormula 35 level (← `(folFormula| $b:folFormula ∧ $c:folFormula))
@@ -364,7 +366,7 @@ partial def formulaSyntax (L : LanguageInfo) (names : Names) (rename : Name → 
   | .imp b .falsum =>
     let b ← formulaSyntax L names rename used b 40
     parenthesizedFormula 40 level (← `(folFormula| ¬ $b:folFormula))
-  | .imp (.imp b .falsum) c =>
+  | .disj b c =>
     let b ← formulaSyntax L names rename used b 31
     let c ← formulaSyntax L names rename used c 30
     parenthesizedFormula 30 level (← `(folFormula| $b:folFormula ∨ $c:folFormula))

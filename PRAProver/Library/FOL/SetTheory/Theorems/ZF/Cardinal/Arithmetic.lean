@@ -296,10 +296,7 @@ fol_theorem union_injectsInto_disjointUnion : ZF ⊢ ∀ a b u s, union a b u �
   papply (injectsInto_of_relation (fun x v =>
     x ∈ a ∧ orderedPair e x v ∨ x ∉ a ∧ orderedPair one x v))(u, s)
   · pintro x hx
-    phave cases : x ∈ a ∨ x ∉ a
-    · pcontradiction
-      pintro neither
-      pexact and_left[neither, and_right[neither]]
+    phave cases : x ∈ a ∨ x ∉ a := lem
     pcases cases with inside | outside
     · pcases orderedPair_exists_unique(e, x) with ⟨v, pair, only⟩
       pexists v
@@ -509,10 +506,7 @@ fol_theorem functionSet_injectsInto_of_domain : ZF ⊢ ∀ a d b p q, functionSe
           (∃ x, x ∈ a ∧ valueAt e x j ∧ valueAt s x y) ∨
             (¬ ∃ x, x ∈ a ∧ valueAt e x j) ∧ y = c))(d)
       pintro j hj
-      phave cases : (∃ x, x ∈ a ∧ valueAt e x j) ∨ ¬ ∃ x, x ∈ a ∧ valueAt e x j
-      · pcontradiction
-        pintro neither
-        pexact and_left[neither, and_right[neither]]
+      phave cases : (∃ x, x ∈ a ∧ valueAt e x j) ∨ ¬ ∃ x, x ∈ a ∧ valueAt e x j := lem
       pcases cases with ⟨x, hx, ex⟩ | none
       · pcases sTotal(x)[hx] with ⟨y, sy, onlyY⟩
         pexists y
@@ -618,10 +612,7 @@ fol_theorem powerset_injectsInto_functionSet : ZF ⊢ ∀ a b p q, powerset a p 
         ∀ x y, valueAt r x y ↔ (x ∈ s ∧ y = v ∨ x ∉ s ∧ y = u) ∧ x ∈ a
     · papply (functionGraph_exists (fun x y => x ∈ s ∧ y = v ∨ x ∉ s ∧ y = u))(a)
       pintro x hx
-      phave cases : x ∈ s ∨ x ∉ s
-      · pcontradiction
-        pintro neither
-        pexact and_left[neither, and_right[neither]]
+      phave cases : x ∈ s ∨ x ∉ s := lem
       pcases cases with inside | outside
       · pexists v
         pconstructor

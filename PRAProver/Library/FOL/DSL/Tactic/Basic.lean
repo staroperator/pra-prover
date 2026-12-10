@@ -60,9 +60,14 @@ private def exactStep (g : ProofGoal) (step : DeriveM Nat) : TacticM Unit := do
         Proof concludes{actual}\nGoal expects{expected}"
 
 private def introduce (name : Ident) : TacticM Unit := do
-  let g ← currentGoalAs fun | .all _ _ | .imp _ _ => true | _ => false
-  if let .all _ _ := g.formula then introduceVariable name
-  else introduceAssumption name
+  let g ← currentGoalAs fun | .all _ _ | .imp _ _ | .ex _ _ => true | _ => false
+  match g.formula with
+  | .all _ _ => introduceVariable name
+  | .ex x a =>
+    refineDerivation g do
+      return ([(FormulaView.all x a.neg).neg], fun ps => existsOfNotAllNot x a ps[0]!)
+    introduceAssumption name
+  | _ => introduceAssumption name
 
 /-- The formulas `Pₖ → ⋯ → Pₙ → C` that remain of `P₁ → ⋯ → Pₙ → C` after its leading
 premises, each with the premises before it. -/
@@ -90,7 +95,7 @@ where
     for (premises, _) in (conclusions formula).reverse do
       let restated := premises.foldr FormulaView.imp g.formula
       if let some converted ← convertStep g step restated then return some converted
-    if let .imp (.imp a (.imp b .falsum)) .falsum := formula then
+    if let .conj a b := formula then
       if let some converted ← restate (do conjunctionLeft (← step)) a then return some converted
       if let some converted ← restate (do conjunctionRight (← step)) b then return some converted
     return none
@@ -104,6 +109,8 @@ private def applyRule (g : ProofGoal) (initial : DeriveM Nat) : TacticM Unit := 
       if a.equiv target then some [] else match a with
       | .imp a b => (directPremises b).map (a :: ·)
       | _ => none
+    if target == .falsum then
+      if let .ex x a ← conclusion p then p ← notAllNotOfExists x a p
     if let some premises := directPremises (← conclusion p) then
       return (premises, fun inputs => do
         let mut q := p
@@ -111,13 +118,13 @@ private def applyRule (g : ProofGoal) (initial : DeriveM Nat) : TacticM Unit := 
         return q)
     let rec reaches (a : FormulaView) : Bool :=
       if a.equiv target then true else match a with
-      | .imp (.imp b (.imp c .falsum)) .falsum =>
+      | .conj b c =>
         reaches b || reaches c || target == .falsum
       | .imp _ b => reaches b
       | _ => false
     let mut premises := []
     while !(← conclusion p).equiv target do
-      if let .imp (.imp a (.imp b .falsum)) .falsum ← conclusion p then
+      if let .conj a b ← conclusion p then
         if reaches a then
           p ← conjunctionLeft p
           continue
@@ -138,11 +145,13 @@ private def applyRule (g : ProofGoal) (initial : DeriveM Nat) : TacticM Unit := 
 private def splitGoal (g : ProofGoal) (kind : Nat) : TacticM Unit := do
   refineDerivation g do
     match kind, g.formula with
-    | 0, .imp (.imp a (.imp b .falsum)) .falsum =>
+    | 0, .verum =>
+      return ([], fun _ => addNode .verum (.lemma `FOL.Provable.verum_intro []))
+    | 0, .conj a b =>
       return ([a, b], fun ps => conjunctionIntro ps[0]! ps[1]!)
-    | 1, .imp (.imp a .falsum) b =>
+    | 1, .disj a b =>
       return ([a], fun ps => disjunctionLeft b ps[0]!)
-    | 2, .imp (.imp a .falsum) b =>
+    | 2, .disj a b =>
       return ([b], fun ps => disjunctionRight a ps[0]!)
     | _, _ => throwError "the goal has the wrong connective"
 
@@ -151,7 +160,7 @@ private def casesRule (g : ProofGoal) (initial : DeriveM Nat) : TacticM Unit := 
   let initial ← exposeStep g initial fun a => isExistence a || isConjunction a || isDisjunction a
   let (root, graph) ← initial.run {}
   -- Eliminate an existential statement by a single rule; the branch goal is `∀ x, A → B`.
-  if let .imp (.all x (.imp body .falsum)) .falsum := graph.nodes[root]!.formula then
+  if let .ex x body := graph.nodes[root]!.formula then
     let L := languageTerm g.theory.language
     let theory := g.theory.axiomTest
     let Γ := g.context.code
@@ -175,10 +184,10 @@ private def casesRule (g : ProofGoal) (initial : DeriveM Nat) : TacticM Unit := 
     let p ← initial
     let a ← conclusion p
     match a with
-    | .imp (.imp b (.imp c .falsum)) .falsum =>
+    | .conj b c =>
       return ([.imp b (.imp c target)], fun ps => do
         mp (← mp ps[0]! (← conjunctionLeft p)) (← conjunctionRight p))
-    | .imp (.imp b .falsum) c =>
+    | .disj b c =>
       return ([.imp b target, .imp c target], fun ps => disjunctionElim p ps[0]! ps[1]!)
     | _ => throwError "pcases expects a conjunction or disjunction"
 
@@ -374,7 +383,8 @@ def evalBasicTactic : Tactic := closedFirst fun stx => do
       introduceAssumption (mkIdent (Name.num `_passumption i))
       current ← currentGoal
     throwError "no object assumption matches the goal"
-  | `(praTactic| pconstructor) => splitGoal (← currentGoalAs isConjunction) 0
+  | `(praTactic| pconstructor) =>
+    splitGoal (← currentGoalAs fun a => a == .verum || isConjunction a) 0
   | `(praTactic| pleft) => splitGoal (← currentGoalAs isDisjunction) 1
   | `(praTactic| pright) => splitGoal (← currentGoalAs isDisjunction) 2
   | `(praTactic| papply $ref:folProof) =>
@@ -391,7 +401,7 @@ def evalBasicTactic : Tactic := closedFirst fun stx => do
   | `(praTactic| pexists $terms:folTerm,*) =>
     for term in terms.getElems do withRef term do
       let g ← currentGoalAs isExistence
-      let .imp (.all x (.imp body .falsum)) .falsum := g.formula |
+      let .ex x body := g.formula |
         throwError "pexists expects an existential goal"
       let t ← termArgument g term
       let L := languageTerm g.theory.language

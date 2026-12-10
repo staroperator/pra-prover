@@ -66,10 +66,9 @@ theorem proofOfSection_correct (rule sectionProof : Nat → Nat) :
   let q := relativize C p
   let n := bound language (ZF.separation.formula p)
   have same := eq_trans (relativize_formula C bound_L p) (formulaInClass_eq_separationInL q)
-  have checked := guardOpenConsequence_correct ZF.isAxiomOf C n (separationSection q)
+  rw [guardedFormula, guarded, same, proofOfSection]
+  exact guardOpenConsequence_correct ZF.isAxiomOf C n (separationSection q)
     (separationInL q) (rule q) (sectionProof p) (rules q) (sections p)
-  exact eq_subst (fun B => IsProofOf language ZF.isAxiomOf (guardOpen C n B)
-    (proofOfSection rule sectionProof p)) (eq_symm same) checked
 
 end FOL.ZF.separation
 
@@ -106,7 +105,7 @@ theorem bound_conj_member_le : ∀ p, bound language (conj (member 0 1) p) ≤
       (ex (all (iffCode M (subst outputSubst language p)))))) = _
     rw [bound_all language, bound_imp language, premise]
   have conjunction : bound language (conj M p) ≤ max n m := by
-    rw [conj, bound_neg, bound_imp language, bound_neg]
+    rw [Formula.bound_conj language]
     exact max_le m n (max n m) (le_max_right n m) (le_max_left n m)
   let k := max n m
   let b := max (pred k) B

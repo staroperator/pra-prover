@@ -136,10 +136,7 @@ fol_theorem exists_leftInverse_of_injectiveGraph : ZF ⊢ ∀ f a b, injectiveGr
   · papply (functionGraph_exists (fun y x =>
       x ∈ a ∧ valueAt f x y ∨ (¬ ∃ z, z ∈ a ∧ valueAt f z y) ∧ x = start))(b)
     pintro y yb
-    phave cases : (∃ z, z ∈ a ∧ valueAt f z y) ∨ ¬ ∃ z, z ∈ a ∧ valueAt f z y
-    · pcontradiction
-      pintro neither
-      pexact and_left[neither, and_right[neither]]
+    phave cases : (∃ z, z ∈ a ∧ valueAt f z y) ∨ ¬ ∃ z, z ∈ a ∧ valueAt f z y := lem
     pcases cases with ⟨x, xa, fx⟩ | unreached
     · pexists x
       pconstructor
