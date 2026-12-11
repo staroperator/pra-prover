@@ -163,20 +163,58 @@ private partial def mapTerm (f : Term) (variableAt : Nat → CommandElabM Result
     return (app u, applyTheorem `FOL.Term.subst_app_one_eq [language, j, arg, u] [f] [hj, ha, h])
   | _ => throwError "expected a quoted first-order PRA term"
 
-private def instanceTerm (f x : Term) (d : Nat) (t : Term) : CommandElabM Result :=
-  mapTerm (.app f (numeral d)) (fun i => do
-    if i < d then return (varTerm i, applyTheorem `FOL.Term.instantiateAt_below
-      [] [language, x, numeral d, numeral i] [.forallElim .eqRefl .zero])
-    if d < i then return (varTerm (i - 1), applyTheorem `FOL.Term.instantiateAt_above
-      [] [language, x, numeral d, numeral (i - 1)] [.forallElim .eqRefl .zero])
-    let atPosition u h :=
-      applyTheorem `FOL.Term.instantiateAt_eq_of_shift_eq [language, x, numeral d, u] [] [h]
-    if d == 0 then return (x, atPosition x (applyTheorem `FOL.Term.shift_zero [language, x]))
-    let shift := applyDefinition `FOL.shiftSubst [] [language, numeral d]
-    let (u, h) ← mapTerm shift (fun j =>
-      pure (varTerm (j + d), .forallElim .eqRefl (varTerm (j + d)))) x
-    return (u, atPosition u (applyTheorem `FOL.Term.shift_eq_of_subst_eq
-      [language, numeral d, x, u] [] [h]))) t
+private def shiftedArgument (d : Nat) (x : Term) : CommandElabM Result := do
+  if d == 0 then return (x, applyTheorem `FOL.Term.shift_zero [language, x])
+  let shift := applyDefinition `FOL.shiftSubst [] [language, numeral d]
+  let (u, h) ← mapTerm shift (fun j =>
+    pure (varTerm (j + d), .forallElim .eqRefl (varTerm (j + d)))) x
+  return (u, applyTheorem `FOL.Term.shift_eq_of_subst_eq [language, numeral d, x, u] [] [h])
+
+/-- Look for an object variable among the arguments of quoted applications. Program indices
+and numeral values belong to the surrounding PRA context. -/
+private partial def usesVariable (i : Nat) (t : Term) : Bool :=
+  match getAppFnArgs t with
+  | (.definition `FOL.Term.var [], [_, n]) => numeralValue? n == some i
+  | (.definition `FOL.Term.app [], [_, j, arg]) =>
+    if j == .definition `FOL.PRA.language.pair [] then
+      match getAppFnArgs arg with
+      | (.definition `pair [], [a, b]) => usesVariable i a || usesVariable i b
+      | _ => false
+    else usesVariable i arg
+  | _ => false
+
+private def instanceTerm (x : Term) (d : Nat) (t : Term) : CommandElabM Result := do
+  let substitution (x : Term) := applyDefinition `FOL.Term.instantiateAt [language, .zero, x]
+  let walk (x t : Term) (atBinder : CommandElabM Result) :=
+    mapTerm (.app (substitution x) (numeral d)) (fun i => do
+      if i < d then return (varTerm i, applyTheorem `FOL.Term.instantiateAt_below
+        [] [language, x, numeral d, numeral i] [.forallElim .eqRefl .zero])
+      if d < i then return (varTerm (i - 1), applyTheorem `FOL.Term.instantiateAt_above
+        [] [language, x, numeral d, numeral (i - 1)] [.forallElim .eqRefl .zero])
+      let (u, h) ← atBinder
+      return (u, applyTheorem `FOL.Term.instantiateAt_eq_of_shift_eq
+        [language, x, numeral d, u] [] [h])) t
+  -- For a compound argument and a compound term, prove the substitution with a bound
+  -- argument. Each application in the traversal can then refer to it by variable index.
+  let compound (a : Term) := (getAppFnArgs a).1 == .definition `FOL.Term.app []
+  unless compound x && compound t do return ← walk x t (shiftedArgument d x)
+  let lhs (x t : Term) :=
+    applyDefinition `FOL.Term.subst [language, t] [.app (substitution x) (numeral d)]
+  if d == 0 || !usesVariable d t then
+    let (u, h) ← walk (.bvar 0) t.shift (shiftedArgument d (.bvar 0))
+    let motive := Predicate.lam `x (.equal (lhs (.bvar 0) t.shift) u)
+    return (u.subst0 x, .forallElim (.forallIntro `x motive h) x)
+  -- Under a quantifier the variable is replaced by the shifted argument. Bind its value
+  -- and its defining equality once, so repeated occurrences share the shift proof too.
+  let (u, h) ← walk (.bvar 1) (t.shift 2) (pure (.bvar 0, .hyp 0))
+  let premise := Predicate.equal (applyDefinition `FOL.Term.shift
+    [language, numeral d, .bvar 1]) (.bvar 0)
+  let result := Predicate.equal (lhs (.bvar 1) (t.shift 2)) u
+  let body := Predicate.lam `y (.imp premise result)
+  let proof := Proof.forallIntro `x (.lam `x (.all body))
+    (.forallIntro `y body (.impIntro `shifted premise h))
+  let (y, hy) ← shiftedArgument d x
+  return ((u.subst0 y.shift).subst0 x, .impElim (.forallElim (.forallElim proof x) y) hy)
 
 private partial def mapFormula (f : Term) (termAt : Nat → Term → CommandElabM Result)
     (d : Nat) (a : Term) : CommandElabM Result := do
@@ -220,7 +258,7 @@ private partial def mapFormula (f : Term) (termAt : Nat → Term → CommandElab
 checked PRA equality from `Formula.instantiate language a argument` to that formula. -/
 def instantiate (a argument : Term) : CommandElabM (Term × Proof) := do
   let f := applyDefinition `FOL.Term.instantiateAt [language, .zero, argument]
-  let (u, h) ← mapFormula f (instanceTerm f argument) 0 a
+  let (u, h) ← mapFormula f (instanceTerm argument) 0 a
   return (u, applyTheorem `FOL.Formula.instantiate_eq_of_substWithDepth_eq
     [language, a, argument, u] [] [h])
 
