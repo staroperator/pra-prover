@@ -1,6 +1,5 @@
 module
 
-public import PRAProver.Library.FOL.Common.Proof.Congruence
 public import PRAProver.Library.FOL.Arithmetic.Numeral
 
 /-!
@@ -54,7 +53,7 @@ theorem substWithDepth_eqNumDisj (f : Nat → Nat → Nat) (t d : Nat) :
       FOL.Formula.substWithDepth_equal f, subst_num (f d)]
     rfl
 
-/-- `finiteConj n p` is the finite conjunction `⊤ ∧ p(num 0) ∧ … ∧ p(num (n - 1))` of the
+/-- `finiteConj n p` is the finite conjunction `(¬ ⊥) ∧ p(num 0) ∧ … ∧ p(num (n - 1))` of the
 instances of `p` at numerals below `n`. -/
 fol_def finiteConj over Arithmetic (n : Nat) (p : formula of 1) : formula :=
   ${primrec (fol_formula[Arithmetic | ¬ ⊥])
@@ -112,11 +111,11 @@ namespace Q
 open Arithmetic
 
 fol_theorem _root_.FOL.Q.succ_inj : Q ⊢ ∀ x y, succ(x) = succ(y) → x = y := by
-  pexact succ_injective
+  pexact ArithmeticBase.succ_injective
 
 fol_theorem add_one : Q ⊢ ∀ x, x + 1 = succ(x) := by
   pintro x
-  prw [add_succ, add_zero]
+  prw [ArithmeticBase.add_succ, ArithmeticBase.add_zero]
 
 fol_theorem succ_inj_iff : Q ⊢ ∀ x y, succ(x) = succ(y) ↔ x = y := by
   pintro x y
@@ -130,38 +129,46 @@ fol_theorem add_eq_zero_iff : Q ⊢ ∀ x y, x + y = 0 ↔ x = 0 ∧ y = 0 := by
   pconstructor
   · pintro hsum
     pcases zero_or_succ(y) with hy | ⟨z, hz⟩
-    · prw [hy, add_zero] at hsum
+    · prw [hy, ArithmeticBase.add_zero] at hsum
       pexact ⟨hsum, hy⟩
     · pexfalso
-      papply succ_ne_zero(x + z)
-      prw [hz, add_succ, hsum]
+      papply ArithmeticBase.succ_ne_zero(x + z)
+      prw [hz, ArithmeticBase.add_succ, hsum]
   · pintro ⟨hx, hy⟩
-    prw [hx, hy, add_zero]
+    prw [hx, hy, ArithmeticBase.add_zero]
 
 fol_theorem le_of_add_eq : Q ⊢ ∀ x y z, x + y = z → y ≤ z := by
   pintro x y z h
+  prw [ArithmeticBase.le_iff_exists_add]
   pexact ⟨x, h⟩
+
+fol_theorem lt_of_add_eq : Q ⊢ ∀ z x y, z + succ(x) = y → x < y := by
+  pintro z x y h
+  pexact and_right[ArithmeticBase.lt_iff_exists_add(x, y), ⟨z, h⟩]
 
 fol_theorem zero_le : Q ⊢ ∀ x, 0 ≤ x := by
   pintro x
-  pexact ⟨x, add_zero(x)⟩
+  pexact Q.le_of_add_eq(x, _, _)[ArithmeticBase.add_zero(x)]
 
 fol_theorem succ_not_le_zero : Q ⊢ ∀ x, ¬ succ(x) ≤ 0 := by
-  pintro x ⟨z, hz⟩
-  papply succ_ne_zero(z + x)
-  prw [hz, add_succ]
+  pintro x hle
+  pcases ArithmeticBase.exists_add_of_le(..)[hle] with ⟨z, hz⟩
+  papply ArithmeticBase.succ_ne_zero(z + x)
+  prw [hz, ArithmeticBase.add_succ]
 
 fol_theorem le_zero_iff_eq_zero : Q ⊢ ∀ x, x ≤ 0 ↔ x = 0 := by
   pintro x
   pconstructor
-  · pintro ⟨z, hz⟩
+  · pintro hle
+    pcases ArithmeticBase.exists_add_of_le(..)[hle] with ⟨z, hz⟩
     pexact and_right[and_left[add_eq_zero_iff(z, x), hz]]
   · pintro h
-    pexists 0
-    prw [h, add_zero]
+    papply Q.le_of_add_eq(0, _, _)
+    prw [h, ArithmeticBase.add_zero]
 
 fol_theorem succ_le_iff_lt : Q ⊢ ∀ x y, succ(x) ≤ y ↔ x < y := by
   pintro x y
+  prw [ArithmeticBase.le_iff_exists_add(succ(x), y), ArithmeticBase.lt_iff_exists_add(x, y)]
   pconstructor <;> passumption
 
 fol_theorem one_le_iff_zero_lt : Q ⊢ ∀ x, 1 ≤ x ↔ 0 < x := by
@@ -171,33 +178,35 @@ fol_theorem one_le_iff_zero_lt : Q ⊢ ∀ x, 1 ≤ x ↔ 0 < x := by
 fol_theorem succ_le_succ_iff : Q ⊢ ∀ x y, succ(x) ≤ succ(y) ↔ x ≤ y := by
   pintro x y
   pconstructor
-  · pintro ⟨z, hz⟩
-    prw [add_succ] at hz
-    pexact ⟨z, Q.succ_inj(z + x, y)[hz]⟩
-  · pintro ⟨z, hz⟩
-    pexists z
-    prw [add_succ, hz]
+  · pintro hle
+    pcases ArithmeticBase.exists_add_of_le(..)[hle] with ⟨z, hz⟩
+    prw [ArithmeticBase.add_succ] at hz
+    pexact Q.le_of_add_eq(z, _, _)[Q.succ_inj(z + x, y)[hz]]
+  · pintro hle
+    pcases ArithmeticBase.exists_add_of_le(..)[hle] with ⟨z, hz⟩
+    papply Q.le_of_add_eq(z, _, _)
+    prw [ArithmeticBase.add_succ, hz]
 
 fol_theorem not_lt_zero : Q ⊢ ∀ x, ¬ x < 0 := by
   pintro x
-  pexact succ_not_le_zero(x)
+  pintro h
+  pexact succ_not_le_zero(x)[and_right[succ_le_iff_lt(x, 0), h]]
 
 fol_theorem lt_succ_iff_le : Q ⊢ ∀ x y, x < succ(y) ↔ x ≤ y := by
   pintro x y
-  pexact succ_le_succ_iff(x, y)
+  pconstructor <;> passumption
 
 fol_theorem succ_lt_succ_iff : Q ⊢ ∀ x y, succ(x) < succ(y) ↔ x < y := by
   pintro x y
-  pexact succ_le_succ_iff(succ(x), y)
+  pexact succ_le_iff_lt(x, y)
 
 fol_theorem zero_lt_succ : Q ⊢ ∀ x, 0 < succ(x) := by
   pintro x
-  pexists x
-  prw [add_succ, add_zero]
+  pexact zero_le(x)
 
 fol_theorem mul_one_eq_zero_add : Q ⊢ ∀ x, x * 1 = 0 + x := by
   pintro x
-  prw [mul_succ, mul_zero]
+  prw [ArithmeticBase.mul_succ, ArithmeticBase.mul_zero]
 
 end Q
 
@@ -223,45 +232,45 @@ open Arithmetic
 fol_theorem add_num (a b : Nat) : Q ⊢ ${num a} + ${num b} = ${num (a + b)} := by
   sigma_induction b with k ih
   · rw [num_zero, _root_.add_zero]
-    pexact Q.add_zero(${num a})
+    pexact ArithmeticBase.add_zero(${num a})
   · rw [num_succ, _root_.add_succ, num_succ]
-    prw [Q.add_succ, ih]
+    prw [ArithmeticBase.add_succ, ih]
 
 /-- `Q` proves the equation `num a * num b = num (a * b)` for all natural numbers `a` and `b`. -/
 fol_theorem mul_num (a b : Nat) : Q ⊢ ${num a} * ${num b} = ${num (a * b)} := by
   sigma_induction b with k ih
   · rw [num_zero, _root_.mul_zero, num_zero]
-    pexact Q.mul_zero(${num a})
+    pexact ArithmeticBase.mul_zero(${num a})
   · rw [num_succ, _root_.mul_succ]
-    prw [Q.mul_succ, ih, (Q.add_num (a * k) a)]
+    prw [ArithmeticBase.mul_succ, ih, (Q.add_num (a * k) a)]
 
 fol_theorem add_assoc_num (n : Nat) : Q ⊢ ∀ x y, x + y + ${num n} = x + (y + num n) := by
   sigma_induction n with k ih
   · rw [num_zero]
     pintro x y
-    prw [Q.add_zero]
+    prw [ArithmeticBase.add_zero]
   · rw [num_succ]
     pintro x y
-    prw [Q.add_succ, ih]
+    prw [ArithmeticBase.add_succ, ih]
 
 fol_theorem add_num_cancel (n : Nat) : Q ⊢ ∀ x y, x + ${num n} = y + ${num n} → x = y := by
   sigma_induction n with k ih
   · rw [num_zero]
     pintro x y h
-    prw [Q.add_zero, h]
+    prw [ArithmeticBase.add_zero, h]
   · rw [num_succ]
     pintro x y h
-    prw [Q.add_succ, Q.add_succ] at h
+    prw [ArithmeticBase.add_succ, ArithmeticBase.add_succ] at h
     pexact ih(x, y)[Q.succ_inj(..)[h]]
 
 fol_theorem succ_add_num (n : Nat) : Q ⊢ ∀ x, succ(x) + ${num n} = succ(x + num n) := by
   sigma_induction n with k ih
   · rw [num_zero]
     pintro x
-    prw [Q.add_zero]
+    prw [ArithmeticBase.add_zero]
   · rw [num_succ]
     pintro x
-    prw [Q.add_succ, ih]
+    prw [ArithmeticBase.add_succ, ih]
 
 fol_theorem zero_add_num (n : Nat) : Q ⊢ 0 + ${num n} = ${num n} := by
   have h := Q.add_num 0 n
@@ -270,32 +279,37 @@ fol_theorem zero_add_num (n : Nat) : Q ⊢ 0 + ${num n} = ${num n} := by
 
 fol_theorem num_succ_ne_zero (n : Nat) : Q ⊢ ${num (S n)} ≠ 0 := by
   rw [num_succ]
-  pexact Q.succ_ne_zero(${num n})
+  pexact ArithmeticBase.succ_ne_zero(${num n})
 
 fol_theorem add_le_add_num_iff (n : Nat) : Q ⊢ ∀ x y, x + ${num n} ≤ y + ${num n} ↔ x ≤ y := by
   pintro x y
   pconstructor
-  · pintro ⟨a, ha⟩
+  · pintro hle
+    pcases ArithmeticBase.exists_add_of_le(..)[hle] with ⟨a, ha⟩
     prw [← (Q.add_assoc_num n)(a, x)] at ha
-    pexact ⟨a, (Q.add_num_cancel n)(a + x, y)[ha]⟩
-  · pintro ⟨a, ha⟩
-    pexists a
+    pexact Q.le_of_add_eq(a, _, _)[(Q.add_num_cancel n)(a + x, y)[ha]]
+  · pintro hle
+    pcases ArithmeticBase.exists_add_of_le(..)[hle] with ⟨a, ha⟩
+    papply Q.le_of_add_eq(a, _, _)
     prw [← (Q.add_assoc_num n)(a, x), ha]
 
 fol_theorem add_lt_add_num_iff (n : Nat) : Q ⊢ ∀ x y, x + ${num n} < y + ${num n} ↔ x < y := by
   pintro x y
   pconstructor
-  · pintro ⟨a, ha⟩
-    pexists a
+  · pintro hle
+    pcases ArithmeticBase.exists_add_of_lt(..)[hle] with ⟨a, ha⟩
+    papply Q.lt_of_add_eq(a, _, _)
     papply (Q.add_num_cancel n)(a + succ(x), y)
     prw [Q.add_assoc_num n, Q.succ_add_num n, ha]
-  · pintro ⟨a, ha⟩
-    pexists a
+  · pintro hle
+    pcases ArithmeticBase.exists_add_of_lt(..)[hle] with ⟨a, ha⟩
+    papply Q.lt_of_add_eq(a, _, _)
     prw [← (Q.succ_add_num n)(x), ← (Q.add_assoc_num n)(a, succ(x)), ha]
 
 fol_theorem not_le_num_succ_add (b d : Nat) : Q ⊢ ¬ ${num (S d + b)} ≤ ${num b} := by
   have hsum := Q.add_num (S d) b
-  pintro ⟨a, ha⟩
+  pintro hle
+  pcases ArithmeticBase.exists_add_of_le(..)[hle] with ⟨a, ha⟩
   phave hz : a + ${num (S d)} = 0
   · papply (Q.add_num_cancel b)(a + ${num (S d)}, 0)
     prw [Q.add_assoc_num b, hsum, Q.zero_add_num b, ha]
@@ -307,10 +321,13 @@ theorem le_num (a b : Nat) : a ≤ b → (Q ⊢ ${num a} ≤ ${num b}) := by
   intro h
   have hsum := Q.add_num (b - a) a
   rw [_root_.sub_add_cancel_of_le b a h] at hsum
-  pexact ⟨${num (b - a)}, hsum⟩
+  pexact Q.le_of_add_eq(${num (b - a)}, _, _)[hsum]
 
 theorem lt_num (a b : Nat) : a < b → (Q ⊢ ${num a} < ${num b}) := by
-  exact Q.le_num (S a) b
+  intro h
+  have le := Q.le_num (S a) b h
+  rw [num_succ] at le
+  pexact and_left[Q.succ_le_iff_lt(${num a}, ${num b}), le]
 
 theorem not_le_num (a b : Nat) : b < a → (Q ⊢ ¬ ${num a} ≤ ${num b}) := by
   intro h
@@ -322,20 +339,23 @@ theorem not_le_num (a b : Nat) : b < a → (Q ⊢ ¬ ${num a} ≤ ${num b}) := b
 
 theorem not_lt_num (a b : Nat) : b ≤ a → (Q ⊢ ¬ ${num a} < ${num b}) := by
   intro h
-  exact Q.not_le_num (S a) b (and_right (_root_.lt_succ b a) h)
+  have hn := Q.not_le_num (S a) b (and_right (_root_.lt_succ b a) h)
+  rw [num_succ] at hn
+  pintro hlt
+  pexact hn[and_right[Q.succ_le_iff_lt(${num a}, ${num b}), hlt]]
 
 theorem num_ne_of_lt (a b : Nat) : a < b → (Q ⊢ ${num a} ≠ ${num b}) := by
   intro hab
   pintro he
   papply (not_le_num b a hab)
-  pexists 0
+  papply Q.le_of_add_eq(0, _, _)
   prw [zero_add_num b, he]
 
 theorem num_ne_of_gt (a b : Nat) : b < a → (Q ⊢ ${num a} ≠ ${num b}) := by
   intro hab
   pintro he
   papply (not_le_num a b hab)
-  pexists 0
+  papply Q.le_of_add_eq(0, _, _)
   prw [zero_add_num a, he]
 
 extract_witness num_ne_of_lt num_ne_of_gt
@@ -384,7 +404,7 @@ fol_theorem eqNumDisj_succ_iff (n : Nat) : Q ⊢ free x |
   · pconstructor
     · pintro (hf | he)
       · passumption
-      · pexact Q.succ_ne_zero(x)[he]
+      · pexact ArithmeticBase.succ_ne_zero(x)[he]
     · pintro hf
       pexact false_elim[hf]
   · pconstructor
@@ -410,53 +430,50 @@ fol_theorem lt_num_iff (n : Nat) : Q ⊢ free x | x < ${num n} ↔ eqNumDisj n x
     have successors := FOL.Provable.gen language Q.isAxiomOf _
       (Q.eqNumDisj_succ_iff k)
     pconstructor
-    · pintro ⟨a, ha⟩
+    · pintro hlt
       pcases Q.zero_or_succ(x) with hx | ⟨y, hy⟩
       · pexact congruence(0, x)[eq_symm[hx], (Q.eqNumDisj_succ_zero k)]
-      · papply congruence(succ(y), x)[eq_symm[hy]]
+      · prw [hy] at hlt
+        papply congruence(succ(y), x)[eq_symm[hy]]
         papply successors(y)
         papply previous(y)
-        pexists a
-        papply Q.succ_inj(a + succ(y), ${num k})
-        prw [hy, Q.add_succ, ha]
+        pexact and_left[Q.succ_lt_succ_iff(y, ${num k}), hlt]
     · pintro h
       pcases Q.zero_or_succ(x) with hx | ⟨y, hy⟩
-      · pexists ${num k}
-        prw [hx, Q.add_succ, Q.add_zero]
-      · phave hc : eqNumDisj k y := and_left[successors(y), congruence(x, succ(y))[hy, h]]
-        pcases and_right[previous(y), hc] with ⟨a, ha⟩
-        pexists a
-        prw [hy, Q.add_succ, ha]
+      · prw [hx]
+        pexact Q.zero_lt_succ(${num k})
+      · phave hc := and_left[successors(y), congruence(x, succ(y))[hy, h]]
+        prw [hy]
+        pexact and_right[Q.succ_lt_succ_iff(y, ${num k}), and_right[previous(y), hc]]
 
 fol_theorem le_num_iff (n : Nat) : Q ⊢ free x | x ≤ ${num n} ↔ eqNumDisj (S n) x := by
-  pconstructor
-  · pintro h
-    pexact and_left[(Q.lt_num_iff (S n)), and_right[Q.lt_succ_iff_le(x, ${num n}), h]]
-  · pintro h
-    pexact and_left[Q.lt_succ_iff_le(x, ${num n}), and_right[(Q.lt_num_iff (S n)), h]]
+  pexact (Q.lt_num_iff (S n))
 
 fol_theorem eq_or_ge_num (n : Nat) : Q ⊢ free x | eqNumDisj n x ∨ ${num n} ≤ x := by
   sigma_induction n with k ih
   · rw [eqNumDisj_zero, num_zero]
     pexact or_right[Q.zero_le(x)]
   · rw [eqNumDisj_succ, num_succ]
-    pcases ih with h | ⟨a, ha⟩
+    pcases ih with h | hle
     · pexact or_left[or_left[h]]
-    · pcases Q.zero_or_succ(a) with hz | ⟨b, hb⟩
+    · pcases ArithmeticBase.exists_add_of_le(..)[hle] with ⟨a, ha⟩
+      pcases Q.zero_or_succ(a) with hz | ⟨b, hb⟩
       · pleft
         pright
         prw [hz, Q.zero_add_num k, ha]
       · pright
-        pexists b
-        prw [hb, Q.add_succ, Q.succ_add_num k, ha]
+        papply Q.le_of_add_eq(b, _, _)
+        prw [hb, ArithmeticBase.add_succ, Q.succ_add_num k, ha]
 
 fol_theorem not_lt_num_of_ge (n : Nat) : Q ⊢ free x | ${num n} ≤ x → ¬ x < ${num n} := by
-  pintro ⟨b, hb⟩ ⟨a, ha⟩
+  pintro hle hlt
+  pcases ArithmeticBase.exists_add_of_le(..)[hle] with ⟨b, hb⟩
+  pcases ArithmeticBase.exists_add_of_lt(..)[hlt] with ⟨a, ha⟩
   phave hz : a + succ(b) = 0
   · papply (Q.add_num_cancel n)(a + succ(b), 0)
     prw [Q.add_assoc_num n, Q.succ_add_num n, hb, ha, Q.zero_add_num n]
   pcases and_left[Q.add_eq_zero_iff(a, succ(b)), hz] with ⟨ha0, hb0⟩
-  pexact Q.succ_ne_zero(b)[hb0]
+  pexact ArithmeticBase.succ_ne_zero(b)[hb0]
 
 fol_theorem lt_or_ge_num (n : Nat) : Q ⊢ free x | x < ${num n} ∨ ${num n} ≤ x := by
   pcases (Q.eq_or_ge_num n) with h | h
@@ -465,8 +482,8 @@ fol_theorem lt_or_ge_num (n : Nat) : Q ⊢ free x | x < ${num n} ∨ ${num n} �
 
 fol_theorem le_or_gt_num (n : Nat) : Q ⊢ free x | x ≤ ${num n} ∨ ${num n} < x := by
   pcases (Q.lt_or_ge_num (S n)) with h | h
-  · pexact or_left[and_left[Q.lt_succ_iff_le(x, ${num n}), h]]
-  · pexact or_right[h]
+  · pexact or_left[h]
+  · pexact or_right[and_left[Q.succ_le_iff_lt(${num n}, x), h]]
 
 fol_theorem not_lt_num_iff (n : Nat) : Q ⊢ free x | ¬ x < ${num n} ↔ ${num n} ≤ x := by
   pconstructor
@@ -479,12 +496,13 @@ fol_theorem not_lt_num_iff (n : Nat) : Q ⊢ free x | ¬ x < ${num n} ↔ ${num 
 fol_theorem not_le_num_iff (n : Nat) : Q ⊢ free x | ¬ x ≤ ${num n} ↔ ${num n} < x := by
   pconstructor
   · pintro hn
+    papply and_left[Q.succ_le_iff_lt(${num n}, x)]
     papply (Q.not_lt_num_iff (S n))
-    pintro hlt
-    pexact hn[and_left[Q.lt_succ_iff_le(x, ${num n}), hlt]]
+    pexact hn
   · pintro hlt hle
-    phave hn : ¬ x < succ(${num n}) := and_right[(Q.not_lt_num_iff (S n)), hlt]
-    pexact hn[and_right[Q.lt_succ_iff_le(x, ${num n}), hle]]
+    phave hn : ¬ x < succ(${num n}) := and_right[(Q.not_lt_num_iff (S n)),
+      and_right[Q.succ_le_iff_lt(${num n}, x), hlt]]
+    pexact hn[hle]
 
 fol_theorem not_ge_num_iff (n : Nat) : Q ⊢ free x | ¬ ${num n} ≤ x ↔ x < ${num n} := by
   pconstructor
@@ -496,11 +514,8 @@ fol_theorem not_ge_num_iff (n : Nat) : Q ⊢ free x | ¬ ${num n} ≤ x ↔ x < 
     pexact (Q.not_lt_num_of_ge n)[hge, hlt]
 
 fol_theorem not_gt_num_iff (n : Nat) : Q ⊢ free x | ¬ ${num n} < x ↔ x ≤ ${num n} := by
-  pconstructor
-  · pintro hn
-    pexact and_left[Q.lt_succ_iff_le(x, ${num n}), and_left[(Q.not_ge_num_iff (S n)), hn]]
-  · pintro hle
-    pexact and_right[(Q.not_ge_num_iff (S n)), and_right[Q.lt_succ_iff_le(x, ${num n}), hle]]
+  prw [← Q.succ_le_iff_lt(${num n}, x)]
+  pexact (Q.not_ge_num_iff (S n))
 
 fol_theorem ne_num_iff (n : Nat) : Q ⊢ free x | x ≠ ${num n} ↔ x < ${num n} ∨ ${num n} < x := by
   have irreflexive := Q.not_lt_num n n (_root_.le_refl n)
@@ -511,11 +526,11 @@ fol_theorem ne_num_iff (n : Nat) : Q ⊢ free x | x ≠ ${num n} ↔ x < ${num n
       · pexact or_left[and_right[(Q.lt_num_iff n), hl]]
       · pexact false_elim[hn[he]]
     · pexact or_right[hgt]
-  · pintro (⟨a, ha⟩ | ⟨a, ha⟩) he
+  · pintro (h | h) he
     all_goals
       papply irreflexive
-      pexists a
-      prw [he, ha]
+      prw [he] at h
+      pexact h
 
 fol_theorem allEqNumDisj_iff (n : Nat) (p : formula of 1) : Q ⊢
     allEqNumDisj n p ↔ finiteConj n p := by
@@ -583,12 +598,12 @@ fol_theorem boundedAny_iff_finiteDisj (n : Nat) (p : formula of 1) : Q ⊢
 end Q
 
 extract_witness FOL.Q.add_assoc_num FOL.Q.add_eq_zero_iff FOL.Q.add_num_cancel FOL.Q.add_one
-  FOL.Q.add_succ FOL.Q.add_zero FOL.Q.allEqNumDisj_iff FOL.Q.anyEqNumDisj_iff
+  FOL.Q.allEqNumDisj_iff FOL.Q.anyEqNumDisj_iff
   FOL.Q.boundedAll_iff_finiteConj FOL.Q.boundedAny_iff_finiteDisj FOL.Q.eq_or_ge_num FOL.Q.le_num
   FOL.Q.le_or_gt_num FOL.Q.lt_num FOL.Q.lt_num_iff FOL.Q.lt_or_ge_num FOL.Q.lt_succ_iff_le
-  FOL.Q.mul_num FOL.Q.mul_succ FOL.Q.mul_zero FOL.Q.not_le_num_succ_add FOL.Q.not_le_num
+  FOL.Q.mul_num FOL.Q.not_le_num_succ_add FOL.Q.not_le_num
   FOL.Q.num_succ_ne_zero FOL.Q.succ_le_iff_lt FOL.Q.succ_le_succ_iff FOL.Q.succ_lt_succ_iff
-  FOL.Q.succ_ne_zero FOL.Q.zero_lt_succ FOL.Q.zero_or_succ
+  FOL.Q.zero_lt_succ FOL.Q.zero_or_succ
 
 end
 

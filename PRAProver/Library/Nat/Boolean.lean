@@ -32,6 +32,10 @@ theorem ite_zero : ∀ x y, ite 0 x y = y := fun x y => rfl
 
 theorem ite_succ : ∀ c x y, ite (S c) x y = x := fun c x y => rfl
 
+theorem ite_zero_congr (c x y : Nat) : c = 0 → ite c x 0 = ite c y 0 := by
+  intro h
+  rw [h, ite_zero, ite_zero]
+
 theorem ite_of_ne_zero : ∀ c x y, ¬ c = 0 → ite c x y = x := by
   intro c x y
   induction c with k ih
@@ -57,6 +61,12 @@ theorem ite_mono : ∀ c x y u v, x ≤ u → y ≤ v → ite c x y ≤ ite c u 
     exact hy
   · rw [ite_of_ne_zero c _ _ h, ite_of_ne_zero c _ _ h]
     exact hx
+
+theorem ite_le (c x y n : Nat) : x ≤ n → y ≤ n → ite c x y ≤ n := by
+  intro hx hy
+  have h := ite_mono c x y n n hx hy
+  rw [ite_self] at h
+  exact h
 
 theorem le_ite : ∀ c x y z, x ≤ y → x ≤ z → x ≤ ite c y z := by
   intro c x y z hy hz
@@ -142,6 +152,9 @@ theorem isZero_eq_zero : ∀ n, isZero n = 0 ↔ ¬ n = 0 := by
     intro ho
     exact hn (and_left (isZero_eq_one n) ho)
 
+theorem isZero_of_one_le (i : Nat) : 1 ≤ i → isZero i = 0 :=
+  fun hi => and_right (isZero_eq_zero i) (ne_zero_of_pos i hi)
+
 theorem isPos_of_bool : ∀ b, IsBool b → isPos b = b := by
   intro b hb
   rcases hb with hz | ho
@@ -167,6 +180,9 @@ theorem bnot_eq_one : ∀ a, bnot a = 1 ↔ a = 0 := isZero_eq_one
 theorem bnot_eq_zero : ∀ a, bnot a = 0 ↔ ¬ a = 0 := isZero_eq_zero
 
 theorem band_zero : ∀ b, band 0 b = 0 := fun b => rfl
+
+theorem band_zero_congr (c x y : Nat) : c = 0 → band c x = band c y :=
+  ite_zero_congr c (isPos x) (isPos y)
 
 theorem band_one_left : ∀ x, band 1 x = isPos x := fun x => rfl
 

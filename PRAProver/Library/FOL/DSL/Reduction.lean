@@ -168,6 +168,20 @@ private def calculationVariables : Term → Option (List Nat × List Nat)
       return (ps ++ qs, xs ++ ys)) ([], [])
   | _ => none
 
+private initialize calculationUnfolds : SimplePersistentEnvExtension Name (Array Name) ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := Array.push
+    addImportedFn := fun entries => entries.foldl (· ++ ·) #[]
+  }
+
+/-- Let the symbolic FOL calculator unfold the checked numerical definition `name`. -/
+def registerCalculationUnfold (name : Name) : CommandElabM Unit := do
+  let some (.function _) := (Surface.CoreEnvironment.getState (← getEnv)).lookup name |
+    throwError "expected a checked numerical definition `{name}`"
+  modifyEnv (calculationUnfolds.addEntry · name)
+  modifyEnv (calculations.setState · {})
+  modifyEnv (openCalculations.setState · {})
+
 /-- Add a checked numerical equation to symbolic FOL calculation. Declaration parameters and
 universal variables are matched against its left side; the equation may have no proof premises. -/
 def registerCalculation (theoremName : Name) : CommandElabM Unit := do
@@ -480,6 +494,13 @@ mutual
       return ⟨input, .forallElim .eqRefl input⟩
     | _ => pure ()
     let (head, args) := getAppFnArgs input
+    if let (.definition `band [], [a, b]) := (head, args) then
+      let left ← calculate a
+      if left.value == .zero then
+        let mid := applyDefinition `band [.zero, b]
+        let congr := mkEqCongr (.lam .anonymous (applyDefinition `band [.bvar 0, b.shift]))
+          a .zero left.proof
+        return ⟨.zero, mkEqTrans input mid .zero congr (applyTheorem `band_zero [b])⟩
     if let .definition `ite [] := head then
       if let [condition, yes, no] := args then
         let rc ← calculate condition
@@ -1261,7 +1282,8 @@ mutual
       (formulaBuilders.getState (← getEnv)).any (·.symbol == name)
     if !registered && (definitions.getState (← getEnv)).any (fun d => d.name == name) then
       if let some next ← unfoldOnce t then return ← follow t next (.forallElim .eqRefl t)
-    if transparent name || name.getString! == "isAxiomOf" || name.getString! == "formula" ||
+    if transparent name || (calculationUnfolds.getState (← getEnv)).contains name ||
+        name.getString! == "isAxiomOf" || name.getString! == "formula" ||
         name.getString! == "isInstance" then
       if let some next ← unfoldOnce t then return ← follow t next (.forallElim .eqRefl t)
     return ⟨t, .forallElim .eqRefl t⟩

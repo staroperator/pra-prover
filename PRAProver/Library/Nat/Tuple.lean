@@ -124,6 +124,19 @@ def map (f : Nat → Nat) : Nat → Nat → Nat := fun n xs =>
 
 theorem map_zero (f : Nat → Nat) : ∀ xs, map f 0 xs = 0 := fun xs => rfl
 
+/-- Replacing every entry of a tuple by zero gives tuple code `0` at every arity. -/
+theorem map_const_zero : ∀ n xs, map (fun _ => 0) n xs = 0 := by
+  intro n xs
+  let step := fun i r => ite i (pair 0 r) 0
+  have zero : ∀ j, primrec 0 step j = 0 := by
+    intro j
+    induction j with k ih
+    · rfl
+    · change ite k (pair 0 (primrec 0 step k)) 0 = 0
+      rw [ih]
+      exact ite_self k 0
+  exact zero n
+
 theorem map_one (f : Nat → Nat) : ∀ x, map f 1 x = f x := by
   intro x
   rfl

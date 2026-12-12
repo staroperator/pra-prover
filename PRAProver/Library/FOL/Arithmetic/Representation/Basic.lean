@@ -1,28 +1,23 @@
 module
 
-public import PRAProver.Library.FOL.Arithmetic.Division
-public import PRAProver.Library.FOL.DSL.Tactic
+public import PRAProver.Library.FOL.Arithmetic.ISigma1
 
 /-!
-# Representation: initial functions and arithmetic
+# Representing the initial functions and arithmetic operations
 
-Graph formulas put the output at position zero, followed by inputs and any further parameters.
+In each graph formula, free variable zero is the output. The remaining free variables are the
+inputs and any parameters.
 
-- `Q.Represents f p` states numeralwise representation in Q; `PA.Total p` and `PA.Unique p` state
-  PA provability of existence and uniqueness for arbitrary inputs.
-- `Arithmetic.constGraph`, `Arithmetic.idGraph`, and `Arithmetic.succGraph` represent the initial
-  unary functions.
-- `Arithmetic.addGraph` and `Arithmetic.mulGraph` describe addition and multiplication, with Q and
-  PA proofs.
-- `Arithmetic.pairGraph`, `Arithmetic.leftGraph`, and `Arithmetic.rightGraph` describe Cantor
-  pairing and its projections. Q identifies their outputs at numeral inputs, and PA proves totality
-  and uniqueness.
-- `Q.finiteConjProof` combines explicit numeral proofs into a finite conjunction.
-  `Q.boundedAll_of_isProofOf` gives the corresponding numeral-bounded universal statement.
-
-The proof-code functions `Provable.imp_refl.witness` and `Provable.conj_intro.witness` are
-compiled from checked propositional proofs. Their `witness_correct` theorems verify the
-generated codes.
+- `Q.Represents f p` means that for each numeral input `n`, Q proves that the outputs of `p`
+  are exactly those equal to the numeral for `f n`.
+- `Arithmetic.constGraph`, `Arithmetic.idGraph`, and `Arithmetic.succGraph` represent the
+  constant, identity, and successor functions.
+- `Arithmetic.addGraph`, `Arithmetic.mulGraph`, `Arithmetic.pair`, `Arithmetic.leftGraph`, and
+  `Arithmetic.rightGraph` represent addition, multiplication, Cantor pairing, and its two
+  projections. Q proves their values at numeral inputs. IΣ₁ proves that each input has exactly
+  one output.
+- `Q.finiteConjProof` combines proofs of the instances at the numerals below a bound.
+  `Q.boundedAll_of_isProofOf` uses them to prove the corresponding bounded universal formula.
 -/
 
 namespace FOL
@@ -41,20 +36,6 @@ def Represents (f : Nat → Nat) (p : Nat) : Prop :=
   ∀ x, Q ⊢ ∀ y, ${p}(${num x}, y) ↔ y = ${num (f x)}
 
 end Q
-
-namespace PA
-
-open Arithmetic
-
-/-- `Total p` states that PA proves the graph `p` has an output on every input. -/
-def Total (p : Nat) : Prop := PA ⊢ ∀ x, ∃ y, ${p}(x, y)
-
-/-- `Unique p` states that PA proves any two outputs of the graph `p` on the same input are
-equal. -/
-def Unique (p : Nat) : Prop :=
-  PA ⊢ ∀ x y z, ${p}(x, y) → ${p}(x, z) → y = z
-
-end PA
 
 namespace Arithmetic
 
@@ -78,18 +59,18 @@ fol_def addGraph over Arithmetic : term → term → term → formula := fun y x
 /-- `mulGraph y x z` is the graph formula for multiplication. -/
 fol_def mulGraph over Arithmetic : term → term → term → formula := fun y x z => y = x * z
 
-/-- `pairGraph z x y` is the graph formula for Cantor pairing, characterized by twice its value.
-The bounds make the components finite when the code is a numeral and make the code finite when both
-components are numerals. -/
-fol_def pairGraph over Arithmetic : term → term → term → formula := fun z x y =>
+/-- `pair z x y` states that `z` is the Cantor code of `(x, y)`. The equation specifies the
+value of `z + z`. The bounds let Q check finitely many possibilities for `x` and `y` when `z`
+is a numeral, or for `z` when `x` and `y` are numerals. -/
+fol_def pair over Arithmetic : term → term → term → formula := fun z x y =>
   x ≤ z ∧ y ≤ z ∧ z ≤ (x + y) * succ(x + y) + (x + x) ∧
     z + z = (x + y) * succ(x + y) + (x + x)
 
 /-- `leftGraph y x` is the graph formula for the first component of a Cantor pair. -/
-fol_def leftGraph over Arithmetic : term → term → formula := fun y x => ∃ z, pairGraph x y z
+fol_def leftGraph over Arithmetic : term → term → formula := fun y x => ∃ z, pair x y z
 
 /-- `rightGraph y x` is the graph formula for the second component of a Cantor pair. -/
-fol_def rightGraph over Arithmetic : term → term → formula := fun y x => ∃ z, pairGraph x z y
+fol_def rightGraph over Arithmetic : term → term → formula := fun y x => ∃ z, pair x z y
 
 end Arithmetic
 
@@ -188,21 +169,22 @@ theorem boundedAll_of_isProofOf (p n : Nat) (proof : Nat → Nat) :
   pexact and_right[(boundedAll_iff_finiteConj n ${p}), all]
 
 /-- The Cantor-pair formula holds at the numerals for a pair and its two components. -/
-fol_theorem pairGraph_num (a b : Nat) : Q ⊢ pairGraph ${num (pair a b)} ${num a} ${num b} := by
-  have hx := le_num a (pair a b) (left_le_pair a b)
-  have hy := le_num b (pair a b) (right_le_pair a b)
-  have bound : pair a b ≤ (a + b) * S (a + b) + (a + a) := by
+fol_theorem pair_num (a b : Nat) : Q ⊢
+    Arithmetic.pair ${num (_root_.pair a b)} ${num a} ${num b} := by
+  have hx := le_num a (_root_.pair a b) (left_le_pair a b)
+  have hy := le_num b (_root_.pair a b) (right_le_pair a b)
+  have bound : _root_.pair a b ≤ (a + b) * S (a + b) + (a + a) := by
     rw [← pair_double]
-    exact le_add_right (pair a b) (pair a b)
-  have hb := le_num (pair a b) ((a + b) * S (a + b) + (a + a)) bound
+    exact le_add_right (_root_.pair a b) (_root_.pair a b)
+  have hb := le_num (_root_.pair a b) ((a + b) * S (a + b) + (a + a)) bound
   have hs := add_num a b
   have hp := mul_num (a + b) (S (a + b))
   rw [num_succ] at hp
   have ha := add_num a a
   have hd := add_num ((a + b) * S (a + b)) (a + a)
-  have hz := add_num (pair a b) (pair a b)
+  have hz := add_num (_root_.pair a b) (_root_.pair a b)
   rw [pair_double] at hz
-  prw [pairGraph, hs, hp, ha, hd]
+  prw [Arithmetic.pair, hs, hp, ha, hd]
   pexact ⟨hx, hy, hb, hz⟩
 
 theorem represents_constGraph (n : Nat) :
@@ -223,131 +205,133 @@ theorem represents_succGraph : Represents S (unaryFormula (fun y x => succGraph 
 
 end Q
 
-namespace PA
+namespace ISigma₁
 
 open Arithmetic
 
-fol_theorem constGraph_total (n : Nat) : PA ⊢ ∀ x, ∃ y, constGraph n y x := by
+fol_theorem constGraph_total (n : Nat) : ISigma₁ ⊢ ∀ x, ∃ y, constGraph n y x := by
   pintro x
   pexact ⟨${num n}, rfl⟩
 
-fol_theorem constGraph_unique (n : Nat) : PA ⊢
+fol_theorem constGraph_unique (n : Nat) : ISigma₁ ⊢
     ∀ x y z, constGraph n y x → constGraph n z x → y = z := by
   pintro x y z hy hz
   prw [hy, hz]
 
-fol_theorem idGraph_total : PA ⊢ ∀ x, ∃ y, idGraph y x := by
+fol_theorem idGraph_total : ISigma₁ ⊢ ∀ x, ∃ y, idGraph y x := by
   pintro x
   pexact ⟨x, rfl⟩
 
-fol_theorem idGraph_unique : PA ⊢ ∀ x y z, idGraph y x → idGraph z x → y = z := by
+fol_theorem idGraph_unique : ISigma₁ ⊢ ∀ x y z, idGraph y x → idGraph z x → y = z := by
   pintro x y z hy hz
   prw [hy, hz]
 
-fol_theorem succGraph_total : PA ⊢ ∀ x, ∃ y, succGraph y x := by
+fol_theorem succGraph_total : ISigma₁ ⊢ ∀ x, ∃ y, succGraph y x := by
   pintro x
   pexact ⟨succ(x), rfl⟩
 
-fol_theorem succGraph_unique : PA ⊢ ∀ x y z, succGraph y x → succGraph z x → y = z := by
+fol_theorem succGraph_unique : ISigma₁ ⊢ ∀ x y z, succGraph y x → succGraph z x → y = z := by
   pintro x y z hy hz
   prw [hy, hz]
 
-fol_theorem addGraph_total : PA ⊢ ∀ x z, ∃ y, addGraph y x z := by
+fol_theorem addGraph_total : ISigma₁ ⊢ ∀ x z, ∃ y, addGraph y x z := by
   pintro x z
   pexact ⟨x + z, rfl⟩
 
-fol_theorem addGraph_unique : PA ⊢ ∀ x z y w, addGraph y x z → addGraph w x z → y = w := by
+fol_theorem addGraph_unique : ISigma₁ ⊢ ∀ x z y w, addGraph y x z → addGraph w x z → y = w := by
   pintro x z y w hy hw
   prw [hy, hw]
 
-fol_theorem mulGraph_total : PA ⊢ ∀ x z, ∃ y, mulGraph y x z := by
+fol_theorem mulGraph_total : ISigma₁ ⊢ ∀ x z, ∃ y, mulGraph y x z := by
   pintro x z
   pexact ⟨x * z, rfl⟩
 
-fol_theorem mulGraph_unique : PA ⊢ ∀ x z y w, mulGraph y x z → mulGraph w x z → y = w := by
+fol_theorem mulGraph_unique : ISigma₁ ⊢ ∀ x z y w, mulGraph y x z → mulGraph w x z → y = w := by
   pintro x z y w hy hw
   prw [hy, hw]
 
-fol_theorem add_add_self : PA ⊢ ∀ x y, x + y + (x + y) = x + x + (y + y) := by
+fol_theorem add_add_self : ISigma₁ ⊢ ∀ x y, x + y + (x + y) = x + x + (y + y) := by
   pintro x y
   prw [add_assoc, add_left_comm(y, x, y)]
 
-fol_theorem triangular_exists : PA ⊢ ∀ n, ∃ t, n ≤ t ∧ t + t = n * succ(n) := by
+fol_theorem triangular_exists : ISigma₁ ⊢ ∀ n, ∃ t, n ≤ t ∧ t + t = n * succ(n) := by
   pintro n
   pinduction n
   · pexists 0
     pconstructor
     · pexact Q.zero_le(0)
-    · prw [Q.add_zero, zero_mul]
+    · prw [ArithmeticBase.add_zero, zero_mul]
   · pintro k ⟨t, hlo, he⟩
     pexists t + succ(k)
     pconstructor
     · pexact le_add_left(succ(k), t)
-    · prw [add_add_self, he, Q.mul_succ(succ(k), succ(k)), succ_mul, add_assoc]
+    · prw [add_add_self, he, ArithmeticBase.mul_succ(succ(k), succ(k)), succ_mul, add_assoc]
 
 /-- Cantor pairing has an output for every pair of inputs. -/
-fol_theorem pairGraph_total : PA ⊢ ∀ x y, ∃ z, pairGraph z x y := by
+fol_theorem pair_total : ISigma₁ ⊢ ∀ x y, ∃ z, Arithmetic.pair z x y := by
   pintro x y
   pcases triangular_exists(x + y) with ⟨t, hlo, he⟩
   phave hd : t + x + (t + x) = (x + y) * succ(x + y) + (x + x)
   · prw [add_add_self, he]
   phave hy : y ≤ t + x := le_trans(..)[le_add_left(y, x), le_trans(..)[hlo, le_add_right(t, x)]]
-  pexact ⟨t + x, le_add_left(x, t), hy, ⟨t + x, hd⟩, hd⟩
+  pexact ⟨t + x, le_add_left(x, t), hy, Q.le_of_add_eq(..)[hd], hd⟩
 
-fol_theorem add_self_inj : PA ⊢ ∀ x y, x + x = y + y → x = y := by
+fol_theorem add_self_inj : ISigma₁ ⊢ ∀ x y, x + x = y + y → x = y := by
   pintro x y he
   phave h : x * 2 = y * 2
-  · prw [Q.mul_succ(x, 1), Q.mul_succ(y, 1), mul_one, mul_one, he]
+  · prw [ArithmeticBase.mul_succ(x, 1), ArithmeticBase.mul_succ(y, 1), mul_one, mul_one, he]
   papply le_antisymm(x, y)
   · papply mul_le_mul_iff_right(x, y, 2)[Q.zero_lt_succ(1)]
-    pexists 0
-    prw [zero_add, h]
+    prw [h]
+    pexact le_refl(_)
   · papply mul_le_mul_iff_right(y, x, 2)[Q.zero_lt_succ(1)]
-    pexists 0
-    prw [zero_add, h]
+    prw [h]
+    pexact le_refl(_)
 
 /-- Two outputs of the Cantor-pair formula on the same inputs are equal. -/
-fol_theorem pairGraph_unique : PA ⊢ ∀ x y z w, pairGraph z x y → pairGraph w x y → z = w := by
+fol_theorem pair_unique : ISigma₁ ⊢
+    ∀ x y z w, Arithmetic.pair z x y → Arithmetic.pair w x y → z = w := by
   pintro x y z w ⟨_, _, _, hze⟩ ⟨_, _, _, hwe⟩
   papply add_self_inj(z, w)
   prw [hze, hwe]
 
-fol_theorem pairGraph_succ_left : PA ⊢ ∀ z x y, pairGraph z x succ(y) → (pairGraph succ(z) succ(x)
-    y) := by
+fol_theorem pair_succ_left : ISigma₁ ⊢ ∀ z x y,
+    Arithmetic.pair z x succ(y) → Arithmetic.pair succ(z) succ(x) y := by
   pintro z x y ⟨hx, hy, _, he⟩
   phave hn : succ(z) + succ(z) = (succ(x) + y) * succ(succ(x) + y) + (succ(x) + succ(x))
-  · prw [Q.add_succ, succ_add, he]
+  · prw [ArithmeticBase.add_succ, succ_add, he]
   phave hyz : y ≤ succ(z) := le_trans(..)[le_succ_self(y), le_trans(..)[hy, le_succ_self(z)]]
-  pexact ⟨and_right[Q.succ_le_succ_iff(x, z), hx], hyz, ⟨succ(z), hn⟩, hn⟩
+  pexact ⟨and_right[Q.succ_le_succ_iff(x, z), hx], hyz, Q.le_of_add_eq(..)[hn], hn⟩
 
-fol_theorem pairGraph_succ_right : PA ⊢ ∀ z x,
-    pairGraph z x 0 → pairGraph succ(z) 0 succ(x) := by
+fol_theorem pair_succ_right : ISigma₁ ⊢ ∀ z x,
+    Arithmetic.pair z x 0 → Arithmetic.pair succ(z) 0 succ(x) := by
   pintro z x ⟨hx, _, _, he⟩
   phave hn : succ(z) + succ(z) = (0 + succ(x)) * succ(0 + succ(x)) + (0 + 0)
-  · prw [zero_add, Q.add_zero, Q.mul_succ, succ_mul, Q.add_succ, succ_add,
+  · prw [zero_add, ArithmeticBase.add_zero, ArithmeticBase.mul_succ, succ_mul,
+      ArithmeticBase.add_succ, succ_add,
       add_assoc, he]
-  pexact ⟨Q.zero_le(succ(z)), and_right[Q.succ_le_succ_iff(x, z), hx], ⟨succ(z), hn⟩, hn⟩
+  pexact ⟨Q.zero_le(succ(z)), and_right[Q.succ_le_succ_iff(x, z), hx], Q.le_of_add_eq(..)[hn], hn⟩
 
 /-- Every number is the code of a pair. -/
-fol_theorem pairGraph_surjective : PA ⊢ ∀ z, ∃ x y, pairGraph z x y := by
+fol_theorem pair_surjective : ISigma₁ ⊢ ∀ z, ∃ x y, Arithmetic.pair z x y := by
   pintro z
   pinduction z
   · phave e : 0 + 0 = (0 + 0) * succ(0 + 0) + (0 + 0)
-    · prw [Q.add_zero, zero_mul]
+    · prw [ArithmeticBase.add_zero, zero_mul]
     pexact ⟨0, 0, Q.zero_le(0), Q.zero_le(0), Q.zero_le(_), e⟩
   · pintro k ⟨x, y, hxy⟩
     pcases Q.zero_or_succ(y) with hy | ⟨a, hy⟩
     · prw [hy] at hxy
-      pexact ⟨0, succ(x), pairGraph_succ_right(k, x)[hxy]⟩
+      pexact ⟨0, succ(x), pair_succ_right(k, x)[hxy]⟩
     · prw [hy] at hxy
-      pexact ⟨succ(x), a, pairGraph_succ_left(k, x, a)[hxy]⟩
+      pexact ⟨succ(x), a, pair_succ_left(k, x, a)[hxy]⟩
 
-fol_theorem cantor_polynomial_succ : PA ⊢
+fol_theorem cantor_polynomial_succ : ISigma₁ ⊢
     ∀ n, succ(n) * succ(succ(n)) = n * succ(n) + (succ(n) + succ(n)) := by
   pintro n
-  prw [Q.mul_succ(succ(n), succ(n)), succ_mul, add_assoc]
+  prw [ArithmeticBase.mul_succ(succ(n), succ(n)), succ_mul, add_assoc]
 
-fol_theorem cantor_polynomial_lt_succ : PA ⊢ ∀ n x, x ≤ n → n * succ(n) + (x + x) < succ(n) *
+fol_theorem cantor_polynomial_lt_succ : ISigma₁ ⊢ ∀ n x, x ≤ n → n * succ(n) + (x + x) < succ(n) *
     succ(succ(n)) := by
   pintro n x hxn
   phave sum : x + x < succ(n) + succ(n) :=
@@ -355,29 +339,30 @@ fol_theorem cantor_polynomial_lt_succ : PA ⊢ ∀ n x, x ≤ n → n * succ(n) 
   phave shifted := and_right[add_lt_add_iff_left(x + x, succ(n) + succ(n), n * succ(n)), sum]
   pexact lt_of_eq_right(..)[shifted, eq_symm[cantor_polynomial_succ(n)]]
 
-fol_theorem cantor_polynomial_le_of_lt : PA ⊢
+fol_theorem cantor_polynomial_le_of_lt : ISigma₁ ⊢
     ∀ n m a, n < m → succ(n) * succ(succ(n)) ≤ m * succ(m) + (a + a) := by
   pintro n m a hnm
+  phave hle := and_right[Q.succ_le_iff_lt(n, m), hnm]
   phave product : succ(n) * succ(succ(n)) ≤ m * succ(m) :=
-    mul_le_mul(..)[hnm, and_right[Q.succ_le_succ_iff(succ(n), m), hnm]]
+    mul_le_mul(..)[hle, and_right[Q.succ_le_succ_iff(succ(n), m), hle]]
   pexact le_trans(..)[product, le_add_right(m * succ(m), a + a)]
 
-fol_theorem cantor_polynomial_lt : PA ⊢
+fol_theorem cantor_polynomial_lt : ISigma₁ ⊢
     ∀ n m x a, x ≤ n → n < m → n * succ(n) + (x + x) < m * succ(m) + (a + a) := by
   pintro n m x a hxn hnm
   pexact lt_of_lt_of_le(..)[cantor_polynomial_lt_succ(n, x)[hxn],
     cantor_polynomial_le_of_lt(n, m, a)[hnm]]
 
-fol_theorem cantor_sum_not_lt : PA ⊢
+fol_theorem cantor_sum_not_lt : ISigma₁ ⊢
     ∀ x y a b, (x + y) * succ(x + y) + (x + x) = (a + b) * succ(a + b) + (a + a) →
     ¬ x + y < a + b := by
   pintro x y a b he hlt
   papply not_lt_of_ge((x + y) * succ(x + y) + (x + x), (a + b) * succ(a + b) + (a + a))
-  · pexists 0
-    prw [zero_add, he]
+  · prw [he]
+    pexact le_refl(_)
   · pexact cantor_polynomial_lt(x + y, a + b, x, a)[le_add_right(x, y), hlt]
 
-fol_theorem cantor_polynomial_injective : PA ⊢
+fol_theorem cantor_polynomial_injective : ISigma₁ ⊢
     ∀ x y a b, (x + y) * succ(x + y) + (x + x) = (a + b) * succ(a + b) + (a + a) →
     x = a ∧ y = b := by
   pintro x y a b he
@@ -399,30 +384,30 @@ fol_theorem cantor_polynomial_injective : PA ⊢
     prw [hx, hs]
 
 /-- A Cantor code determines both of its components. -/
-fol_theorem pairGraph_injective : PA ⊢
-    ∀ z x y a b, pairGraph z x y → pairGraph z a b → x = a ∧ y = b := by
+fol_theorem pair_injective : ISigma₁ ⊢
+    ∀ z x y a b, Arithmetic.pair z x y → Arithmetic.pair z a b → x = a ∧ y = b := by
   pintro z x y a b ⟨_, _, _, he⟩ ⟨_, _, _, hf⟩
   papply cantor_polynomial_injective(x, y, a, b)
   prw [← he, hf]
 
-fol_theorem leftGraph_total : PA ⊢ ∀ z, ∃ x, leftGraph x z := by
+fol_theorem leftGraph_total : ISigma₁ ⊢ ∀ z, ∃ x, leftGraph x z := by
   pintro z
-  pexact pairGraph_surjective(z)
+  pexact pair_surjective(z)
 
-fol_theorem rightGraph_total : PA ⊢ ∀ z, ∃ y, rightGraph y z := by
+fol_theorem rightGraph_total : ISigma₁ ⊢ ∀ z, ∃ y, rightGraph y z := by
   pintro z
-  pcases pairGraph_surjective(z) with ⟨x, y, h⟩
+  pcases pair_surjective(z) with ⟨x, y, h⟩
   pexact ⟨y, x, h⟩
 
-fol_theorem leftGraph_unique : PA ⊢ ∀ z x y, leftGraph x z → leftGraph y z → x = y := by
+fol_theorem leftGraph_unique : ISigma₁ ⊢ ∀ z x y, leftGraph x z → leftGraph y z → x = y := by
   pintro z x y ⟨a, ha⟩ ⟨b, hb⟩
-  pexact and_left[pairGraph_injective(z, x, a, y, b)[ha, hb]]
+  pexact and_left[pair_injective(z, x, a, y, b)[ha, hb]]
 
-fol_theorem rightGraph_unique : PA ⊢ ∀ z x y, rightGraph x z → rightGraph y z → x = y := by
+fol_theorem rightGraph_unique : ISigma₁ ⊢ ∀ z x y, rightGraph x z → rightGraph y z → x = y := by
   pintro z x y ⟨a, ha⟩ ⟨b, hb⟩
-  pexact and_right[pairGraph_injective(z, a, x, b, y)[ha, hb]]
+  pexact and_right[pair_injective(z, a, x, b, y)[ha, hb]]
 
-end PA
+end ISigma₁
 
 namespace Q
 
@@ -438,13 +423,13 @@ fol_theorem cantor_num (a b : Nat) : Q ⊢
   have hd := add_num ((a + b) * S (a + b)) (a + a)
   prw [hs, hp, ha, hd]
 
-theorem not_pairGraph_num (a b z : Nat) :
-    ¬ z = pair a b → (Q ⊢ ¬ pairGraph ${num z} ${num a} ${num b}) := by
+theorem not_pair_num (a b z : Nat) :
+    ¬ z = _root_.pair a b → (Q ⊢ ¬ Arithmetic.pair ${num z} ${num a} ${num b}) := by
   intro hne
   have hn : ¬ z + z = (a + b) * S (a + b) + (a + a) := by
     intro h
     rw [← pair_double] at h
-    exact hne (add_self_inj z (pair a b) h)
+    exact hne (add_self_inj z (_root_.pair a b) h)
   have unequal := num_ne (z + z) ((a + b) * S (a + b) + (a + a)) hn
   have hz := add_num z z
   have hp := cantor_num a b
@@ -452,82 +437,82 @@ theorem not_pairGraph_num (a b z : Nat) :
   papply unequal
   prw [← hz, he, hp]
 
-theorem pairGraph_num_iff_of_eq (a b z : Nat) :
-    z = pair a b →
+theorem pair_num_iff_of_eq (a b z : Nat) :
+    z = _root_.pair a b →
     (Q ⊢ ${Formula.instantiate language (fol_formula[Arithmetic |
-      pairGraph ${Term.var language 0} ${num a} ${num b} ↔
-        ${Term.var language 0} = ${num (pair a b)}]) (num z)}) := by
+      Arithmetic.pair ${Term.var language 0} ${num a} ${num b} ↔
+        ${Term.var language 0} = ${num (_root_.pair a b)}]) (num z)}) := by
   intro h
   rw [h]
   pconstructor
   · pintro hp
     prefl
   · pintro he
-    pexact pairGraph_num a b
+    pexact pair_num a b
 
-theorem pairGraph_num_iff_of_ne (a b z : Nat) :
-    ¬ z = pair a b →
+theorem pair_num_iff_of_ne (a b z : Nat) :
+    ¬ z = _root_.pair a b →
     (Q ⊢ ${Formula.instantiate language (fol_formula[Arithmetic |
-      pairGraph ${Term.var language 0} ${num a} ${num b} ↔
-        ${Term.var language 0} = ${num (pair a b)}]) (num z)}) := by
+      Arithmetic.pair ${Term.var language 0} ${num a} ${num b} ↔
+        ${Term.var language 0} = ${num (_root_.pair a b)}]) (num z)}) := by
   intro h
-  have hn := not_pairGraph_num a b z h
-  have he := num_ne z (pair a b) h
+  have hn := not_pair_num a b z h
+  have he := num_ne z (_root_.pair a b) h
   pconstructor
   · pintro hp
     pexact false_elim[hn[hp]]
   · pintro hp
     pexact false_elim[he[hp]]
 
-extract_witness pairGraph_num_iff_of_eq pairGraph_num_iff_of_ne
+extract_witness pair_num_iff_of_eq pair_num_iff_of_ne
 
-/-- `pairGraphNumIffProof a b z` builds the Q proof of the pairing equivalence at numerals `a`, `b`,
+/-- `pairNumIffProof a b z` builds the Q proof of the pairing equivalence at numerals `a`, `b`,
 and `z`. -/
-def pairGraphNumIffProof (a b z : Nat) : Nat := ite (eqb z (pair a b))
-  (pairGraph_num_iff_of_eq.witness a b z) (pairGraph_num_iff_of_ne.witness a b z)
+def pairNumIffProof (a b z : Nat) : Nat := ite (eqb z (_root_.pair a b))
+  (pair_num_iff_of_eq.witness a b z) (pair_num_iff_of_ne.witness a b z)
 
-theorem pairGraphNumIffProof_isProofOf (a b z : Nat) :
+theorem pairNumIffProof_isProofOf (a b z : Nat) :
     IsProofOf language isAxiomOf
     (Formula.instantiate language (fol_formula[Arithmetic |
-      pairGraph ${Term.var language 0} ${num a} ${num b} ↔
-        ${Term.var language 0} = ${num (pair a b)}]) (num z))
-    (pairGraphNumIffProof a b z) := by
-  by_cases h : z = pair a b
-  · rw [pairGraphNumIffProof, and_right (eqb_eq_one z (pair a b)) h]
-    exact pairGraph_num_iff_of_eq.witness_correct a b z h
-  · rw [pairGraphNumIffProof, and_right (eqb_eq_zero z (pair a b)) h]
-    exact pairGraph_num_iff_of_ne.witness_correct a b z h
+      Arithmetic.pair ${Term.var language 0} ${num a} ${num b} ↔
+        ${Term.var language 0} = ${num (_root_.pair a b)}]) (num z))
+    (pairNumIffProof a b z) := by
+  by_cases h : z = _root_.pair a b
+  · rw [pairNumIffProof, and_right (eqb_eq_one z (_root_.pair a b)) h]
+    exact pair_num_iff_of_eq.witness_correct a b z h
+  · rw [pairNumIffProof, and_right (eqb_eq_zero z (_root_.pair a b)) h]
+    exact pair_num_iff_of_ne.witness_correct a b z h
 
-fol_theorem pairGraph_iff_of_lt (a b n : Nat) : Q ⊢
-    ∀ z, z < ${num n} → (pairGraph z ${num a} ${num b} ↔ z = ${num (pair a b)}) := by
+fol_theorem pair_iff_of_lt (a b n : Nat) : Q ⊢
+    ∀ z, z < ${num n} → (Arithmetic.pair z ${num a} ${num b} ↔ z = ${num (_root_.pair a b)}) := by
   have h := boundedAll_of_isProofOf (fol_formula[Arithmetic |
-      pairGraph ${Term.var language 0} ${num a} ${num b} ↔
-        ${Term.var language 0} = ${num (pair a b)}]) n
-    (fun z => pairGraphNumIffProof a b z) (fun z hz => pairGraphNumIffProof_isProofOf a b z)
+      Arithmetic.pair ${Term.var language 0} ${num a} ${num b} ↔
+        ${Term.var language 0} = ${num (_root_.pair a b)}]) n
+    (fun z => pairNumIffProof a b z) (fun z hz => pairNumIffProof_isProofOf a b z)
   pexact h
 
-fol_theorem pairGraph_num_iff (a b : Nat) : Q ⊢
-    ∀ z, pairGraph z ${num a} ${num b} ↔ z = ${num (pair a b)} := by
-  have bounded := pairGraph_iff_of_lt a b (S ((a + b) * S (a + b) + (a + a)))
+fol_theorem pair_num_iff (a b : Nat) : Q ⊢
+    ∀ z, Arithmetic.pair z ${num a} ${num b} ↔ z = ${num (_root_.pair a b)} := by
+  have bounded := pair_iff_of_lt a b (S ((a + b) * S (a + b) + (a + a)))
   rw [num_succ] at bounded
   have polynomial := cantor_num a b
   pintro z
   pconstructor
   · pintro h
     phave bound : z ≤ ${num ((a + b) * S (a + b) + (a + a))}
-    · pcases h with ⟨_, _, ⟨w, hw⟩, _⟩
-      pexists w
-      prw [hw, polynomial]
+    · pcases h with ⟨_, _, hle, _⟩
+      prw [polynomial] at hle
+      pexact hle
     phave lt := and_right[lt_succ_iff_le(z, ${num ((a + b) * S (a + b) + (a + a))}), bound]
     pexact and_left[bounded(z)[lt], h]
   · pintro he
     psubst he
-    pexact pairGraph_num a b
+    pexact pair_num a b
 
-theorem pairGraph_components_num_of_eq (z a b : Nat) :
-    z = pair a b →
+theorem pair_components_num_of_eq (z a b : Nat) :
+    z = _root_.pair a b →
     (Q ⊢ ${Formula.instantiate language (fol_formula[Arithmetic |
-      pairGraph ${num z} ${num a} ${Term.var language 0} →
+      Arithmetic.pair ${num z} ${num a} ${Term.var language 0} →
         ${num a} = ${num (unpairLeft z)} ∧
           ${Term.var language 0} = ${num (unpairRight z)}]) (num b)}) := by
   intro h
@@ -535,75 +520,74 @@ theorem pairGraph_components_num_of_eq (z a b : Nat) :
   pintro hg
   pexact ⟨rfl, rfl⟩
 
-theorem pairGraph_components_num_of_ne (z a b : Nat) :
-    ¬ z = pair a b →
+theorem pair_components_num_of_ne (z a b : Nat) :
+    ¬ z = _root_.pair a b →
     (Q ⊢ ${Formula.instantiate language (fol_formula[Arithmetic |
-      pairGraph ${num z} ${num a} ${Term.var language 0} →
+      Arithmetic.pair ${num z} ${num a} ${Term.var language 0} →
         ${num a} = ${num (unpairLeft z)} ∧
           ${Term.var language 0} = ${num (unpairRight z)}]) (num b)}) := by
   intro h
-  have hn := not_pairGraph_num a b z h
+  have hn := not_pair_num a b z h
   pintro hg
   pexact false_elim[hn[hg]]
 
-extract_witness pairGraph_components_num_of_eq pairGraph_components_num_of_ne
+extract_witness pair_components_num_of_eq pair_components_num_of_ne
 
-/-- `pairGraphComponentsProof z a b` builds the Q proof identifying the components of `num z` at
+/-- `pairComponentsProof z a b` builds the Q proof identifying the components of `num z` at
 candidate numerals `a` and `b`. -/
-def pairGraphComponentsProof (z a b : Nat) : Nat := ite (eqb z (pair a b))
-  (pairGraph_components_num_of_eq.witness z a b) (pairGraph_components_num_of_ne.witness z a b)
+def pairComponentsProof (z a b : Nat) : Nat := ite (eqb z (_root_.pair a b))
+  (pair_components_num_of_eq.witness z a b) (pair_components_num_of_ne.witness z a b)
 
-theorem pairGraphComponentsProof_isProofOf (z a b : Nat) :
+theorem pairComponentsProof_isProofOf (z a b : Nat) :
     IsProofOf language isAxiomOf
     (Formula.instantiate language (fol_formula[Arithmetic |
-      pairGraph ${num z} ${num a} ${Term.var language 0} →
+      Arithmetic.pair ${num z} ${num a} ${Term.var language 0} →
         ${num a} = ${num (unpairLeft z)} ∧
           ${Term.var language 0} = ${num (unpairRight z)}]) (num b))
-    (pairGraphComponentsProof z a b) := by
-  by_cases h : z = pair a b
-  · rw [pairGraphComponentsProof, and_right (eqb_eq_one z (pair a b)) h]
-    exact pairGraph_components_num_of_eq.witness_correct z a b h
-  · rw [pairGraphComponentsProof, and_right (eqb_eq_zero z (pair a b)) h]
-    exact pairGraph_components_num_of_ne.witness_correct z a b h
+    (pairComponentsProof z a b) := by
+  by_cases h : z = _root_.pair a b
+  · rw [pairComponentsProof, and_right (eqb_eq_one z (_root_.pair a b)) h]
+    exact pair_components_num_of_eq.witness_correct z a b h
+  · rw [pairComponentsProof, and_right (eqb_eq_zero z (_root_.pair a b)) h]
+    exact pair_components_num_of_ne.witness_correct z a b h
 
-theorem pairGraph_components_num_of_lt_right (z a : Nat) : Q ⊢
+theorem pair_components_num_of_lt_right (z a : Nat) : Q ⊢
     ${Formula.instantiate language (fol_formula[Arithmetic |
-      ∀ b, b < ${num (S z)} → pairGraph ${num z} ${Term.var language 0} b →
+      ∀ b, b < ${num (S z)} → Arithmetic.pair ${num z} ${Term.var language 0} b →
         ${Term.var language 0} = ${num (unpairLeft z)} ∧
           b = ${num (unpairRight z)}]) (num a)} := by
   have h := boundedAll_of_isProofOf (fol_formula[Arithmetic |
-      pairGraph ${num z} ${num a} ${Term.var language 0} →
+      Arithmetic.pair ${num z} ${num a} ${Term.var language 0} →
         ${num a} = ${num (unpairLeft z)} ∧
           ${Term.var language 0} = ${num (unpairRight z)}]) (S z)
-    (fun b => pairGraphComponentsProof z a b) (fun b hb => pairGraphComponentsProof_isProofOf z a b)
+    (fun b => pairComponentsProof z a b) (fun b hb => pairComponentsProof_isProofOf z a b)
   pexact h
 
-extract_witness pairGraph_components_num_of_lt_right
+extract_witness pair_components_num_of_lt_right
 
-fol_theorem pairGraph_components_num_of_lt (z : Nat) : Q ⊢
-    ∀ a b, a < ${num (S z)} → b < ${num (S z)} → pairGraph ${num z} a b →
+fol_theorem pair_components_num_of_lt (z : Nat) : Q ⊢
+    ∀ a b, a < ${num (S z)} → b < ${num (S z)} → Arithmetic.pair ${num z} a b →
       a = num (unpairLeft z) ∧ b = num (unpairRight z) := by
   have h := boundedAll_of_isProofOf (fol_formula[Arithmetic |
-      ∀ b, b < ${num (S z)} → pairGraph ${num z} ${Term.var language 0} b →
+      ∀ b, b < ${num (S z)} → Arithmetic.pair ${num z} ${Term.var language 0} b →
         ${Term.var language 0} = ${num (unpairLeft z)} ∧ b = ${num (unpairRight z)}]) (S z)
-    (fun a => pairGraph_components_num_of_lt_right.witness z a)
-    (fun a ha => pairGraph_components_num_of_lt_right.witness_correct z a)
+    (fun a => pair_components_num_of_lt_right.witness z a)
+    (fun a ha => pair_components_num_of_lt_right.witness_correct z a)
   pintro a b ha hb
   pexact h(a)[ha](b)[hb]
 
-fol_theorem pairGraph_components_num (z : Nat) : Q ⊢
-    ∀ a b, pairGraph ${num z} a b →
+fol_theorem pair_components_num (z : Nat) : Q ⊢
+    ∀ a b, Arithmetic.pair ${num z} a b →
     a = num (unpairLeft z) ∧ b = num (unpairRight z) := by
-  have bounded := pairGraph_components_num_of_lt z
+  have bounded := pair_components_num_of_lt z
   rw [num_succ] at bounded
   pintro a b ⟨ha, hb, hrest⟩
-  pexact bounded(a, b)[and_right[lt_succ_iff_le(a, ${num z}), ha],
-    and_right[lt_succ_iff_le(b, ${num z}), hb], ⟨ha, hb, hrest⟩]
+  pexact bounded(a, b)[ha, hb, ⟨ha, hb, hrest⟩]
 
 fol_theorem leftGraph_num_iff (n : Nat) : Q ⊢
     ∀ y, leftGraph y ${num n} ↔ y = ${num (unpairLeft n)} := by
-  have components := pairGraph_components_num n
-  have witness := pairGraph_num (unpairLeft n) (unpairRight n)
+  have components := pair_components_num n
+  have witness := pair_num (unpairLeft n) (unpairRight n)
   rw [pair_unpair] at witness
   pintro y
   pconstructor
@@ -615,8 +599,8 @@ fol_theorem leftGraph_num_iff (n : Nat) : Q ⊢
 
 fol_theorem rightGraph_num_iff (n : Nat) : Q ⊢
     ∀ y, rightGraph y ${num n} ↔ y = ${num (unpairRight n)} := by
-  have components := pairGraph_components_num n
-  have witness := pairGraph_num (unpairLeft n) (unpairRight n)
+  have components := pair_components_num n
+  have witness := pair_num (unpairLeft n) (unpairRight n)
   rw [pair_unpair] at witness
   pintro y
   pconstructor
@@ -628,15 +612,20 @@ fol_theorem rightGraph_num_iff (n : Nat) : Q ⊢
 
 end Q
 
-extract_witness FOL.PA.cantor_polynomial_injective FOL.PA.cantor_polynomial_le_of_lt
-  FOL.PA.cantor_polynomial_lt FOL.PA.cantor_polynomial_lt_succ FOL.PA.cantor_polynomial_succ
-  FOL.PA.cantor_sum_not_lt FOL.PA.constGraph_total FOL.PA.constGraph_unique FOL.PA.add_add_self
-  FOL.PA.add_self_inj FOL.PA.leftGraph_total FOL.PA.leftGraph_unique FOL.PA.pairGraph_injective
-  FOL.PA.pairGraph_succ_left FOL.PA.pairGraph_succ_right FOL.PA.pairGraph_surjective
-  FOL.PA.pairGraph_total FOL.PA.pairGraph_unique FOL.PA.rightGraph_total FOL.PA.rightGraph_unique
-  FOL.PA.succGraph_total FOL.PA.succGraph_unique FOL.PA.triangular_exists FOL.Q.constGraph_num_iff
-  FOL.Q.leftGraph_num_iff FOL.Q.pairGraph_components_num_of_lt FOL.Q.pairGraph_iff_of_lt
-  FOL.Q.pairGraph_components_num FOL.Q.pairGraph_num_iff FOL.Q.rightGraph_num_iff
+extract_witness FOL.ISigma₁.cantor_polynomial_injective FOL.ISigma₁.cantor_polynomial_le_of_lt
+  FOL.ISigma₁.cantor_polynomial_lt FOL.ISigma₁.cantor_polynomial_lt_succ
+  FOL.ISigma₁.cantor_polynomial_succ
+  FOL.ISigma₁.cantor_sum_not_lt FOL.ISigma₁.constGraph_total FOL.ISigma₁.constGraph_unique
+  FOL.ISigma₁.add_add_self
+  FOL.ISigma₁.add_self_inj FOL.ISigma₁.leftGraph_total FOL.ISigma₁.leftGraph_unique
+  FOL.ISigma₁.pair_injective
+  FOL.ISigma₁.pair_succ_left FOL.ISigma₁.pair_succ_right FOL.ISigma₁.pair_surjective
+  FOL.ISigma₁.pair_total FOL.ISigma₁.pair_unique FOL.ISigma₁.rightGraph_total
+  FOL.ISigma₁.rightGraph_unique
+  FOL.ISigma₁.succGraph_total FOL.ISigma₁.succGraph_unique FOL.ISigma₁.triangular_exists
+  FOL.Q.constGraph_num_iff
+  FOL.Q.leftGraph_num_iff FOL.Q.pair_components_num_of_lt FOL.Q.pair_iff_of_lt
+  FOL.Q.pair_components_num FOL.Q.pair_num_iff FOL.Q.rightGraph_num_iff
   FOL.Q.succGraph_num_iff
 
 end

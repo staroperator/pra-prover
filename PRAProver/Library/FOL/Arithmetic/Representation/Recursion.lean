@@ -1,41 +1,35 @@
 module
 
 public import PRAProver.Library.FOL.Arithmetic.Representation.Beta
-public import PRAProver.Library.FOL.Arithmetic.Representation.Minimization
 
 /-!
-# Representation of primitive recursion
+# Representing primitive recursion
 
-The base formula has arguments `(output, parameter)`. The step formula has arguments
-`(output, index, accumulator, parameter)`. Further positions are parameters of the formulas.
+In the base formula the free variables, starting at position zero, are the output and the
+parameter. In the step formula they are the output, the step index, the previous value, and the
+parameter. Both formulas may have further free variables.
 
-- `Arithmetic.recursionSteps` and `Arithmetic.recursionSequence` describe the initial value and
-  successive steps of a finite sequence. Their lemmas prove restriction, extension, and preservation
-  of entries.
-- `Arithmetic.recursionGraph` describes the last value of such a sequence. Its zero and successor
-  lemmas use extension of sequences and uniqueness of their entries.
-- `PA.recursion_total` and `PA.recursion_unique` derive totality and uniqueness from the
-  zero and successor rules. The general sequence construction satisfies those rules.
-- `Arithmetic.betaSequence` and `Arithmetic.betaRecursionGraph` specialize the construction to the
-  beta function. `PA.betaRecursionGraph_zero_intro`, `PA.betaRecursionGraph_zero_elim`,
-  `PA.betaRecursionGraph_succ_intro`, and `PA.betaRecursionGraph_succ_elim` give the resulting
-  equations.
-- `Q.recStepGraph_num_iff` relates the step graph to the paired input of its program.
-- `Q.sequenceEntryEq_of_isProofOf` identifies the entries of a fixed coded sequence using checked
-  numeral-instance representations of its base and step.
-- `Q.betaSequence_of_isProofOf` constructs a sequence proof from its numerical beta code and
-  checked base and step instances.
-- `Q.recWitness_num_elim` decodes a witness with numeral input and witness code.
-- `Arithmetic.leastRecursionGraph` handles the paired inputs of program codes and selects a least
-  sequence witness.
-- `Q.leastRecursionGraph_num_iff_of_isProofOf` proves its numeral-instance representation from
-  checked proofs for the base and the successive steps.
-- `PA.betaRecursionGraph_total` and `PA.betaRecursionGraph_unique` prove closure under primitive
-  recursion from the corresponding properties of the base and step formulas.
-- `PA.leastRecursionGraph_total` and `PA.leastRecursionGraph_unique` establish these properties for
-  the graph with paired inputs and a least sequence witness.
+`betaRecGraph p q y n x` says that a beta code stores a sequence starting with a value of `p`
+at `x`, following the steps of `q`, and ending with `y` at index `n`. Keeping `x` and `n`
+separate lets the successor rule append one value while keeping `x` fixed. The programs
+represented by `Arithmetic.rep` take one input. Their recursion formula `recGraph p q y z`
+therefore takes `z = pair x n` and supplies `pair x (pair i u)` to the step program at index
+`i` with previous value `u`.
 
-The concluding Q and PA results are collected in `Theorems.lean`.
+`recGraph` requires that the code give at most one value at each index through `n`. For a
+numeral step count, Q can then identify the output of each step with the value read by the
+next. Several codes may describe the same computation. The argument works for each of them,
+so the formula simply asks for a code with this property. The uniqueness check uses only
+bounded quantifiers, so the graph is Σ₁ when the base and step graphs are Σ₁.
+
+- `Q.betaSequence_of_isProofOf` builds a proof that a given code satisfies the base and step
+  formulas from proofs of their numeral instances. `Q.recGraph_num_iff_of_isProofOf` identifies
+  the output at a numeral input.
+- `ISigma₁.betaRecGraph_total` proves totality when the base and step formulas are total and Σ₁.
+  `PA.betaRecGraph_total` gives the same conclusion for arbitrary total base and step formulas.
+- In IΣ₁, uniqueness of remainders gives the decoding condition for every code.
+  `ISigma₁.recGraph_iff_betaRecGraph` therefore lets the proofs of `ISigma₁.recGraph_total` and
+  `ISigma₁.recGraph_unique` use the corresponding results for `betaRecGraph`.
 -/
 
 set_option pra.maxDepth 8192
@@ -46,46 +40,6 @@ pra
 
 namespace Arithmetic
 
-/-- `(recursionSteps p q entry n x)` describes a recursive sequence of
-length `n` on parameter `x` through an abstract relation `entry` between indices and values. -/
-fol_def recursionSteps over Arithmetic (p : formula of 2) (q : formula of 4) (entry : formula of
-    2) :
-    term → term → formula :=
-  fun n x =>
-  (∃ u, p(x, u) ∧ entry(0, u)) ∧
-    ∀ i, i < n → ∃ u v, entry(i, u) ∧ q(x, u, i, v) ∧ entry(succ(i), v)
-
-/-- `(sequenceExtendable entry)` states that every finite sequence of length `n` can be
-extended at index `n` by any prescribed value `z`. -/
-fol_def sequenceExtendable over Arithmetic (entry : formula of 4) : formula :=
-  ∀ b c n z, ∃ d e,
-    (∀ i r, i < n → entry(i, c, b, r) → entry(i, e, d, r)) ∧ entry(n, e, d, z)
-
-/-- `(entryUnique entry)` states that each indexed entry of a fixed code `(b, c)` has at
-most one value. -/
-fol_def entryUnique over Arithmetic (entry : formula of 4) : formula :=
-  ∀ r s b c i, entry(i, c, b, r) → entry(i, c, b, s) → r = s
-
-/-- `(recursionSequence p q entry b c n x)` states that `(b, c)` encodes
-a finite sequence of length `n` on parameter `x` satisfying the base formula `p` and step formula
-`q`. -/
-fol_def recursionSequence over Arithmetic (p : formula of 2) (q : formula of 4) (entry : formula of
-    4) :
-    term → term → term → term → formula :=
-  fun b c n x =>
-  (∃ u, p(x, u) ∧ entry(0, c, b, u)) ∧
-    ∀ i, i < n → ∃ u v,
-      entry(i, c, b, u) ∧ q(x, u, i, v) ∧ entry(succ(i), c, b, v)
-
-/-- `(recursionGraph p q entry y n x)` states that `y` is the final value
-at index `n` of a coded recursive sequence on parameter `x`. -/
-fol_def recursionGraph over Arithmetic (p : formula of 2) (q : formula of 4) (entry : formula of
-    4) :
-    term → term → term → formula :=
-  fun y n x =>
-  ∃ b c, recursionSequence p q entry b c n x ∧
-    entry(n, c, b, y)
-
 /-- `(betaSequence p q b c n x)` states that the beta code `(b, c)` starts with a
 base value for `p` on `x` and satisfies the step graph `q` below `n`. -/
 fol_def betaSequence over Arithmetic (p : formula of 2) (q : formula of 4) :
@@ -95,9 +49,9 @@ fol_def betaSequence over Arithmetic (p : formula of 2) (q : formula of 4) :
     ∀ i, i < n → ∃ u v,
       betaBounded u b c i ∧ q(x, u, i, v) ∧ betaBounded v b c succ(i)
 
-/-- `(betaRecursionGraph p q y n x)` states that `y` is the value at index `n` of a
-beta sequence for `p` and `q` on parameter `x`. -/
-fol_def betaRecursionGraph over Arithmetic (p : formula of 2) (q : formula of 4) :
+/-- `betaRecGraph p q y n x` says that some beta sequence for base `p` and step `q` with
+parameter `x` has value `y` at index `n`. -/
+fol_def betaRecGraph over Arithmetic (p : formula of 2) (q : formula of 4) :
     term → term → term → formula :=
   fun y n x =>
   ∃ b c, betaSequence p q b c n x ∧ betaBounded y b c n
@@ -106,7 +60,7 @@ fol_def betaRecursionGraph over Arithmetic (p : formula of 2) (q : formula of 4)
 `pair x (pair i u)` with output `v`. -/
 fol_def recStepGraph over Arithmetic (q : formula of 2) : term → term → term → term → formula :=
   fun v i u x =>
-  ∃ a b, pairGraph a i u ∧ pairGraph b x a ∧ q(b, v)
+  ∃ a b, pair a i u ∧ pair b x a ∧ q(b, v)
 
 /-- `recStepFormula q` is the step formula for `q` with positions `(output, index, accumulator,
 parameter)`. -/
@@ -121,36 +75,25 @@ theorem recStepFormula_eq (q : Nat) :
       (Term.var language 0) (Term.var language 1)
       (Term.var language 2) (Term.var language 3) := rfl
 
-/-- `recWitness p q y z t` states that `t` encodes the beta parameters `(b, c)` of
-a computation sequence with output `y` on paired input `z = pair x n`. -/
-fol_def recWitness over Arithmetic (p q : formula of 2) : term → term → term → formula :=
-  fun y z t =>
-  ∃ x n b c, pairGraph z x n ∧ pairGraph t b c ∧
-    betaSequence p (fun a u j v => (recStepGraph q v j u a)) b c n x ∧
-    betaBounded y b c n
+/-- `betaFunctional b c n` states that at each index `i < succ(n)`, `betaBounded` holds for at most
+one value `r < betaModulus c i`. -/
+fol_def betaFunctional over Arithmetic : term → term → term → formula := fun b c n =>
+  ∀ i, i < succ(n) → ∀ r, r < betaModulus c i → ∀ s, s < betaModulus c i →
+    betaBounded r b c i → betaBounded s b c i → r = s
 
-/-- `recWitnessFormula p q` is the recursion witness formula for `p` and `q` with positions
-`(output, input, witness)`. -/
-fol_def recWitnessFormula over Arithmetic (p q : formula of 2) : formula of 3 := fun t z y =>
-  recWitness ${p} ${q} y z t
+/-- `recGraph p q y z` states that for the input `z = pair x n`, some beta sequence on `x`
+follows base `p` and step `q`, has at most one value at each index through `n`, and gives `y`
+at index `n`. -/
+fol_def recGraph over Arithmetic (p q : formula of 2) : term → term → formula := fun y z =>
+  ∃ x n b c, pair z x n ∧ betaFunctional b c n ∧
+    betaSequence p (fun a u i v => recStepGraph q v i u a) b c n x ∧ betaBounded y b c n
 
-theorem recWitnessFormula_eq (p q : Nat) :
-    recWitnessFormula p q = recWitness
-      (FOL.Formula.subst
-        (FOL.liftSubst (FOL.shiftSubst language 3) language 2)
-        language p)
-      (FOL.Formula.subst
-        (FOL.liftSubst (FOL.shiftSubst language 3) language 2)
-        language q)
-      (Term.var language 0) (Term.var language 1)
-      (Term.var language 2) := rfl
-
-/-- `leastRecursionGraph p q y x` selects the output `y` of a least
-computation-sequence witness on paired input `x`. This additional condition allows Q to rule out
-other outputs at each numeral input. -/
-fol_def leastRecursionGraph over Arithmetic (p q : formula of 2) : term → term → formula :=
-  fun y x =>
-  minGraph (fun t a v => (recWitness p q v a t)) y x
+/-- For a beta sequence on `num x` that follows `p` and `q` and is functional through `num n`,
+every value at index `num k` equals `num r`. -/
+fol_def certifiedEntryEq over Arithmetic (p : formula of 2) (q : formula of 4)
+    (n x k r : Nat) : formula :=
+  ∀ b c, betaFunctional b c ${num n} → betaSequence p q b c ${num n} ${num x} →
+    ∀ y, betaBounded y b c ${num k} → y = ${num r}
 
 end Arithmetic
 
@@ -159,93 +102,68 @@ end
 open PRAProver.Library.FOL.DSL in
 run_cmd do
   registerCalculation `FOL.Arithmetic.recStepFormula_eq
-  registerCalculation `FOL.Arithmetic.recWitnessFormula_eq
 
 pra
 
-namespace PA
+namespace ISigma₁
 
 open Arithmetic
 
-fol_theorem recursionSteps_mono (p : formula of 2) (q : formula of 4)
-    (sourceRel targetRel : formula of 2) : PA ⊢
-    ∀ n x, (∀ i r, i < succ(n) → sourceRel(i, r) → targetRel(i, r)) →
-    recursionSteps p q sourceRel n x → recursionSteps p q targetRel n x :=
-    by
-  pintro n x preserve ⟨⟨r, hpr, hbr⟩, steps⟩
-  pconstructor
-  · pexact ⟨r, hpr, preserve(0, r)[Q.zero_lt_succ(n), hbr]⟩
-  · pintro i hi
-    pcases steps(i)[hi] with ⟨a, z, hba, hqz, hbz⟩
-    pexact ⟨a, z, preserve(i, a)[lt_succ_of_lt(i, n)[hi], hba], hqz,
-        preserve(succ(i), z)[and_right[Q.succ_lt_succ_iff(i, n), hi], hbz]⟩
-
-fol_theorem recursionSteps_succ (p : formula of 2) (q : formula of 4)
-    (sourceRel : formula of 2) : PA ⊢
-    ∀ n x u v, recursionSteps p q sourceRel n x →
-    sourceRel(n, u) → q(x, u, n, v) → sourceRel(succ(n), v) →
-    recursionSteps p q sourceRel succ(n) x := by
-  pintro n x u v ⟨base, steps⟩ hu hv last
-  pconstructor
-  · pexact base
-  · pintro i hi
-    pcases and_left[lt_succ_iff_lt_or_eq(i, n), hi] with hin | ein
-    · pexact steps(i)[hin]
-    · psubst ein
-      pexact ⟨u, v, hu, hv, last⟩
-
-fol_theorem recursionSequence_of_succ (p : formula of 2) (q entry : formula of 4) : PA ⊢
-    ∀ b c n x, recursionSequence p q entry b c succ(n) x →
-    recursionSequence p q entry b c n x := by
+fol_theorem betaSequence_of_succ (p q : Nat) : ISigma₁ ⊢
+    ∀ b c n x, betaSequence ${p} ${q} b c succ(n) x → betaSequence ${p} ${q} b c n x := by
   pintro b c n x ⟨base, steps⟩
   pconstructor
   · pexact base
   · pintro i hi
     pexact steps(i)[lt_succ_of_lt(i, n)[hi]]
 
-fol_theorem recursionSequence_mono (p : formula of 2) (q entry : formula of 4) : PA ⊢
-    ∀ b c n x d e, (∀ i r, i < succ(n) → entry(i, c, b, r) → entry(i, e, d, r)) →
-    recursionSequence p q entry b c n x →
-    recursionSequence p q entry d e n x := by
-  pintro b c n x d e
-  papply (recursionSteps_mono (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun i r => entry(i, c, b, r)) (fun i r => entry(i, e, d, r)))(n, x)
+fol_theorem betaSequence_mono (p : formula of 2) (q : formula of 4) : ISigma₁ ⊢
+    ∀ b c n x d e,
+    (∀ i r, i < succ(n) → betaBounded r b c i → betaBounded r d e i) →
+    betaSequence p q b c n x → betaSequence p q d e n x := by
+  pintro b c n x d e preserve ⟨⟨r, hpr, hbr⟩, steps⟩
+  pconstructor
+  · pexact ⟨r, hpr, preserve(0, r)[Q.zero_lt_succ(n), hbr]⟩
+  · pintro i hi
+    pcases steps(i)[hi] with ⟨u, v, hu, step, hv⟩
+    pexact ⟨u, v, preserve(i, u)[lt_succ_of_lt(i, n)[hi], hu], step,
+      preserve(succ(i), v)[and_right[Q.succ_lt_succ_iff(i, n), hi], hv]⟩
 
-fol_theorem recursionSequence_succ (p : formula of 2) (q entry : formula of 4) : PA ⊢
-    ∀ b c n x u v, recursionSequence p q entry b c n x →
-    entry(n, c, b, u) → q(x, u, n, v) → entry(succ(n), c, b, v) →
-    recursionSequence p q entry b c succ(n) x := by
-  pintro b c
-  papply recursionSteps_succ (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun i r => entry(i, c, b, r))
+fol_theorem betaSequence_succ (p : formula of 2) (q : formula of 4) : ISigma₁ ⊢
+    ∀ b c n x u v, betaSequence p q b c n x →
+    betaBounded u b c n → q(x, u, n, v) → betaBounded v b c succ(n) →
+    betaSequence p q b c succ(n) x := by
+  pintro b c n x u v ⟨base, steps⟩ hu step hv
+  pconstructor
+  · pexact base
+  · pintro i hi
+    pcases and_left[lt_succ_iff_lt_or_eq(i, n), hi] with hin | he
+    · pexact steps(i)[hin]
+    · psubst he
+      pexact ⟨u, v, hu, step, hv⟩
 
-/-- Extend a recursive sequence by one verified step, changing the code when necessary. -/
-fol_theorem exists_recursionSequence_succ (p : formula of 2) (q entry : formula of 4) : PA ⊢
-    ∀ b c n v x u, sequenceExtendable entry →
-    recursionSequence p q entry b c n x → entry(n, c, b, u) → q(x, u, n, v) →
-    ∃ d e,
-    recursionSequence p q entry d e succ(n) x ∧
-    entry(succ(n), e, d, v) := by
-  pintro b c n v x u extension sequence hu hv
-  pcases extension(b, c, succ(n), v) with ⟨d, e, preserve, last⟩
-  phave moved := (recursionSequence_mono (fun s r => p(s, r))
-      (fun t s i r => q(t, s, i, r)) (fun i c b r => entry(i, c, b, r)))(b, c, n, x, d, e)[
-      preserve, sequence]
-  pexact ⟨d, e, (recursionSequence_succ (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun i c b r => entry(i, c, b, r)))(d, e, n, x, u, v)[moved,
-      preserve(n, u)[lt_succ_self(n), hu], hv, last], last⟩
+/-- If the sequence has value `u` at `n` and the step formula takes `u` to `v`, there is a
+code for the sequence extended by `v`. -/
+fol_theorem exists_betaSequence_succ (p : formula of 2) (q : formula of 4) : ISigma₁ ⊢
+    ∀ b c n v x u, betaSequence p q b c n x →
+    betaBounded u b c n → q(x, u, n, v) → ∃ d e, betaSequence p q d e succ(n) x ∧
+    betaBounded v d e succ(n) := by
+  pintro b c n v x u sequence hu step
+  pcases betaBounded_extend(b, c, succ(n), v) with ⟨d, e, preserve, last⟩
+  phave moved := (betaSequence_mono ${p} ${q})(b, c, n, x, d, e)[preserve, sequence]
+  pexact ⟨d, e, (betaSequence_succ ${p} ${q})(d, e, n, x, u, v)[moved,
+    preserve(n, u)[lt_succ_self(n), hu], step, last], last⟩
 
-fol_theorem recursionGraph_zero_elim (p : formula of 2) (q entry : formula of 4) : PA ⊢
-    ∀ y x, entryUnique entry → recursionGraph p q entry y 0 x → p(x, y) := by
-  pintro y x unique ⟨b, c, ⟨⟨u, hpu, hub⟩, steps⟩, hy⟩
-  psubst unique(y, u, b, c, 0)[hy, hub]
+fol_theorem betaRecGraph_zero_elim (p : formula of 2) (q : formula of 4) : ISigma₁ ⊢
+    ∀ y x, betaRecGraph p q y 0 x → p(x, y) := by
+  pintro y x ⟨b, c, ⟨⟨u, hpu, hu⟩, _⟩, hy⟩
+  psubst betaBounded_unique(y, u, b, c, 0)[hy, hu]
   pexact hpu
 
-fol_theorem recursionGraph_zero_intro (p : formula of 2) (q entry : formula of 4) : PA ⊢
-    ∀ y x, sequenceExtendable entry → p(x, y) →
-    recursionGraph p q entry y 0 x := by
-  pintro y x extension h
-  pcases extension(0, 0, 0, y) with ⟨b, c, previous, hy⟩
+fol_theorem betaRecGraph_zero_intro (p : formula of 2) (q : formula of 4) : ISigma₁ ⊢
+    ∀ y x, p(x, y) → betaRecGraph p q y 0 x := by
+  pintro y x h
+  pcases betaBounded_extend(0, 0, 0, y) with ⟨b, c, _, hy⟩
   pexists b, c
   pconstructor
   · pconstructor
@@ -254,270 +172,115 @@ fol_theorem recursionGraph_zero_intro (p : formula of 2) (q entry : formula of 4
       pexact false_elim[Q.not_lt_zero(i)[hi]]
   · pexact hy
 
-fol_theorem recursionGraph_succ_elim (p : formula of 2) (q entry : formula of 4) : PA ⊢
-    ∀ y n x, entryUnique entry → recursionGraph p q entry y succ(n) x →
-    ∃ u, recursionGraph p q entry u n x ∧ q(x, u, n, y) :=
-          by
-  pintro y n x unique ⟨b, c, sequence, hy⟩
-  phave previous := (recursionSequence_of_succ (fun s r => p(s, r))
-      (fun t s i r => q(t, s, i, r)) (fun i c b r => entry(i, c, b, r)))(b, c, n, x)[sequence]
-  pcases and_right[sequence](n)[lt_succ_self(n)] with ⟨u, v, hub, hqv, hvb⟩
-  psubst unique(y, v, b, c, succ(n))[hy, hvb]
-  pexact ⟨u, ⟨b, c, previous, hub⟩, hqv⟩
+fol_theorem betaRecGraph_succ_elim (p : formula of 2) (q : formula of 4) : ISigma₁ ⊢
+    ∀ y n x, betaRecGraph p q y succ(n) x →
+    ∃ u, betaRecGraph p q u n x ∧ q(x, u, n, y) := by
+  phave restrict := betaSequence_of_succ p q
+  pintro y n x ⟨b, c, sequence, hy⟩
+  phave previous := restrict(b, c, n, x)[sequence]
+  pcases and_right[sequence](n)[lt_succ_self(n)] with ⟨u, v, hu, step, hv⟩
+  psubst betaBounded_unique(y, v, b, c, succ(n))[hy, hv]
+  pexact ⟨u, ⟨b, c, previous, hu⟩, step⟩
 
-fol_theorem recursionGraph_succ_intro (p : formula of 2) (q entry : formula of 4) : PA ⊢
-    ∀ y n x, sequenceExtendable entry →
-    (∃ u, recursionGraph p q entry u n x ∧ q(x, u, n, y)) →
-    recursionGraph p q entry y succ(n) x := by
-  pintro y n x extension ⟨u, ⟨b, c, sequence, value⟩, step⟩
-  pexact (exists_recursionSequence_succ (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun i c b r => entry(i, c, b, r)))(b, c, n, y, x, u)[extension, sequence, value, step]
+fol_theorem betaRecGraph_succ_intro (p : formula of 2) (q : formula of 4) : ISigma₁ ⊢
+    ∀ y n x, (∃ u, betaRecGraph p q u n x ∧ q(x, u, n, y)) →
+    betaRecGraph p q y succ(n) x := by
+  pintro y n x ⟨u, ⟨b, c, sequence, hu⟩, step⟩
+  pexact (exists_betaSequence_succ ${p} ${q})(b, c, n, y, x, u)[sequence, hu, step]
 
-fol_theorem recursion_total (p : formula of 2) (q : formula of 4) (graph : formula of 3) : PA ⊢
-    (∀ y x, p(x, y) → graph(x, 0, y)) →
-    (∀ y n x u, graph(x, n, u) → q(x, u, n, y) → graph(x, succ(n), y)) → (∀ x, ∃ y, p(x, y))
-    → (∀ i u x, ∃ v, q(x, u, i, v)) → ∀ x n, ∃ y, graph(x, n, y) := by
-  pintro base step hp hq x n
+/-- `ISigma₁` proves that primitive recursion is total when the Σ₁ base and step graphs are
+total. -/
+theorem betaRecGraph_total (p q : Nat) : isSigma₁ p = 1 → isSigma₁ q = 1 →
+    (ISigma₁ ⊢ (∀ x, ∃ y, ${p}(x, y)) → (∀ i u x, ∃ v, ${q}(x, u, i, v)) →
+      ∀ x n, ∃ y, betaRecGraph ${p} ${q} y n x) := by
+  intro cp cq
+  have base := betaRecGraph_zero_intro p q
+  have step := betaRecGraph_succ_intro p q
+  phave start := base
+  phave extend := step
+  pintro hp hq x n
   pinduction n
   · pcases hp(x) with ⟨y, hy⟩
-    pexact ⟨y, base(y, x)[hy]⟩
+    pexact ⟨y, start(y, x)[hy]⟩
   · pintro k ⟨u, hu⟩
     pcases hq(k, u, x) with ⟨v, hv⟩
-    pexact ⟨v, step(v, k, x, u)[hu, hv]⟩
-
-fol_theorem recursion_unique (p : formula of 2) (q : formula of 4) (graph : formula of 3) : PA ⊢
-    (∀ y x, graph(x, 0, y) → p(x, y)) →
-    (∀ y n x, graph(x, succ(n), y) → ∃ u, graph(x, n, u) ∧ q(x, u, n, y)) →
-    (∀ x y z, p(x, y) → p(x, z) → y = z) →
-    (∀ i u x y z, q(x, u, i, y) → q(x, u, i, z) → y = z) → ∀ x n y z, graph(x, n, y) →
-    graph(x, n, z) → y = z := by
-  pintro base step hp hq x n
-  pinduction n
-  · pintro y z hy hz
-    pexact hp(x, y, z)[base(y, x)[hy], base(z, x)[hz]]
-  · pintro k ih y z hy hz
-    pcases step(y, k, x)[hy] with ⟨u, recurY, stepY⟩
-    pcases step(z, k, x)[hz] with ⟨v, recurZ, stepZ⟩
-    prw [← ih(u, v)[recurY, recurZ]] at stepZ
-    pexact hq(k, u, x, y, z)[stepY, stepZ]
-
-fol_theorem recursionGraph_total (p : formula of 2) (q entry : formula of 4) : PA ⊢
-    sequenceExtendable entry → (∀ x, ∃ y, p(x, y)) →
-    (∀ i u x, ∃ v, q(x, u, i, v)) → ∀ x n, ∃ y, recursionGraph p q entry y n x :=
-    by
-  pintro extension
-  papply recursion_total (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun x n y => (recursionGraph p q entry y n x))
-  · pintro y x
-    pexact (recursionGraph_zero_intro (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-        (fun i c b r => entry(i, c, b, r)))(y, x)[extension]
-  · pintro y n x u previous step
-    pexact (recursionGraph_succ_intro (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-        (fun i c b r => entry(i, c, b, r)))(y, n, x)[extension, ⟨u, previous, step⟩]
-
-fol_theorem recursionGraph_unique (p : formula of 2) (q entry : formula of 4) : PA ⊢
-    entryUnique entry → (∀ x y z, p(x, y) → p(x, z) → y = z) →
-    (∀ i u x y z, q(x, u, i, y) → q(x, u, i, z) → y = z) →
-    ∀ x n y z, recursionGraph p q entry y n x →
-    recursionGraph p q entry z n x → y = z := by
-  pintro unique
-  papply recursion_unique (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun x n y => (recursionGraph p q entry y n x))
-  · pintro y x
-    pexact (recursionGraph_zero_elim (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-        (fun i c b r => entry(i, c, b, r)))(y, x)[unique]
-  · pintro y n x
-    pexact (recursionGraph_succ_elim (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-        (fun i c b r => entry(i, c, b, r)))(y, n, x)[unique]
-
-fol_theorem betaSequence_of_succ (p q : Nat) : PA ⊢
-    ∀ b c n x, betaSequence ${p} ${q} b c succ(n) x → betaSequence ${p} ${q} b c n x := by
-  pintro b c n x ⟨base, steps⟩
-  pconstructor
-  · pexact base
-  · pintro i hi
-    pexact steps(i)[lt_succ_of_lt(i, n)[hi]]
-
-fol_theorem betaSequence_mono (p : formula of 2) (q : formula of 4) : PA ⊢
-    ∀ b c n x d e,
-    (∀ i r, i < succ(n) → betaBounded r b c i → betaBounded r d e i) →
-    betaSequence p q b c n x → betaSequence p q d e n x := by
-  pintro b c n x d e
-  papply (recursionSteps_mono (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun i r => (betaBounded r b c i)) (fun i r => (betaBounded r d e i)))(n, x)
-
-fol_theorem betaSequence_succ (p : formula of 2) (q : formula of 4) : PA ⊢
-    ∀ b c n x u v, betaSequence p q b c n x →
-    betaBounded u b c n → q(x, u, n, v) → betaBounded v b c succ(n) →
-    betaSequence p q b c succ(n) x := by
-  pintro b c
-  papply recursionSteps_succ (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun i r => (betaBounded r b c i))
-
-/-- Extend a recursive sequence by one verified step, changing its beta code when necessary. -/
-fol_theorem exists_betaSequence_succ (p : formula of 2) (q : formula of 4) : PA ⊢
-    ∀ b c n v x u, betaSequence p q b c n x →
-    betaBounded u b c n → q(x, u, n, v) → ∃ d e, betaSequence p q d e succ(n) x ∧
-    betaBounded v d e succ(n) :=
-            by
-  pintro b c n v x u
-  pexact (exists_recursionSequence_succ (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun i c b r => (betaBounded r b c i)))(b, c, n, v, x, u)[betaBounded_extend]
-
-fol_theorem betaRecursionGraph_zero_elim (p : formula of 2) (q : formula of 4) : PA ⊢
-    ∀ y x, betaRecursionGraph p q y 0 x → p(x, y) := by
-  pintro y x
-  pexact (recursionGraph_zero_elim (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun i c b r => (betaBounded r b c i)))(y, x)[betaBounded_unique]
-
-fol_theorem betaRecursionGraph_zero_intro (p : formula of 2) (q : formula of 4) : PA ⊢
-    ∀ y x, p(x, y) → betaRecursionGraph p q y 0 x := by
-  pintro y x
-  pexact (recursionGraph_zero_intro (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun i c b r => (betaBounded r b c i)))(y, x)[betaBounded_extend]
-
-fol_theorem betaRecursionGraph_succ_elim (p : formula of 2) (q : formula of 4) : PA ⊢
-    ∀ y n x, betaRecursionGraph p q y succ(n) x →
-    ∃ u, betaRecursionGraph p q u n x ∧ q(x, u, n, y) := by
-  pintro y n x
-  pexact (recursionGraph_succ_elim (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun i c b r => (betaBounded r b c i)))(y, n, x)[betaBounded_unique]
-
-fol_theorem betaRecursionGraph_succ_intro (p : formula of 2) (q : formula of 4) : PA ⊢
-    ∀ y n x, (∃ u, betaRecursionGraph p q u n x ∧ q(x, u, n, y)) →
-    betaRecursionGraph p q y succ(n) x := by
-  pintro y n x
-  pexact (recursionGraph_succ_intro (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun i c b r => (betaBounded r b c i)))(y, n, x)[betaBounded_extend]
-
-/-- PA proves that primitive recursion is total when the base and step graphs are total. -/
-fol_theorem betaRecursionGraph_total (p : formula of 2) (q : formula of 4) : PA ⊢
-    (∀ x, ∃ y, p(x, y)) → (∀ i u x, ∃ v, q(x, u, i, v)) →
-    ∀ x n, ∃ y, betaRecursionGraph p q y n x := by
-  pexact (recursionGraph_total (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun i c b r => (betaBounded r b c i)))[betaBounded_extend]
+    pexact ⟨v, extend(v, k, x)[⟨u, hu, hv⟩]⟩
 
 /-- If the base and step graphs have unique outputs, the recursion graph does too. -/
-fol_theorem betaRecursionGraph_unique (p : formula of 2) (q : formula of 4) : PA ⊢
+fol_theorem betaRecGraph_unique (p : formula of 2) (q : formula of 4) : ISigma₁ ⊢
     (∀ x y z, p(x, y) → p(x, z) → y = z) →
     (∀ i u x y z, q(x, u, i, y) → q(x, u, i, z) → y = z) → ∀ x n y z,
-    betaRecursionGraph p q y n x →
-    betaRecursionGraph p q z n x → y = z := by
-  pexact (recursionGraph_unique (fun s r => p(s, r)) (fun t s i r => q(t, s, i, r))
-      (fun i c b r => (betaBounded r b c i)))[betaBounded_unique]
+    betaRecGraph p q y n x →
+    betaRecGraph p q z n x → y = z := by
+  pintro hp hq x n y z ⟨b, c, ⟨⟨u, hu, hbu⟩, hs⟩, hy⟩ ⟨d, e, ⟨⟨v, hv, hdv⟩, ht⟩, hz⟩
+  phave agree : ∀ i, i ≤ n → ∃ r, betaBounded r b c i ∧ betaBounded r d e i
+  · pintro i
+    pinduction i
+    · pintro _
+      prw [← hp(x, u, v)[hu, hv]] at hdv
+      pexact ⟨u, hbu, hdv⟩
+    · pintro k ih hk
+      phave hlt := and_left[Q.succ_le_iff_lt(k, n), hk]
+      pcases ih[le_of_lt(k, n)[hlt]] with ⟨r, hrb, hrd⟩
+      pcases hs(k)[hlt] with ⟨u, s, hub, hqs, hsb⟩
+      pcases ht(k)[hlt] with ⟨v, t, hvd, hqt, htd⟩
+      prw [betaBounded_unique(u, r, b, c, k)[hub, hrb]] at hqs
+      prw [betaBounded_unique(v, r, d, e, k)[hvd, hrd]] at hqt
+      prw [← hq(k, r, x, s, t)[hqs, hqt]] at htd
+      pexact ⟨s, hsb, htd⟩
+  pcases agree(n)[le_refl(n)] with ⟨r, hrb, hrd⟩
+  ptrans r
+  · pexact betaBounded_unique(y, r, b, c, n)[hy, hrb]
+  · pexact betaBounded_unique(r, z, d, e, n)[hrd, hz]
 
-fol_theorem recStepGraph_total (q : formula of 2) : PA ⊢
+fol_theorem recStepGraph_total (q : formula of 2) : ISigma₁ ⊢
     (∀ x, ∃ y, q(x, y)) → ∀ i u x, ∃ v, recStepGraph q v i u x := by
   pintro hq i u x
-  pcases pairGraph_total(i, u) with ⟨a, ha⟩
-  pcases pairGraph_total(x, a) with ⟨b, hb⟩
+  pcases pair_total(i, u) with ⟨a, ha⟩
+  pcases pair_total(x, a) with ⟨b, hb⟩
   pcases hq(b) with ⟨v, hv⟩
   pexact ⟨v, a, b, ha, hb, hv⟩
 
-fol_theorem recStepGraph_unique (q : formula of 2) : PA ⊢
+fol_theorem recStepGraph_unique (q : formula of 2) : ISigma₁ ⊢
     (∀ x y z, q(x, y) → q(x, z) → y = z) → ∀ i u x v w, recStepGraph q v i u x →
     recStepGraph q w i u x → v = w := by
   pintro hq i u x v w ⟨a, b, ha, hb, hqb⟩ ⟨c, d, hc, hd, hqd⟩
-  prw [pairGraph_unique(i, u, a, c)[ha, hc]] at hb
-  prw [pairGraph_unique(x, c, b, d)[hb, hd]] at hqb
+  prw [pair_unique(i, u, a, c)[ha, hc]] at hb
+  prw [pair_unique(x, c, b, d)[hb, hd]] at hqb
   pexact hq(d, v, w)[hqb, hqd]
 
-fol_theorem recWitness_total (p q : formula of 2) : PA ⊢
-    (∀ x, ∃ y, p(x, y)) → (∀ x, ∃ y, q(x, y)) → ∀ z, ∃ t y, recWitness p q y z t :=
-    by
-  pintro hp hq
-  phave ht := (betaRecursionGraph_total (fun x y => p(x, y))
-      (fun x u i v => ${recStepFormula q}(x, u, i, v)))[hp,
-      (recStepGraph_total (fun x y => q(x, y)))[hq]]
-  pintro z
-  pcases pairGraph_surjective(z) with ⟨x, n, hxn⟩
-  pcases ht(x, n) with ⟨y, b, c, sequence, last⟩
-  pcases pairGraph_total(b, c) with ⟨t, hbc⟩
-  pexact ⟨t, y, x, n, b, c, hxn, hbc, sequence, last⟩
-
-fol_theorem exists_four_project (p q : formula of 2) (r : formula of 4) : PA ⊢
-    (∃ x n b c, p(n, x) ∧ q(c, b) ∧ r(x, n, c, b)) → ∃ x n, p(n, x) ∧ ∃ b c,
-    r(x, n, c, b) := by
-  pintro ⟨x, n, b, c, hp, hq, hr⟩
-  pexact ⟨x, n, hp, b, c, hr⟩
-
-fol_theorem recWitness_betaRecursionGraph (p q : Nat) : PA ⊢
-    ∀ y z t, recWitness ${p} ${q} y z t →
-    ∃ x n, pairGraph z x n ∧
-    betaRecursionGraph ${p} ${recStepFormula q} y n x := by
-  pintro y z t
-  papply exists_four_project (fun n x => (pairGraph z x n)) (fun c b => (pairGraph t b c))
-      (fun x n c b =>
-      betaSequence ${p} ${recStepFormula q} b c n x ∧ betaBounded y b c n)
-
-fol_theorem pairGraph_exists_unique (p : formula of 3) : PA ⊢
+fol_theorem pair_exists_unique (p : formula of 3) : ISigma₁ ⊢
     (∀ x n y v, p(x, n, y) → p(x, n, v) → y = v) → ∀ z y v,
-    (∃ x n, pairGraph z x n ∧ p(x, n, y)) → (∃ x n, pairGraph z x n ∧ p(x, n, v)) → y =
+    (∃ x n, Arithmetic.pair z x n ∧ p(x, n, y)) → (∃ x n, Arithmetic.pair z x n ∧ p(x, n, v)) → y =
     v := by
   pintro unique z y v ⟨x, n, hxn, hpy⟩ ⟨a, m, ham, hpv⟩
-  pcases pairGraph_injective(z, x, n, a, m)[hxn, ham] with ⟨hx, hn⟩
+  pcases pair_injective(z, x, n, a, m)[hxn, ham] with ⟨hx, hn⟩
   prw [hx, hn] at hpy
   pexact unique(a, m, y, v)[hpy, hpv]
 
-fol_theorem unique_of_forall_imp (p : formula of 2) (q : formula of 3) : PA ⊢
-    (∀ x y z, p(x, y) → p(x, z) → y = z) → (∀ y x t, q(t, x, y) → p(x, y)) → ∀ x y z t
-    s, q(t, x, y) → q(s, x, z) → y = z := by
-  pintro unique project x y z t s hy hz
-  pexact unique(x, y, z)[project(y, x, t)[hy], project(z, x, s)[hz]]
+end ISigma₁
 
-fol_theorem recWitness_unique_of_betaRecursionGraph_unique (p q : Nat) : PA ⊢
-    (∀ x n y v, betaRecursionGraph ${p} ${recStepFormula q} y n x →
-      betaRecursionGraph ${p} ${recStepFormula q} v n x → y = v) →
-    ∀ z y v t s, recWitness ${p} ${q} y z t →
-    recWitness ${p} ${q} v z s → y = v := by
-  pintro unique
-  phave determined := (pairGraph_exists_unique
-      (fun x n y => betaRecursionGraph ${p} ${recStepFormula q} y n x))[unique]
-  pexact (unique_of_forall_imp
-      (fun z y => ∃ x n, pairGraph z x n ∧ betaRecursionGraph ${p} ${recStepFormula q} y n x)
-      (fun t z y => recWitness ${p} ${q} y z t))[determined, (recWitness_betaRecursionGraph p q)]
+namespace PA
 
-fol_theorem recWitness_unique (p q : formula of 2) : PA ⊢
-    (∀ x y z, p(x, y) → p(x, z) → y = z) → (∀ x y z, q(x, y) → q(x, z) → y = z) → ∀ z y
-    v t s, recWitness p q y z t → recWitness p q v z s
-    → y = v := by
-  have rule := recWitness_unique_of_betaRecursionGraph_unique p q
-  pintro hp hq
-  pexact rule[(betaRecursionGraph_unique (fun x y => p(x, y))
-      (fun x u i v => ${recStepFormula q}(x, u, i, v)))[hp,
-      (recStepGraph_unique (fun x y => q(x, y)))[hq]]]
+open Arithmetic
 
-/-- Total base and step graphs give a total least-witness recursion graph. -/
-fol_theorem leastRecursionGraph_total (p q : formula of 2) : PA ⊢
-    (∀ x, ∃ y, p(x, y)) → (∀ x, ∃ y, q(x, y)) →
-    ∀ x, ∃ y, leastRecursionGraph p q y x := by
-  have selection := minGraph_total (recWitnessFormula p q)
-  rw [recWitnessFormula] at selection
-  pintro hp hq
-  pexact selection[(recWitness_total p q)[hp, hq]]
-
-/-- Unique base and step outputs give a unique output of the least-witness graph. -/
-fol_theorem leastRecursionGraph_unique (p q : formula of 2) : PA ⊢
-    (∀ x y z, p(x, y) → p(x, z) → y = z) →
-    (∀ x y z, q(x, y) → q(x, z) → y = z) → ∀ x y z,
-    leastRecursionGraph p q y x →
-    leastRecursionGraph p q z x → y = z := by
-  have selection := minGraph_unique (recWitnessFormula p q)
-  rw [recWitnessFormula] at selection
-  pintro hp hq
-  pexact selection[(recWitness_unique p q)[hp, hq]]
+/-- PA proves that primitive recursion is total when the base and step graphs are total. -/
+fol_theorem betaRecGraph_total (p : formula of 2) (q : formula of 4) : PA ⊢
+    (∀ x, ∃ y, p(x, y)) → (∀ i u x, ∃ v, q(x, u, i, v)) →
+    ∀ x n, ∃ y, betaRecGraph p q y n x := by
+  pintro hp hq x n
+  pinduction n
+  · pcases hp(x) with ⟨y, hy⟩
+    pexact ⟨y, (ISigma₁.betaRecGraph_zero_intro ${p} ${q})(y, x)[hy]⟩
+  · pintro k ⟨u, hu⟩
+    pcases hq(k, u, x) with ⟨v, hv⟩
+    pexact ⟨v, (ISigma₁.betaRecGraph_succ_intro ${p} ${q})(v, k, x)[⟨u, hu, hv⟩]⟩
 
 end PA
 
 namespace Q
 
 open Arithmetic
-
-fol_theorem exists_eq_elim (p q : formula of 1) : Q ⊢
-    ∀ a, (∀ x, p(x) → x = a) → (∃ x, p(x) ∧ q(x)) → q(a) := by
-  pintro a unique ⟨x, hx, hqx⟩
-  prw [unique(x)[hx]] at hqx
-  pexact hqx
 
 fol_theorem exists_exists_eq_elim (p : formula of 1) (q : formula of 2) (r : formula of 1) : Q ⊢
     ∀ a b, (∀ x, p(x) → x = a) → (∀ y, q(a, y) → y = b) →
@@ -548,14 +311,6 @@ fol_def stepRepresentsAt over Arithmetic (q : formula of 4) (x : Nat) (i : Nat) 
     (v : Nat) : formula :=
   ∀ y, q(${num x}, ${num u}, ${num i}, y) ↔ y = ${num v}
 
-/-- `(sequenceEntryEq p q b c n x i r)`
-states that if `b` and `c` describe a sequence for `p` and `q`, every value decoded at index `i`
-equals `num r`. -/
-fol_def sequenceEntryEq over Arithmetic (p : formula of 2) (q : formula of 4) (b : Nat) (c : Nat)
-    (n : Nat) (x : Nat) (i : Nat) (r : Nat) : formula :=
-  betaSequence p q ${num b} ${num c} ${num n} ${num x} →
-    ∀ y, betaBounded y ${num b} ${num c} ${num i} → y = ${num r}
-
 end Arithmetic
 
 namespace Q
@@ -568,118 +323,6 @@ fol_theorem betaBounded_num_unique (b c i : Nat) : Q ⊢
   have represented := betaBounded_num_iff b c i
   pintro y z hy hz
   prw [and_left[represented(y), hy], and_left[represented(z), hz]]
-
-theorem sequenceEntryEq_zero_of_isProofOf (p q b c n x r proof : Nat) :
-    IsProofOf language isAxiomOf (representsAt p x r) proof →
-    (Q ⊢ sequenceEntryEq ${p} ${q} b c n x 0 r) := by
-  intro hb
-  have base : Q ⊢ representsAt ${p} x (r) := ⟨proof, hb⟩
-  phave entryUnique : ∀ y z, betaBounded y ${num b} ${num c} 0 →
-      betaBounded z ${num b} ${num c} 0 → y = z := (betaBounded_num_unique b c 0)
-  phave baseValue : ∀ u, ${p}(${num x}, u) ↔ u = ${num r} := base
-  pintro seq y hy
-  papply entryUnique(y, ${num r})[hy]
-  papply (exists_eq_elim (fun z => ${p}(${num x}, z))
-      (fun z => betaBounded z ${num b} ${num c} 0))(${num r})
-  · pintro z hz
-    pexact and_left[baseValue(z), hz]
-  · pexact and_left[seq]
-
-theorem sequenceEntryEq_succ_of_isProofOf (p q b c n x k r s previous proof : Nat) :
-    k < n → IsProofOf language isAxiomOf (sequenceEntryEq p q b c n x k r) previous → IsProofOf
-    language isAxiomOf (stepRepresentsAt q x k r s) proof → (Q ⊢ ${sequenceEntryEq p q b c n x (S k)
-        s}) := by
-  intro hk hp hs
-  have previous : Q ⊢ sequenceEntryEq ${p} ${q} b c n x k r := ⟨previous, hp⟩
-  have step : Q ⊢ stepRepresentsAt ${q} x k (r) (s) := ⟨proof, hs⟩
-  rw [sequenceEntryEq, num_succ]
-  phave entryUnique : ∀ y z, betaBounded y ${num b} ${num c} succ(${num k}) →
-      betaBounded z ${num b} ${num c} succ(${num k}) → y = z := (betaBounded_num_unique b c (S k))
-  phave past := previous
-  phave stepValue : ∀ z, ${q}(${num x}, ${num r}, ${num k}, z) ↔ z = ${num s} := step
-  pintro seq y hy
-  papply entryUnique(y, ${num s})[hy]
-  papply (exists_exists_eq_elim (fun a => betaBounded a ${num b} ${num c} ${num k})
-      (fun a v => ${q}(${num x}, a, ${num k}, v))
-      (fun v => betaBounded v ${num b} ${num c} succ(${num k})))(${num r}, ${num s})
-  · pexact past[seq]
-  · pintro z hz
-    pexact and_left[stepValue(z), hz]
-  · pexact and_right[seq](${num k})[(lt_num k n hk)]
-
-extract_witness sequenceEntryEq_zero_of_isProofOf sequenceEntryEq_succ_of_isProofOf
-
-/-- `sequenceEntryEqProof values proofs p q b c n x base k` constructs a Q proof of
-`sequenceEntryEq p q b c n x k (values k)` by primitive recursion on `k`. -/
-def sequenceEntryEqProof (values proofs : Nat → Nat) (p q b c n x base : Nat) : Nat → Nat :=
-  primrec (sequenceEntryEq_zero_of_isProofOf.witness p q b c n x (values 0) base)
-    (fun k previous => sequenceEntryEq_succ_of_isProofOf.witness p q b c n x k (values k) (values (S
-        k))
-      previous (proofs k))
-
-theorem sequenceEntryEqProof_isProofOf (values proofs : Nat → Nat) (p q b c n x base k : Nat) :
-    IsProofOf language isAxiomOf (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
-    language isAxiomOf (stepRepresentsAt q x i (values i) (values (S i))) (proofs i)) → k ≤ n →
-    IsProofOf language isAxiomOf (sequenceEntryEq p q b c n x k (values k))
-    (sequenceEntryEqProof values proofs p q b c n x base k) := by
-  intro hb hs
-  induction k with k ih
-  · intro hk
-    exact sequenceEntryEq_zero_of_isProofOf.witness_correct p q b c n x (values 0) base hb
-  · intro hk
-    have previous := ih (le_trans k (S k) n (le_succ_self k) hk)
-    exact sequenceEntryEq_succ_of_isProofOf.witness_correct p q b c n x k (values k) (values (S k))
-      (sequenceEntryEqProof values proofs p q b c n x base k) (proofs k)
-      hk previous (hs k hk)
-
-/-- Checked base and step representations determine every entry of a numeral-length sequence. -/
-theorem sequenceEntryEq_of_isProofOf (values proofs : Nat → Nat) (p q b c n x base k : Nat) :
-    IsProofOf language isAxiomOf (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
-    language isAxiomOf (stepRepresentsAt q x i (values i) (values (S i))) (proofs i)) → k ≤ n →
-    (Q ⊢ sequenceEntryEq ${p} ${q} b c n x k (values k)) := by
-  intro hb hs hk
-  exact ⟨sequenceEntryEqProof values proofs p q b c n x base k,
-    sequenceEntryEqProof_isProofOf values proofs p q b c n x base k hb hs hk⟩
-
-fol_theorem exists_four_eq_elim (p q : formula of 2) (r : formula of 4) : Q ⊢
-    ∀ a b c d, (∀ x y, p(y, x) → x = a ∧ y = b) → (∀ x y, q(y, x) → x = c ∧ y = d) →
-    (∃ x y z w, p(y, x) ∧ q(w, z) ∧ r(x, y, w, z)) → r(a, b, d, c) := by
-  pintro a b c d inputUnique codeUnique ⟨x, y, z, w, hp, hq, hr⟩
-  pcases inputUnique(x, y)[hp] with ⟨hx, hy⟩
-  pcases codeUnique(z, w)[hq] with ⟨hz, hw⟩
-  prw [hx, hy, hz, hw] at hr
-  pexact hr
-
-fol_theorem exists_four_intro (p q : formula of 2) (r : formula of 4) : Q ⊢
-    ∀ a b c d, p(b, a) → q(d, c) → r(a, b, d, c) → ∃ x y z w, p(y, x) ∧ q(w, z) ∧
-    r(x, y, w, z) := by
-  pintro a b c d hp hq hr
-  pexact ⟨a, b, c, d, hp, hq, hr⟩
-
-fol_theorem recWitness_num_elim (p q z w : Nat) : Q ⊢
-    ∀ y, recWitness ${p} ${q} y ${num z} ${num w} →
-    betaSequence ${p} ${recStepFormula q} ${num (unpairLeft w)} ${num (unpairRight w)}
-        ${num (unpairRight z)} ${num (unpairLeft z)} ∧ (betaBounded y ${num (unpairLeft w)}
-        ${num (unpairRight w)} ${num (unpairRight z)}) := by
-  have inputParts := pairGraph_components_num z
-  have codeParts := pairGraph_components_num w
-  pintro y witness
-  pexact (exists_four_eq_elim (fun n x => pairGraph ${num z} x n)
-      (fun c b => pairGraph ${num w} b c)
-      (fun x n c b =>
-      betaSequence ${p} ${recStepFormula q} b c n x ∧ betaBounded y b c n))(
-      ${num (unpairLeft z)}, ${num (unpairRight z)}, ${num (unpairLeft w)},
-      ${num (unpairRight w)})[inputParts, codeParts, witness]
-
-fol_theorem recWitness_intro (p q : Nat) : Q ⊢
-    ∀ y z t x n b c, pairGraph z x n → pairGraph t b c →
-    betaSequence ${p} ${recStepFormula q} b c n x → betaBounded y b c n →
-    recWitness ${p} ${q} y z t := by
-  pintro y z t x n b c inputPair codePair sequence last
-  pexact (exists_four_intro (fun n x => (pairGraph z x n)) (fun c b => (pairGraph t b c))
-      (fun x n c b =>
-      betaSequence ${p} ${recStepFormula q} b c n x ∧ betaBounded y b c n))(x, n, b, c)[
-      inputPair, codePair, ⟨sequence, last⟩]
 
 theorem exists_betaBounded_of_isProofOf (q b c x i u v proof : Nat) :
     _root_.beta b c i = u → _root_.beta b c (S i) = v → IsProofOf language isAxiomOf
@@ -725,41 +368,16 @@ theorem betaSequence_of_isProofOf (values proofs : Nat → Nat) (p q b c n x bas
   rw [encoded 0 (_root_.zero_le n)] at value
   pexact ⟨⟨${num (values 0)}, and_right[initial(${num (values 0)}), rfl], value⟩, steps⟩
 
-fol_theorem forall_imp_of_and (p : formula) (q r s : formula of 1) : Q ⊢
-    (p → ∀ y, q(y) → r(y)) → (∀ y, s(y) → p ∧ q(y)) → ∀ y, s(y) → r(y)
-    := by
-  pintro output decode y witness
-  pcases decode(y)[witness] with ⟨hp, hq⟩
-  pexact output[hp](y)[hq]
-
-theorem eq_num_of_recWitness_of_isProofOf (values proofs : Nat → Nat) (p q x n w base : Nat) :
-    IsProofOf language isAxiomOf (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
-    language isAxiomOf (stepRepresentsAt (recStepFormula q) x i (values i) (values (S i)))
-      (proofs i))
-        →
-    (Q ⊢ ∀ y, recWitness ${p} ${q} y ${num (pair x n)} ${num w} → y = ${num (values
-    n)}) := by
-  intro hb hs
-  have determined := sequenceEntryEq_of_isProofOf values proofs p (recStepFormula q)
-    (unpairLeft w) (unpairRight w) n x base n hb hs (le_refl n)
-  have decoded := recWitness_num_elim p q (pair x n) w
-  rw [unpairLeft_pair, unpairRight_pair] at decoded
-  pexact (forall_imp_of_and ((betaSequence ${p} ${recStepFormula q} ${num (unpairLeft w)}
-      ${num (unpairRight w)} ${num n} ${num x})) (fun y =>
-      betaBounded y ${num (unpairLeft w)} ${num (unpairRight w)} ${num n}) (fun y =>
-      y = ${num (values n)}) (fun y => recWitness ${p} ${q} y ${num (pair x n)} ${num w}))[
-      determined, decoded]
-
 fol_theorem eq_num_of_recStepGraph (q : formula of 2) (x i u v : Nat) : Q ⊢
-    (∀ y, q(${num (pair x (pair i u))}, y) ↔ y = ${num v}) →
+    (∀ y, q(${num (_root_.pair x (_root_.pair i u))}, y) ↔ y = ${num v}) →
     ∀ y, recStepGraph q y ${num i} ${num u} ${num x} → y = ${num v} := by
-  have firstPair := pairGraph_num_iff i u
-  have secondPair := pairGraph_num_iff x (pair i u)
+  have firstPair := pair_num_iff i u
+  have secondPair := pair_num_iff x (_root_.pair i u)
   pintro hq y witness
   papply hq(y)
-  papply (exists_exists_eq_elim (fun a => pairGraph a ${num i} ${num u})
-      (fun a b => pairGraph b ${num x} a)
-      (fun b => q(b, y)))(${num (pair i u)}, ${num (pair x (pair i u))})
+  papply (exists_exists_eq_elim (fun a => Arithmetic.pair a ${num i} ${num u})
+      (fun a b => Arithmetic.pair b ${num x} a)
+      (fun b => q(b, y)))(${num (_root_.pair i u)}, ${num (_root_.pair x (_root_.pair i u))})
   · pintro a ha
     pexact and_left[firstPair(a), ha]
   · pintro b hb
@@ -767,18 +385,18 @@ fol_theorem eq_num_of_recStepGraph (q : formula of 2) (x i u v : Nat) : Q ⊢
   · pexact witness
 
 fol_theorem recStepGraph_of_eq_num (q : formula of 2) (x i u v : Nat) : Q ⊢
-    (∀ y, q(${num (pair x (pair i u))}, y) ↔ y = ${num v}) → ∀ y, y = ${num v} →
+    (∀ y, q(${num (_root_.pair x (_root_.pair i u))}, y) ↔ y = ${num v}) → ∀ y, y = ${num v} →
     recStepGraph q y ${num i} ${num u} ${num x} := by
-  have firstPair := pairGraph_num i u
-  have secondPair := pairGraph_num x (pair i u)
+  have firstPair := pair_num i u
+  have secondPair := pair_num x (_root_.pair i u)
   pintro hq y hy
-  pexact (exists_exists_conj_intro (fun a => pairGraph a ${num i} ${num u})
-      (fun a b => pairGraph b ${num x} a)
-      (fun b => q(b, y)))(${num (pair i u)}, ${num (pair x (pair i u))})[firstPair,
-      secondPair, and_right[hq(y), hy]]
+  pexact (exists_exists_conj_intro (fun a => Arithmetic.pair a ${num i} ${num u})
+      (fun a b => Arithmetic.pair b ${num x} a)
+      (fun b => q(b, y)))(${num (_root_.pair i u)}, ${num (_root_.pair x (_root_.pair i u))})[
+      firstPair, secondPair, and_right[hq(y), hy]]
 
 fol_theorem recStepGraph_num_iff (q : formula of 2) (x i u v : Nat) : Q ⊢
-    (∀ y, q(${num (pair x (pair i u))}, y) ↔ y = ${num v}) →
+    (∀ y, q(${num (_root_.pair x (_root_.pair i u))}, y) ↔ y = ${num v}) →
     ∀ y, recStepGraph q y ${num i} ${num u} ${num x} ↔ y = ${num v} := by
   have forward := eq_num_of_recStepGraph q x i u v
   have backward := recStepGraph_of_eq_num q x i u v
@@ -788,102 +406,189 @@ fol_theorem recStepGraph_num_iff (q : formula of 2) (x i u v : Nat) : Q ⊢
   pintro y
   pexact ⟨hf(y), hb(y)⟩
 
-theorem eq_num_of_recWitness_instantiate_of_isProofOf (values proofs : Nat → Nat)
-    (p q x n w base : Nat) :
-    IsProofOf language isAxiomOf (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
-    language isAxiomOf (stepRepresentsAt (recStepFormula q) x i (values i) (values (S i)))
-      (proofs i))
-        →
+end Q
+
+extract_witness FOL.ISigma₁.pair_exists_unique FOL.PA.betaRecGraph_total
+  FOL.ISigma₁.betaRecGraph_unique FOL.ISigma₁.recStepGraph_total FOL.ISigma₁.recStepGraph_unique
+  FOL.Q.recStepGraph_num_iff FOL.Q.recStepGraph_of_eq_num FOL.Q.eq_num_of_recStepGraph
+
+namespace Q
+
+open Arithmetic
+
+fol_theorem betaFunctional_unique : Q ⊢ ∀ b c n i r s,
+    betaFunctional b c n → i < succ(n) → betaBounded r b c i → betaBounded s b c i → r = s := by
+  pintro b c n i r s hf hi hr hs
+  pexact hf(i)[hi](r)[and_left[hr]](s)[and_left[hs], hr, hs]
+
+theorem certifiedEntryEq_zero (p q n x r proof : Nat) :
+    IsProofOf language isAxiomOf (representsAt p x r) proof
+      → (Q ⊢ certifiedEntryEq ${p} ${q} n x 0 r) := by
+  intro checked
+  have base : Q ⊢ representsAt ${p} x r := ⟨proof, checked⟩
+  have bound := lt_num 0 (S n) (and_right (_root_.succ_le_succ 0 n) (_root_.zero_le n))
+  rw [num_zero, num_succ] at bound
+  phave hb : ∀ u, ${p}(${num x}, u) ↔ u = ${num r} := base
+  pintro b c hf seq y hy
+  pcases and_left[seq] with ⟨u, hu, hbu⟩
+  phave eq := and_left[hb(u), hu]
+  ptrans u
+  · pexact betaFunctional_unique(b, c, ${num n}, 0, y, u)[hf, bound, hy, hbu]
+  · pexact eq
+
+theorem certifiedEntryEq_succ (p q n x k r s prev proof : Nat) : k < n →
+    IsProofOf language isAxiomOf (certifiedEntryEq p q n x k r) prev →
+    IsProofOf language isAxiomOf (stepRepresentsAt q x k r s) proof →
+    (Q ⊢ certifiedEntryEq ${p} ${q} n x (S k) s) := by
+  intro hk hprev hs
+  have previous : Q ⊢ certifiedEntryEq ${p} ${q} n x k r := ⟨prev, hprev⟩
+  have step : Q ⊢ stepRepresentsAt ${q} x k r s := ⟨proof, hs⟩
+  have bound := lt_num (S k) (S n) (and_right (_root_.succ_le_succ (S k) n) hk)
+  rw [num_succ k, num_succ n] at bound
+  rw [certifiedEntryEq, num_succ]
+  phave earlier := previous
+  phave result := step
+  pintro b c hf seq y hy
+  pcases and_right[seq](${num k})[(lt_num k n hk)] with ⟨u, v, hu, hq, hv⟩
+  prw [earlier(b, c)[hf, seq](u)[hu]] at hq
+  ptrans v
+  · pexact betaFunctional_unique(b, c, ${num n}, succ(${num k}), y, v)[hf, bound, hy, hv]
+  · pexact and_left[result(v), hq]
+
+extract_witness certifiedEntryEq_zero certifiedEntryEq_succ
+
+def certifiedEntryProof (values proofs : Nat → Nat) (p q n x base : Nat) : Nat → Nat :=
+  primrec (certifiedEntryEq_zero.witness p q n x (values 0) base)
+    (fun k prev => certifiedEntryEq_succ.witness p q n x k (values k) (values (S k))
+      prev (proofs k))
+
+theorem certifiedEntryEq_of_isProofOf (values proofs : Nat → Nat) (p q n x base k : Nat) :
+    IsProofOf language isAxiomOf (representsAt p x (values 0)) base →
+    (∀ i, i < n → IsProofOf language isAxiomOf
+      (stepRepresentsAt q x i (values i) (values (S i))) (proofs i)) →
+    k ≤ n → (Q ⊢ certifiedEntryEq ${p} ${q} n x k (values k)) := by
+  intro hb hs
+  let proof := certifiedEntryProof values proofs p q n x base
+  have checked : ∀ j, j ≤ n → IsProofOf language isAxiomOf (certifiedEntryEq p q n x j (values j))
+      (proof j) := by
+    intro j
+    induction j with j ih
+    · intro hj
+      exact certifiedEntryEq_zero.witness_correct p q n x (values 0) base hb
+    · intro hj
+      exact certifiedEntryEq_succ.witness_correct p q n x j (values j) (values (S j)) (proof j)
+        (proofs j) hj (ih (le_trans j (S j) n (le_succ_self j) hj)) (hs j hj)
+  exact fun hk => ⟨proof k, checked k hk⟩
+
+theorem betaFunctional_at_num (b c i : Nat) :
     (Q ⊢ ${Formula.instantiate language (fol_formula[Arithmetic |
-      ∀ y, (recWitness ${Formula.subst (liftSubst (shiftSubst language 1) language 2) language p}
-        ${Formula.subst (liftSubst (shiftSubst language 1) language 2) language q} y
-        ${num (pair x n)} ${Term.var language 0}) → y = ${num (values n)}]) (num w)}) := by
-  intro hb hs
-  pexact eq_num_of_recWitness_of_isProofOf values proofs p q x n w base hb hs
+      ∀ r, r < betaModulus ${num c} #0 → ∀ s, s < betaModulus ${num c} #0 →
+        betaBounded r ${num b} ${num c} #0 → betaBounded s ${num b} ${num c} #0 → r = s])
+      (num i)}) := by
+  have unique := betaBounded_num_unique b c i
+  pintro r hr s hs hbr hbs
+  pexact unique(r, s)[hbr, hbs]
 
-extract_witness eq_num_of_recWitness_instantiate_of_isProofOf
+extract_witness betaFunctional_at_num
 
-fol_theorem forall_le_of_lt_succ (p : formula of 2) (w r : Nat) : Q ⊢
-    (∀ t, t < succ(${num w}) → ∀ y, p(t, y) → y = ${num r}) → ∀ t y, t ≤ ${num w} → p(t, y) → y =
-    ${num r} := by
-  pintro bounded t y ht witness
-  pexact bounded(t)[and_right[lt_succ_iff_le(t, ${num w}), ht]](y)[witness]
-
-theorem eq_num_of_recWitness_of_le_of_isProofOf (values proofs : Nat → Nat) (p q x n w base : Nat) :
-    IsProofOf language isAxiomOf (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
-    language isAxiomOf (stepRepresentsAt (recStepFormula q) x i (values i) (values (S i)))
-      (proofs i))
-        →
-    (Q ⊢ ∀ t y, t ≤ ${num w} → recWitness ${p} ${q} y ${num (pair x n)} t → y =
-    ${num (values n)}) := by
-  intro hb hs
-  have all := boundedAll_of_isProofOf
-    (fol_formula[Arithmetic |
-      ∀ y, (recWitness ${Formula.subst (liftSubst (shiftSubst language 1) language 2) language p}
-        ${Formula.subst (liftSubst (shiftSubst language 1) language 2) language q} y
-        ${num (pair x n)} ${Term.var language 0}) → y = ${num (values n)}]) (S w)
-    (fun t => eq_num_of_recWitness_instantiate_of_isProofOf.witness values proofs p q x n t base)
-    (fun t ht => eq_num_of_recWitness_instantiate_of_isProofOf.witness_correct
-      values proofs p q x n t base hb hs)
+theorem betaFunctional_num (b c n : Nat) :
+    (Q ⊢ betaFunctional ${num b} ${num c} ${num n}) := by
+  have all := boundedAll_of_isProofOf (fol_formula[Arithmetic |
+      ∀ r, r < betaModulus ${num c} #0 → ∀ s, s < betaModulus ${num c} #0 →
+        betaBounded r ${num b} ${num c} #0 → betaBounded s ${num b} ${num c} #0 → r = s])
+    (S n) (fun i => betaFunctional_at_num.witness b c i)
+    (fun i _ => betaFunctional_at_num.witness_correct b c i)
   rw [boundedAll, num_succ] at all
-  let graph := recWitness (FOL.Formula.subst (FOL.liftSubst (FOL.shiftSubst language 2)
-      language 2) language p) (FOL.Formula.subst (FOL.liftSubst
-      (FOL.shiftSubst language 2) language 2) language q) (Term.var
-      language 0) (num (pair x n)) (Term.var language 1)
-  pexact (forall_le_of_lt_succ ${graph} w (values n))[all]
+  pexact all
 
-theorem recWitness_of_isProofOf (values proofs : Nat → Nat) (p q b c x n base : Nat) :
-    IsProofOf language isAxiomOf (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
-    language isAxiomOf (stepRepresentsAt (recStepFormula q) x i (values i) (values (S i)))
-      (proofs i))
-        →
-    (∀ i, i ≤ n → _root_.beta b c i = values i) →
-    (Q ⊢ recWitness ${p} ${q} ${num (values n)} ${num (pair x n)} ${num (pair b c)}) := by
-  intro hb hs encoded
-  have sequence := betaSequence_of_isProofOf values proofs p (recStepFormula q) b c n x base
-    hb hs encoded
+theorem recGraph_num_iff_of_isProofOf (values proofs : Nat → Nat) (p q x n base : Nat) :
+    IsProofOf language isAxiomOf (representsAt p x (values 0)) base →
+    (∀ i, i < n → IsProofOf language isAxiomOf
+      (stepRepresentsAt (recStepFormula q) x i (values i) (values (S i))) (proofs i)) →
+    (Q ⊢ ∀ y, recGraph ${p} ${q} y ${num (_root_.pair x n)} ↔ y = ${num (values n)}) := by
+  intro hb hs
+  have entry := certifiedEntryEq_of_isProofOf values proofs p (recStepFormula q) n x base n
+    hb hs (le_refl n)
+  have input := pair_components_num (_root_.pair x n)
+  rw [unpairLeft_pair, unpairRight_pair] at input
+  rcases beta_exists values (S n) with ⟨b, c, hcode⟩
+  have encoded : ∀ i, i ≤ n → _root_.beta b c i = values i :=
+    fun i hi => hcode i (and_right (lt_succ i n) hi)
+  have seq := betaSequence_of_isProofOf values proofs p (recStepFormula q) b c n x base
+      hb hs encoded
   have last := betaBounded_num b c n
   rw [encoded n (le_refl n)] at last
-  pexact (recWitness_intro p q)(${num (values n)}, ${num (pair x n)},
-    ${num (pair b c)}, ${num x}, ${num n}, ${num b}, ${num c})[(pairGraph_num x n),
-    (pairGraph_num b c), sequence, last]
-
-/-- At a numeral input, Q determines the last value of the recursive sequence from
-checked numeral-instance proofs for its base and steps. -/
-theorem leastRecursionGraph_num_iff_of_isProofOf (values proofs : Nat → Nat) (p q x n base : Nat) :
-    IsProofOf language isAxiomOf (representsAt p x (values 0)) base → (∀ i, i < n → IsProofOf
-    language isAxiomOf (stepRepresentsAt (recStepFormula q) x i (values i) (values (S i)))
-      (proofs i))
-        →
-    (Q ⊢ ∀ y, leastRecursionGraph ${p} ${q} y ${num (pair x n)} ↔ y =
-    ${num (values n)}) := by
-  intro hb hs
-  rcases beta_exists values (S n) with ⟨b, c, entries⟩
-  have encoded : ∀ i, i ≤ n → _root_.beta b c i = values i := by
-    intro i hi
-    exact entries i (and_right (lt_succ i n) hi)
-  have actual := recWitness_of_isProofOf values proofs p q b c x n base hb hs encoded
-  have bounded := eq_num_of_recWitness_of_le_of_isProofOf values proofs p q x n (pair b c) base hb
-      hs
-  have selected := minGraph_num_iff_of_le (recWitnessFormula p q)
-    (pair x n) (values n) (pair b c)
-  rw [recWitnessFormula] at selected
-  pexact selected[actual, bounded]
+  phave determined := entry
+  phave sequence := seq
+  pintro y
+  pconstructor
+  · pintro ⟨a, k, d, e, hp, hf, hseq, hlast⟩
+    pcases input(a, k)[hp] with ⟨ha, hk⟩
+    prw [ha, hk] at hseq
+    prw [hk] at hf
+    prw [hk] at hlast
+    pexact determined(d, e)[hf, hseq](y)[hlast]
+  · pintro he
+    psubst he
+    pexact ⟨${num x}, ${num n}, ${num b}, ${num c}, (pair_num x n),
+      (betaFunctional_num b c n), sequence, last⟩
 
 end Q
 
-extract_witness FOL.PA.exists_four_project FOL.PA.pairGraph_exists_unique
-  FOL.PA.betaRecursionGraph_total FOL.PA.betaRecursionGraph_unique FOL.PA.leastRecursionGraph_total
-  FOL.PA.leastRecursionGraph_unique FOL.PA.recStepGraph_total FOL.PA.recStepGraph_unique
-  FOL.PA.recWitness_betaRecursionGraph FOL.PA.recWitness_total FOL.PA.recWitness_unique
-  FOL.PA.recWitness_unique_of_betaRecursionGraph_unique FOL.PA.recursionGraph_succ_elim
-  FOL.PA.recursionGraph_succ_intro FOL.PA.recursionGraph_total FOL.PA.recursionGraph_unique
-  FOL.PA.recursionGraph_zero_elim FOL.PA.recursionGraph_zero_intro FOL.PA.recursionSequence_succ
-  FOL.PA.exists_recursionSequence_succ FOL.PA.recursionSequence_mono
-  FOL.PA.recursionSequence_of_succ FOL.PA.recursionSteps_succ FOL.PA.recursionSteps_mono
-  FOL.PA.recursion_total FOL.PA.recursion_unique FOL.PA.unique_of_forall_imp FOL.Q.exists_four_intro
-  FOL.Q.forall_le_of_lt_succ FOL.Q.recStepGraph_num_iff FOL.Q.recStepGraph_of_eq_num
-  FOL.Q.eq_num_of_recStepGraph FOL.Q.recWitness_intro
+namespace ISigma₁
+
+open Arithmetic
+
+fol_theorem betaFunctional_all : ISigma₁ ⊢ ∀ b c n, betaFunctional b c n := by
+  pintro b c n i hi r hr s hs hbr hbs
+  pexact betaBounded_unique(r, s, b, c, i)[hbr, hbs]
+
+fol_theorem recGraph_iff_betaRecGraph (p q : Nat) : ISigma₁ ⊢ ∀ z y,
+    recGraph ${p} ${q} y z ↔ ∃ x n, Arithmetic.pair z x n ∧
+      betaRecGraph ${p} ${recStepFormula q} y n x := by
+  pintro z y
+  pconstructor
+  · pintro ⟨x, n, b, c, hp, hf, seq, last⟩
+    pexact ⟨x, n, hp, b, c, seq, last⟩
+  · pintro ⟨x, n, hp, b, c, seq, last⟩
+    pexact ⟨x, n, b, c, hp, betaFunctional_all(b, c, n), seq, last⟩
+
+/-- `ISigma₁` proves that `recGraph` has unique outputs when `p` and `q` have unique outputs. -/
+fol_theorem recGraph_unique (p q : formula of 2) : ISigma₁ ⊢
+    (∀ x y z, p(x, y) → p(x, z) → y = z) → (∀ x y z, q(x, y) → q(x, z) → y = z) →
+    ∀ x y z, recGraph p q y x → recGraph p q z x → y = z := by
+  have iff := recGraph_iff_betaRecGraph p q
+  phave equiv := iff
+  pintro hp hq
+  phave steps := (recStepGraph_unique (fun x y => q(x, y)))[hq]
+  phave unique := (betaRecGraph_unique (fun x y => p(x, y))
+    (fun x u i v => ${recStepFormula q}(x, u, i, v)))[hp, steps]
+  phave paired := (pair_exists_unique (fun x n y =>
+    betaRecGraph ${p} ${recStepFormula q} y n x))[unique]
+  pintro x y z hy hz
+  pexact paired(x, y, z)[and_left[equiv(x, y), hy], and_left[equiv(x, z), hz]]
+
+/-- `ISigma₁` proves that `recGraph` is total when `p` and `q` are total Σ₁ graphs. -/
+theorem recGraph_total (p q : Nat) : isSigma₁ p = 1 → isSigma₁ q = 1 →
+    (ISigma₁ ⊢ (∀ x, ∃ y, ${p}(x, y)) → (∀ x, ∃ y, ${q}(x, y)) →
+      ∀ z, ∃ y, recGraph ${p} ${q} y z) := by
+  intro cp cq
+  have stepClass : isSigma₁ (recStepFormula q) = 1 := by classify_sigma₁
+  have total := betaRecGraph_total p (recStepFormula q) cp stepClass
+  have eqv := recGraph_iff_betaRecGraph p q
+  phave iff := eqv
+  phave recur := total
+  pintro hp hq
+  phave steps := (recStepGraph_total (fun x y => ${q}(x, y)))[hq]
+  phave outputs := recur[hp, steps]
+  pintro z
+  pcases pair_surjective(z) with ⟨x, n, hpair⟩
+  pcases outputs(x, n) with ⟨y, hy⟩
+  pexact ⟨y, and_right[iff(z, y), ⟨x, n, hpair, hy⟩]⟩
+
+end ISigma₁
+
+extract_witness ISigma₁.recGraph_unique Q.recGraph_num_iff_of_isProofOf
 
 end
 

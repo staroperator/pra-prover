@@ -15,10 +15,11 @@ public import PRAProver.Library.Computability.Derive.Nat
 public import PRAProver.Library.Computability.Derive.Prelude
 public import PRAProver.Library.Computability.Primrec
 public import PRAProver.Library.FOL.Arithmetic.AxiomDecider
-public import PRAProver.Library.FOL.Arithmetic.Bounded
 public import PRAProver.Library.FOL.Arithmetic.Computability
 public import PRAProver.Library.FOL.Arithmetic.Defs
 public import PRAProver.Library.FOL.Arithmetic.Division
+public import PRAProver.Library.FOL.Arithmetic.Hierarchy
+public import PRAProver.Library.FOL.Arithmetic.ISigma1
 public import PRAProver.Library.FOL.Arithmetic.Numeral
 public import PRAProver.Library.FOL.Arithmetic.PA
 public import PRAProver.Library.FOL.Arithmetic.Q
@@ -26,7 +27,6 @@ public import PRAProver.Library.FOL.Arithmetic.Representation.Basic
 public import PRAProver.Library.FOL.Arithmetic.Representation.Beta
 public import PRAProver.Library.FOL.Arithmetic.Representation.ChineseRemainder
 public import PRAProver.Library.FOL.Arithmetic.Representation.Composition
-public import PRAProver.Library.FOL.Arithmetic.Representation.Minimization
 public import PRAProver.Library.FOL.Arithmetic.Representation.Recursion
 public import PRAProver.Library.FOL.Arithmetic.Representation.Theorems
 public import PRAProver.Library.FOL.Arithmetic.Tactic.Ring

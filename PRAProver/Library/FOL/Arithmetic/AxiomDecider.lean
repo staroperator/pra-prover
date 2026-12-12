@@ -4,18 +4,22 @@ public import PRAProver.Library.FOL.Arithmetic.Defs
 meta import PRAProver.Library.FOL.DSL.AxiomDecider
 
 /-!
-# Formula-only axiom deciders for Q, PA
+# Deciding axiom membership in arithmetic
 
-This module derives `Q.isAxiom`, `Q.decidedBy_isAxiom`, `PA.isAxiom`, and `PA.decidedBy_isAxiom`.
-For each theory, `isAxiom A` tests whether a witness `w` satisfies `isAxiomOf A w = 1`, and
-`decidedBy_isAxiom` proves that `isAxiom` decides axiom membership.
+For each of `ArithmeticBase`, `Q`, `ISigma₁`, and `PA`, the test `isAxiom A` takes only the
+formula code `A`. The theorem `decidedBy_isAxiom` proves that the test returns `1` exactly when
+some witness `w` satisfies `isAxiomOf A w = 1`.
 -/
 
 pra
 
 namespace FOL
 
+derive_fol_axiom_decider ArithmeticBase
+
 derive_fol_axiom_decider Q
+
+derive_fol_axiom_decider ISigma₁
 
 derive_fol_axiom_decider PA
 

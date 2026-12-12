@@ -197,6 +197,15 @@ theorem pair_mono : ∀ a b c d, a ≤ c → b ≤ d → pair a b ≤ pair c d :
     · exact le_of_lt _ _ (pair_lt_right c b c d (le_refl c) hlt)
     · rw [he']; exact le_refl _
 
+/-- If the first coordinate decreases, the second can increase by one and the pair code still
+decreases. -/
+theorem pair_lt_of_lt_of_le_succ (a b k l : Nat) : a < b → k ≤ S l →
+    pair a k < pair b l := by
+  intro hab hk
+  have h := pair_mono (S a) l b l hab (le_refl l)
+  rw [pair_succ_eq] at h
+  exact lt_of_le_of_lt _ _ _ (pair_mono a k a (S l) (le_refl a) hk) h
+
 theorem triangular_double : ∀ n, triangular n + triangular n = n * S n := by
   intro n
   induction n with k ih

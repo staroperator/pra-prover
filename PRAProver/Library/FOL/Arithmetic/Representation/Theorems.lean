@@ -7,19 +7,16 @@ public import PRAProver.Library.FOL.Arithmetic.Representation.Recursion
 /-!
 # Graph formulas for primitive-recursive programs
 
-`Arithmetic.rep e` constructs an arithmetic formula from the program code `e`. Its free positions
-are output at zero and input at one. Inputs with several components use Cantor pairing, as in
-`Primrec.Computation`. The recursion formula selects the least code of a computation sequence.
+`Arithmetic.rep e` is the graph formula for program code `e`. Free variable zero is the output
+and free variable one is the input. A program with several inputs takes their Cantor code, as in
+`Primrec.Computation`.
 
-The module proves that this formula defines the graph of the function computed by `e`.
-`Q.represents` shows that it represents the function in Q at every numeral input, and
-`PA.rep_total` and `PA.rep_unique` show in PA that every input has a unique output. The proofs
-for the individual operations become functions that compute proof numbers, which a recursion
-combines into a proof number for every program: course-of-values recursion over computation trees
-for Q, and `sigma_induction` over program codes for PA.
-
-Supporting Q and PA closure lemmas are grouped with their operations in the other
-representation modules.
+- `Arithmetic.isSigma₁_rep` proves that `rep e` is Σ₁ for every program code `e`.
+- `Q.represents` proves that if `e` computes `f`, then for each numeral input `n`, Q proves
+  that `rep e` holds of an output exactly when it equals the numeral for `f n`. The proof uses
+  `Q.rep_num_iff` for the computation on `n`.
+- `ISigma₁.rep_total` and `ISigma₁.rep_unique` prove by induction on the program code that
+  every input has exactly one output.
 -/
 
 namespace FOL
@@ -49,9 +46,9 @@ fol_def rep over Arithmetic (e : Nat) : formula of 2 :=
         (ite (eqb k 1) (fol_formula[Arithmetic | succGraph #0 #1])
           (ite (eqb k 2) (fol_formula[Arithmetic | leftGraph #0 #1])
             (ite (eqb k 3) (fol_formula[Arithmetic | rightGraph #0 #1])
-              (ite (eqb k 4) (fol_formula[Arithmetic | pairCompGraph ${p} ${q} #0 #1])
+              (ite (eqb k 4) (fol_formula[Arithmetic | pairGraph ${p} ${q} #0 #1])
                 (ite (eqb k 5) (fol_formula[Arithmetic | compGraph ${p} ${q} #0 #1])
-                  (fol_formula[Arithmetic | leastRecursionGraph ${p} ${q} #0 #1]))))))) e}
+                  (fol_formula[Arithmetic | recGraph ${p} ${q} #0 #1]))))))) e}
 
 theorem rep_zero : rep Primrec.Code.zero =
     constGraph 0 (Term.var language 0) (Term.var language 1) := rfl
@@ -66,7 +63,7 @@ theorem rep_right : rep Primrec.Code.right =
     rightGraph (Term.var language 0) (Term.var language 1) := rfl
 
 theorem rep_pair :
-    ∀ f g, rep (Primrec.Code.pair f g) = pairCompGraph (FOL.Formula.subst (FOL.liftSubst
+    ∀ f g, rep (Primrec.Code.pair f g) = pairGraph (FOL.Formula.subst (FOL.liftSubst
     (FOL.shiftSubst language 2) language 2) language (rep f))
     (FOL.Formula.subst (FOL.liftSubst (FOL.shiftSubst language 2) language
     2) language (rep g)) (Term.var language 0) (Term.var language 1) := by
@@ -88,7 +85,7 @@ theorem rep_comp :
   rfl
 
 theorem rep_rec :
-    ∀ f g, rep (Primrec.Code.rec f g) = leastRecursionGraph
+    ∀ f g, rep (Primrec.Code.rec f g) = recGraph
     (Formula.subst (liftSubst (shiftSubst language 2) language 2) language (rep f))
     (Formula.subst (liftSubst (shiftSubst language 2) language 2) language (rep g))
     (Term.var language 0) (Term.var language 1) := by
@@ -97,6 +94,28 @@ theorem rep_rec :
     unpairRight_pair, Sequence.rget_generate _ f _ (Primrec.Code.left_lt_rec f g),
     Sequence.rget_generate _ g _ (Primrec.Code.right_lt_rec f g)]
   rfl
+
+/-- Every graph formula `rep e` is Σ₁. -/
+theorem isSigma₁_rep : ∀ e, isSigma₁ (rep e) = 1 := by
+  intro e
+  induction e using Primrec.Code.induction_of_bool _ (by decide)
+  · rw [rep_zero]
+    classify_sigma₁
+  · rw [rep_succ]
+    classify_sigma₁
+  · rw [rep_left]
+    classify_sigma₁
+  · rw [rep_right]
+    classify_sigma₁
+  · intro f g hf hg
+    rw [rep_pair]
+    classify_sigma₁
+  · intro f g hf hg
+    rw [rep_comp]
+    classify_sigma₁
+  · intro f g hf hg
+    rw [rep_rec]
+    classify_sigma₁
 
 /-- `(isTotal p)` states that every input has an output related to it by `p`. -/
 fol_def isTotal over Arithmetic (p : formula of 2) : formula := ∀ x, ∃ y, p(x, y)
@@ -149,14 +168,14 @@ extract_witness representsAt_rep_zero representsAt_rep_succ representsAt_rep_lef
   representsAt_rep_right
 
 theorem representsAt_rep_pair_of_isProofOf (f g x u v y a b : Nat) :
-    y = pair u v → IsProofOf language isAxiomOf (representsAt (rep f) x u) a → IsProofOf language
-    isAxiomOf (representsAt (rep g) x v) b →
+    y = _root_.pair u v → IsProofOf language isAxiomOf (representsAt (rep f) x u) a →
+    IsProofOf language isAxiomOf (representsAt (rep g) x v) b →
     (Q ⊢ representsAt (rep (Primrec.Code.pair f g)) x y) := by
   intro hy ha hb
   have leftResult : Q ⊢ representsAt (rep f) x u := ⟨a, ha⟩
   have rightResult : Q ⊢ representsAt (rep g) x v := ⟨b, hb⟩
   rw [hy, rep_pair]
-  pexact (pairCompGraph_num_iff (rep f) (rep g) x u v)[leftResult, rightResult]
+  pexact (pairGraph_num_iff (rep f) (rep g) x u v)[leftResult, rightResult]
 
 theorem representsAt_rep_comp_of_isProofOf (f g x u y a b : Nat) :
     IsProofOf language isAxiomOf (representsAt (rep g) x u) a → IsProofOf language isAxiomOf
@@ -169,21 +188,21 @@ theorem representsAt_rep_comp_of_isProofOf (f g x u y a b : Nat) :
   pexact (compGraph_num_iff (rep f) (rep g) x u y)[inner, outer]
 
 theorem stepRepresentsAt_of_isProofOf (q x i u v proof : Nat) :
-    IsProofOf language isAxiomOf (representsAt q (pair x (pair i u)) v) proof →
+    IsProofOf language isAxiomOf (representsAt q (_root_.pair x (_root_.pair i u)) v) proof →
     (Q ⊢ stepRepresentsAt ${recStepFormula q} x i u v) := by
   intro h
-  have step : Q ⊢ representsAt ${q} (pair x (pair i u)) v := ⟨proof, h⟩
+  have step : Q ⊢ representsAt ${q} (_root_.pair x (_root_.pair i u)) v := ⟨proof, h⟩
   pexact (recStepGraph_num_iff ${q} x i u v)[step]
 
 extract_witness representsAt_rep_pair_of_isProofOf representsAt_rep_comp_of_isProofOf
   stepRepresentsAt_of_isProofOf
 
 theorem representsAt_rep_rec_of_isProofOf (f g x n y t history : Nat) :
-    Primrec.Computation.Evaluates (Primrec.Code.rec f g) (pair x n) y t → (∀ u, u < t →
+    Primrec.Computation.Evaluates (Primrec.Code.rec f g) (_root_.pair x n) y t → (∀ u, u < t →
     Primrec.Computation.isValid u = 1 → IsProofOf language isAxiomOf (representsAt (rep
     (Primrec.Computation.program u)) (Primrec.Computation.input u) (Primrec.Computation.output u))
     (Sequence.rget history u)) →
-    (Q ⊢ representsAt (rep (Primrec.Code.rec f g)) (pair x n) y) := by
+    (Q ⊢ representsAt (rep (Primrec.Code.rec f g)) (_root_.pair x n) y) := by
   intro ht earlier
   let values := Primrec.Computation.recValue t n
   let base := Primrec.Computation.recBaseTrace t n
@@ -203,7 +222,7 @@ theorem representsAt_rep_rec_of_isProofOf (f g x n y t history : Nat) :
     rw [programStep, inputStep, outputStep] at checked
     exact stepRepresentsAt_of_isProofOf.witness_correct (rep g) x i (values i) (values (S i))
       (Sequence.rget history step) checked
-  have represented := leastRecursionGraph_num_iff_of_isProofOf values proofs (rep f) (rep g)
+  have represented := recGraph_num_iff_of_isProofOf values proofs (rep f) (rep g)
     x n (Sequence.rget history base) baseChecked stepChecked
   have last : values n = y := Primrec.Computation.recValue_last n y t
     (and_right (and_right (and_right ht)))
@@ -342,132 +361,67 @@ theorem represents (f : Nat → Nat) (e : Nat) :
 
 end Q
 
-/-! ## Totality and uniqueness in PA
+/-! ## Totality and uniqueness in IΣ₁ -/
 
-`rep_total` and `rep_unique` give totality and uniqueness of the graph for every numerical
-program code.
--/
-
-namespace PA
+namespace ISigma₁
 
 open Arithmetic
 
-theorem isTotal_rep_zero : PA ⊢ isTotal (rep Primrec.Code.zero) := by
-  rw [rep_zero]
-  pexact constGraph_total 0
-
-theorem isUnique_rep_zero : PA ⊢ isUnique (rep Primrec.Code.zero) := by
+theorem isUnique_rep_zero : ISigma₁ ⊢ isUnique (rep Primrec.Code.zero) := by
   rw [rep_zero]
   pexact constGraph_unique 0
 
-theorem isTotal_rep_succ : PA ⊢ isTotal (rep Primrec.Code.succ) := by
-  rw [rep_succ]
-  pexact succGraph_total
-
-theorem isUnique_rep_succ : PA ⊢ isUnique (rep Primrec.Code.succ) := by
+theorem isUnique_rep_succ : ISigma₁ ⊢ isUnique (rep Primrec.Code.succ) := by
   rw [rep_succ]
   pexact succGraph_unique
 
-theorem isTotal_rep_left : PA ⊢ isTotal (rep Primrec.Code.left) := by
-  rw [rep_left]
-  pexact leftGraph_total
-
-theorem isUnique_rep_left : PA ⊢ isUnique (rep Primrec.Code.left) := by
+theorem isUnique_rep_left : ISigma₁ ⊢ isUnique (rep Primrec.Code.left) := by
   rw [rep_left]
   pexact leftGraph_unique
 
-theorem isTotal_rep_right : PA ⊢ isTotal (rep Primrec.Code.right) := by
-  rw [rep_right]
-  pexact rightGraph_total
-
-theorem isUnique_rep_right : PA ⊢ isUnique (rep Primrec.Code.right) := by
+theorem isUnique_rep_right : ISigma₁ ⊢ isUnique (rep Primrec.Code.right) := by
   rw [rep_right]
   pexact rightGraph_unique
 
-theorem isTotal_rep_pair_of_isProofOf (f g a b : Nat) :
-    IsProofOf language isAxiomOf (isTotal (rep f)) a → IsProofOf language isAxiomOf
-    (isTotal (rep g)) b → (PA ⊢ isTotal (rep (Primrec.Code.pair f g))) := by
-  intro ha hb
-  have hf : PA ⊢ isTotal (rep f) := ⟨a, ha⟩
-  have hg : PA ⊢ isTotal (rep g) := ⟨b, hb⟩
-  rw [rep_pair]
-  pexact (pairCompGraph_total (fun x y => ${rep f}(x, y)) (fun x y => ${rep g}(x, y)))[hf, hg]
-
 theorem isUnique_rep_pair_of_isProofOf (f g a b : Nat) :
     IsProofOf language isAxiomOf (isUnique (rep f)) a → IsProofOf language isAxiomOf
-    (isUnique (rep g)) b → (PA ⊢ isUnique (rep (Primrec.Code.pair f g))) := by
+    (isUnique (rep g)) b → (ISigma₁ ⊢ isUnique (rep (Primrec.Code.pair f g))) := by
   intro ha hb
-  have hf : PA ⊢ isUnique (rep f) := ⟨a, ha⟩
-  have hg : PA ⊢ isUnique (rep g) := ⟨b, hb⟩
+  have hf : ISigma₁ ⊢ isUnique (rep f) := ⟨a, ha⟩
+  have hg : ISigma₁ ⊢ isUnique (rep g) := ⟨b, hb⟩
   rw [rep_pair]
-  pexact (pairCompGraph_unique (fun x y => ${rep f}(x, y)) (fun x y => ${rep g}(x, y)))[hf, hg]
-
-theorem isTotal_rep_comp_of_isProofOf (f g a b : Nat) :
-    IsProofOf language isAxiomOf (isTotal (rep f)) a → IsProofOf language isAxiomOf
-    (isTotal (rep g)) b → (PA ⊢ isTotal (rep (Primrec.Code.comp f g))) := by
-  intro ha hb
-  have hf : PA ⊢ isTotal (rep f) := ⟨a, ha⟩
-  have hg : PA ⊢ isTotal (rep g) := ⟨b, hb⟩
-  rw [rep_comp]
-  pexact (compGraph_total (fun x y => ${rep f}(x, y)) (fun x y => ${rep g}(x, y)))[hf, hg]
+  pexact (pairGraph_unique (fun x y => ${rep f}(x, y)) (fun x y => ${rep g}(x, y)))[hf, hg]
 
 theorem isUnique_rep_comp_of_isProofOf (f g a b : Nat) :
     IsProofOf language isAxiomOf (isUnique (rep f)) a → IsProofOf language isAxiomOf
-    (isUnique (rep g)) b → (PA ⊢ isUnique (rep (Primrec.Code.comp f g))) := by
+    (isUnique (rep g)) b → (ISigma₁ ⊢ isUnique (rep (Primrec.Code.comp f g))) := by
   intro ha hb
-  have hf : PA ⊢ isUnique (rep f) := ⟨a, ha⟩
-  have hg : PA ⊢ isUnique (rep g) := ⟨b, hb⟩
+  have hf : ISigma₁ ⊢ isUnique (rep f) := ⟨a, ha⟩
+  have hg : ISigma₁ ⊢ isUnique (rep g) := ⟨b, hb⟩
   rw [rep_comp]
   pexact (compGraph_unique (fun x y => ${rep f}(x, y)) (fun x y => ${rep g}(x, y)))[hf, hg]
 
-theorem isTotal_leastRecursionGraph (p q : Nat) :
-    (PA ⊢ isTotal ${p}) → (PA ⊢ isTotal ${q}) → (PA ⊢ ${isTotal (leastRecursionGraph
+theorem isUnique_recGraph (p q : Nat) :
+    (ISigma₁ ⊢ isUnique ${p}) → (ISigma₁ ⊢ isUnique ${q}) → (ISigma₁ ⊢ ${isUnique (recGraph
     (Formula.subst (liftSubst (shiftSubst language 2) language 2) language p) (Formula.subst
     (liftSubst (shiftSubst language 2) language 2) language q) (Term.var language 0) (Term.var
     language 1))}) := by
   intro hp hq
-  pexact (leastRecursionGraph_total ${p} ${q})[hp, hq]
-
-theorem isUnique_leastRecursionGraph (p q : Nat) :
-    (PA ⊢ isUnique ${p}) → (PA ⊢ isUnique ${q}) → (PA ⊢ ${isUnique (leastRecursionGraph
-    (Formula.subst (liftSubst (shiftSubst language 2) language 2) language p) (Formula.subst
-    (liftSubst (shiftSubst language 2) language 2) language q) (Term.var language 0) (Term.var
-    language 1))}) := by
-  intro hp hq
-  pexact (leastRecursionGraph_unique ${p} ${q})[hp, hq]
-
-theorem isTotal_rep_rec_of_isProofOf (f g a b : Nat) :
-    IsProofOf language isAxiomOf (isTotal (rep f)) a → IsProofOf language isAxiomOf
-    (isTotal (rep g)) b → (PA ⊢ isTotal (rep (Primrec.Code.rec f g))) := by
-  intro ha hb
-  rw [rep_rec]
-  exact isTotal_leastRecursionGraph (rep f) (rep g) ⟨a, ha⟩ ⟨b, hb⟩
+  pexact (recGraph_unique ${p} ${q})[hp, hq]
 
 theorem isUnique_rep_rec_of_isProofOf (f g a b : Nat) :
     IsProofOf language isAxiomOf (isUnique (rep f)) a → IsProofOf language isAxiomOf
-    (isUnique (rep g)) b → (PA ⊢ isUnique (rep (Primrec.Code.rec f g))) := by
+    (isUnique (rep g)) b → (ISigma₁ ⊢ isUnique (rep (Primrec.Code.rec f g))) := by
   intro ha hb
   rw [rep_rec]
-  exact isUnique_leastRecursionGraph (rep f) (rep g) ⟨a, ha⟩ ⟨b, hb⟩
+  exact isUnique_recGraph (rep f) (rep g) ⟨a, ha⟩ ⟨b, hb⟩
 
-extract_witness isTotal_rep_zero isUnique_rep_zero isTotal_rep_succ isUnique_rep_succ
-  isTotal_rep_left isUnique_rep_left isTotal_rep_right isUnique_rep_right
-  isTotal_rep_pair_of_isProofOf isUnique_rep_pair_of_isProofOf isTotal_rep_comp_of_isProofOf
-  isUnique_rep_comp_of_isProofOf isTotal_rep_rec_of_isProofOf isUnique_rep_rec_of_isProofOf
+extract_witness isUnique_rep_zero isUnique_rep_succ isUnique_rep_left isUnique_rep_right
+  isUnique_rep_pair_of_isProofOf isUnique_rep_comp_of_isProofOf isUnique_rep_rec_of_isProofOf
 
-/-- PA proves totality of the graph constructed from any primitive-recursive program code. -/
-theorem rep_total (e : Nat) : (PA ⊢ isTotal (rep e)) := by
-  sigma_induction e using Primrec.Code.fold_induction _ (by decide)
-  · exact isTotal_rep_zero
-  · exact isTotal_rep_succ
-  · exact isTotal_rep_left
-  · exact isTotal_rep_right
-  · exact fun f g a b => isTotal_rep_pair_of_isProofOf f g a b
-  · exact fun f g a b => isTotal_rep_comp_of_isProofOf f g a b
-  · exact fun f g a b => isTotal_rep_rec_of_isProofOf f g a b
-
-/-- PA proves uniqueness for the same graph constructed from the program code. -/
-theorem rep_unique (e : Nat) : (PA ⊢ ∀ x y z, ${rep e}(x, y) → ${rep e}(x, z) → y = z) := by
+/-- For every program code `e`, IΣ₁ proves that two outputs of `rep e` at the same input are
+equal. -/
+theorem rep_unique (e : Nat) : (ISigma₁ ⊢ ∀ x y z, ${rep e}(x, y) → ${rep e}(x, z) → y = z) := by
   sigma_induction e using Primrec.Code.fold_induction _ (by decide)
   · exact isUnique_rep_zero
   · exact isUnique_rep_succ
@@ -477,7 +431,73 @@ theorem rep_unique (e : Nat) : (PA ⊢ ∀ x y z, ${rep e}(x, y) → ${rep e}(x,
   · exact fun f g a b => isUnique_rep_comp_of_isProofOf f g a b
   · exact fun f g a b => isUnique_rep_rec_of_isProofOf f g a b
 
-end PA
+theorem isTotal_rep_zero : ISigma₁ ⊢ isTotal (rep Primrec.Code.zero) := by
+  rw [rep_zero]
+  pexact constGraph_total 0
+
+theorem isTotal_rep_succ : ISigma₁ ⊢ isTotal (rep Primrec.Code.succ) := by
+  rw [rep_succ]
+  pexact succGraph_total
+
+theorem isTotal_rep_left : ISigma₁ ⊢ isTotal (rep Primrec.Code.left) := by
+  rw [rep_left]
+  pexact leftGraph_total
+
+theorem isTotal_rep_right : ISigma₁ ⊢ isTotal (rep Primrec.Code.right) := by
+  rw [rep_right]
+  pexact rightGraph_total
+
+theorem isTotal_rep_pair_of_isProofOf (f g a b : Nat) :
+    IsProofOf language isAxiomOf (isTotal (rep f)) a → IsProofOf language isAxiomOf
+    (isTotal (rep g)) b → (ISigma₁ ⊢ isTotal (rep (Primrec.Code.pair f g))) := by
+  intro ha hb
+  have hf : ISigma₁ ⊢ isTotal (rep f) := ⟨a, ha⟩
+  have hg : ISigma₁ ⊢ isTotal (rep g) := ⟨b, hb⟩
+  rw [rep_pair]
+  pexact (pairGraph_total (fun x y => ${rep f}(x, y)) (fun x y => ${rep g}(x, y)))[hf, hg]
+
+theorem isTotal_rep_comp_of_isProofOf (f g a b : Nat) :
+    IsProofOf language isAxiomOf (isTotal (rep f)) a → IsProofOf language isAxiomOf
+    (isTotal (rep g)) b → (ISigma₁ ⊢ isTotal (rep (Primrec.Code.comp f g))) := by
+  intro ha hb
+  have hf : ISigma₁ ⊢ isTotal (rep f) := ⟨a, ha⟩
+  have hg : ISigma₁ ⊢ isTotal (rep g) := ⟨b, hb⟩
+  rw [rep_comp]
+  pexact (compGraph_total (fun x y => ${rep f}(x, y)) (fun x y => ${rep g}(x, y)))[hf, hg]
+
+theorem isTotal_recGraph (p q : Nat) : isSigma₁ p = 1 → isSigma₁ q = 1 →
+    (ISigma₁ ⊢ isTotal ${p}) → (ISigma₁ ⊢ isTotal ${q}) → (ISigma₁ ⊢ ${isTotal (recGraph
+    (Formula.subst (liftSubst (shiftSubst language 2) language 2) language p) (Formula.subst
+    (liftSubst (shiftSubst language 2) language 2) language q) (Term.var language 0) (Term.var
+    language 1))}) := by
+  intro cp cq hp hq
+  have total := recGraph_total p q cp cq
+  pexact total[hp, hq]
+
+theorem isTotal_rep_rec_of_isProofOf (f g a b : Nat) :
+    IsProofOf language isAxiomOf (isTotal (rep f)) a → IsProofOf language isAxiomOf
+    (isTotal (rep g)) b → (ISigma₁ ⊢ isTotal (rep (Primrec.Code.rec f g))) := by
+  intro ha hb
+  rw [rep_rec]
+  exact isTotal_recGraph (rep f) (rep g) (isSigma₁_rep f) (isSigma₁_rep g) ⟨a, ha⟩ ⟨b, hb⟩
+
+extract_witness isTotal_rep_zero isTotal_rep_succ isTotal_rep_left isTotal_rep_right
+  isTotal_rep_pair_of_isProofOf isTotal_rep_comp_of_isProofOf isTotal_rep_rec_of_isProofOf
+
+/-- For every program code `e`, IΣ₁ proves that `rep e` has an output at every input. -/
+theorem rep_total (e : Nat) : ISigma₁ ⊢ ∀ x, ∃ y, ${rep e}(x, y) := by
+  have total : (ISigma₁ ⊢ isTotal (rep e)) := by
+    sigma_induction e using Primrec.Code.fold_induction _ (by decide)
+    · exact isTotal_rep_zero
+    · exact isTotal_rep_succ
+    · exact isTotal_rep_left
+    · exact isTotal_rep_right
+    · exact fun f g a b => isTotal_rep_pair_of_isProofOf f g a b
+    · exact fun f g a b => isTotal_rep_comp_of_isProofOf f g a b
+    · exact fun f g a b => isTotal_rep_rec_of_isProofOf f g a b
+  pexact total
+
+end ISigma₁
 
 end
 

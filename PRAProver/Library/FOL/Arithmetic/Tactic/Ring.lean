@@ -1,14 +1,13 @@
 module
 
-public import PRAProver.Library.FOL.Arithmetic.PA
+public import PRAProver.Library.FOL.Arithmetic.ISigma1
 
 /-!
-# Polynomial equalities in PA
+# Polynomial equalities in arithmetic
 
-`pring` proves equalities of arithmetic terms in `PA` by expanding successors as `1 + a`,
-distributing products over sums, and sorting sums and products into a canonical order. Each
-normalization step instantiates a theorem of `Q` or `PA` and combines the resulting equality
-derivations by congruence, transitivity, and symmetry.
+`pring` proves polynomial equalities in IΣ₁ and its extensions. It writes `succ(a)` as
+`1 + a`, distributes products over sums, and sorts the factors and summands. When both sides
+give the same polynomial, the tactic combines the proofs of these steps to prove the equality.
 -/
 
 public meta section
@@ -73,10 +72,10 @@ private def ordered (a b : TermView) : Bool := termOrder a b != .gt
 
 private partial def insert (laws : Laws) (op : Nat) (a b : TermView) : DeriveM Nat := do
   let unit := if op == 1 then zero else one
-  let ident := if op == 1 then `FOL.Q.add_zero else `FOL.PA.mul_one
-  let leftIdent := if op == 1 then `FOL.PA.zero_add else `FOL.PA.one_mul
-  let assoc := if op == 1 then `FOL.PA.add_assoc else `FOL.PA.mul_assoc
-  let comm := if op == 1 then `FOL.PA.add_comm else `FOL.PA.mul_comm
+  let ident := if op == 1 then `FOL.ArithmeticBase.add_zero else `FOL.ISigma₁.mul_one
+  let leftIdent := if op == 1 then `FOL.ISigma₁.zero_add else `FOL.ISigma₁.one_mul
+  let assoc := if op == 1 then `FOL.ISigma₁.add_assoc else `FOL.ISigma₁.mul_assoc
+  let comm := if op == 1 then `FOL.ISigma₁.add_comm else `FOL.ISigma₁.mul_comm
   let node := fun a b => TermView.app op [a, b]
   if a == unit then return ← law laws leftIdent [b]
   if b == unit then return ← law laws ident [a]
@@ -93,7 +92,7 @@ private partial def insert (laws : Laws) (op : Nat) (a b : TermView) : DeriveM N
 private partial def merge (laws : Laws) (op : Nat) (a b : TermView) : DeriveM Nat := do
   if let .app j [a₀, a₁] := a then
     if j == op then
-      let assoc := if op == 1 then `FOL.PA.add_assoc else `FOL.PA.mul_assoc
+      let assoc := if op == 1 then `FOL.ISigma₁.add_assoc else `FOL.ISigma₁.mul_assoc
       let p ← law laws assoc [a₀, a₁, b]
       let q ← merge laws op a₁ b
       let r ← eqCongr op [← eqRefl a₀, q]
@@ -102,16 +101,16 @@ private partial def merge (laws : Laws) (op : Nat) (a b : TermView) : DeriveM Na
   insert laws op a b
 
 private partial def product (laws : Laws) (a b : TermView) : DeriveM Nat := do
-  if a == zero then return ← law laws `FOL.PA.zero_mul [b]
-  if b == zero then return ← law laws `FOL.Q.mul_zero [a]
+  if a == zero then return ← law laws `FOL.ISigma₁.zero_mul [b]
+  if b == zero then return ← law laws `FOL.ArithmeticBase.mul_zero [a]
   if let .app 1 [a₀, a₁] := a then
-    let p ← law laws `FOL.PA.right_distrib [a₀, a₁, b]
+    let p ← law laws `FOL.ISigma₁.right_distrib [a₀, a₁, b]
     let q ← product laws a₀ b
     let r ← product laws a₁ b
     return ← eqTrans p (← eqTrans (← eqCongr 1 [q, r])
       (← merge laws 1 (← rhs q) (← rhs r)))
   if let .app 1 [b₀, b₁] := b then
-    let p ← law laws `FOL.PA.left_distrib [a, b₀, b₁]
+    let p ← law laws `FOL.ISigma₁.left_distrib [a, b₀, b₁]
     let q ← product laws a b₀
     let r ← product laws a b₁
     return ← eqTrans p (← eqTrans (← eqCongr 1 [q, r])
@@ -122,7 +121,7 @@ private partial def normalize (laws : Laws) (t : TermView) : DeriveM Nat := do
   if t == one then return ← eqRefl t
   match t with
   | .app 0 [a] =>
-    let p ← eqSymm (← law laws `FOL.PA.one_add [a])
+    let p ← eqSymm (← law laws `FOL.ISigma₁.one_add [a])
     let q ← normalize laws a
     eqTrans p (← eqTrans (← eqCongr 1 [← eqRefl one, q])
       (← merge laws 1 one (← rhs q)))
@@ -136,19 +135,19 @@ private partial def normalize (laws : Laws) (t : TermView) : DeriveM Nat := do
     eqTrans (← eqCongr 2 [p, q]) (← product laws (← rhs p) (← rhs q))
   | _ => eqRefl t
 
-/-- Prove a polynomial equality in `PA` by normalizing both sides. -/
+/-- Prove a polynomial equality in extensions of `ISigma₁` by normalizing both sides. -/
 syntax (name := pringTac) "pring" : praTactic
 
-/-- Prove an arithmetic polynomial equality in `PA` by normalizing both sides. -/
+/-- Prove an arithmetic polynomial equality in extensions of `ISigma₁` by normalizing both sides. -/
 @[pra_tactic pringTac]
 def evalRing : Tactic := closedFirst fun _ => do
   let g ← currentGoal
-  unless g.theory.name == `FOL.PA do throwError "pring requires PA"
   let .equal a b := g.formula | throwError "pring expects an equality"
-  let names := [`FOL.Q.add_zero, `FOL.PA.zero_add, `FOL.PA.add_assoc, `FOL.PA.add_comm,
-    `FOL.Q.mul_zero, `FOL.PA.zero_mul, `FOL.PA.mul_one, `FOL.PA.one_mul,
-    `FOL.PA.mul_assoc, `FOL.PA.mul_comm,
-    `FOL.PA.left_distrib, `FOL.PA.right_distrib, `FOL.PA.one_add]
+  let names := [`FOL.ArithmeticBase.add_zero, `FOL.ISigma₁.zero_add, `FOL.ISigma₁.add_assoc,
+      `FOL.ISigma₁.add_comm,
+    `FOL.ArithmeticBase.mul_zero, `FOL.ISigma₁.zero_mul, `FOL.ISigma₁.mul_one, `FOL.ISigma₁.one_mul,
+    `FOL.ISigma₁.mul_assoc, `FOL.ISigma₁.mul_comm,
+    `FOL.ISigma₁.left_distrib, `FOL.ISigma₁.right_distrib, `FOL.ISigma₁.one_add]
   let laws ← names.mapM fun name => do
     let p ← rule g (← `(folProof| $(mkIdent (`_root_ ++ name)):ident))
     return (name, p)

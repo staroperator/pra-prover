@@ -316,6 +316,21 @@ private partial def dischargeTest (candidate? : Predicate → Option Proof) (val
     return none
   | _ => return none
 
+/-- A procedure that uses the current PRA hypotheses to prove `test args = 1` when applying an
+axiom schema. -/
+abbrev SchemaTestProver := List Predicate → List Core.Term → CommandElabM Proof
+
+/-- `@[fol_schema_test name]` registers a proof procedure for schemas whose restriction uses
+the numerical test `name`. -/
+unsafe initialize schemaTestAttribute : KeyedDeclsAttribute SchemaTestProver ←
+  KeyedDeclsAttribute.init {
+    builtinName := `builtin_fol_schema_test
+    name := `fol_schema_test
+    descr := "proof procedure for a first-order schema restriction"
+    valueTypeName := ``SchemaTestProver
+    evalKey := fun _ stx => return (← Attribute.Builtin.getIdent stx).getId.eraseMacroScopes
+  }
+
 /-- Prove the PRA antecedent `premise` of the proof reference `ref` from a supplied proof, the
 goal's PRA hypotheses, or by calculation. A candidate is accepted when it states the premise.
 For an equation `test = 1`, a conjunction `band a b` needs both parts, a disjunction `bor a b`
@@ -343,6 +358,10 @@ def dischargeAntecedent (ref : Syntax) (shown : MessageData) (premise : Predicat
   unless rhs == one do failure
   let discharge := dischargeTest candidate?
   if let some p ← discharge test then return p
+  if let (.definition name [], args) := getAppFnArgs test then
+    for handler in schemaTestAttribute.getEntries (← getEnv) name do
+      try return ← handler.value ((← goalHypotheses).map (Core.betaReducePredicate depth)) args
+      catch error => if error.isInterrupt then throw error
   let calculated ← try some <$> (calculate test).run' {} catch error =>
     if error.isInterrupt then throw error else pure none
   if let some ⟨value, equation⟩ := calculated then
