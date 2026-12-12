@@ -27,6 +27,8 @@ bounded quantifiers, so the graph is Σ₁ when the base and step graphs are Σ�
   the output at a numeral input.
 - `ISigma₁.betaRecGraph_total` proves totality when the base and step formulas are total and Σ₁.
   `PA.betaRecGraph_total` gives the same conclusion for arbitrary total base and step formulas.
+- `ISigma₁.recursive_sequence_unique` proves uniqueness for any single-valued Σ₁ formula that
+  reads the sequence entries. `ISigma₁.betaRecGraph_unique` applies it to `betaBounded`.
 - In IΣ₁, uniqueness of remainders gives the decoding condition for every code.
   `ISigma₁.recGraph_iff_betaRecGraph` therefore lets the proofs of `ISigma₁.recGraph_total` and
   `ISigma₁.recGraph_unique` use the corresponding results for `betaRecGraph`.
@@ -206,32 +208,69 @@ theorem betaRecGraph_total (p q : Nat) : isSigma₁ p = 1 → isSigma₁ q = 1 �
     pcases hq(k, u, x) with ⟨v, hv⟩
     pexact ⟨v, extend(v, k, x)[⟨u, hu, hv⟩]⟩
 
+fol_theorem common_value_of_steps (left right nextLeft nextRight : formula of 1)
+    (step : formula of 2) : ISigma₁ ⊢
+    (∀ u r, left(u) → left(r) → u = r) → (∀ v r, right(v) → right(r) → v = r) →
+    (∀ r s t, step(r, s) → step(r, t) → s = t) →
+    (∃ r, left(r) ∧ right(r)) → (∃ u s, left(u) ∧ step(u, s) ∧ nextLeft(s)) →
+    (∃ v t, right(v) ∧ step(v, t) ∧ nextRight(t)) → ∃ s, nextLeft(s) ∧ nextRight(s) := by
+  pintro ha hb hstep ⟨r, har, hbr⟩ ⟨u, s, hau, hus, hcs⟩ ⟨v, t, hbv, hvt, hdt⟩
+  prw [ha(u, r)[hau, har]] at hus
+  prw [hb(v, r)[hbv, hbr]] at hvt
+  prw [← hstep(r, s, t)[hus, hvt]] at hdt
+  pexact ⟨s, hcs, hdt⟩
+
+/-- Two coded sequences that follow the same single-valued base and step agree at index `n`.
+The formula that reads an entry must be single-valued and Σ₁. This lets induction assert
+that the two sequences have a common value at each index through `n`. -/
+theorem recursive_sequence_unique (entry p q : Nat) : isSigma₁ entry = 1 →
+    (ISigma₁ ⊢ (∀ b c i r s, ${entry}(b, c, i, r) → ${entry}(b, c, i, s) → r = s) →
+      (∀ x y z, ${p}(x, y) → ${p}(x, z) → y = z) →
+      (∀ i u x y z, ${q}(x, u, i, y) → ${q}(x, u, i, z) → y = z) → ∀ x n y z,
+      (∃ b c, ((∃ u, ${p}(x, u) ∧ ${entry}(b, c, 0, u)) ∧
+        ∀ i, i < n → ∃ u v, ${entry}(b, c, i, u) ∧ ${q}(x, u, i, v) ∧
+          ${entry}(b, c, succ(i), v)) ∧ ${entry}(b, c, n, y)) →
+      (∃ d e, ((∃ v, ${p}(x, v) ∧ ${entry}(d, e, 0, v)) ∧
+        ∀ i, i < n → ∃ u v, ${entry}(d, e, i, u) ∧ ${q}(x, u, i, v) ∧
+          ${entry}(d, e, succ(i), v)) ∧ ${entry}(d, e, n, z)) → y = z) := by
+  intro he
+  pintro readUnique hp hq x n y z ⟨b, c, ⟨leftStart, hs⟩, hy⟩ ⟨d, e, ⟨rightStart, ht⟩, hz⟩
+  phave agree : ∀ i, i ≤ n → ∃ r, ${entry}(b, c, i, r) ∧ ${entry}(d, e, i, r)
+  · pintro i
+    pinduction i
+    · pintro _
+      pcases leftStart with ⟨u, hu, hbu⟩
+      pcases rightStart with ⟨v, hv, hdv⟩
+      prw [← hp(x, u, v)[hu, hv]] at hdv
+      pexact ⟨u, hbu, hdv⟩
+    · pintro k ih hk
+      phave hlt := and_left[Q.succ_le_iff_lt(k, n), hk]
+      papply common_value_of_steps (fun u => ${entry}(b, c, k, u))
+        (fun v => ${entry}(d, e, k, v)) (fun s => ${entry}(b, c, succ(k), s))
+        (fun t => ${entry}(d, e, succ(k), t)) (fun u v => ${q}(x, u, k, v))
+      · pexact readUnique(b, c, k)
+      · pexact readUnique(d, e, k)
+      · pintro r s t hqs hqt
+        pexact hq(k, r, x, s, t)[hqs, hqt]
+      · pexact ih[le_of_lt(k, n)[hlt]]
+      · pexact hs(k)[hlt]
+      · pexact ht(k)[hlt]
+  pcases agree(n)[le_refl(n)] with ⟨r, hrb, hrd⟩
+  ptrans r
+  · pexact readUnique(b, c, n, y, r)[hy, hrb]
+  · pexact readUnique(d, e, n, r, z)[hrd, hz]
+
 /-- If the base and step graphs have unique outputs, the recursion graph does too. -/
 fol_theorem betaRecGraph_unique (p : formula of 2) (q : formula of 4) : ISigma₁ ⊢
     (∀ x y z, p(x, y) → p(x, z) → y = z) →
     (∀ i u x y z, q(x, u, i, y) → q(x, u, i, z) → y = z) → ∀ x n y z,
     betaRecGraph p q y n x →
     betaRecGraph p q z n x → y = z := by
-  pintro hp hq x n y z ⟨b, c, ⟨⟨u, hu, hbu⟩, hs⟩, hy⟩ ⟨d, e, ⟨⟨v, hv, hdv⟩, ht⟩, hz⟩
-  phave agree : ∀ i, i ≤ n → ∃ r, betaBounded r b c i ∧ betaBounded r d e i
-  · pintro i
-    pinduction i
-    · pintro _
-      prw [← hp(x, u, v)[hu, hv]] at hdv
-      pexact ⟨u, hbu, hdv⟩
-    · pintro k ih hk
-      phave hlt := and_left[Q.succ_le_iff_lt(k, n), hk]
-      pcases ih[le_of_lt(k, n)[hlt]] with ⟨r, hrb, hrd⟩
-      pcases hs(k)[hlt] with ⟨u, s, hub, hqs, hsb⟩
-      pcases ht(k)[hlt] with ⟨v, t, hvd, hqt, htd⟩
-      prw [betaBounded_unique(u, r, b, c, k)[hub, hrb]] at hqs
-      prw [betaBounded_unique(v, r, d, e, k)[hvd, hrd]] at hqt
-      prw [← hq(k, r, x, s, t)[hqs, hqt]] at htd
-      pexact ⟨s, hsb, htd⟩
-  pcases agree(n)[le_refl(n)] with ⟨r, hrb, hrd⟩
-  ptrans r
-  · pexact betaBounded_unique(y, r, b, c, n)[hy, hrb]
-  · pexact betaBounded_unique(r, z, d, e, n)[hrd, hz]
+  have rule := recursive_sequence_unique (fol_formula[Arithmetic | betaBounded #0 #3 #2 #1]) p q
+    (by classify_sigma₁)
+  papply rule
+  pintro b c i r s
+  pexact betaBounded_unique(r, s, b, c, i)
 
 fol_theorem recStepGraph_total (q : formula of 2) : ISigma₁ ⊢
     (∀ x, ∃ y, q(x, y)) → ∀ i u x, ∃ v, recStepGraph q v i u x := by
@@ -501,6 +540,24 @@ theorem betaFunctional_num (b c n : Nat) :
   rw [boundedAll, num_succ] at all
   pexact all
 
+fol_theorem exists_pair_num_iff_eq (run : formula of 5) (x n r : Nat) : Q ⊢
+    (∀ b c y, run(${num x}, ${num n}, b, c, y) → y = ${num r}) →
+    (∃ b c, run(${num x}, ${num n}, b, c, ${num r})) →
+    ∀ y, (∃ a k b c, Arithmetic.pair ${num (_root_.pair x n)} a k ∧ run(a, k, b, c, y)) ↔
+      y = ${num r} := by
+  have components := pair_components_num (_root_.pair x n)
+  rw [unpairLeft_pair, unpairRight_pair] at components
+  pintro determined existsRun y
+  pconstructor
+  · pintro ⟨a, k, b, c, hp, hs⟩
+    pcases components(a, k)[hp] with ⟨ha, hk⟩
+    prw [ha, hk] at hs
+    pexact determined(b, c, y)[hs]
+  · pintro he
+    pcases existsRun with ⟨b, c, hr⟩
+    psubst he
+    pexact ⟨${num x}, ${num n}, b, c, (pair_num x n), hr⟩
+
 theorem recGraph_num_iff_of_isProofOf (values proofs : Nat → Nat) (p q x n base : Nat) :
     IsProofOf language isAxiomOf (representsAt p x (values 0)) base →
     (∀ i, i < n → IsProofOf language isAxiomOf
@@ -509,8 +566,6 @@ theorem recGraph_num_iff_of_isProofOf (values proofs : Nat → Nat) (p q x n bas
   intro hb hs
   have entry := certifiedEntryEq_of_isProofOf values proofs p (recStepFormula q) n x base n
     hb hs (le_refl n)
-  have input := pair_components_num (_root_.pair x n)
-  rw [unpairLeft_pair, unpairRight_pair] at input
   rcases beta_exists values (S n) with ⟨b, c, hcode⟩
   have encoded : ∀ i, i ≤ n → _root_.beta b c i = values i :=
     fun i hi => hcode i (and_right (lt_succ i n) hi)
@@ -518,20 +573,12 @@ theorem recGraph_num_iff_of_isProofOf (values proofs : Nat → Nat) (p q x n bas
       hb hs encoded
   have last := betaBounded_num b c n
   rw [encoded n (le_refl n)] at last
-  phave determined := entry
-  phave sequence := seq
-  pintro y
-  pconstructor
-  · pintro ⟨a, k, d, e, hp, hf, hseq, hlast⟩
-    pcases input(a, k)[hp] with ⟨ha, hk⟩
-    prw [ha, hk] at hseq
-    prw [hk] at hf
-    prw [hk] at hlast
-    pexact determined(d, e)[hf, hseq](y)[hlast]
-  · pintro he
-    psubst he
-    pexact ⟨${num x}, ${num n}, ${num b}, ${num c}, (pair_num x n),
-      (betaFunctional_num b c n), sequence, last⟩
+  papply exists_pair_num_iff_eq (fun a k d e y => betaFunctional d e k ∧
+    betaSequence ${p} ${recStepFormula q} d e k a ∧ betaBounded y d e k) x n (values n)
+  · phave determined := entry
+    pintro d e y ⟨hf, hseq, hy⟩
+    pexact determined(d, e)[hf, hseq](y)[hy]
+  · pexact ⟨${num b}, ${num c}, (betaFunctional_num b c n), seq, last⟩
 
 end Q
 
@@ -543,30 +590,50 @@ fol_theorem betaFunctional_all : ISigma₁ ⊢ ∀ b c n, betaFunctional b c n :
   pintro b c n i hi r hr s hs hbr hbs
   pexact betaBounded_unique(r, s, b, c, i)[hbr, hbs]
 
+fol_theorem exists_betaFunctional_iff (run : formula of 5) : ISigma₁ ⊢ ∀ z y,
+    (∃ x n b c, Arithmetic.pair z x n ∧ betaFunctional b c n ∧ run(x, n, b, c, y)) ↔
+      ∃ x n, Arithmetic.pair z x n ∧ ∃ b c, run(x, n, b, c, y) := by
+  pintro z y
+  pconstructor
+  · pintro ⟨x, n, b, c, hp, _, h⟩
+    pexact ⟨x, n, hp, b, c, h⟩
+  · pintro ⟨x, n, hp, b, c, h⟩
+    pexact ⟨x, n, b, c, hp, betaFunctional_all(b, c, n), h⟩
+
 fol_theorem recGraph_iff_betaRecGraph (p q : Nat) : ISigma₁ ⊢ ∀ z y,
     recGraph ${p} ${q} y z ↔ ∃ x n, Arithmetic.pair z x n ∧
       betaRecGraph ${p} ${recStepFormula q} y n x := by
-  pintro z y
-  pconstructor
-  · pintro ⟨x, n, b, c, hp, hf, seq, last⟩
-    pexact ⟨x, n, hp, b, c, seq, last⟩
-  · pintro ⟨x, n, hp, b, c, seq, last⟩
-    pexact ⟨x, n, b, c, hp, betaFunctional_all(b, c, n), seq, last⟩
+  pexact exists_betaFunctional_iff (fun x n b c y =>
+    betaSequence ${p} ${recStepFormula q} b c n x ∧ betaBounded y b c n)
+
+fol_theorem unique_of_iff_exists_pair (p : formula of 2) (q : formula of 3) : ISigma₁ ⊢
+    (∀ z y, p(z, y) ↔ ∃ x n, Arithmetic.pair z x n ∧ q(x, n, y)) →
+    (∀ x n y z, q(x, n, y) → q(x, n, z) → y = z) →
+    ∀ x y z, p(x, y) → p(x, z) → y = z := by
+  pintro equiv unique
+  phave paired := (pair_exists_unique (fun x n y => q(x, n, y)))[unique]
+  pintro x y z hy hz
+  pexact paired(x, y, z)[and_left[equiv(x, y), hy], and_left[equiv(x, z), hz]]
 
 /-- `ISigma₁` proves that `recGraph` has unique outputs when `p` and `q` have unique outputs. -/
 fol_theorem recGraph_unique (p q : formula of 2) : ISigma₁ ⊢
     (∀ x y z, p(x, y) → p(x, z) → y = z) → (∀ x y z, q(x, y) → q(x, z) → y = z) →
     ∀ x y z, recGraph p q y x → recGraph p q z x → y = z := by
   have iff := recGraph_iff_betaRecGraph p q
-  phave equiv := iff
   pintro hp hq
-  phave steps := (recStepGraph_unique (fun x y => q(x, y)))[hq]
-  phave unique := (betaRecGraph_unique (fun x y => p(x, y))
-    (fun x u i v => ${recStepFormula q}(x, u, i, v)))[hp, steps]
-  phave paired := (pair_exists_unique (fun x n y =>
-    betaRecGraph ${p} ${recStepFormula q} y n x))[unique]
-  pintro x y z hy hz
-  pexact paired(x, y, z)[and_left[equiv(x, y), hy], and_left[equiv(x, z), hz]]
+  papply (unique_of_iff_exists_pair (fun z y => recGraph p q y z)
+    (fun x n y => betaRecGraph ${p} ${recStepFormula q} y n x))[iff]
+  pexact (betaRecGraph_unique (fun x y => p(x, y))
+    (fun x u i v => ${recStepFormula q}(x, u, i, v)))[hp,
+    (recStepGraph_unique (fun x y => q(x, y)))[hq]]
+
+fol_theorem total_of_iff_exists_pair (p : formula of 2) (q : formula of 3) : ISigma₁ ⊢
+    (∀ z y, p(z, y) ↔ ∃ x n, Arithmetic.pair z x n ∧ q(x, n, y)) →
+    (∀ x n, ∃ y, q(x, n, y)) → ∀ z, ∃ y, p(z, y) := by
+  pintro equiv total z
+  pcases pair_surjective(z) with ⟨x, n, hpair⟩
+  pcases total(x, n) with ⟨y, hy⟩
+  pexact ⟨y, and_right[equiv(z, y), ⟨x, n, hpair, hy⟩]⟩
 
 /-- `ISigma₁` proves that `recGraph` is total when `p` and `q` are total Σ₁ graphs. -/
 theorem recGraph_total (p q : Nat) : isSigma₁ p = 1 → isSigma₁ q = 1 →
@@ -576,19 +643,14 @@ theorem recGraph_total (p q : Nat) : isSigma₁ p = 1 → isSigma₁ q = 1 →
   have stepClass : isSigma₁ (recStepFormula q) = 1 := by classify_sigma₁
   have total := betaRecGraph_total p (recStepFormula q) cp stepClass
   have eqv := recGraph_iff_betaRecGraph p q
-  phave iff := eqv
-  phave recur := total
   pintro hp hq
   phave steps := (recStepGraph_total (fun x y => ${q}(x, y)))[hq]
-  phave outputs := recur[hp, steps]
-  pintro z
-  pcases pair_surjective(z) with ⟨x, n, hpair⟩
-  pcases outputs(x, n) with ⟨y, hy⟩
-  pexact ⟨y, and_right[iff(z, y), ⟨x, n, hpair, hy⟩]⟩
+  pexact (total_of_iff_exists_pair (fun z y => recGraph ${p} ${q} y z)
+    (fun x n y => betaRecGraph ${p} ${recStepFormula q} y n x))[eqv, total[hp, steps]]
 
 end ISigma₁
 
-extract_witness ISigma₁.recGraph_unique Q.recGraph_num_iff_of_isProofOf
+extract_witness ISigma₁.recGraph_total ISigma₁.recGraph_unique Q.recGraph_num_iff_of_isProofOf
 
 end
 

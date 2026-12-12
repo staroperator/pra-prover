@@ -139,8 +139,7 @@ fol_theorem add_eq_zero_iff : Q ⊢ ∀ x y, x + y = 0 ↔ x = 0 ∧ y = 0 := by
 
 fol_theorem le_of_add_eq : Q ⊢ ∀ x y z, x + y = z → y ≤ z := by
   pintro x y z h
-  prw [ArithmeticBase.le_iff_exists_add]
-  pexact ⟨x, h⟩
+  pexact and_right[ArithmeticBase.le_iff_exists_add(y, z), ⟨x, h⟩]
 
 fol_theorem lt_of_add_eq : Q ⊢ ∀ z x y, z + succ(x) = y → x < y := by
   pintro z x y h
@@ -168,8 +167,13 @@ fol_theorem le_zero_iff_eq_zero : Q ⊢ ∀ x, x ≤ 0 ↔ x = 0 := by
 
 fol_theorem succ_le_iff_lt : Q ⊢ ∀ x y, succ(x) ≤ y ↔ x < y := by
   pintro x y
-  prw [ArithmeticBase.le_iff_exists_add(succ(x), y), ArithmeticBase.lt_iff_exists_add(x, y)]
-  pconstructor <;> passumption
+  pconstructor
+  · pintro h
+    pexact and_right[ArithmeticBase.lt_iff_exists_add(x, y),
+      ArithmeticBase.exists_add_of_le(succ(x), y)[h]]
+  · pintro h
+    pexact and_right[ArithmeticBase.le_iff_exists_add(succ(x), y),
+      ArithmeticBase.exists_add_of_lt(x, y)[h]]
 
 fol_theorem one_le_iff_zero_lt : Q ⊢ ∀ x, 1 ≤ x ↔ 0 < x := by
   pintro x
@@ -177,15 +181,7 @@ fol_theorem one_le_iff_zero_lt : Q ⊢ ∀ x, 1 ≤ x ↔ 0 < x := by
 
 fol_theorem succ_le_succ_iff : Q ⊢ ∀ x y, succ(x) ≤ succ(y) ↔ x ≤ y := by
   pintro x y
-  pconstructor
-  · pintro hle
-    pcases ArithmeticBase.exists_add_of_le(..)[hle] with ⟨z, hz⟩
-    prw [ArithmeticBase.add_succ] at hz
-    pexact Q.le_of_add_eq(z, _, _)[Q.succ_inj(z + x, y)[hz]]
-  · pintro hle
-    pcases ArithmeticBase.exists_add_of_le(..)[hle] with ⟨z, hz⟩
-    papply Q.le_of_add_eq(z, _, _)
-    prw [ArithmeticBase.add_succ, hz]
+  pexact succ_le_iff_lt(x, succ(y))
 
 fol_theorem not_lt_zero : Q ⊢ ∀ x, ¬ x < 0 := by
   pintro x

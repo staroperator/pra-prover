@@ -293,18 +293,6 @@ fol_theorem add_le_add_iff_right : ISigma₁ ⊢ ∀ x y z, x + z ≤ y + z ↔ 
   · pintro h
     pexact add_le_add(x, y, z, z)[h, le_refl(z)]
 
-fol_theorem le_add_of_le_left : ISigma₁ ⊢ ∀ x y z, x ≤ y → x ≤ z + y := by
-  pintro x y z h
-  pcases ArithmeticBase.exists_add_of_le(..)[h] with ⟨a, ha⟩
-  papply Q.le_of_add_eq(z + a, _, _)
-  prw [add_assoc, ha]
-
-fol_theorem le_add_of_le_right : ISigma₁ ⊢ ∀ x y z, x ≤ y → x ≤ y + z := by
-  pintro x y z h
-  pcases ArithmeticBase.exists_add_of_le(..)[h] with ⟨a, ha⟩
-  papply Q.le_of_add_eq(a + z, _, _)
-  prw [add_right_comm(a, z, x), ha]
-
 fol_theorem le_add_left : ISigma₁ ⊢ ∀ x y, x ≤ y + x := by
   pintro x y
   pexact Q.le_of_add_eq(y, _, _)[rfl]
@@ -312,6 +300,14 @@ fol_theorem le_add_left : ISigma₁ ⊢ ∀ x y, x ≤ y + x := by
 fol_theorem le_add_right : ISigma₁ ⊢ ∀ x y, x ≤ x + y := by
   pintro x y
   pexact Q.le_of_add_eq(y, _, _)[add_comm(y, x)]
+
+fol_theorem le_add_of_le_left : ISigma₁ ⊢ ∀ x y z, x ≤ y → x ≤ z + y := by
+  pintro x y z h
+  pexact le_trans(x, y, z + y)[h, le_add_left(y, z)]
+
+fol_theorem le_add_of_le_right : ISigma₁ ⊢ ∀ x y z, x ≤ y → x ≤ y + z := by
+  pintro x y z h
+  pexact le_trans(x, y, y + z)[h, le_add_right(y, z)]
 
 fol_theorem add_lt_add_of_le_of_lt : ISigma₁ ⊢ ∀ x y z w, x ≤ y → z < w → x + z < y + w := by
   pintro x y z w hxy hzw
@@ -326,16 +322,6 @@ fol_theorem add_lt_add_of_lt_of_le : ISigma₁ ⊢ ∀ x y z w, x < y → z ≤ 
   pcases ArithmeticBase.exists_add_of_le(..)[hzw] with ⟨b, hb⟩
   papply Q.lt_of_add_eq(a + b, _, _)
   prw [succ_add, ArithmeticBase.add_succ, ← add_assoc, add_right_comm(a, b, x), ← ha, ← hb]
-
-fol_theorem lt_add_of_lt_left : ISigma₁ ⊢ ∀ x y z, x < y → x < z + y := by
-  pintro x y z
-  prw [← Q.succ_le_iff_lt(x, y), ← Q.succ_le_iff_lt(x, z + y)]
-  pexact le_add_of_le_left(succ(x), y, z)
-
-fol_theorem lt_add_of_lt_right : ISigma₁ ⊢ ∀ x y z, x < y → x < y + z := by
-  pintro x y z
-  prw [← Q.succ_le_iff_lt(x, y), ← Q.succ_le_iff_lt(x, y + z)]
-  pexact le_add_of_le_right(succ(x), y, z)
 
 fol_theorem mul_le_mul : ISigma₁ ⊢ ∀ x y z w, x ≤ y → z ≤ w → x * z ≤ y * w := by
   pintro x y z w hxy hzw
@@ -383,9 +369,17 @@ fol_theorem succ_ne_self : ISigma₁ ⊢ ∀ x, succ(x) ≠ x := by
   prw [zero_add, h]
 
 fol_theorem lt_of_lt_of_le : ISigma₁ ⊢ ∀ x y z, x < y → y ≤ z → x < z := by
-  pintro x y z
-  prw [← Q.succ_le_iff_lt(x, y), ← Q.succ_le_iff_lt(x, z)]
-  pexact le_trans(succ(x), y, z)
+  pintro x y z hxy hyz
+  pexact and_left[Q.succ_le_iff_lt(x, z),
+    le_trans(succ(x), y, z)[and_right[Q.succ_le_iff_lt(x, y), hxy], hyz]]
+
+fol_theorem lt_add_of_lt_left : ISigma₁ ⊢ ∀ x y z, x < y → x < z + y := by
+  pintro x y z h
+  pexact lt_of_lt_of_le(x, y, z + y)[h, le_add_left(y, z)]
+
+fol_theorem lt_add_of_lt_right : ISigma₁ ⊢ ∀ x y z, x < y → x < y + z := by
+  pintro x y z h
+  pexact lt_of_lt_of_le(x, y, y + z)[h, le_add_right(y, z)]
 
 fol_theorem lt_of_le_of_lt : ISigma₁ ⊢ ∀ x y z, x ≤ y → y < z → x < z := by
   pintro x y z hxy hyz

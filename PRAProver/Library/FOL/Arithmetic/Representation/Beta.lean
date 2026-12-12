@@ -131,30 +131,26 @@ namespace ISigma₁
 
 open Arithmetic
 
-/-- A finite beta sequence can be extended by one value, preserving all earlier entries. -/
-fol_theorem beta_extend : ISigma₁ ⊢
-    ∀ b c n z, ∃ d e, (∀ i r, i < n → Arithmetic.beta r b c i → Arithmetic.beta r d e i) ∧
-    Arithmetic.beta z d e n := by
-  pintro b c n z
-  pcases finite_common_multiple(succ(n)) with ⟨a, ha, hdiv⟩
-  phave pairs := bezout_betaModulus_mul_succ_of_lt(a, b + z, succ(n))[ha, hdiv]
-  phave choices : ∀ i, i < succ(n) → ∃ r,
-      (betaAppendResidue b c n z)(i, r) ∧ r < betaModulus (a * succ(b + z)) i
-  · pintro i hi
-    pcases and_left[lt_succ_iff_lt_or_eq(i, n), hi] with hin | he
-    · pcases beta_total(b, c, i) with ⟨r, hr⟩
-      pcases hr with ⟨hlt, q, hq⟩
-      phave hrb : r ≤ b
-      · prw [hq]
-        pexact le_add_left(r, betaModulus c i * q)
-      pexact ⟨r, or_left[⟨hin, hlt, q, hq⟩],
-        lt_betaModulus_mul_succ_of_le(a, b + z, i, r)[ha, le_add_of_le_right(r, b, z)[hrb]]⟩
-    · pexact ⟨z, or_right[⟨he, rfl⟩],
-        lt_betaModulus_mul_succ_of_le(a, b + z, i, z)[ha, le_add_left(z, b)]⟩
-  have admissible : isSigma₁ (betaAppendResidue b c n z) = 1 := by classify_sigma₁
-  have crt := chinese_remainder (betaAppendResidue b c n z) admissible
-  pcases crt(a * succ(b + z), succ(n))[choices, pairs] with ⟨d, hall⟩
-  pexists d, a * succ(b + z)
+fol_theorem exists_betaAppendResidue : ISigma₁ ⊢ ∀ a b c n z, 0 < a →
+    ∀ i, i < succ(n) → ∃ r, (betaAppendResidue b c n z)(i, r) ∧
+      r < betaModulus (a * succ(b + z)) i := by
+  pintro a b c n z ha i hi
+  pcases and_left[lt_succ_iff_lt_or_eq(i, n), hi] with hin | he
+  · pcases beta_total(b, c, i) with ⟨r, hr⟩
+    pcases hr with ⟨hlt, q, hq⟩
+    phave hrb : r ≤ b
+    · prw [hq]
+      pexact le_add_left(r, betaModulus c i * q)
+    pexact ⟨r, or_left[⟨hin, hlt, q, hq⟩],
+      lt_betaModulus_mul_succ_of_le(a, b + z, i, r)[ha, le_add_of_le_right(r, b, z)[hrb]]⟩
+  · pexact ⟨z, or_right[⟨he, rfl⟩],
+      lt_betaModulus_mul_succ_of_le(a, b + z, i, z)[ha, le_add_left(z, b)]⟩
+
+fol_theorem beta_extend_of_betaAppendResidue : ISigma₁ ⊢ ∀ b c n z d e,
+    (∀ i, i < succ(n) → ∃ r, (betaAppendResidue b c n z)(i, r) ∧ Arithmetic.beta r d e i) →
+    (∀ i r, i < n → Arithmetic.beta r b c i → Arithmetic.beta r d e i) ∧
+      Arithmetic.beta z d e n := by
+  pintro b c n z d e hall
   pconstructor
   · pintro i r hin hr
     pcases hall(i)[lt_succ_of_lt(i, n)[hin]] with ⟨s, ⟨hi, hs⟩ | ⟨hi, hs⟩, value⟩
@@ -166,6 +162,20 @@ fol_theorem beta_extend : ISigma₁ ⊢
     · pexact false_elim[not_lt_of_ge(n, n)[le_refl(n), hi]]
     · prw [hr] at value
       pexact value
+
+/-- A finite beta sequence can be extended by one value, preserving all earlier entries. -/
+fol_theorem beta_extend : ISigma₁ ⊢
+    ∀ b c n z, ∃ d e, (∀ i r, i < n → Arithmetic.beta r b c i → Arithmetic.beta r d e i) ∧
+    Arithmetic.beta z d e n := by
+  pintro b c n z
+  pcases finite_common_multiple(succ(n)) with ⟨a, ha, hdiv⟩
+  phave pairs := bezout_betaModulus_mul_succ_of_lt(a, b + z, succ(n))[ha, hdiv]
+  have admissible : isSigma₁ (betaAppendResidue b c n z) = 1 := by classify_sigma₁
+  have crt := chinese_remainder (betaAppendResidue b c n z) admissible
+  pcases crt(a * succ(b + z), succ(n))[exists_betaAppendResidue(a, b, c, n, z)[ha], pairs] with
+    ⟨d, hall⟩
+  pexact ⟨d, a * succ(b + z),
+    beta_extend_of_betaAppendResidue(b, c, n, z, d, a * succ(b + z))[hall]⟩
 
 /-- If a Σ₁ formula has a witness at every index below `l`, one beta code stores a witness for
 each index. -/
