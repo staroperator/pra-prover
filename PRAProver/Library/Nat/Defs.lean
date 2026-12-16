@@ -203,6 +203,9 @@ theorem pred_le_iff : ∀ x y, pred x ≤ y ↔ x ≤ S y := by
   rw [LE, LE, ← pred_sub, sub_succ]
   exact iff_refl
 
+theorem le_succ_pred : ∀ n, n ≤ S (pred n) :=
+  fun n => and_left (pred_le_iff n (pred n)) (le_refl _)
+
 theorem le_antisymm : ∀ x y, x ≤ y → y ≤ x → x = y := by
   intro x y
   induction y with k ih
@@ -350,6 +353,16 @@ theorem lt_succ_iff : ∀ x y, x < S y ↔ x < y ∨ x = y := by
   · rintro (h | h)
     · exact le_of_lt x y h
     · rw [h]; exact le_refl y
+
+theorem eq_zero_of_lt_one : ∀ i, i < 1 → i = 0 :=
+  fun i hi => le_zero i (and_left (lt_succ i 0) hi)
+
+theorem eq_of_lt_two (f g : Nat → Nat) : f 0 = g 0 → f 1 = g 1 →
+    ∀ i, i < 2 → f i = g i := by
+  intro h0 h1 i hi
+  rcases and_left (lt_succ_iff i 1) hi with lt | eq
+  · rw [eq_zero_of_lt_one i lt, h0]
+  · rw [eq, h1]
 
 theorem lt_of_lt_of_le : ∀ x y z, x < y → y ≤ z → x < z :=
   fun x y z hxy hyz => le_trans (S x) y z hxy hyz

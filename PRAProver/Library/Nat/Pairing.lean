@@ -188,6 +188,9 @@ theorem pair_lt_right : ∀ a b c d, a ≤ c → b < d → pair a b < pair c d :
   exact lt_of_le_of_lt (a + b) (c + b) (c + d)
     (add_le_add_right a c b ha) (add_lt_add_left b d c hb)
 
+theorem pair_lt : ∀ a b c d, a < c → b < d → pair a b < pair c d :=
+  fun a b c d ha hb => pair_lt_left a b c d ha (le_of_lt b d hb)
+
 theorem pair_mono : ∀ a b c d, a ≤ c → b ≤ d → pair a b ≤ pair c d := by
   intro a b c d ha hb
   rcases lt_or_eq_of_le a c ha with hlt | he
@@ -205,6 +208,28 @@ theorem pair_lt_of_lt_of_le_succ (a b k l : Nat) : a < b → k ≤ S l →
   have h := pair_mono (S a) l b l hab (le_refl l)
   rw [pair_succ_eq] at h
   exact lt_of_le_of_lt _ _ _ (pair_mono a k a (S l) (le_refl a) hk) h
+
+/-- Strong induction on `pair a b` for a binary relation `P` decided by `f`. -/
+theorem strong_induction_pair_of_bool (P : Nat → Nat → Prop) (f : Nat → Nat → Nat) :
+    RelDecidedBy P f →
+    (∀ a b, (∀ x y, pair x y < pair a b → P x y) → P a b) → ∀ a b, P a b := by
+  intro spec step
+  have total : ∀ k, P (unpairLeft k) (unpairRight k) := by
+    apply strong_induction_of_bool
+      (fun k => P (unpairLeft k) (unpairRight k))
+      (fun k => f (unpairLeft k) (unpairRight k))
+    · exact fun k => spec (unpairLeft k) (unpairRight k)
+    · intro k ih
+      apply step (unpairLeft k) (unpairRight k)
+      intro x y h
+      rw [pair_unpair] at h
+      have hp := ih (pair x y) h
+      rw [unpairLeft_pair, unpairRight_pair] at hp
+      exact hp
+  intro a b
+  have h := total (pair a b)
+  rw [unpairLeft_pair, unpairRight_pair] at h
+  exact h
 
 theorem triangular_double : ∀ n, triangular n + triangular n = n * S n := by
   intro n

@@ -9,7 +9,6 @@ public import PRAProver.Library.FOL.Common.Substitution
 module bounds the result of a substitution by bounds on its replacement terms. A formula whose
 free variables are all replaced by closed terms is therefore a sentence.
 
-- `Tuple.max_le_of_get_le` bounds the largest component of a tuple of positive length.
 - `Term.bound_subst_le_of_bound_le` and `Formula.bound_substWithDepth_le_of_bound_le` bound a
   substituted term or formula using bounds on the replacements for the variable positions it uses.
 - `Formula.closed_subst` proves that replacing the free variables of a formula by closed terms
@@ -27,31 +26,6 @@ free variables are all replaced by closed terms is therefore a sentence.
 @[expose] public section
 
 pra
-
-namespace Tuple
-
-/-- A bound on every component of a tuple of positive length bounds its largest component. -/
-theorem max_le_of_get_le : ∀ n xs m, 0 < n → (∀ i, i < n → get n xs i ≤ m) → max n xs ≤ m := by
-  intro n xs m hn h
-  have prefixes : ∀ k, k < n →
-      primrec (get n xs 0) (fun i r => _root_.max r (get n xs (S i))) k ≤ m := by
-    intro k
-    induction k with k ih
-    · exact h 0
-    · intro hk
-      change _root_.max (primrec (get n xs 0) (fun i r => _root_.max r (get n xs (S i))) k)
-        (get n xs (S k)) ≤ m
-      have hlt : k < n := lt_of_lt_of_le k (S k) n (lt_succ_self k) (le_of_lt (S k) n hk)
-      exact max_le _ _ _ (ih hlt) (h (S k) hk)
-  have hz : ¬ n = 0 := by
-    intro h0
-    rw [h0] at hn
-    exact not_lt_self 0 hn
-  have hp := lt_succ_self (pred n)
-  rw [succ_pred n hz] at hp
-  exact prefixes (pred n) hp
-
-end Tuple
 
 namespace FOL
 

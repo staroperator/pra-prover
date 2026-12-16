@@ -204,12 +204,6 @@ def isLogicalAxiomOf : Nat → Nat → Nat → Nat := fun L F w =>
 /-- `IsLogicalAxiom L F` holds when some witness `w` satisfies `isLogicalAxiomOf L F w = 1`. -/
 def IsLogicalAxiom : Nat → Nat → Prop := fun L F => ∃ w, isLogicalAxiomOf L F w = 1
 
-/-- Skip one unsuccessful schema test. Applying this equation records the comparison explicitly
-when the acceptance proof is translated to first-order PRA. -/
-theorem LogicalAxiom.skipTag : ∀ tag n, eqb tag n = 0 → ∀ x y, ite (eqb tag n) x y = y := by
-  intro tag n flag x y
-  rw [flag, ite_zero]
-
 theorem isLogicalAxiomOf_verum : ∀ L,
     isLogicalAxiomOf L verum LogicalAxiom.verum = 1 := by
   intro L
@@ -221,7 +215,7 @@ theorem isLogicalAxiomOf_implication : ∀ L A B,
     isLogicalAxiomOf L (imp A (imp B A)) (LogicalAxiom.implication A B) = 1 := by
   intro L A B
   rw [LogicalAxiom.implication, isLogicalAxiomOf, unpairLeft_pair]
-  have skip := LogicalAxiom.skipTag 1
+  have skip := ite_eqb_of_eq_zero 1
   rw [skip 0 rfl, eqb_self 1, ite_succ, unpairRight_pair]
   repeat first | rw [unpairLeft_pair] | rw [unpairRight_pair]
   exact eqb_self _
@@ -231,7 +225,7 @@ theorem isLogicalAxiomOf_implicationDistribution : ∀ L A B C,
       (LogicalAxiom.implicationDistribution A B C) = 1 := by
   intro L A B C
   rw [LogicalAxiom.implicationDistribution, isLogicalAxiomOf, unpairLeft_pair]
-  have skip := LogicalAxiom.skipTag 2
+  have skip := ite_eqb_of_eq_zero 2
   rw [skip 0 rfl, skip 1 rfl, eqb_self 2, ite_succ, unpairRight_pair]
   repeat first | rw [unpairLeft_pair] | rw [unpairRight_pair]
   exact eqb_self _
@@ -241,7 +235,7 @@ theorem isLogicalAxiomOf_contraposition : ∀ L A B,
       1 := by
   intro L A B
   rw [LogicalAxiom.contraposition, isLogicalAxiomOf, unpairLeft_pair]
-  have skip := LogicalAxiom.skipTag 3
+  have skip := ite_eqb_of_eq_zero 3
   rw [skip 0 rfl, skip 1 rfl, skip 2 rfl, eqb_self 3, ite_succ, unpairRight_pair]
   repeat first | rw [unpairLeft_pair] | rw [unpairRight_pair]
   exact eqb_self _
@@ -250,7 +244,7 @@ theorem isLogicalAxiomOf_conjunctionIntro : ∀ L A B,
     isLogicalAxiomOf L (imp A (imp B (conj A B))) (LogicalAxiom.conjunctionIntro A B) = 1 := by
   intro L A B
   rw [LogicalAxiom.conjunctionIntro, isLogicalAxiomOf, unpairLeft_pair]
-  have skip := LogicalAxiom.skipTag 4
+  have skip := ite_eqb_of_eq_zero 4
   rw [skip 0 rfl, skip 1 rfl, skip 2 rfl, skip 3 rfl, eqb_self 4, ite_succ, unpairRight_pair]
   repeat first | rw [unpairLeft_pair] | rw [unpairRight_pair]
   exact eqb_self _
@@ -259,7 +253,7 @@ theorem isLogicalAxiomOf_conjunctionLeft : ∀ L A B,
     isLogicalAxiomOf L (imp (conj A B) A) (LogicalAxiom.conjunctionLeft A B) = 1 := by
   intro L A B
   rw [LogicalAxiom.conjunctionLeft, isLogicalAxiomOf, unpairLeft_pair]
-  have skip := LogicalAxiom.skipTag 5
+  have skip := ite_eqb_of_eq_zero 5
   rw [skip 0 rfl, skip 1 rfl, skip 2 rfl, skip 3 rfl, skip 4 rfl, eqb_self 5, ite_succ,
     unpairRight_pair]
   repeat first | rw [unpairLeft_pair] | rw [unpairRight_pair]
@@ -269,7 +263,7 @@ theorem isLogicalAxiomOf_conjunctionRight : ∀ L A B,
     isLogicalAxiomOf L (imp (conj A B) B) (LogicalAxiom.conjunctionRight A B) = 1 := by
   intro L A B
   rw [LogicalAxiom.conjunctionRight, isLogicalAxiomOf, unpairLeft_pair]
-  have skip := LogicalAxiom.skipTag 6
+  have skip := ite_eqb_of_eq_zero 6
   rw [skip 0 rfl, skip 1 rfl, skip 2 rfl, skip 3 rfl, skip 4 rfl, skip 5 rfl, eqb_self 6, ite_succ,
     unpairRight_pair]
   repeat first | rw [unpairLeft_pair] | rw [unpairRight_pair]
@@ -279,7 +273,7 @@ theorem isLogicalAxiomOf_disjunctionLeft : ∀ L A B,
     isLogicalAxiomOf L (imp A (disj A B)) (LogicalAxiom.disjunctionLeft A B) = 1 := by
   intro L A B
   rw [LogicalAxiom.disjunctionLeft, isLogicalAxiomOf, unpairLeft_pair]
-  have skip := LogicalAxiom.skipTag 7
+  have skip := ite_eqb_of_eq_zero 7
   rw [skip 0 rfl, skip 1 rfl, skip 2 rfl, skip 3 rfl, skip 4 rfl, skip 5 rfl, skip 6 rfl,
     eqb_self 7, ite_succ, unpairRight_pair]
   repeat first | rw [unpairLeft_pair] | rw [unpairRight_pair]
@@ -289,7 +283,7 @@ theorem isLogicalAxiomOf_disjunctionRight : ∀ L A B,
     isLogicalAxiomOf L (imp B (disj A B)) (LogicalAxiom.disjunctionRight A B) = 1 := by
   intro L A B
   rw [LogicalAxiom.disjunctionRight, isLogicalAxiomOf, unpairLeft_pair]
-  have skip := LogicalAxiom.skipTag 8
+  have skip := ite_eqb_of_eq_zero 8
   rw [skip 0 rfl, skip 1 rfl, skip 2 rfl, skip 3 rfl, skip 4 rfl, skip 5 rfl, skip 6 rfl,
     skip 7 rfl, eqb_self 8, ite_succ, unpairRight_pair]
   repeat first | rw [unpairLeft_pair] | rw [unpairRight_pair]
@@ -300,7 +294,7 @@ theorem isLogicalAxiomOf_disjunctionElim : ∀ L A B C,
       (LogicalAxiom.disjunctionElim A B C) = 1 := by
   intro L A B C
   rw [LogicalAxiom.disjunctionElim, isLogicalAxiomOf, unpairLeft_pair]
-  have skip := LogicalAxiom.skipTag 9
+  have skip := ite_eqb_of_eq_zero 9
   rw [skip 0 rfl, skip 1 rfl, skip 2 rfl, skip 3 rfl, skip 4 rfl, skip 5 rfl, skip 6 rfl,
     skip 7 rfl, skip 8 rfl, eqb_self 9, ite_succ, unpairRight_pair]
   repeat first | rw [unpairLeft_pair] | rw [unpairRight_pair]
@@ -310,7 +304,7 @@ theorem isLogicalAxiomOf_instantiation : ∀ L A t,
     isLogicalAxiomOf L (imp (all A) (instantiate L A t)) (LogicalAxiom.instantiation A t) = 1 := by
   intro L A t
   rw [LogicalAxiom.instantiation, isLogicalAxiomOf, unpairLeft_pair]
-  have skip := LogicalAxiom.skipTag 10
+  have skip := ite_eqb_of_eq_zero 10
   rw [skip 0 rfl, skip 1 rfl, skip 2 rfl, skip 3 rfl, skip 4 rfl, skip 5 rfl, skip 6 rfl,
     skip 7 rfl, skip 8 rfl, skip 9 rfl, eqb_self 10, ite_succ, unpairRight_pair]
   repeat first | rw [unpairLeft_pair] | rw [unpairRight_pair]
@@ -321,7 +315,7 @@ theorem isLogicalAxiomOf_quantifierImplication : ∀ L A B,
       (LogicalAxiom.quantifierImplication A B) = 1 := by
   intro L A B
   rw [LogicalAxiom.quantifierImplication, isLogicalAxiomOf, unpairLeft_pair]
-  have skip := LogicalAxiom.skipTag 11
+  have skip := ite_eqb_of_eq_zero 11
   rw [skip 0 rfl, skip 1 rfl, skip 2 rfl, skip 3 rfl, skip 4 rfl, skip 5 rfl, skip 6 rfl,
     skip 7 rfl, skip 8 rfl, skip 9 rfl, skip 10 rfl, eqb_self 11, ite_succ, unpairRight_pair]
   repeat first | rw [unpairLeft_pair] | rw [unpairRight_pair]
@@ -331,7 +325,7 @@ theorem isLogicalAxiomOf_existentialIntro : ∀ L A,
     isLogicalAxiomOf L (imp (neg (all (neg A))) (ex A)) (LogicalAxiom.existentialIntro A) = 1 := by
   intro L A
   rw [LogicalAxiom.existentialIntro, isLogicalAxiomOf, unpairLeft_pair]
-  have skip := LogicalAxiom.skipTag 12
+  have skip := ite_eqb_of_eq_zero 12
   rw [skip 0 rfl, skip 1 rfl, skip 2 rfl, skip 3 rfl, skip 4 rfl, skip 5 rfl, skip 6 rfl,
     skip 7 rfl, skip 8 rfl, skip 9 rfl, skip 10 rfl, skip 11 rfl, eqb_self 12, ite_succ,
     unpairRight_pair]
@@ -341,7 +335,7 @@ theorem isLogicalAxiomOf_existentialElim : ∀ L A,
     isLogicalAxiomOf L (imp (ex A) (neg (all (neg A)))) (LogicalAxiom.existentialElim A) = 1 := by
   intro L A
   rw [LogicalAxiom.existentialElim, isLogicalAxiomOf, unpairLeft_pair]
-  have skip := LogicalAxiom.skipTag 13
+  have skip := ite_eqb_of_eq_zero 13
   rw [skip 0 rfl, skip 1 rfl, skip 2 rfl, skip 3 rfl, skip 4 rfl, skip 5 rfl, skip 6 rfl,
     skip 7 rfl, skip 8 rfl, skip 9 rfl, skip 10 rfl, skip 11 rfl, skip 12 rfl, eqb_self 13,
     ite_succ, unpairRight_pair]
@@ -351,7 +345,7 @@ theorem isLogicalAxiomOf_reflexivity : ∀ L t,
     isLogicalAxiomOf L (equal L t t) (LogicalAxiom.reflexivity t) = 1 := by
   intro L t
   rw [LogicalAxiom.reflexivity, isLogicalAxiomOf, unpairLeft_pair]
-  have skip := LogicalAxiom.skipTag 14
+  have skip := ite_eqb_of_eq_zero 14
   rw [skip 0 rfl, skip 1 rfl, skip 2 rfl, skip 3 rfl, skip 4 rfl, skip 5 rfl, skip 6 rfl,
     skip 7 rfl, skip 8 rfl, skip 9 rfl, skip 10 rfl, skip 11 rfl, skip 12 rfl, skip 13 rfl,
     eqb_self 14, ite_succ, unpairRight_pair]
@@ -361,7 +355,7 @@ theorem isLogicalAxiomOf_symmetry : ∀ L s t,
     isLogicalAxiomOf L (imp (equal L s t) (equal L t s)) (LogicalAxiom.symmetry s t) = 1 := by
   intro L s t
   rw [LogicalAxiom.symmetry, isLogicalAxiomOf, unpairLeft_pair]
-  have skip := LogicalAxiom.skipTag 15
+  have skip := ite_eqb_of_eq_zero 15
   rw [skip 0 rfl, skip 1 rfl, skip 2 rfl, skip 3 rfl, skip 4 rfl, skip 5 rfl, skip 6 rfl,
     skip 7 rfl, skip 8 rfl, skip 9 rfl, skip 10 rfl, skip 11 rfl, skip 12 rfl, skip 13 rfl,
     skip 14 rfl, eqb_self 15, ite_succ, unpairRight_pair]
@@ -373,7 +367,7 @@ theorem isLogicalAxiomOf_transitivity : ∀ L s t u,
       (LogicalAxiom.transitivity s t u) = 1 := by
   intro L s t u
   rw [LogicalAxiom.transitivity, isLogicalAxiomOf, unpairLeft_pair]
-  have skip := LogicalAxiom.skipTag 16
+  have skip := ite_eqb_of_eq_zero 16
   rw [skip 0 rfl, skip 1 rfl, skip 2 rfl, skip 3 rfl, skip 4 rfl, skip 5 rfl, skip 6 rfl,
     skip 7 rfl, skip 8 rfl, skip 9 rfl, skip 10 rfl, skip 11 rfl, skip 12 rfl, skip 13 rfl,
     skip 14 rfl, skip 15 rfl, eqb_self 16, ite_succ, unpairRight_pair]
@@ -387,7 +381,7 @@ theorem isLogicalAxiomOf_functionCongruence : ∀ L j xs ys,
         1 := by
   intro L j xs ys h
   rw [LogicalAxiom.functionCongruence, isLogicalAxiomOf, unpairLeft_pair]
-  have skip := LogicalAxiom.skipTag 17
+  have skip := ite_eqb_of_eq_zero 17
   rw [skip 0 rfl, skip 1 rfl, skip 2 rfl, skip 3 rfl, skip 4 rfl, skip 5 rfl, skip 6 rfl,
     skip 7 rfl, skip 8 rfl, skip 9 rfl, skip 10 rfl, skip 11 rfl, skip 12 rfl, skip 13 rfl,
     skip 14 rfl, skip 15 rfl, skip 16 rfl, eqb_self 17, ite_succ, unpairRight_pair]
@@ -402,7 +396,7 @@ theorem isLogicalAxiomOf_relationCongruence : ∀ L j xs ys,
       (imp (rel L j xs) (rel L j ys))) (LogicalAxiom.relationCongruence j xs ys) = 1 := by
   intro L j xs ys h
   rw [LogicalAxiom.relationCongruence, isLogicalAxiomOf, unpairLeft_pair]
-  have skip := LogicalAxiom.skipTag 18
+  have skip := ite_eqb_of_eq_zero 18
   rw [skip 0 rfl, skip 1 rfl, skip 2 rfl, skip 3 rfl, skip 4 rfl, skip 5 rfl, skip 6 rfl,
     skip 7 rfl, skip 8 rfl, skip 9 rfl, skip 10 rfl, skip 11 rfl, skip 12 rfl, skip 13 rfl,
     skip 14 rfl, skip 15 rfl, skip 16 rfl, skip 17 rfl, eqb_self 18, ite_succ, unpairRight_pair]

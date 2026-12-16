@@ -22,7 +22,8 @@ Indices start at zero. For each fixed positive length, every code describes a un
   `Tuple.get_map` reads a mapped component, and `Tuple.map_map` composes two maps.
   `Tuple.map_id` preserves a tuple under the identity function.
   `Tuple.map_congr_of_get_eq` compares functions only on those components.
-- `Tuple.max` takes the maximum component.
+- `Tuple.max` takes the maximum component. `Tuple.get_le_max` bounds each component by it,
+  and `Tuple.max_le_of_get_le` proves an upper bound from bounds on all components.
 -/
 
 @[expose] public section
@@ -342,6 +343,13 @@ theorem map_congr_of_get_eq (f g : Nat → Nat) : ∀ n xs,
     · exact eq_trans (stepEq j (primrec 0 stepF j)) (eq_congr (stepG j) ih)
   exact build n
 
+theorem map_map_of_get_eq (f g h : Nat → Nat) : ∀ n xs,
+    (∀ i, i < n → f (g (get n xs i)) = h (get n xs i)) →
+    map f n (map g n xs) = map h n xs := by
+  intro n xs entries
+  rw [map_map f g]
+  exact map_congr_of_get_eq (fun x => f (g x)) h n xs entries
+
 theorem map_congr (f g : Nat → Nat) :
     (∀ x, f x = g x) → ∀ n xs, map f n xs = map g n xs :=
   fun h n xs => map_congr_of_get_eq f g n xs (fun i _ => h (get n xs i))
@@ -458,6 +466,27 @@ theorem get_le_max : ∀ n xs i, i < n → get n xs i ≤ max n xs := by
     exact false_elim (not_lt_zero i hi)
   · rw [h] at hi
     exact and_left (lt_succ i _) hi
+
+/-- A bound on every component of a tuple of positive length bounds its largest component. -/
+theorem max_le_of_get_le : ∀ n xs m, 0 < n → (∀ i, i < n → get n xs i ≤ m) → max n xs ≤ m := by
+  intro n xs m hn h
+  have prefixes : ∀ k, k < n →
+      primrec (get n xs 0) (fun i r => _root_.max r (get n xs (S i))) k ≤ m := by
+    intro k
+    induction k with k ih
+    · exact h 0
+    · intro hk
+      change _root_.max (primrec (get n xs 0) (fun i r => _root_.max r (get n xs (S i))) k)
+        (get n xs (S k)) ≤ m
+      have hlt : k < n := lt_of_lt_of_le k (S k) n (lt_succ_self k) (le_of_lt (S k) n hk)
+      exact max_le _ _ _ (ih hlt) (h (S k) hk)
+  have hz : ¬ n = 0 := by
+    intro h0
+    rw [h0] at hn
+    exact not_lt_self 0 hn
+  have hp := lt_succ_self (pred n)
+  rw [succ_pred n hz] at hp
+  exact prefixes (pred n) hp
 
 end Tuple
 

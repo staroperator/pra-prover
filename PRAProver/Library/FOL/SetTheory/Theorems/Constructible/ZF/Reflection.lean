@@ -847,10 +847,7 @@ theorem bound_orderedPair_var_le : ∀ x y p n, x < n → y < n → p < n →
   have h0 : 0 < S (S n) := and_right (succ_le_succ 0 (S n)) (zero_le (S n))
   have h1 : 1 < S (S n) := and_right (succ_le_succ 1 (S n))
     (and_right (succ_le_succ 0 n) (zero_le n))
-  have hs : ∀ j, j < n → j + 2 < S (S n) := by
-    intro j hj
-    rw [add_succ j 1, add_succ j 0, add_zero j, lt_succ, succ_le_succ]
-    exact hj
+  have hs : ∀ j, j < n → j + 2 < S (S n) := fun j hj => add_lt_add_right j n 2 hj
   rw [orderedPair, Term.shift_var language 2 x, Term.shift_var language 2 y,
     Term.shift_var language 2 p]
   apply bound_ex_le
@@ -866,18 +863,6 @@ theorem bound_packedHead : bound language
   rw [packedHead, Term.shift_var language 1 0, Term.shift_var language 1 1]
   apply bound_ex_le
   exact bound_orderedPair_var_le 1 0 2 3 rfl rfl rfl
-
-theorem eq_of_lt_two (f g : Nat → Nat) : f 0 = g 0 → f 1 = g 1 →
-    ∀ i, i < 2 → f i = g i := by
-  intro atZero atOne
-  have first : 0 < 2 → f 0 = g 0 := fun _ => atZero
-  have second : ∀ j, S j < 2 → f (S j) = g (S j) := by
-    intro j hj
-    have jZero : j = 0 := le_zero j
-      (and_right (succ_le_succ j 0) (and_right (succ_le_succ (S j) 1) hj))
-    have index : S j = 1 := eq_congr S jZero
-    exact eq_trans (eq_congr f index) (eq_trans atOne (eq_symm (eq_congr g index)))
-  exact nat_cases (fun i => i < 2 → f i = g i) first second
 
 theorem bound_tail_lift : ∀ d i,
     Term.bound language (liftSubst (fun j => Term.var language (primrec 2 (fun _ _ => 0) j))
@@ -917,17 +902,9 @@ theorem tail_agree : ∀ i, i < 2 →
   let v := Term.var language
   let f := consSubst (v 2) (consSubst (v 0) (shiftSubst language 2))
   let g := fun i => v (primrec 2 (fun _ _ => 0) i)
-  have first : 0 < 2 → f 0 = g 0 := fun _ => eq_refl (v 2)
-  have second : ∀ j, S j < 2 → f (S j) = g (S j) := by
-    intro j hi
-    have hj : j = 0 := le_zero j
-      (and_right (succ_le_succ j 0) (and_right (succ_le_succ (S j) 1) hi))
-    let rest := consSubst (v 0) (shiftSubst language 2)
-    have step : f (S j) = rest j := consSubst_succ (v 2) rest j
-    have value : rest j = v 0 :=
-      eq_trans (eq_congr rest hj) (consSubst_zero (v 0) (shiftSubst language 2))
-    exact eq_trans step value
-  exact nat_cases (fun i => i < 2 → f i = g i) first second
+  let rest := consSubst (v 0) (shiftSubst language 2)
+  exact eq_of_lt_two f g (consSubst_zero (v 2) rest)
+    (eq_trans (consSubst_succ (v 2) rest 0) (consSubst_zero (v 0) (shiftSubst language 2)))
 
 theorem bound_packedTail : ∀ P, bound language P ≤ 2 →
     bound language (packedTail P (Term.var language 1) (Term.var language 0)) ≤ 2 := by
@@ -961,7 +938,7 @@ theorem subst_consSubst_two (f g : Nat → Nat) : ∀ A t x, Formula.bound langu
   intro A t x h
   let F := consSubst x (consSubst t f)
   let G := consSubst x (consSubst t g)
-  exact subst_agree_below F G 2 (PackedCoordinates.eq_of_lt_two F G rfl rfl) A h
+  exact subst_agree_below F G 2 (eq_of_lt_two F G rfl rfl) A h
 
 theorem subst_consSubst_var_zero_one (f : Nat → Nat) : ∀ A, Formula.bound language A ≤ 2 →
     Formula.subst (consSubst (Term.var language 0) (consSubst (Term.var language 1) f))
@@ -969,7 +946,7 @@ theorem subst_consSubst_var_zero_one (f : Nat → Nat) : ∀ A, Formula.bound la
   intro A h
   let v := Term.var language
   let F := consSubst (v 0) (consSubst (v 1) f)
-  have agree : ∀ i, i < 2 → F i = v i := PackedCoordinates.eq_of_lt_two F v rfl rfl
+  have agree : ∀ i, i < 2 → F i = v i := eq_of_lt_two F v rfl rfl
   exact eq_trans (subst_agree_below F v 2 agree A h) (Formula.subst_id language A)
 
 fol_def packedCoordinateSuccAgreement over SetTheory (i : Nat) : formula :=

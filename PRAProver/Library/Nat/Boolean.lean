@@ -24,6 +24,8 @@ pra
 /-- `IsBool b` holds when `b` is `0` or `1`. -/
 def IsBool : Nat → QFProp := fun b => b = 0 ∨ b = 1
 
+theorem zero_bool : IsBool 0 := or_left rfl
+
 /-- `ite a b c` evaluates to `b` if `a` is positive and to `c` if `a` is zero. -/
 def ite : Nat → Nat → Nat → Nat :=
   fun c x y => primrec y (fun _ _ => x) c
@@ -215,6 +217,11 @@ theorem band_eq_one : ∀ a b, band a b = 1 ↔ ¬ a = 0 ∧ ¬ b = 0 := by
     rw [band_of_ne_zero a b ha]
     exact and_right (isPos_eq_one b) hb
 
+theorem band_ne_zero : ∀ a b, ¬ band a b = 0 → ¬ a = 0 ∧ ¬ b = 0 := by
+  intro a b h
+  apply and_left (band_eq_one a b)
+  exact and_right (bool_eq_one (band a b) (band_bool a b)) h
+
 theorem band_eq_zero : ∀ a b, band a b = 0 ↔ a = 0 ∨ b = 0 := by
   intro a b
   constructor
@@ -350,6 +357,12 @@ theorem ltb_eq_one : ∀ a b, ltb a b = 1 ↔ a < b := fun a b => leb_eq_one (S 
 
 theorem ltb_eq_zero : ∀ a b, ltb a b = 0 ↔ ¬ a < b := fun a b => leb_eq_zero (S a) b
 
+theorem ltb_zero_succ : ∀ n, ltb 0 (S n) = 1 :=
+  fun n => and_right (ltb_eq_one 0 (S n)) (and_right (lt_succ 0 n) (zero_le n))
+
+theorem ltb_succ_succ : ∀ i n, ltb (S i) (S n) = ltb i n :=
+  fun i n => eq_congr isZero (succ_sub_succ (S i) n)
+
 theorem ltb_eq_zero_of_ge : ∀ x y, y ≤ x → ltb x y = 0 := by
   intro x y h
   apply and_right (ltb_eq_zero x y)
@@ -385,6 +398,24 @@ theorem eqb_eq_zero : ∀ a b, eqb a b = 0 ↔ ¬ a = b := by
   intro a b
   rw [bool_eq_zero (eqb a b) (eqb_bool a b), eqb_eq_one]
   exact iff_refl
+
+theorem ite_eqb_of_eq_zero : ∀ a b, eqb a b = 0 → ∀ x y, ite (eqb a b) x y = y := by
+  intro a b h x y
+  rw [h, ite_zero]
+
+theorem eq_of_eqb_ne_zero : ∀ a b, ¬ eqb a b = 0 → a = b :=
+  fun a b h => and_left (eqb_eq_one a b) (and_right (bool_eq_one _ (eqb_bool a b)) h)
+
+theorem eq_of_band_eqb_left : ∀ a b x, band (eqb a b) x = 1 → a = b :=
+  fun a b x h => eq_of_eqb_ne_zero a b (and_left (and_left (band_eq_one _ _) h))
+
+theorem eq_of_band_eqb_right : ∀ x a b, band x (eqb a b) = 1 → a = b :=
+  fun x a b h => eq_of_eqb_ne_zero a b (and_right (and_left (band_eq_one _ _) h))
+
+theorem eq_of_band_band_eqb : ∀ x a b y, band x (band (eqb a b) y) = 1 → a = b := by
+  intro x a b y h
+  have inner := and_right (and_left (band_eq_one _ _) h)
+  exact eq_of_eqb_ne_zero a b (and_left (band_ne_zero _ _ inner))
 
 /-- The smaller of two numbers. -/
 def min : Nat → Nat → Nat := fun x y => ite (leb x y) x y

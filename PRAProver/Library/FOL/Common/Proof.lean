@@ -315,10 +315,9 @@ theorem isProof_node_eq (L : Nat) (T : Nat → Nat → Nat) : ∀ k A children,
 theorem isProof_bool (L : Nat) (T : Nat → Nat → Nat) : ∀ prf, IsBool (isProof L T prf) := by
   intro prf
   unfold isProof Proof.rec covrec
-  have hz : IsBool 0 := by left; rfl
   exact ite_bool _ _ _ (ite_bool _ _ _
     (eqb_bool _ _) (ite_bool _ _ _ (eqb_bool _ _)
-      (ite_bool _ _ _ (band_bool _ _) (ite_bool _ _ _ (band_bool _ _) hz)))) hz
+      (ite_bool _ _ _ (band_bool _ _) (ite_bool _ _ _ (band_bool _ _) zero_bool)))) zero_bool
 
 /-- `IsProofOf L T A p` states that proof code `p` is accepted in language `L` over theory `T`
 and has conclusion formula code `A`. Its two numerical equations form a quantifier-free predicate,

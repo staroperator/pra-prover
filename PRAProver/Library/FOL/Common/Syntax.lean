@@ -686,7 +686,7 @@ theorem cases (P : Nat → Prop) : ∀ L, P falsum → P verum →
         exact hi (unpairLeft q) (unpairRight q)
       have hrng := or_elim (and_left (lt_succ_iff r 1) hrng) (fun h => h)
         (fun h => false_elim (htag h))
-      have htag : r = 0 := le_zero _ (and_left (lt_succ r 0) hrng)
+      have htag : r = 0 := eq_zero_of_lt_one r hrng
       let p := relationCount L
       let f := relationFamilyCount L
       let m := S (p + f)
@@ -1009,22 +1009,7 @@ theorem inductionWithDepth_of_bool (P : Nat → Nat → Prop) (f : Nat → Nat �
       intro e h
       exact ih A e (lt_of_le_of_lt _ _ _
         (pair_mono A e A (S d) (le_refl A) h) (ex_rank_lt A d))
-  have total : ∀ k, P (unpairLeft k) (unpairRight k) := by
-    apply strong_induction_of_bool
-      (fun k => P (unpairLeft k) (unpairRight k))
-      (fun k => f (unpairLeft k) (unpairRight k))
-    · exact fun k => spec (unpairLeft k) (unpairRight k)
-    · intro k ih
-      apply step (unpairLeft k) (unpairRight k)
-      intro B e h
-      rw [pair_unpair] at h
-      have hp := ih (pair B e) h
-      rw [unpairLeft_pair, unpairRight_pair] at hp
-      exact hp
-  intro A d
-  have h := total (pair A d)
-  rw [unpairLeft_pair, unpairRight_pair] at h
-  exact h
+  exact strong_induction_pair_of_bool P f spec step
 
 /-- Structural induction on formula codes for a predicate decided by the numerical test `f`.
 Implication has one hypothesis for each child, and quantification has one for its body.

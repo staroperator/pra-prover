@@ -120,7 +120,7 @@ theorem diagonal_closed : ∀ p,
   let t := Term.app language (language.eval e) (num e)
   refine Formula.closed_subst (consSubst t (shiftSubst language 0)) language p 1 hp ?_
   intro i hi
-  rw [le_zero i (and_left (lt_succ i 0) hi), consSubst_zero t (shiftSubst language 0),
+  rw [eq_zero_of_lt_one i hi, consSubst_zero t (shiftSubst language 0),
     bound_eval, bound_num]
 
 /-! ## First incompleteness -/

@@ -361,9 +361,8 @@ theorem extendAxiom_correct (view : Nat → Nat) (zf : Nat → Nat → Nat) : �
   rw [extendAxiom]
   by_cases parent : ZF.isAxiomOf A w = 0
   · rw [parent, ite_zero]
-    have hz : IsBool 0 := by left; rfl
-    rw [isAxiomOf, parent, bor_eq_one_of_bool _ _ hz (bor_bool _ _),
-      bor_eq_one_of_bool _ _ (band_bool _ _) hz] at valid
+    rw [isAxiomOf, parent, bor_eq_one_of_bool _ _ zero_bool (bor_bool _ _),
+      bor_eq_one_of_bool _ _ (band_bool _ _) zero_bool] at valid
     rcases valid with h | h | h
     · exact false_elim (zero_ne_succ 0 h)
     · have both := and_left (band_eq_one_of_bool _ _ (eqb_bool _ _) (eqb_bool _ _)) h

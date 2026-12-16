@@ -160,25 +160,23 @@ theorem isValid_node : ∀ e x y p q,
     Sequence.rget_generate _ q (node e x y p q) (childRight_lt_node e x y p q)]
   rfl
 
-theorem ite_isBool : ∀ c x y, IsBool x → IsBool y → IsBool (ite c x y) := ite_bool
-
 theorem checkNode_bool : ∀ e x y p q hp hq, IsBool (checkNode e x y p q hp hq) := by
   intro e x y p q hp hq
   rw [checkNode]
-  apply ite_isBool
+  apply ite_bool
   · exact band_bool _ _
-  · apply ite_isBool
+  · apply ite_bool
     · exact band_bool _ _
-    · apply ite_isBool
+    · apply ite_bool
       · exact band_bool _ _
-      · apply ite_isBool
+      · apply ite_bool
         · exact band_bool _ _
-        · apply ite_isBool
+        · apply ite_bool
           · exact band_bool _ _
-          · apply ite_isBool
+          · apply ite_bool
             · exact band_bool _ _
-            · apply ite_isBool
-              · apply ite_isBool
+            · apply ite_bool
+              · apply ite_bool
                 · exact band_bool _ _
                 · exact band_bool _ _
               · left
@@ -187,7 +185,7 @@ theorem checkNode_bool : ∀ e x y p q hp hq, IsBool (checkNode e x y p q hp hq)
 theorem isValid_bool : ∀ t, IsBool (isValid t) := by
   intro t
   rw [isValid, covrec]
-  apply ite_isBool
+  apply ite_bool
   · exact checkNode_bool _ _ _ _ _ _ _
   · left
     rfl
@@ -471,11 +469,6 @@ theorem output_right_of_evaluates : ∀ x y t,
   have components := and_left (band_eq_one _ _) checked
   exact and_left (decidedBy_eqb y (_root_.unpairRight x)) (and_right components)
 
-theorem band_ne_zero : ∀ a b, ¬ band a b = 0 → ¬ a = 0 ∧ ¬ b = 0 := by
-  intro a b h
-  apply and_left (band_eq_one a b)
-  exact and_right (bool_eq_one (band a b) (band_bool a b)) h
-
 theorem checkNode_pair : ∀ f g x y p q hp hq,
     checkNode (Code.pair f g) x y p q hp hq =
       band (band hp (eqb (input p) x)) (band hq (band (eqb (program p) f)
@@ -720,10 +713,8 @@ theorem evaluates_unique_of_children : ∀ e x y z t u,
   intro e x y z t u earlier ht hu
   have tz := ne_zero_of_isValid t (and_left ht)
   have uz := ne_zero_of_isValid u (and_left hu)
-  have below : ∀ t' u', t' < t → u' < u → pair t' u' < pair t u :=
-    fun t' u' htt huu => pair_lt_left t' u' t u htt (le_of_lt u' u huu)
-  have lefts := below (childLeft t) (childLeft u) (childLeft_lt t tz) (childLeft_lt u uz)
-  have rights := below (childRight t) (childRight u) (childRight_lt t tz) (childRight_lt u uz)
+  have lefts := pair_lt _ _ t u (childLeft_lt t tz) (childLeft_lt u uz)
+  have rights := pair_lt _ _ t u (childRight_lt t tz) (childRight_lt u uz)
   rcases Code.cases e with h0 | h1 | h2 | h3 | rest
   · rw [h0] at ht
     rw [h0] at hu

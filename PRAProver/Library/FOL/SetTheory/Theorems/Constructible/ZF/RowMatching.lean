@@ -436,7 +436,7 @@ theorem subst_consSubst_var_zero (f : Nat → Nat) : ∀ P, bound language P ≤
   have h0 : F 0 = v 0 := consSubst_zero (v 0) f
   have agree : ∀ i, i < 1 → F i = v i := by
     intro i h
-    have hz : i = 0 := le_zero i (and_right (succ_le_succ i 0) h)
+    have hz : i = 0 := eq_zero_of_lt_one i h
     rw [hz, h0]
   exact eq_trans (subst_agree_below F v 1 agree P hp) (subst_id language P)
 
@@ -939,7 +939,7 @@ theorem firstSlot_eq : ∀ d e P, bound language P ≤ 1 → firstSlot d P = fir
   have hg : g 0 = v 1 := consSubst_zero (v 1) (shiftSubst language e)
   have agree : ∀ i, i < 1 → f i = g i := by
     intro i hi
-    have hz : i = 0 := le_zero i (and_right (succ_le_succ i 0) hi)
+    have hz : i = 0 := eq_zero_of_lt_one i hi
     rw [hz, hf, hg]
   exact subst_agree_below f g 1 agree P hP
 

@@ -56,7 +56,7 @@ theorem not_isFunction : ∀ j, ¬ Language.IsFunction language j := by
 theorem eq_mem_of_isRelation : ∀ j, Language.IsRelation language j → j = language.mem := by
   intro j h
   by_cases small : j < 1
-  · exact le_zero j (and_left (lt_succ j 0) small)
+  · exact eq_zero_of_lt_one j small
   · have large := le_of_not_lt 1 j small
     rw [Language.IsRelation, relationCount_language, relationFamilyCount_language,
       ltb_eq_zero_of_ge j 1 large, ite_zero, add_zero] at h
@@ -253,7 +253,7 @@ theorem subst_eq_self_of_bound_le_one (f : Nat → Nat) : ∀ A,
   intro A hf hA
   have agree : ∀ i, i < 1 → f i = Term.var language i := by
     intro i hi
-    have hz := le_zero i (and_left (lt_succ i 0) hi)
+    have hz := eq_zero_of_lt_one i hi
     rw [hz]
     exact hf
   exact eq_trans (subst_agree_below f (Term.var language) 1 agree A hA)

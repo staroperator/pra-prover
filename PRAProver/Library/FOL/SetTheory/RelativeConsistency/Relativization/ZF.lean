@@ -256,9 +256,8 @@ theorem relativizeAxiom_correct (T : Nat → Nat → Nat) (single sep rep : Nat 
       (relativizeAxiom single sep rep A w) := by
   intro C hf hs hr A w valid
   rw [isAxiomOf] at valid
-  have hz : IsBool 0 := by left; rfl
   repeat rw [bor_eq_one_of_bool _ _ (band_bool _ _) (bor_bool _ _)] at valid
-  rw [bor_eq_one_of_bool _ _ (band_bool _ _) hz] at valid
+  rw [bor_eq_one_of_bool _ _ (band_bool _ _) zero_bool] at valid
   rcases valid with h | h | h | h | h | h | h | h | h | h
   · have both := and_left (band_eq_one_of_bool _ _ (eqb_bool _ _) (eqb_bool _ _)) h
     have code := and_left (eqb_eq_one _ _) (and_left both)

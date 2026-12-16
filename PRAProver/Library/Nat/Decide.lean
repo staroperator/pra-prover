@@ -138,6 +138,42 @@ theorem imp {P Q : Prop} : ∀ {a b},
     rcases and_left (bimp_eq_zero a b) hz with ⟨ha, hb⟩
     exact and_right db (hpq (and_left da ha)) hb
 
+theorem exists_zero_eq_one : DecidedBy (∃ w, 0 = 1) 0 := by
+  constructor
+  · intro h
+    exact false_elim (h rfl)
+  · rintro ⟨w, h⟩
+    exact false_elim (zero_ne_succ 0 h)
+
+/-- If `c` is the only value that can satisfy `f w = 1`, then `eqb (f c) 1` decides `∃ w, f w = 1`.
+-/
+theorem exists_eq_one_of_unique (f : Nat → Nat) : ∀ c,
+    (∀ w, f w = 1 → c = w) → DecidedBy (∃ w, f w = 1) (eqb (f c) 1) := by
+  intro c unique
+  apply DecidedBy.of_eq_one (eqb_bool (f c) 1)
+  constructor
+  · intro h
+    exact ⟨c, and_left (eqb_eq_one (f c) 1) h⟩
+  · rintro ⟨w, h⟩
+    rw [unique w h, h, eqb_self]
+
+theorem exists_bor_eq_one (f g : Nat → Nat) : ∀ a b,
+    (∀ w, IsBool (f w)) → (∀ w, IsBool (g w)) →
+    DecidedBy (∃ w, f w = 1) a → DecidedBy (∃ w, g w = 1) b →
+    DecidedBy (∃ w, bor (f w) (g w) = 1) (bor a b) := by
+  intro a b hf hg da db
+  have equivalence : ((∃ w, f w = 1) ∨ (∃ w, g w = 1)) ↔
+      (∃ w, bor (f w) (g w) = 1) := by
+    constructor
+    · rintro (⟨w, h⟩ | ⟨w, h⟩)
+      · exact ⟨w, bor_eq_one_of_left_eq_one _ _ h⟩
+      · exact ⟨w, bor_eq_one_of_right_eq_one _ _ h⟩
+    · rintro ⟨w, h⟩
+      rcases and_left (bor_eq_one_of_bool _ _ (hf w) (hg w)) h with h | h
+      · exact or_left ⟨w, h⟩
+      · exact or_right ⟨w, h⟩
+  exact DecidedBy.of_iff equivalence (DecidedBy.or da db)
+
 end DecidedBy
 
 /-! ## Equality and order -/

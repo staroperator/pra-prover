@@ -129,7 +129,7 @@ theorem rec_liftSubst (v : Nat → Nat) (op : Nat → Nat → Nat) (f : Nat → 
 theorem eq_lt_of_isRelation : ∀ j, Language.IsRelation language j → j = language.lt := by
   intro j h
   by_cases small : j < 1
-  · exact le_zero j (and_left (lt_succ j 0) small)
+  · exact eq_zero_of_lt_one j small
   · have large := le_of_not_lt 1 j small
     rw [Language.IsRelation, relationCount_language, relationFamilyCount_language,
       ltb_eq_zero_of_ge j 1 large, ite_zero, add_zero] at h

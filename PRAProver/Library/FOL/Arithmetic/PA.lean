@@ -27,9 +27,8 @@ open Arithmetic
 theorem subtheory_PA : Subtheory language isAxiomOf PA.isAxiomOf := by
   apply subtheory_of_axiom_inclusion language isAxiomOf PA.isAxiomOf
   intro A w h
-  have hz : IsBool 0 := by left; rfl
   rw [isAxiomOf, bor_eq_one_of_bool _ _ (bor_bool _ _) (bor_bool _ _),
-    bor_eq_one_of_bool _ _ (band_bool _ _) hz] at h
+    bor_eq_one_of_bool _ _ (band_bool _ _) zero_bool] at h
   rcases h with base | inductionCase | impossible
   · exact PA.isAxiomOf_of_parent A w base
   · have both := and_left (band_eq_one_of_bool _ _ (eqb_bool _ _) (band_bool _ _)) inductionCase

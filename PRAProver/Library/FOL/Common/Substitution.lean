@@ -180,8 +180,7 @@ theorem instantiateAt_above (L t d i : Nat) : d ≤ i →
   have hs : S i - d = S (i - d) := succ_sub_of_le i d h
   rw [instantiateAt, ltb_eq_zero_of_ge (S i) d hi, ite_zero, hs,
     and_right (eqb_eq_zero (S (i - d)) 0) (succ_ne_zero (i - d)), ite_zero,
-    and_right (ltb_eq_one 0 (S (i - d)))
-      (and_right (lt_succ 0 (i - d)) (zero_le (i - d))), ite_succ, pred_succ]
+    ltb_zero_succ, ite_succ, pred_succ]
 
 end Term
 

@@ -270,7 +270,7 @@ theorem bound_relativize : ∀ C, bound language C ≤ 1 →
     rcases zero_or_succ_pred b with zero | succ
     · rw [zero, max_of_ge _ _ (zero_le _)]
       rcases lt_or_eq_of_le _ 1 hc with lt | eq
-      · rw [le_zero _ (and_left (lt_succ _ 0) lt)]
+      · rw [eq_zero_of_lt_one _ lt]
       · rw [eq]
         rfl
     · have one : 1 ≤ S (pred b) := and_right (succ_le_succ 0 (pred b)) (zero_le _)
@@ -435,15 +435,12 @@ theorem substitution_succ : ∀ m n j,
   intro m n j
   rcases zero_or_succ_pred j with hz | hs
   · rw [hz, consSubst_zero (argument m n) (substitution m n), substitution]
-    have h := and_right (ltb_eq_one 0 (S n)) (and_right (lt_succ 0 n) (zero_le n))
-    rw [h, ite_succ, succ_sub_succ, sub_zero]
+    rw [ltb_zero_succ, ite_succ, succ_sub_succ, sub_zero]
   · rw [hs, consSubst_succ (argument m n) (substitution m n)]
     let i := pred j
-    have comparison : ltb (S i) (S n) = ltb i n :=
-      eq_congr isZero (succ_sub_succ (S i) n)
     change ite (ltb (S i) (S n)) (argument m (S n - S (S i)))
       (Term.var language (S i - S n)) = substitution m n i
-    rw [comparison, succ_sub_succ, succ_sub_succ]
+    rw [ltb_succ_succ, succ_sub_succ, succ_sub_succ]
     rfl
 
 def generalize : Nat → Nat → Nat → Nat := fun n A p =>
@@ -839,7 +836,7 @@ theorem classAt_zero : ∀ C, bound language C ≤ 1 → classAt C 0 = C := by
   have agree : ∀ i, i < 1 →
       consSubst (Term.var language 0) (shiftSubst language 0) i = Term.var language i := by
     intro i hi
-    have hz := le_zero i (and_left (lt_succ i 0) hi)
+    have hz := eq_zero_of_lt_one i hi
     rw [hz, consSubst_zero _ _]
   rw [subst_agree_below (consSubst (Term.var language 0) (shiftSubst language 0))
     (Term.var language) 1 agree C hC, subst_id]
@@ -851,7 +848,7 @@ theorem classAt_eq_subst_const : ∀ C i, bound language C ≤ 1 →
   have agree : ∀ x, x < 1 →
       consSubst (Term.var language i) (shiftSubst language 0) x = Term.var language i := by
     intro x hx
-    have hz := le_zero x (and_left (lt_succ x 0) hx)
+    have hz := eq_zero_of_lt_one x hx
     rw [hz, consSubst_zero _ _]
   exact subst_agree_below (consSubst (Term.var language i) (shiftSubst language 0))
     (fun _ => Term.var language i) 1 agree C hC
@@ -1019,15 +1016,12 @@ theorem substitution_succ (terms : Nat → Nat) : ∀ n j,
   intro n j
   rcases zero_or_succ_pred j with hz | hs
   · rw [hz, consSubst_zero (terms n) (substitution terms n), substitution]
-    have h := and_right (ltb_eq_one 0 (S n)) (and_right (lt_succ 0 n) (zero_le n))
-    rw [h, ite_succ, succ_sub_succ, sub_zero]
+    rw [ltb_zero_succ, ite_succ, succ_sub_succ, sub_zero]
   · rw [hs, consSubst_succ (terms n) (substitution terms n)]
     let i := pred j
-    have comparison : ltb (S i) (S n) = ltb i n :=
-      eq_congr isZero (succ_sub_succ (S i) n)
     change ite (ltb (S i) (S n)) (terms (S n - S (S i)))
       (Term.var language (S i - S n)) = substitution terms n i
-    rw [comparison, succ_sub_succ, succ_sub_succ]
+    rw [ltb_succ_succ, succ_sub_succ, succ_sub_succ]
     rfl
 
 /-- Instantiate `n` of the `m` leading quantifiers, in order from the outside. -/

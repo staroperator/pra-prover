@@ -78,12 +78,6 @@ namespace FOL.ZF.separation
 
 open SetTheory Formula
 
-theorem le_succ_pred : ∀ n, n ≤ S (pred n) := by
-  intro n
-  rcases zero_or_succ_pred n with zero | positive
-  · exact eq_subst (fun k => k ≤ S (pred n)) (eq_symm zero) (zero_le (S (pred n)))
-  · exact eq_subst (fun k => k ≤ S (pred n)) (eq_symm positive) (le_refl (S (pred n)))
-
 theorem bound_neg : ∀ p, bound language (neg p) = bound language p := by
   intro p
   rw [neg, bound_imp language, bound_falsum language, max_of_ge _ _ (zero_le _)]

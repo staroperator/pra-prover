@@ -1,7 +1,6 @@
 module
 
 public meta import PRAProver.Library.FOL.DSL.Theory
-public import PRAProver.Library.FOL.Common.Theory.Decide
 
 /-!
 # Optional formula-only axiom deciders
@@ -344,12 +343,12 @@ private def decideBranch (T : TheoryInfo) (index : Nat) : CommandElabM BranchDec
   let build := fun args => tupleCode [idx, tupleCode args]
   let candidate := fun a => build (paths.map (recover a))
   let args := (getAppFnArgs tag).2
-  let tagEq := applyTheorem `FOL.AxiomDecider.tag_eq (args ++ [shape]) [] [.hyp 0]
+  let tagEq := applyTheorem `eq_of_band_eqb_left (args ++ [shape]) [] [.hyp 0]
   let unique ← if values.isEmpty then pure (mkEqSymm w (candidate F) tagEq) else do
     let instanceCode := applyDefinition (info.formulaName T.name) values.toList
     let equation := match info.guard? with
-      | none => applyTheorem `FOL.AxiomDecider.formula_eq [tag, F, instanceCode] [] [.hyp 0]
-      | some g => applyTheorem `FOL.AxiomDecider.guarded_formula_eq
+      | none => applyTheorem `eq_of_band_eqb_right [tag, F, instanceCode] [] [.hyp 0]
+      | some g => applyTheorem `eq_of_band_band_eqb
           [tag, F, instanceCode, applyDefinition `eqb [applyGuard g values.toList, numeral 1]]
           [] [.hyp 0]
     let argsEq := reconstruct build values (paths.map (recover instanceCode)).toArray
@@ -371,21 +370,21 @@ private def decideBranch (T : TheoryInfo) (index : Nat) : CommandElabM BranchDec
   let c := candidate (.bvar 0)
   return ⟨matrix, applyDefinition `eqb [matrix.subst0 c, numeral 1],
     branchBool matrix (applyTheorem `band_bool [tag, shape]),
-    applyTheorem `FOL.AxiomDecider.candidate [c] [.lam `w matrix]
+    applyTheorem `DecidedBy.exists_eq_one_of_unique [c] [.lam `w matrix]
       [.forallIntro `w motive (.impIntro `accepted eqOne unique)]⟩
 
 private def unionDecision (a b : BranchDecision) : BranchDecision :=
   let matrix := applyDefinition `bor [a.matrix, b.matrix]
   ⟨matrix, applyDefinition `bor [a.test, b.test],
     branchBool matrix (applyTheorem `bor_bool [a.matrix, b.matrix]),
-    applyTheorem `FOL.AxiomDecider.union [a.test, b.test] [.lam `w a.matrix, .lam `w b.matrix]
+    applyTheorem `DecidedBy.exists_bor_eq_one [a.test, b.test] [.lam `w a.matrix, .lam `w b.matrix]
       [a.boolean, b.boolean, a.decision, b.decision]⟩
 
 private def deriveDecider (name : Ident) : CommandElabM Unit := do
   let T ← findTheory name.getId
   let mut d : BranchDecision := ⟨.zero, .zero,
-    branchBool .zero (applyTheorem `FOL.AxiomDecider.zero_bool),
-    applyTheorem `FOL.AxiomDecider.empty⟩
+    branchBool .zero (applyTheorem `zero_bool),
+    applyTheorem `DecidedBy.exists_zero_eq_one⟩
   for i in ((List.range T.axioms.size).drop T.inherited).reverse do
     d := unionDecision (← decideBranch T i) d
   if let some parent := T.parent then
@@ -393,7 +392,7 @@ private def deriveDecider (name : Ident) : CommandElabM Unit := do
     let env := Surface.CoreEnvironment.getState (← getEnv)
     let some (.function f) := env.lookup (parent ++ `isAxiomOf) | throwError "unknown parent"
     let .lam _ (.lam _ body) := f.body | throwError "expected a binary axiom check"
-    let boolean := if body == .zero then applyTheorem `FOL.AxiomDecider.zero_bool
+    let boolean := if body == .zero then applyTheorem `zero_bool
       else applyTheorem `bor_bool (getAppFnArgs body).2
     d := unionDecision ⟨matrix, applyDefinition (parent ++ `isAxiom) [.bvar 0],
       branchBool matrix boolean, applyTheorem (parent ++ `decidedBy_isAxiom) [.bvar 0]⟩ d

@@ -268,14 +268,6 @@ theorem termRecord_app (L : Nat) (T : Nat → Nat → Nat) : ∀ s t d j xs,
     (fun j => reflexiveRecord L T (antecedent L T s t d) (FOL.Term.const L j))
     (functionRecord L T (antecedent L T s t d)) L j xs hj
 
-/-- Mapping record projections preserves componentwise equations. -/
-theorem map_records (get record value : Nat → Nat) : ∀ n xs,
-    (∀ i, i < n → get (record (Tuple.get n xs i)) = value (Tuple.get n xs i)) →
-    Tuple.map get n (Tuple.map record n xs) = Tuple.map value n xs := by
-  intro n xs entries
-  rw [Tuple.map_map get record]
-  exact Tuple.map_congr_of_get_eq (fun x => get (record x)) value n xs entries
-
 def termTest (L : Nat) (T : Nat → Nat → Nat) : Nat → Nat → Nat → Nat → Nat := fun s t d a =>
   recordTest L T (equation L T) (antecedent L T s t d)
     (FOL.Term.subst (FOL.Term.instantiateAt L 0 s d) L a)
@@ -324,10 +316,10 @@ theorem termRecord_valid (L : Nat) (T : Nat → Nat → Nat) (s t d : Nat) : ∀
           have h := entries i hi
           rw [and_left h, and_left (and_right h)]
           exact and_right (and_right h))
-      have hl := map_records lhs (termRecord L T s t d)
+      have hl := Tuple.map_map_of_get_eq lhs (termRecord L T s t d)
         (FOL.Term.subst (FOL.Term.instantiateAt L 0 s d) L) n xs
         (fun i hi => and_left (entries i hi))
-      have hr := map_records rhs (termRecord L T s t d)
+      have hr := Tuple.map_map_of_get_eq rhs (termRecord L T s t d)
         (FOL.Term.subst (FOL.Term.instantiateAt L 0 t d) L) n xs
         (fun i hi => and_left (and_right (entries i hi)))
       rw [hl, hr] at h
@@ -687,10 +679,10 @@ theorem formulaRecord_valid (L : Nat) (T : Nat → Nat → Nat) (s t : Nat) : �
           have h := termRecord_valid L T s t d (Tuple.get n xs i)
           rw [and_left h, and_left (and_right h)]
           exact and_right (and_right h))
-      have hl := map_records lhs (termRecord L T s t d)
+      have hl := Tuple.map_map_of_get_eq lhs (termRecord L T s t d)
         (FOL.Term.subst (FOL.Term.instantiateAt L 0 s d) L) n xs
         (fun i hi => and_left (termRecord_valid L T s t d (Tuple.get n xs i)))
-      have hr := map_records rhs (termRecord L T s t d)
+      have hr := Tuple.map_map_of_get_eq rhs (termRecord L T s t d)
         (FOL.Term.subst (FOL.Term.instantiateAt L 0 t d) L) n xs
         (fun i hi => and_left (and_right (termRecord_valid L T s t d (Tuple.get n xs i))))
       rw [hl, hr] at h

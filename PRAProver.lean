@@ -44,7 +44,6 @@ public import PRAProver.Library.FOL.Common.Substitution
 public import PRAProver.Library.FOL.Common.Subtheory
 public import PRAProver.Library.FOL.Common.Syntax
 public import PRAProver.Library.FOL.Common.Theory
-public import PRAProver.Library.FOL.Common.Theory.Decide
 public import PRAProver.Library.FOL.DSL.AxiomDecider
 public import PRAProver.Library.FOL.DSL.Declaration
 public import PRAProver.Library.FOL.DSL.Decoding

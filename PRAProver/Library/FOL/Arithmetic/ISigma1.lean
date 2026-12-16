@@ -46,9 +46,8 @@ theorem subtheory_ISigma₁ : Subtheory language isAxiomOf ISigma₁.isAxiomOf :
   intro A w h
   by_cases parent : ArithmeticBase.isAxiomOf A w = 0
   · rw [parent, ite_zero]
-    have hz : IsBool 0 := by left; rfl
-    rw [isAxiomOf, parent, bor_eq_one_of_bool _ _ hz (bor_bool _ _),
-      bor_eq_one_of_bool _ _ (band_bool _ _) hz] at h
+    rw [isAxiomOf, parent, bor_eq_one_of_bool _ _ zero_bool (bor_bool _ _),
+      bor_eq_one_of_bool _ _ (band_bool _ _) zero_bool] at h
     rcases h with h | h | h
     · exact false_elim (zero_ne_succ 0 h)
     · have both := and_left (band_eq_one_of_bool _ _ (eqb_bool _ _) (eqb_bool _ _)) h
