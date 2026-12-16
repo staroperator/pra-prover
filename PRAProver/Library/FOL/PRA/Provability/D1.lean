@@ -240,8 +240,7 @@ theorem eval_num_of_evaluates : ∀ e x y t, Primrec.Computation.Evaluates e x y
 Here `T` is a first-order theory in language `L` whose axioms are encoded by the program code `e`
 with computation trace witness `tr`. -/
 theorem pr_of_provable (L : Nat) (T : Nat → Nat → Nat) (e : Nat) (tr : Nat → Nat) :
-    Primrec.ComputedBy (fun z => T (unpairLeft z) (unpairRight z)) e tr → ∀ a, FOL.Provable L T a →
-      (PRA ⊢ pr L e ${num a}) := by
+    Primrec.ComputedBy₂ T e tr → ∀ a, FOL.Provable L T a → (PRA ⊢ pr L e ${num a}) := by
   rintro computes a ⟨p, hp, ha⟩
   have verified := eval_num_of_evaluates (FOL.isProof.code L e) p (FOL.isProof L T p)
     (FOL.isProof.trace L e T tr p) (FOL.isProof.computedBy L e T tr computes p)

@@ -246,6 +246,11 @@ theorem anyBelow_eq_zero (f : Nat → Nat) :
     rw [h i hi]
     exact succ_ne_zero 0
 
+theorem eq_zero_of_anyBelow (f : Nat → Nat) : ∀ n,
+    anyBelow f (S n) = 0 → ∀ i, leb i n = 1 → f i = 0 :=
+  fun n h i le => and_left (anyBelow_eq_zero f (S n)) h i
+    (and_right (lt_succ i n) (and_left (leb_eq_one i n) le))
+
 theorem anyBelow_eq_one (f : Nat → Nat) :
     ∀ n, anyBelow f n = 1 ↔ ∃ i, i < n ∧ ¬ f i = 0 := by
   intro n

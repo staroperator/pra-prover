@@ -438,6 +438,27 @@ theorem max_three : ∀ x y z,
     (get 3 (pair x (pair y z)) 2) = _root_.max (_root_.max x y) z
   rw [get_pair_zero, get_pair_succ, get_pair_zero, get_pair_succ, get_two_one]
 
+theorem get_le_max : ∀ n xs i, i < n → get n xs i ≤ max n xs := by
+  intro n xs i hi
+  let f := get n xs
+  have prefixes : ∀ k, i ≤ k → f i ≤ primrec (f 0) (fun j r => _root_.max r (f (S j))) k := by
+    intro k
+    induction k with k ih
+    · intro h
+      rw [le_zero i h]
+      exact le_refl _
+    · intro h
+      rcases lt_or_eq_of_le i (S k) h with lt | eq
+      · exact le_trans _ _ _ (ih (and_left (lt_succ i k) lt)) (le_max_left _ _)
+      · rw [eq]
+        exact le_max_right _ _
+  apply prefixes
+  rcases zero_or_succ_pred n with h | h
+  · rw [h] at hi
+    exact false_elim (not_lt_zero i hi)
+  · rw [h] at hi
+    exact and_left (lt_succ i _) hi
+
 end Tuple
 
 end

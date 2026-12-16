@@ -341,6 +341,11 @@ theorem leb_eq_one : ∀ a b, leb a b = 1 ↔ a ≤ b :=
 theorem leb_eq_zero : ∀ a b, leb a b = 0 ↔ ¬ a ≤ b :=
   fun a b => isZero_eq_zero (a - b)
 
+theorem leb_total : ∀ i j, leb i j = 1 ∨ leb j i = 1 := by
+  intro i j
+  rw [leb_eq_one, leb_eq_one]
+  exact le_total i j
+
 theorem ltb_eq_one : ∀ a b, ltb a b = 1 ↔ a < b := fun a b => leb_eq_one (S a) b
 
 theorem ltb_eq_zero : ∀ a b, ltb a b = 0 ↔ ¬ a < b := fun a b => leb_eq_zero (S a) b

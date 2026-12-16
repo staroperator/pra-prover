@@ -10,7 +10,10 @@ module bounds the result of a substitution by bounds on its replacement terms. A
 free variables are all replaced by closed terms is therefore a sentence.
 
 - `Tuple.max_le_of_get_le` bounds the largest component of a tuple of positive length.
-- `Term.bound_subst_le` bounds a substituted term when every replacement term is bounded.
+- `Term.bound_subst_le_of_bound_le` and `Formula.bound_substWithDepth_le_of_bound_le` bound a
+  substituted term or formula using bounds on the replacements for the variable positions it uses.
+- `Formula.closed_subst` proves that replacing the free variables of a formula by closed terms
+  produces a sentence.
 - `Formula.bound_substWithDepth_le` bounds a formula substitution in which the replacement at
   binder depth `d` may use `d` additional positions, one for each enclosing quantifier.
 - `Formula.bound_subst_le` specializes this to `Formula.subst`.
@@ -54,74 +57,94 @@ namespace FOL
 
 namespace Term
 
-/-- If every replacement term uses at most `n` positions, so does the substituted term. -/
-theorem bound_subst_le (f : Nat → Nat) : ∀ L n, (∀ i, bound L (f i) ≤ n) →
-    ∀ t, bound L (subst f L t) ≤ n := by
-  intro L n hf t
+theorem bound_subst_le_of_bound_le (f : Nat → Nat) : ∀ L m n,
+    (∀ i, i < m → bound L (f i) ≤ n) → ∀ t, bound L t ≤ m → bound L (subst f L t) ≤ n := by
+  intro L m n hf t
   induction t using induction_of_bool _ L (by decide)
-  · intro j hj
+  · intro j hj _
     rw [subst_const f L j hj, bound_const L j hj]
     exact zero_le n
-  · intro i
+  · intro i h
+    rw [bound_var] at h
     rw [subst_var f L i]
-    exact hf i
-  · intro j args hj ih
+    exact hf i h
+  · intro j args hj ih h
     rw [subst_app f L j args hj, bound_app L j _ hj]
     apply Tuple.max_le_of_get_le _ _ n (Language.functionSymbolArity_pos L j)
     intro i hi
     rw [Tuple.get_map (bound L) _ _ i hi, Tuple.get_map (subst f L) _ _ i hi]
-    exact ih i hi
+    rw [bound_app L j args hj] at h
+    have le := le_trans _ _ _ (Tuple.get_le_max _ _ i hi) h
+    rw [Tuple.get_map (bound L) _ _ i hi] at le
+    exact ih i hi le
+
+/-- If every replacement term uses at most `n` positions, so does the substituted term. -/
+theorem bound_subst_le (f : Nat → Nat) : ∀ L n, (∀ i, bound L (f i) ≤ n) →
+    ∀ t, bound L (subst f L t) ≤ n :=
+  fun L n hf t => bound_subst_le_of_bound_le f L (bound L t) n (fun i _ => hf i) t (le_refl _)
 
 end Term
 
 namespace Formula
 
-/-- If the replacement terms at binder depth `d` use at most `n + d` positions, then substituting
-from depth `d` produces a formula using at most `n + d` positions. -/
-theorem bound_substWithDepth_le (f : Nat → Nat → Nat) : ∀ L n,
-    (∀ d i, Term.bound L (f d i) ≤ n + d) →
-    ∀ A d, bound L (substWithDepth f L A d) ≤ n + d := by
-  intro L n hf A d
+theorem bound_substWithDepth_le_of_bound_le (f : Nat → Nat → Nat) : ∀ L m n,
+    (∀ d i, i < m + d → Term.bound L (f d i) ≤ n + d) →
+    ∀ A d, bound L A ≤ m + d → bound L (substWithDepth f L A d) ≤ n + d := by
+  intro L m n hf A d
+  have termBound : ∀ d t, Term.bound L t ≤ m + d → Term.bound L (Term.subst (f d) L t) ≤ n + d :=
+    fun d => Term.bound_subst_le_of_bound_le (f d) L (m + d) (n + d) (hf d)
   induction A d using inductionWithDepth_of_bool _ L (by decide)
-  · intro d
+  · intro d _
     rw [substWithDepth_falsum f L d, bound_falsum L]
-    exact zero_le (n + d)
-  · intro d
+    exact zero_le _
+  · intro d _
     rw [substWithDepth_verum f L d, bound_verum L]
-    exact zero_le (n + d)
-  · intro t u d
-    rw [substWithDepth_equal f L t u d, bound_equal L]
-    exact max_le _ _ _ (Term.bound_subst_le (f d) L (n + d) (hf d) t)
-      (Term.bound_subst_le (f d) L (n + d) (hf d) u)
-  · intro j xs d hj
+    exact zero_le _
+  · intro t u d h
+    rw [bound_equal] at h
+    rw [substWithDepth_equal f, bound_equal]
+    exact max_le _ _ _ (termBound d t (le_trans _ _ _ (le_max_left _ _) h))
+      (termBound d u (le_trans _ _ _ (le_max_right _ _) h))
+  · intro j xs d hj h
     rw [substWithDepth_rel f L j xs d hj, bound_rel L j _ hj]
     apply Tuple.max_le_of_get_le _ _ (n + d) (Language.relationSymbolArity_pos L j)
     intro i hi
     rw [Tuple.get_map (Term.bound L) _ _ i hi, Tuple.get_map (Term.subst (f d) L) _ _ i hi]
-    exact Term.bound_subst_le (f d) L (n + d) (hf d) _
-  · intro A B d hA hB
-    rw [substWithDepth_imp f L A B d, bound_imp L]
-    exact max_le _ _ _ (hA d (le_refl d)) (hB d (le_refl d))
-  · intro A B d hA hB
-    rw [substWithDepth_conj f L A B d, bound_conj L]
-    exact max_le _ _ _ (hA d (le_refl d)) (hB d (le_refl d))
-  · intro A B d hA hB
-    rw [substWithDepth_disj f L A B d, bound_disj L]
-    exact max_le _ _ _ (hA d (le_refl d)) (hB d (le_refl d))
-  · intro A d hA
-    rw [substWithDepth_all f L A d, bound_all L]
-    have h := hA (S d) (le_refl (S d))
-    rw [add_succ] at h
-    change pred (bound L (substWithDepth f L A (S d))) - (n + d) = 0
-    rw [← pred_sub, ← sub_succ]
-    exact h
-  · intro A d hA
-    rw [substWithDepth_ex f L A d, bound_ex L]
-    have h := hA (S d) (le_refl (S d))
-    rw [add_succ] at h
-    change pred (bound L (substWithDepth f L A (S d))) - (n + d) = 0
-    rw [← pred_sub, ← sub_succ]
-    exact h
+    rw [bound_rel L j xs hj] at h
+    have le := le_trans _ _ _ (Tuple.get_le_max _ _ i hi) h
+    rw [Tuple.get_map (Term.bound L) _ _ i hi] at le
+    exact termBound d _ le
+  · intro A B d hA hB h
+    rw [bound_imp] at h
+    rw [substWithDepth_imp f, bound_imp]
+    exact max_le _ _ _ (hA d (le_refl d) (le_trans _ _ _ (le_max_left _ _) h))
+      (hB d (le_refl d) (le_trans _ _ _ (le_max_right _ _) h))
+  · intro A B d hA hB h
+    rw [bound_conj] at h
+    rw [substWithDepth_conj f, bound_conj]
+    exact max_le _ _ _ (hA d (le_refl d) (le_trans _ _ _ (le_max_left _ _) h))
+      (hB d (le_refl d) (le_trans _ _ _ (le_max_right _ _) h))
+  · intro A B d hA hB h
+    rw [bound_disj] at h
+    rw [substWithDepth_disj f, bound_disj]
+    exact max_le _ _ _ (hA d (le_refl d) (le_trans _ _ _ (le_max_left _ _) h))
+      (hB d (le_refl d) (le_trans _ _ _ (le_max_right _ _) h))
+  · intro A d hA h
+    rw [bound_all, pred_le_iff, ← add_succ] at h
+    rw [substWithDepth_all f, bound_all, pred_le_iff, ← add_succ]
+    exact hA (S d) (le_refl _) h
+  · intro A d hA h
+    rw [bound_ex, pred_le_iff, ← add_succ] at h
+    rw [substWithDepth_ex f, bound_ex, pred_le_iff, ← add_succ]
+    exact hA (S d) (le_refl _) h
+
+/-- If the replacement terms at binder depth `d` use at most `n + d` positions, then substituting
+from depth `d` produces a formula using at most `n + d` positions. -/
+theorem bound_substWithDepth_le (f : Nat → Nat → Nat) : ∀ L n,
+    (∀ d i, Term.bound L (f d i) ≤ n + d) →
+    ∀ A d, bound L (substWithDepth f L A d) ≤ n + d :=
+  fun L n hf A d => bound_substWithDepth_le_of_bound_le f L (bound L A) n
+    (fun k i _ => hf k i) A d (le_add_right _ _)
 
 /-- If every lifted replacement term `liftSubst f L d i` uses at most `n + d` positions, then
 `Formula.subst f L A` uses at most `n` positions. -/
@@ -129,6 +152,21 @@ theorem bound_subst_le (f : Nat → Nat) : ∀ L n,
     (∀ d i, Term.bound L (FOL.liftSubst f L d i) ≤ n + d) → ∀ A, bound L (subst f L A) ≤ n := by
   intro L n hf A
   exact bound_substWithDepth_le (FOL.liftSubst f L) L n hf A 0
+
+theorem closed_subst (f : Nat → Nat) : ∀ L A m, bound L A ≤ m →
+    (∀ i, i < m → Term.bound L (f i) = 0) → Closed L (subst f L A) := by
+  intro L A m h hf
+  refine le_zero _ (bound_substWithDepth_le_of_bound_le (liftSubst f L) L m 0 ?_ A 0 h)
+  intro d i hi
+  rw [zero_add]
+  by_cases lt : i < d
+  · rw [liftSubst_of_lt f L d i lt, Term.bound_var]
+    exact lt
+  · have le := le_of_not_lt d i lt
+    rw [liftSubst_of_le f L d i le, Term.shift]
+    rw [add_comm] at hi
+    exact Term.bound_subst_le_of_bound_le (fun j => Term.var L (j + d)) L 0 d
+      (fun j hj => false_elim (not_lt_zero j hj)) _ (hf _ (and_right (sub_lt_iff i d m le) hi))
 
 end Formula
 

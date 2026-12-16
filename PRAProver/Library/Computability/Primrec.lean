@@ -5,17 +5,16 @@ public import PRAProver.Library.Computability.Computation
 /-!
 # Primitive-recursive functions
 
-A function is primitive recursive when some program code computes it, witnessed by a valid
-computation trees. This module defines that notion on top of the computation trees and proves
-closure properties for basic functions and combinations.
+A function is primitive recursive if some program computes it on every input. This module
+defines computation using trees and proves closure properties of primitive recursive functions.
 
-- `Primrec.Evaluates e x y` says that there is a valid computation of code `e` that gives output `y`
-  on the input `x`.
-- `Primrec.Encodes f e` says that code `e` encodes the function `f`, that it evaluates to `f x` for
-  every input `x`.
+- `Primrec.Evaluates e x y` means that a valid computation tree shows that program `e` returns
+  `y` on input `x`.
+- `Primrec.Encodes f e` means that `e` returns `f x` on every input `x`.
 - `Primrec f` asserts that some code encodes `f`.
-- `Primrec.ComputedBy f e tr` says that `e` encodes the function `f` for all inputs, and that fact
-  is witnessed by a trace builder `tr`. `tr` is the Skolem function of `Primrec.Encodes f e`.
+- `Primrec.ComputedBy f e tr` specifies the computation tree `tr x` for each input `x`.
+- `Primrec.ComputedBy₂ f e tr` uses the same convention for a binary function. On input
+  `pair x y`, program `e` returns `f x y` and `tr` supplies the computation tree.
 -/
 
 @[expose] public section
@@ -47,11 +46,16 @@ The command `derive_primrec` supplies a builder and its correctness theorem. -/
 def Primrec.ComputedBy (f : Nat → Nat) (e : Nat) (tr : Nat → Nat) : Prop :=
   ∀ x, Primrec.Computation.Evaluates e x (f x) (tr x)
 
+/-- `Primrec.ComputedBy₂ f e tr` states that `e` computes the binary function `f` on paired
+inputs `pair x y`, with computation trees given by `tr (pair x y)`. -/
+def Primrec.ComputedBy₂ (f : Nat → Nat → Nat) (e : Nat) (tr : Nat → Nat) : Prop :=
+  Primrec.ComputedBy (fun p => f (unpairLeft p) (unpairRight p)) e tr
+
 namespace Primrec.Computation
 
 theorem computedBy_binary (f : Nat → Nat → Nat) (a b ta tb tf : Nat → Nat)
     (c l r : Nat) :
-    ComputedBy (fun p => f (unpairLeft p) (unpairRight p)) c tf →
+    ComputedBy₂ f c tf →
     ComputedBy a l ta → ComputedBy b r tb →
     ComputedBy (fun x => f (a x) (b x)) (Code.comp c (Code.pair l r))
       (binaryTrace f a b ta tb tf c l r) := by

@@ -21,7 +21,7 @@ Import `PRAProver.Library.Tactic` for the general proof tactics. For existential
 | `Witness.SigmaInduction` | Induction for existential goals with quantifier-free bodies via witness compilation. |
 | `Witness.Compiler` | Shared compilation of constructive proofs into numerical programs and checked specifications. |
 | `Witness.Extract` | `extract_witness` for a program whose inputs come from the source statement. |
-| `Witness.Scoped` | `extract_scoped_witness` and `obtain_witness` for programs with fixed inputs chosen by the caller. |
+| `Witness.Scoped` | `extract_scoped_witness` and `obtain_witness` for fixed witnesses in steps. |
 | `Construction` | Shared metaprogramming helpers for building terms, equality proofs, inequalities, and checked declarations. |
 | `Marker` | Name markers (`let h := t; h`) that attach local names to numerical terms inside goals. |
 
@@ -309,18 +309,20 @@ that defines `thm`.
 
 ### Fixing witnesses before an induction
 
-Suppose a branch proof uses a closed fact `h : ∃ p, Q p`. With scoped extraction you can open `h`
-before the induction and use the same `p` at every step. For `step : ∀ x, ∃ y, R x y`, the
-program `step.scopedWitness p x` takes the number, while `step.scopedWitness_correct p` proves
-`Q p → ∀ x, R x (step.scopedWitness p x)`. The ordinary and scoped pairs can coexist.
+When a branch proof uses an existential fact `h : ∃ p, Q p` that does not depend on the induction
+variable, scoped extraction opens `h` once before the induction and passes the same `p` to every
+step. For `step : ∀ x, ∃ y, R x y`, `step.scopedWitness p x` takes `p` as a fixed parameter, and
+`step.scopedWitness_correct p` proves `Q p → ∀ x, R x (step.scopedWitness p x)`. Both ordinary and
+scoped witness pairs can be extracted for the same theorem.
 
 ```lean
 extract_scoped_witness left_step right_step
 ```
 
-The default `(params := auto)` selects closed theorem instances with quantifier-free witness
-conditions and reuses already published ordinary witnesses. To select only eligible instances of
-particular theorems, write `(params := [h₁, h₂])`; `[]` selects none. Inside the calling proof:
+Extraction reuses published ordinary witnesses and shares other existential facts whose witness
+conditions are quantifier-free and whose arguments stay fixed across steps (including arguments
+built from the step's leading numerical declaration parameters). In the calling proof,
+`obtain_witness` opens the shared facts and specializes the functions and correctness proofs.
 
 ```lean
   obtain_witness
@@ -328,9 +330,10 @@ particular theorems, write `(params := [h₁, h₂])`; `[]` selects none. Inside
     rightFn, rightCorrect from right_step
 ```
 
-The next goal contains the requested functions and correctness hypotheses. Each distinct selected
-fact is opened once in the proof that supplies those functions and hypotheses to the goal. See
-[Witness/Scoped.lean](Witness/Scoped.lean) for the selection rule and generated signatures.
+In the resulting goal, each distinct shared fact has been opened once, and the requested function
+definitions and correctness hypotheses are in scope. When a step has leading numerical declaration
+parameters, `obtain_witness (t) f, hf from step` supplies them once for all bindings. See
+[Witness/Scoped.lean](Witness/Scoped.lean) for the sharing rule and generated signatures.
 
 ## Metaprogramming support
 

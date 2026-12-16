@@ -198,6 +198,11 @@ theorem succ_le_succ : ∀ x y, S x ≤ S y ↔ x ≤ y := by
   rw [LE, LE, succ_sub_succ]
   exact iff_refl
 
+theorem pred_le_iff : ∀ x y, pred x ≤ y ↔ x ≤ S y := by
+  intro x y
+  rw [LE, LE, ← pred_sub, sub_succ]
+  exact iff_refl
+
 theorem le_antisymm : ∀ x y, x ≤ y → y ≤ x → x = y := by
   intro x y
   induction y with k ih
