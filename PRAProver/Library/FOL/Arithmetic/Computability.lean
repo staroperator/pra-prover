@@ -1,15 +1,16 @@
 module
 
-public import PRAProver.Library.FOL.Arithmetic.Defs
+public import PRAProver.Library.FOL.Arithmetic.Numeral
 public import PRAProver.Library.FOL.Common.Computability
 
 /-!
-# Primitive-recursive axiom tests for arithmetic
+# Primitive-recursive arithmetic numerals and axiom-witness checkers
 
-`Arithmetic.hasHierarchy` checks the formula restriction for Σ₁ induction. Each of
-`ArithmeticBase`, `Q`, `ISigma₁`, and `PA` has a test `isAxiomOf A w` that checks a proposed
-axiom `A` with witness `w`. This module uses `derive_primrec` to prove that all these tests are
-primitive recursive.
+`Arithmetic.num` constructs the numeral term for a natural number, and `Arithmetic.hasHierarchy`
+checks the formula restriction for Σ₁ induction. Each of `ArithmeticBase`, `Q`, `ISigma₁`, and
+`PA` has a binary axiom-witness checker `isAxiomOf A w` that tests whether `w` certifies `A` as
+an axiom of the theory. This module uses `derive_primrec` to compile these functions to
+primitive-recursive program codes with verified computation trees.
 -/
 
 namespace FOL
@@ -19,6 +20,8 @@ pra
 derive_primrec Arithmetic.language Arithmetic.language.zero Arithmetic.language.succ
 
 derive_primrec Arithmetic.language.add Arithmetic.language.mul Arithmetic.language.lt
+
+derive_primrec Arithmetic.num
 
 derive_primrec Arithmetic.Hierarchy.isSigma Arithmetic.Hierarchy.dual
   Arithmetic.Hierarchy.allBodyLevelCode Arithmetic.Hierarchy.exBodyLevelCode

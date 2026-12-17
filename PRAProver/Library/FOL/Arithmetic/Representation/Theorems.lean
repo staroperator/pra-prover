@@ -3,6 +3,7 @@ module
 public import PRAProver.Library.Computability.Primrec
 public import PRAProver.Library.FOL.Arithmetic.Representation.Composition
 public import PRAProver.Library.FOL.Arithmetic.Representation.Recursion
+public import PRAProver.Library.FOL.Common.Bound
 
 /-!
 # Graph formulas for primitive-recursive programs
@@ -26,7 +27,9 @@ set_option pra.maxDepth 8192
 /-! ## Graph formulas and proof checks
 
 `rep_zero`, `rep_succ`, `rep_left`, `rep_right`, `rep_pair`, `rep_comp`, and `rep_rec` give the
-formula for each primitive-recursive operation.
+formula for each primitive-recursive operation. `subst_closeAbove_rep` shows that only the output
+and input positions can occur free in `rep e`, and `rep.subst` shows that any substitution keeping
+those two positions leaves `rep e` unchanged.
 -/
 
 pra
@@ -94,6 +97,36 @@ theorem rep_rec :
     unpairRight_pair, Sequence.rget_generate _ f _ (Primrec.Code.left_lt_rec f g),
     Sequence.rget_generate _ g _ (Primrec.Code.right_lt_rec f g)]
   rfl
+
+/-- Only the output and input variables can occur free in `rep e`. -/
+theorem subst_closeAbove_rep : ∀ e,
+    Formula.subst (closeAbove language 2) language (rep e) = rep e := by
+  let c := closeAbove language 2
+  have fixed : ∀ i, i < 2 → c i = Term.var language i := closeAbove_of_lt language 2
+  have output := eq_trans (Term.subst_var c language 0) (fixed 0 rfl)
+  have input := eq_trans (Term.subst_var c language 1) (fixed 1 rfl)
+  have keep := Formula.subst_liftSubst_of_closeAbove c language 2 constants_pos
+  have shift :=
+    Formula.subst_liftSubst_of_closeAbove (shiftSubst language 2) language 2 constants_pos
+  intro e
+  induction e using Primrec.Code.induction_of_bool _ (by decide)
+  · rw [rep_zero, constGraph.subst c 0 _ _, output, input]
+  · rw [rep_succ, succGraph.subst c _ _, output, input]
+  · rw [rep_left, leftGraph.subst c _ _, output, input]
+  · rw [rep_right, rightGraph.subst c _ _, output, input]
+  · intro f g hf hg
+    rw [rep_pair, pairGraph.subst c _ _ _ _, shift _ hf, shift _ hg, keep _ hf, keep _ hg,
+      output, input]
+  · intro f g hf hg
+    rw [rep_comp, compGraph.subst c _ _ _ _, shift _ hf, shift _ hg, keep _ hf, keep _ hg,
+      output, input]
+  · intro f g hf hg
+    rw [rep_rec, recGraph.subst c _ _ _ _, shift _ hf, shift _ hg, keep _ hf, keep _ hg,
+      output, input]
+
+theorem rep.subst (f : Nat → Nat) (e : Nat) :
+    Formula.subst (liftSubst f language 2) language (rep e) = rep e :=
+  Formula.subst_liftSubst_of_closeAbove f language 2 constants_pos (rep e) (subst_closeAbove_rep e)
 
 /-- Every graph formula `rep e` is Σ₁. -/
 theorem isSigma₁_rep : ∀ e, isSigma₁ (rep e) = 1 := by
@@ -500,5 +533,12 @@ theorem rep_total (e : Nat) : ISigma₁ ⊢ ∀ x, ∃ y, ${rep e}(x, y) := by
 end ISigma₁
 
 end
+
+-- Because `rep` is defined by course-of-values recursion on program codes, register its
+-- substitution rule separately for the formula elaborator.
+open Lean PRAProver.Library.FOL.DSL in
+run_cmd do
+  let some info ← findDefinition `FOL.Arithmetic.rep | throwError "missing rep"
+  modifyEnv (definitions.addEntry · { info with substitution := some `FOL.Arithmetic.rep.subst })
 
 end FOL

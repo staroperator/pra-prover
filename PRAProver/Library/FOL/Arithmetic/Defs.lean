@@ -63,6 +63,10 @@ fol_language Arithmetic where
 
 namespace Arithmetic
 
+theorem constants_pos : 0 < Language.constants language := by
+  rw [constants_language]
+  exact lt_succ_self 0
+
 /-- `lt x y` is the atomic formula `x < y`. -/
 fol_def lt over Arithmetic : term → term → formula := fun x y => lt(x, y)
 

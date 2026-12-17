@@ -19,8 +19,12 @@ free variables are all replaced by closed terms is therefore a sentence.
 - `closeAbove L k` keeps the variables below position `k` and replaces every other variable by
   the constant with index `0`. `Formula.bound_subst_closeAbove` shows that the result uses at most
   `k` positions.
-- `Formula.subst_eq_self_of_closeAbove` shows that a formula fixed by `closeAbove L k` is also
-  fixed by every substitution that keeps the variables below `k`.
+- `Formula.subst_eq_self_of_closeAbove` and `Formula.subst_liftSubst_of_closeAbove` show that a
+  formula fixed by `closeAbove L k` is also fixed by every substitution that keeps the variables
+  below `k`.
+- `Formula.closed_instantiate_of_closeAbove` shows that instantiating position `0` with a closed
+  term produces a sentence when replacing every free variable beyond position `0` by a constant
+  leaves the formula unchanged.
 -/
 
 @[expose] public section
@@ -197,6 +201,27 @@ theorem subst_eq_self_of_closeAbove (g : Nat → Nat) : ∀ L k A, 0 < Language.
         Term.subst_const g L 0 (Language.isConstant_of_lt L 0 hc)]
   rw [← hA, subst_comp g (closeAbove L k) L A]
   exact subst_congr (fun i => Term.subst g L (closeAbove L k i)) (closeAbove L k) L pointwise A
+
+theorem subst_liftSubst_of_closeAbove (f : Nat → Nat) : ∀ L k, 0 < Language.constants L →
+    ∀ A, subst (closeAbove L k) L A = A → subst (liftSubst f L k) L A = A :=
+  fun L k hc A => subst_eq_self_of_closeAbove (liftSubst f L k) L k A hc (liftSubst_of_lt f L k)
+
+/-- Instantiating position `0` of a formula with a closed term produces a sentence when replacing
+every free variable beyond position `0` by a constant leaves the formula unchanged. -/
+theorem closed_instantiate_of_closeAbove : ∀ L A t, 0 < Language.constants L →
+    subst (liftSubst (closeAbove L 0) L 1) L A = A → Term.bound L t = 0 →
+    Closed L (instantiate L A t) := by
+  intro L A t hc hA ht
+  let f := closeAbove L 0
+  have h := instantiate_subst_liftSubst f L A t
+  rw [hA] at h
+  rw [h]
+  refine closed_subst (consSubst t f) L A (bound L A) (le_refl _) ?_
+  intro i _
+  rcases zero_or_succ_pred i with hi | hi
+  · rw [hi, consSubst_zero t f, ht]
+  · rw [hi, consSubst_succ t f, closeAbove_of_ge L 0 _ (zero_le _)]
+    exact Term.bound_const L 0 (Language.isConstant_of_lt L 0 hc)
 
 end Formula
 
