@@ -171,6 +171,27 @@ private def tailProof (f : Term) (n : Nat) : CommandElabM (Nat × Proof) := do
 private def shiftTerm (d : Nat) (x : Term) : Term :=
   applyDefinition `FOL.Term.shift [language, numeral d, x]
 
+private def substOuter (f : Term) (n : Nat) (x : Term) : CommandElabM Result := do
+  if let .definition `FOL.shiftSubst [_, k] := f then
+    let some m := numeralValue? k | throwError "expected a numerical shift"
+    if n == 0 then return (shiftTerm m x, .forallElim .eqRefl (shiftTerm m x))
+    return (shiftTerm (n + m) x, applyTheorem `FOL.Term.shift_shift [language, k, numeral n, x])
+  let (.definition `FOL.liftSubst [g], [_, k]) := getAppFnArgs f |
+    throwError "expected a lifted substitution"
+  let some d := numeralValue? k | throwError "expected a numerical depth"
+  let (e, h) ← tailProof g (n - d)
+  let p := applyTheorem `FOL.Term.subst_liftSubst_shift_outer
+    [language, numeral (n - d), numeral e] [g] [h]
+  let p := Proof.forallElim (.forallElim p k) x
+  let subst := applyDefinition `FOL.Term.subst [language] [f]
+  let u := shiftTerm (e + d) x
+  let zero := applyTheorem `FOL.Term.shift_zero [language, x]
+  let (v, proof) := if e + d == 0 then (x, mkEqTrans (.app subst (shiftTerm n x)) u x p zero)
+    else (u, p)
+  if n != 0 then return (v, proof)
+  let hs := mkEqCongr subst x (shiftTerm 0 x) (mkEqSymm (shiftTerm 0 x) x zero)
+  return (v, mkEqTrans (.app subst x) (.app subst (shiftTerm 0 x)) v hs proof)
+
 private partial def mapTerm (f : Term) (variableAt : Nat → CommandElabM Result) (t : Term) :
     CommandElabM Result := do
   match getAppFnArgs t with
@@ -178,6 +199,9 @@ private partial def mapTerm (f : Term) (variableAt : Nat → CommandElabM Result
     return (t, applyTheorem `FOL.Term.subst_const
       [language, .definition `FOL.PRA.language.zero []] [f]
       [applyTheorem `FOL.PRA.isConstant_zero])
+  | (.definition `FOL.Term.shift [], [_, k, arg]) =>
+    let some n := numeralValue? k | throwError "expected a numerical shift"
+    substOuter f n arg
   | (.definition `FOL.PRA.num [], [n]) => return (t, applyTheorem `FOL.PRA.subst_num [n] [f])
   | (.definition `FOL.Term.var [], [_, i]) =>
     let some n := numeralValue? i | throwError "expected a quoted variable index"
@@ -203,6 +227,7 @@ private partial def mapTerm (f : Term) (variableAt : Nat → CommandElabM Result
           applyTheorem `FOL.PRA.eval_arity [e])
     let (u, h) ← mapTerm f variableAt arg
     return (app u, applyTheorem `FOL.Term.subst_app_one_eq [language, j, arg, u] [f] [hj, ha, h])
+  | (.bvar .., []) => substOuter f 0 t
   | _ => throwError "expected a quoted first-order PRA term"
 
 private def shiftedArgument (d : Nat) (x : Term) : CommandElabM Result := do

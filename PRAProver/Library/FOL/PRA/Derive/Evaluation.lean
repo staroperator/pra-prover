@@ -654,6 +654,10 @@ private def varTerm (i : Nat) : Term :=
 
 private partial def shiftTerm (amount : Nat) (term : Term) : Option Term := do
   if term == zeroTerm then return term
+  if term matches .bvar .. then
+    return applyDefinition `FOL.Term.shift [language, numeral amount, term]
+  if let (`FOL.Term.shift, [_, k, t]) := ast term then
+    return applyDefinition `FOL.Term.shift [language, numeral ((← numeralValue? k) + amount), t]
   if let some (code, arg) := programArgs term then
     return evalTerm code (← shiftTerm amount arg)
   if let some (a, b) := pairArgs term then

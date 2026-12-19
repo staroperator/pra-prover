@@ -56,6 +56,20 @@ open PRAProver.Library.FOL.DSL
 open PRAProver.Library.FOL.PRA.Derive.Evaluation
   (evalTerm zeroTerm succTerm mkPair instanceEquality sourceApplication specializeTerm)
 
+-- A local proof is specific to its sequent. If a premise is used under an additional
+-- binder, keep it in the sequent so that generalization and weakening act on it.
+private def crossesBinder (p : Proof) (size : Nat := 1) (bound : Nat := 1) : Bool :=
+  match p with
+  | .hyp i => bound ≤ i && i < size
+  | .impElim (.forallElim (.forallIntro _ _ (.impIntro _ _ b)) _) v
+  | .impElim (.impIntro _ _ b) v =>
+    crossesBinder b (size + 1) (bound + 1) || crossesBinder v size bound
+  | .impIntro _ _ b => crossesBinder b (size + 1) 1
+  | .forallIntro _ _ b => crossesBinder b size 0
+  | .impElim a b | .andIntro a b => crossesBinder a size bound || crossesBinder b size bound
+  | .forallElim a _ | .ascribe _ a | .existsIntro _ _ a => crossesBinder a size bound
+  | _ => false
+
 private structure Translation where
   depth : Nat
   target : Name
@@ -153,7 +167,8 @@ private def Translation.callback (translation : Translation) (i : Nat) : Option 
   let code := applyDefinition `Primrec.Code.comp [.parameter i, applyDefinition `Primrec.Code.right]
   return (code, .zero)
 
--- Callback inputs occupy source positions. Only object binders shift free variables.
+-- A proof can bind a numerical witness to an existing first-order term. Such a binding
+-- consumes a source variable without adding an object quantifier.
 private def Translation.objectDepth (tr : Translation) (locals : Nat) : Nat :=
   match tr.objectLocals with
   | none => locals
@@ -277,7 +292,8 @@ private def convertCode (Γ a b : Term) (p : Proof) : DeriveM Proof := do
 private def convertInstance (Γ body arg target : Term) (p : Proof)
     (reverse : Bool := false) : DeriveM Proof := do
   let source := instantiateFormula body arg
-  let equality ← instanceEquality body arg target
+  -- Share the substitution proof while it is still separate from the caller's proof.
+  let equality := ShareCommon.shareCommon' (← instanceEquality body arg target)
   if reverse then
     return transportCode Γ target source (mkEqSymm source target equality) p
   return transportCode Γ source target equality p
@@ -468,7 +484,7 @@ private def sourceTermEquality (locals : Nat) (a b x y : Term) : DeriveM Proof :
   let some path ← checked (termConversion depth (← environment) 0 a b) |
     throwError "the source terms are not definitionally equal"
   try
-    return (← replayConversion locals a b x y path).proof
+    return ShareCommon.shareCommon' (← replayConversion locals a b x y path).proof
   catch e =>
     if e.isInterrupt then throw e
     throwError "replaying the comparison of {repr a} and {repr b}: {e.toMessageData}"
@@ -545,6 +561,9 @@ private partial def formulaImplication (a b : FormulaSyntax)
 private structure Scope where
   locals : Nat := 0
   Γ : Term := emptyList
+  -- A proof reference either names a local derivation or selects a sequent assumption.
+  lets : Nat := 0
+  entries : List (Option Nat) := []
 
 private def Scope.encode (s : Scope) (a : Predicate) : DeriveM Term := encodeFormula s.locals a
 
@@ -570,7 +589,11 @@ private def Scope.bind (s : Scope) : DeriveM Scope := do
   let (Γ, _) ← shiftAssumptions s.Γ
   return { s with locals := s.locals + 1, Γ }
 
-private def Scope.assume (s : Scope) (a : Term) : Scope := { s with Γ := consList a s.Γ }
+private def Scope.bindProof (s : Scope) : Scope :=
+  { s with lets := s.lets + 1, entries := some s.lets :: s.entries }
+
+private def Scope.assume (s : Scope) (a : Term) : Scope :=
+  { s with entries := none :: s.entries, Γ := consList a s.Γ }
 
 private def generalize (s : Scope) (a : Term) (p : Proof) : DeriveM Proof := do
   if s.Γ == emptyList then
@@ -624,11 +647,11 @@ private def eliminateExists (s : Scope) (motive target : Predicate) : DeriveM Pr
   return introduce s.Γ existential (imp branch b) (introduce context branch b conclusion)
 
 -- The test examines formula constructors, so the guard works for symbolic program indices.
-private partial def quantifierFree (body : Term) : DeriveM Proof := do
+private partial def quantifierFree (lets : Nat) (body : Term) : DeriveM Proof := do
   let binary (equation : Name) (a b : Term) : DeriveM Proof := do
     let test := fun f => applyDefinition `FOL.Formula.isQuantifierFree [language, f]
-    let ha ← quantifierFree a
-    let hb ← quantifierFree b
+    let ha ← quantifierFree lets a
+    let hb ← quantifierFree lets b
     let band := applyDefinition `band [test a, test b]
     let unfold := applyTheorem equation [language, a, b]
     let guard := applyTheorem `band_eq_one_of_eq_one [test a, test b] [] [ha, hb]
@@ -648,12 +671,12 @@ private partial def quantifierFree (body : Term) : DeriveM Proof := do
     let some i := guards.idxOf? p | throwError "missing quantifier-free predicate premise"
     let test := fun a => applyDefinition `FOL.Formula.isQuantifierFree [language, a]
     let h := applyTheorem `FOL.Formula.isQuantifierFree_subst [language, p] [f]
-    return mkEqTrans (test body) (test p) (numeral 1) h (.hyp i)
+    return mkEqTrans (test body) (test p) (numeral 1) h (.hyp (lets + i))
   | _ => throwError "expected a quantifier-free formula in source induction"
 
 private def replayInduction (s : Scope) (motive type : Predicate) : DeriveM Proof := do
   let body ← encodeFormula (s.locals + 1) (openMotive motive)
-  let guard ← quantifierFree body
+  let guard ← quantifierFree s.lets body
   let (base, hb) ← QuotedSubstitution.substitute body (QuotedSubstitution.substitution [zeroTerm] 0)
   let (successor, hs) ← QuotedSubstitution.substitute body
     (QuotedSubstitution.substitution [succTerm (var 0)] 1)
@@ -759,7 +782,7 @@ private def applyTranslation (s : Scope) (name : Name) (functions : List Term)
     let code ← encodeFormula (s.locals + sig.arity) body
     programs := programs.push code
     if sig.sort == .qf then
-      guards := guards.push (← quantifierFree code)
+      guards := guards.push (← quantifierFree s.lets code)
       let .imp _ rest := type | throwError "expected a quantifier-free predicate premise"
       type := rest
   let .app _ template := type | throwError "expected first-order provability"
@@ -771,6 +794,7 @@ private def applyTranslation (s : Scope) (name : Name) (functions : List Term)
     pure (next, transportCode s.Γ code next h proof)
   let a := source.type.instantiate functions predicates
   let expected ← quoteFormula s.locals a
+  let proof := ShareCommon.shareCommon' proof
   if code == expected.code then return ⟨a, proof⟩
   let some provided := expected.withCode code |
     throwError "translation of `{name}` has different formula constructors"
@@ -787,7 +811,9 @@ private partial def replay (s : Scope) (context : Core.Context) (p : Proof)
   match p with
   | .hyp i =>
     let a ← infer
-    let some (code, h) := assumptionProof language axioms s.Γ i |
+    if let some (some j) := s.entries[i]? then return ⟨a, .hyp (s.lets - 1 - j)⟩
+    let index := ((s.entries.take i).filter Option.isNone).length
+    let some (code, h) := assumptionProof language axioms s.Γ index |
       throwError "missing source hypothesis {i}"
     return ⟨a, ← convertCode s.Γ code (← s.encode a) h⟩
   | .trueIntro => leaf `FOL.Provable.verum_intro []
@@ -802,13 +828,49 @@ private partial def replay (s : Scope) (context : Core.Context) (p : Proof)
     let inner := context.pushProof a
     let child ← replay (s.assume A) inner body conclusion
     return ⟨.imp a child.formula, introduce s.Γ A (← s.encode child.formula) child.proof⟩
+  -- A witness and its proof are local to the continuation. Bind them together so each
+  -- use refers to the same number and the same derivation of its property.
+  | .impElim (.forallElim (.forallIntro _ motive (.impIntro _ a body)) arg) value =>
+    let localProof := s.lets > 0 || !crossesBinder body
+    let x ← encodeTerm s.locals arg
+    let .imp lhs rhs ← whnf (.app motive arg) | throwError "missing implication"
+    let val ← replay s context value (some lhs)
+    let h := ShareCommon.shareCommon' (← val.convert s lhs)
+    let .imp _ conclusion ← whnf (openMotive motive) | throwError "missing premise"
+    if localProof then
+      let inner := { s.bindProof with locals := s.locals + 1, Γ := s.Γ.shift }
+      let cfg ← read
+      let outer ← (List.range s.locals).mapM fun i => do
+        return (← encodeTerm s.locals (.bvar i)).shift
+      let action : DeriveM Proof := do
+        let premise := sequent language axioms inner.Γ (← inner.encode a)
+        let result := sequent language axioms inner.Γ (← inner.encode conclusion)
+        let p ← replay inner (context.pushLocal.pushProof a) body (some conclusion)
+        let fn := Proof.impIntro `h premise (← p.convert inner conclusion)
+        return .forallIntro `x (.lam `x (.imp premise result)) fn
+      let proof ← action.run { cfg with
+        inputSlots := .bvar 0 :: outer
+        objectLocals := some (cfg.objectDepth s.locals) }
+      return ⟨rhs, .impElim (.forallElim proof x) h⟩
+    let A ← underInputs s.locals 0 [x] (encodeFormula (s.locals + 1) a)
+    let inner := { s.assume A with locals := s.locals + 1 }
+    let child : DeriveM Proof := do
+      let p ← replay inner (context.pushLocal.pushProof a) body (some conclusion)
+      p.convert inner conclusion
+    let pr ← underInputs s.locals 0 [x] child
+    let B ← s.encode rhs
+    return ⟨rhs, mp s.Γ A B (introduce s.Γ A B pr) h⟩
   | .impElim (.impIntro _ a body) value =>
     let value ← replay s context value (some a)
-    let h ← value.convert s a
+    let h := ShareCommon.shareCommon' (← value.convert s a)
     let A ← s.encode a
-    let child ← replay (s.assume A) (context.pushProof a) body expected
-    let B ← s.encode child.formula
-    return ⟨child.formula, mp s.Γ A B (introduce s.Γ A B child.proof) h⟩
+    if s.lets == 0 then
+      let child ← replay (s.assume A) (context.pushProof a) body expected
+      let B ← s.encode child.formula
+      return ⟨child.formula, mp s.Γ A B (introduce s.Γ A B child.proof) h⟩
+    let child ← replay s.bindProof (context.pushProof a) body expected
+    let assumption := sequent language axioms s.Γ A
+    return ⟨child.formula, Proof.letE `h assumption h child.proof⟩
   | .impElim f a =>
     let fn ← replay s context f
     let .imp lhs rhs ← whnf fn.formula | throwError "expected a source implication"
