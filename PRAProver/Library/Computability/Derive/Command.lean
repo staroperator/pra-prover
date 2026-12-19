@@ -11,6 +11,15 @@ public meta import PRAProver.Library.Tactic.Construction
 `derive_primrec (expression) as h` for a closed unary expression. This publishes
 `h.code`, `h.trace`, `h.computedBy`, `h.encodes`, and `h.primrec` under the prefix `h`.
 
+`derive_primrec (codeOnly := true) f` registers the packed program used by `derive_fol_pra`.
+It publishes `f.code` for a function without declaration parameters and `f.internal.code`
+otherwise. A later `derive_primrec f` reuses this program and adds the remaining declarations.
+
+The command processes functions in order. Each named function used in a definition must
+already have a program for `codeOnly` or a full derivation for the ordinary command.
+For example, if `g` calls `f`, use `derive_primrec (codeOnly := true) f g` and later
+`derive_primrec f g`.
+
 A functional parameter supplies a code on its ordinary argument tuple. For example, to
 specialize a definition at `fun x => add n x`, supply a unary code that adds the fixed value
 `n` to its input. Public `.code` takes one number per declaration parameter in source order.
@@ -398,12 +407,17 @@ private structure Callback where
 
 private abbrev Callbacks := Nat → Option Callback
 
-private initialize compiledNames :
-    SimplePersistentEnvExtension Name (Std.HashSet Name) ←
+private inductive Derivation where
+  | codeOnly
+  | full
+  deriving BEq, Inhabited
+
+private initialize derivations :
+    SimplePersistentEnvExtension (Name × Derivation) (Std.HashMap Name Derivation) ←
   registerSimplePersistentEnvExtension {
-    addEntryFn := fun names name => names.insert name
+    addEntryFn := fun names (n, kind) => names.insert n kind
     addImportedFn := fun sets => sets.foldl (fun names entries =>
-      entries.foldl (fun names name => names.insert name) names)
+      entries.foldl (fun names (n, kind) => names.insert n kind) names)
       {}
   }
 
@@ -413,7 +427,7 @@ private def internalOwner (name : Name) (params : List Arity) : Name :=
 /-- The code on packed inputs at the given callback code indices. -/
 def compiledProgram? (env : Lean.Environment) (name : Name) (codes : List Term := []) :
     Option Term := do
-  guard ((compiledNames.getState env).contains name)
+  guard ((derivations.getState env).contains name)
   let core := CoreEnvironment.getState env
   let owner := match core.lookup name with
     | some (.function d) => internalOwner name d.functions
@@ -688,7 +702,7 @@ private partial def compileClosure (env : Core.Environment) (callbacks : Callbac
 private partial def compileNamed (callbacks : Callbacks) (name : Name) (actuals : List Term) :
     CommandElabM (Compiled × List ProgramInput) := do
   let env ← getEnv
-  unless (compiledNames.getState env).contains name do
+  unless (derivations.getState env).contains name do
     throwError "missing compiled program for `{name}`; derive it with `derive_primrec {name}`"
   let some (.function d) := (CoreEnvironment.getState env).lookup name
     | throwError "missing numerical definition `{name}`"
@@ -817,7 +831,7 @@ def prepareProgramRecursion (base step : Term)
 
 private def publishComputation (name : Name) (source : Syntax) (c : Compiled)
     (codes params : List FunctionParameter) (premises : List Predicate)
-    (alreadyDerived : Bool := false) : CommandElabM Compiled := do
+    (previous : Option Derivation := none) : CommandElabM Compiled := do
   let codeName := name ++ `code
   let traceName := name ++ `trace
   let correctName := name ++ `computedBy
@@ -826,14 +840,14 @@ private def publishComputation (name : Name) (source : Syntax) (c : Compiled)
   let tr := call traceName [] args
   let type := premises.foldr Predicate.imp (computedByType c.value code tr)
   let signature := params.map fun p => Parameter.function p.binderName p.arity
-  if alreadyDerived then
+  if previous == some .full then
     let core := CoreEnvironment.getState (← getEnv)
     let some (.theoremE previous) := core.lookup correctName
       | throwErrorAt source "missing computation theorem `{correctName}`"
     unless previous.parameters == signature && previous.type == type do
       throwErrorAt source "a different computation theorem already uses `{correctName}`"
   else
-    publishChecked (.function ⟨codeName, codes, 0, c.code⟩) source
+    if previous.isNone then publishChecked (.function ⟨codeName, codes, 0, c.code⟩) source
     publishChecked (.function ⟨traceName, params, 1, c.tr⟩) source
     let proof := premises.foldr (Proof.impIntro `h) c.correct
     publishChecked (.theoremE ⟨correctName, signature, type, proof⟩) source
@@ -898,8 +912,22 @@ private def publishSpecialization (source : Syntax) (d : FunctionDefinition) (na
     codes params premises.toList
   publishEncoding name source publicProgram params premises.toList
 
+private def dependencies : Term → List Name
+  | .definition n fs => n :: fs.flatMap dependencies
+  | .app f a | .primrec f a => dependencies f ++ dependencies a
+  | .lam _ b => dependencies b
+  | _ => []
+
 private def compileDefinition (source : Syntax) (d : FunctionDefinition) (owner : Name)
-    (sourceTerm? : Option Term := none) : CommandElabM Unit := do
+    (kind : Derivation) (sourceTerm? : Option Term := none) : CommandElabM Unit := do
+  let registered := derivations.getState (← getEnv)
+  let previous := registered[owner]?
+  if kind == .codeOnly && previous.isSome then return
+  for n in (dependencies d.body).eraseDups do
+    if let some level := registered[n]? then
+      if level == .full || kind == .codeOnly then continue
+    let opt := if kind == .codeOnly then "(codeOnly := true) " else ""
+    throwErrorAt source "when deriving `{owner}`, use `derive_primrec {opt}{n}` first"
   let arities := d.functions
   let functions := d.parameters.filter (·.arity > 0)
   let codes := functions.map fun p => ⟨0, p.binderName.name.appendAfter "Code"⟩
@@ -930,54 +958,47 @@ private def compileDefinition (source : Syntax) (d : FunctionDefinition) (owner 
   let original := sourceTerm?.getD (familyValue d.name arities d.arity callbackTerms)
   let (fields, parameters) := familyInput arities d.arity callbackTerms
   let expanded := Term.lam `x (applyArgs (d.body.instantiate parameters) fields)
-  let alreadyDerived := (compiledNames.getState (← getEnv)).contains owner
-  let c ← if alreadyDerived then
+  let packed := internalOwner owner arities
+  let c ← if previous == some .full then
     pure (compiledFamily owner arities d.arity callbacks.toList)
   else
     compile (argumentPrograms.reverse ++ environmentPrograms) lookup
       (applyArgs (if actuals.isEmpty then d.body else d.body.instantiate actuals.toList)
         (indices d.arity))
-  let certificate := (certifyValue c expanded).certificate.get
-  let internal ← publishComputation (internalOwner owner arities) source
-    (program c.code { certificate with value := original }) codes params premises.toList
-    alreadyDerived
-  unless alreadyDerived do
+  if kind == .codeOnly then
+    publishChecked (.function ⟨packed ++ `code, codes, 0, c.code⟩) source
+  else
+    let certificate := (certifyValue c expanded).certificate.get
+    let internal ← publishComputation packed source
+      (program c.code { certificate with value := original }) codes params premises.toList previous
+    if previous == some .full then return
     if arities.isEmpty then
       publishEncoding owner source internal params premises.toList
     else
       publishSpecialization source d owner
-    modifyEnv (compiledNames.addEntry · owner)
+  modifyEnv (derivations.addEntry · (owner, kind))
 
-/-- Derive a primitive-recursive program and its correctness proofs for each named PRA function.
-Use `derive_primrec (e) as h` for a closed unary expression. -/
-syntax (name := derivePrimrec) "derive_primrec " ident : praDecl
-syntax (name := derivePrimrecBatch) "derive_primrec " ident ident+ : praDecl
+/-- Derive programs in order. With `codeOnly := true`, publish just the packed program codes. -/
+syntax (name := derivePrimrec)
+  "derive_primrec " ("(" &"codeOnly" " := " &"true" ")")? ident+ : praDecl
 syntax (name := derivePrimrecExpr) "derive_primrec " "(" praExpr ")" " as " ident : praDecl
 
-private def elaborateOne (stx : Syntax) : CommandElabM Unit := do
-  match stx with
-  | `(praDecl| derive_primrec $id:ident) =>
-    let env := CoreEnvironment.getState (← getEnv)
-    let some decl ← resolveSignature? env id.getId
+private def elaborateTarget (id : Ident) (kind : Derivation) : CommandElabM Unit := do
+  let env := CoreEnvironment.getState (← getEnv)
+  let some decl ← resolveSignature? env id.getId
+    | throwErrorAt id "expected a numerical PRA declaration"
+  addDeclarationInfo id decl
+  match env.lookup decl.name with
+  | some (.function d) => compileDefinition id.raw d d.name kind
+  | _ =>
+    let .function signature := decl
       | throwErrorAt id "expected a numerical PRA declaration"
-    addDeclarationInfo id decl
-    match env.lookup decl.name with
-    | some (.function d) => compileDefinition id.raw d d.name
-    | _ =>
-      let .function signature := decl
-        | throwErrorAt id "expected a numerical PRA declaration"
-      let some primitive := primitiveDeclaration? signature.name
-        | throwErrorAt id "expected a numerical PRA declaration"
-      let .term body := primitive.construction
-        | throwErrorAt id "expected a numerical PRA declaration"
-      compileDefinition id.raw ⟨signature.name, signature.parameters, signature.arity, body⟩
-        signature.name (some body)
-  | `(praDecl| derive_primrec ($e:praExpr) as $result:ident) =>
-    let body ← elaborateNumericalExpression e 1
-    let d : FunctionDefinition := ⟨.anonymous, [], 1, body⟩
-    let owner := (← getCurrNamespace) ++ result.getId
-    compileDefinition e.raw d owner (some body)
-  | _ => throwUnsupportedSyntax
+    let some primitive := primitiveDeclaration? signature.name
+      | throwErrorAt id "expected a numerical PRA declaration"
+    let .term body := primitive.construction
+      | throwErrorAt id "expected a numerical PRA declaration"
+    compileDefinition id.raw ⟨signature.name, signature.parameters, signature.arity, body⟩
+      signature.name kind (some body)
 
 @[command_elab PRAProver.Surface.praEntry]
 def elaboratePrimrec : CommandElab := fun stx => do
@@ -986,12 +1007,14 @@ def elaboratePrimrec : CommandElab := fun stx => do
   if ← editorInfoEnabled then
     let keyword := Syntax.node .none ``derivePrimrec #[declaration[0]]
     pushInfoLeaf (.ofCommandInfo { stx := keyword, elaborator := decl_name% })
-  if declaration.isOfKind ``derivePrimrecBatch then
-    for id in #[declaration[1]] ++ declaration[2].getArgs do
-      let id : TSyntax `ident := ⟨id⟩
-      let single ← `(praDecl| derive_primrec $id:ident)
-      elaborateOne single
+  if let `(praDecl| derive_primrec ($e:praExpr) as $result:ident) := declaration then
+    let body ← elaborateNumericalExpression e 1
+    let d : FunctionDefinition := ⟨.anonymous, [], 1, body⟩
+    let owner := (← getCurrNamespace) ++ result.getId
+    compileDefinition e.raw d owner .full (some body)
   else
-    elaborateOne declaration
+    let kind := if declaration[1].isNone then Derivation.full else Derivation.codeOnly
+    for id in declaration[2].getArgs do
+      elaborateTarget ⟨id⟩ kind
 
 end PRAProver.Library.Computability.Derive.Command
