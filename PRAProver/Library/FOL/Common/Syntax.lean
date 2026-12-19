@@ -1057,16 +1057,12 @@ theorem induction_eq (f g : Nat → Nat → Nat) : ∀ L,
   · exact fun A d hA => ha A d (hA (S d) (le_refl (S d)))
   · exact fun A d hA => hx A d (hA (S d) (le_refl (S d)))
 
-/--
-Fold a formula starting at binder depth `d`. Every handler receives the current depth.
-The falsum and verum handlers take only the depth. Equality receives two term codes, and a
-relation receives its symbol and argument tuple. Each binary connective combines the results for
-its two children at the current depth. Both quantifiers visit their body one level deeper.
--/
-def recWithDepth (falsum verum : Nat → Nat) (equal rel imp conj disj : Nat → Nat → Nat → Nat)
+/-- One step of formula recursion. The input `n` pairs the formula code with the binder depth.
+The history gives the results at smaller pairs. -/
+def recWithDepthStep (falsum verum : Nat → Nat) (equal rel imp conj disj : Nat → Nat → Nat → Nat)
     (all ex : Nat → Nat → Nat) :
     Nat → Nat → Nat → Nat :=
-  fun L A d => covrec (fun n history =>
+  fun L n history =>
     let A := unpairLeft n;
     let d := unpairRight n;
     let h := head L A;
@@ -1081,14 +1077,27 @@ def recWithDepth (falsum verum : Nat → Nat) (equal rel imp conj disj : Nat →
             (ite (eqb h 3) (disj d left right)
               (ite (eqb h 4) (all d body)
                 (ite (eqb h 5) (ex d body) (rel d (relationIndex L A) x))))))
-        (equal d (unpairLeft x) (unpairRight x))) (ite A (verum d) (falsum d))) (pair A d)
+        (equal d (unpairLeft x) (unpairRight x))) (ite A (verum d) (falsum d))
+
+/--
+Fold a formula starting at binder depth `d`. Every handler receives the current depth.
+The falsum and verum handlers take only the depth. Equality receives two term codes, and a
+relation receives its symbol and argument tuple. Each binary connective combines the results for
+its two children at the current depth. Both quantifiers visit their body one level deeper.
+-/
+def recWithDepth (falsum verum : Nat → Nat) (equal rel imp conj disj : Nat → Nat → Nat → Nat)
+    (all ex : Nat → Nat → Nat) :
+    Nat → Nat → Nat → Nat :=
+  fun L A d =>
+    covrec (recWithDepthStep falsum verum equal rel imp conj disj all ex L) (pair A d)
+
 
 theorem recWithDepth_falsum (falsum verum : Nat → Nat)
     (equal rel imp conj disj : Nat → Nat → Nat → Nat)
     (all ex : Nat → Nat → Nat) : ∀ L d,
     recWithDepth falsum verum equal rel imp conj disj all ex L Formula.falsum d = falsum d := by
   intro L d
-  rw [recWithDepth, covrec, unpairLeft_pair, unpairRight_pair]
+  rw [recWithDepth, covrec, recWithDepthStep, unpairLeft_pair, unpairRight_pair]
   rfl
 
 theorem recWithDepth_verum (falsum verum : Nat → Nat)
@@ -1096,7 +1105,7 @@ theorem recWithDepth_verum (falsum verum : Nat → Nat)
     (all ex : Nat → Nat → Nat) : ∀ L d,
     recWithDepth falsum verum equal rel imp conj disj all ex L Formula.verum d = verum d := by
   intro L d
-  rw [recWithDepth, covrec, unpairLeft_pair, unpairRight_pair]
+  rw [recWithDepth, covrec, recWithDepthStep, unpairLeft_pair, unpairRight_pair]
   rfl
 
 theorem recWithDepth_equal (falsum verum : Nat → Nat)
@@ -1105,7 +1114,7 @@ theorem recWithDepth_equal (falsum verum : Nat → Nat)
     recWithDepth falsum verum equal rel imp conj disj all ex L (Formula.equal L t s) d =
       equal d t s := by
   intro L t s d
-  rw [recWithDepth, covrec, unpairLeft_pair, unpairRight_pair]
+  rw [recWithDepth, covrec, recWithDepthStep, unpairLeft_pair, unpairRight_pair]
   have hn : ¬ pred (Formula.equal L t s) = 0 := succ_ne_zero _
   rw [ite_of_ne_zero _ _ _ hn, head_equal,
     arg_equal, unpairLeft_pair, unpairRight_pair]
@@ -1117,7 +1126,7 @@ theorem recWithDepth_rel (falsum verum : Nat → Nat)
     recWithDepth falsum verum equal rel imp conj disj all ex L (Formula.rel L j xs) d =
       rel d j xs := by
   intro L j xs d hj
-  rw [recWithDepth, covrec, unpairLeft_pair, unpairRight_pair]
+  rw [recWithDepth, covrec, recWithDepthStep, unpairLeft_pair, unpairRight_pair]
   have hn : ¬ pred (Formula.rel L j xs) = 0 := succ_ne_zero _
   rw [ite_of_ne_zero _ _ _ hn, head_rel L j xs hj,
     relationIndex_rel L j xs hj, arg_rel L j xs hj]
@@ -1130,7 +1139,7 @@ theorem recWithDepth_imp (falsum verum : Nat → Nat)
       imp d (recWithDepth falsum verum equal rel imp conj disj all ex L A d)
         (recWithDepth falsum verum equal rel imp conj disj all ex L B d) := by
   intro L A B d
-  rw [recWithDepth, covrec, unpairLeft_pair, unpairRight_pair]
+  rw [recWithDepth, covrec, recWithDepthStep, unpairLeft_pair, unpairRight_pair]
   have hn : ¬ pred (Formula.imp A B) = 0 := succ_ne_zero _
   rw [ite_of_ne_zero _ _ _ hn, head_imp, arg_imp,
     unpairLeft_pair, unpairRight_pair]
@@ -1148,7 +1157,7 @@ theorem recWithDepth_conj (falsum verum : Nat → Nat)
       conj d (recWithDepth falsum verum equal rel imp conj disj all ex L A d)
         (recWithDepth falsum verum equal rel imp conj disj all ex L B d) := by
   intro L A B d
-  rw [recWithDepth, covrec, unpairLeft_pair, unpairRight_pair]
+  rw [recWithDepth, covrec, recWithDepthStep, unpairLeft_pair, unpairRight_pair]
   have hn : ¬ pred (Formula.conj A B) = 0 := succ_ne_zero _
   rw [ite_of_ne_zero _ _ _ hn, head_conj, arg_conj,
     unpairLeft_pair, unpairRight_pair]
@@ -1166,7 +1175,7 @@ theorem recWithDepth_disj (falsum verum : Nat → Nat)
       disj d (recWithDepth falsum verum equal rel imp conj disj all ex L A d)
         (recWithDepth falsum verum equal rel imp conj disj all ex L B d) := by
   intro L A B d
-  rw [recWithDepth, covrec, unpairLeft_pair, unpairRight_pair]
+  rw [recWithDepth, covrec, recWithDepthStep, unpairLeft_pair, unpairRight_pair]
   have hn : ¬ pred (Formula.disj A B) = 0 := succ_ne_zero _
   rw [ite_of_ne_zero _ _ _ hn, head_disj, arg_disj,
     unpairLeft_pair, unpairRight_pair]
@@ -1183,7 +1192,7 @@ theorem recWithDepth_all (falsum verum : Nat → Nat)
     recWithDepth falsum verum equal rel imp conj disj all ex L (Formula.all A) d =
       all d (recWithDepth falsum verum equal rel imp conj disj all ex L A (S d)) := by
   intro L A d
-  rw [recWithDepth, covrec, unpairLeft_pair, unpairRight_pair]
+  rw [recWithDepth, covrec, recWithDepthStep, unpairLeft_pair, unpairRight_pair]
   have hn : ¬ pred (Formula.all A) = 0 := succ_ne_zero _
   rw [ite_of_ne_zero _ _ _ hn, head_all, arg_all]
   change all d (Sequence.rget _ (pair A (S d))) = _
@@ -1195,7 +1204,7 @@ theorem recWithDepth_ex (falsum verum : Nat → Nat) (equal rel imp conj disj : 
     recWithDepth falsum verum equal rel imp conj disj all ex L (Formula.ex A) d =
       ex d (recWithDepth falsum verum equal rel imp conj disj all ex L A (S d)) := by
   intro L A d
-  rw [recWithDepth, covrec, unpairLeft_pair, unpairRight_pair]
+  rw [recWithDepth, covrec, recWithDepthStep, unpairLeft_pair, unpairRight_pair]
   have hn : ¬ pred (Formula.ex A) = 0 := succ_ne_zero _
   rw [ite_of_ne_zero _ _ _ hn, head_ex, arg_ex]
   change ex d (Sequence.rget _ (pair A (S d))) = _

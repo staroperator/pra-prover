@@ -108,9 +108,12 @@ inductive Binding where
 - `infer` can constrain an inferred type while returning its original form with arguments
   resolved. `term` and `proof` elaborate syntax in a goal's context; `proof` can constrain the
   type to an expected statement, which may contain unknowns.
+- `freshAuxName` names a group of declarations under the theorem being proved. Repeated requests
+  for the same name in that theorem get suffixes `2`, `3`, and so on.
 - `save` captures assignments, constraints, goals, diagnostics, and editor information.
 - `snapshot` builds a native infoview snapshot for the supplied goal list. -/
 structure Context where
+  freshAuxName : Name → CommandElabM Name
   inspect : GoalId → CommandElabM Goal
   refine : GoalId → Syntax → CommandElabM (List GoalId)
   target : GoalId → CommandElabM Metavariable.Predicate

@@ -81,6 +81,8 @@ theorem isProofOf_equal_app_of_instantiate (L : Nat) (T : Nat → Nat → Nat) :
     (LogicalAxiom.instantiation A t)) p))
     instanceEq used
 
+derive_fol_pra isProofOf_instantiate
+
 derive_fol_pra (public := true) isProofOf_equal_app_of_instantiate
   as praProofOf_equal_app_of_instantiate
 
@@ -415,6 +417,12 @@ theorem instantiate_rec_succ_second : ∀ L c g a t, L = language →
     subst_num, subst_succ, subst_var_zero_at_zero, subst_eval, subst_pair, subst_num, subst_pair,
     subst_var_zero_at_zero, subst_eval, subst_pair, subst_num, subst_var_zero_at_zero]
 
+derive_fol_pra num_zero isConstant_zero num_succ
+
+derive_fol_pra isFunction_succ
+
+derive_fol_pra succ_arity FOL.PRA.subst_num
+
 derive_fol_pra shift_num as shift_num_inner
 
 derive_fol_pra instantiate_eq_substWithDepth as instantiate_eq_substWithDepth_inner
@@ -429,19 +437,33 @@ derive_fol_pra substWithDepth_conj as substWithDepth_conj_inner
 
 derive_fol_pra substWithDepth_falsum as substWithDepth_falsum_inner
 
+derive_fol_pra isFunction_eval eval_arity
+
 derive_fol_pra subst_eval as subst_eval_inner
 
 derive_fol_pra subst_succ as subst_succ_inner
+
+derive_fol_pra isFunction_pair pair_arity
 
 derive_fol_pra subst_pair as subst_pair_inner
 
 derive_fol_pra subst_num as subst_num_inner
 
+derive_fol_pra constants_language var_zero_language Substitution.subst_var
+  Substitution.subst_var_self
+
 derive_fol_pra subst_var_zero_at_zero as subst_var_zero_at_zero_inner
+
+derive_fol_pra functionCount_language functionFamilyCount_language var_one_language
 
 derive_fol_pra subst_var_one_at_one as subst_var_one_at_one_inner
 
+derive_fol_pra Substitution.subst_var_of_lt
+
 derive_fol_pra subst_var_zero_at_one as subst_var_zero_at_one_inner
+
+derive_fol_pra const_zero_language Substitution.zero_lt_constants_language
+  Substitution.subst_const_zero
 
 derive_fol_pra subst_zero as subst_zero_inner
 
@@ -486,15 +508,13 @@ fol_def succCode over PRA : term → term := fun t =>
 fol_def shiftZeroCode over PRA : term → term := fun t =>
   (eval Term.shift.code)(pair(${num language}, pair(0, t)))
 
-derive_fol_pra FOL.PRA.num_succ as num_succ_inner
-
 fol_theorem num_succ_code : PRA ⊢ ∀ n,
     (eval num.code)(succ(n)) =
       (eval Term.app.code)(pair(num language, pair(num language.succ, (eval num.code)(n)))) := by
   pintro n
   ptrans (eval Term.app.code)(pair((eval language.code)(0),
     pair((eval language.succ.code)(0), (eval num.code)(n))))
-  · pexact num_succ_inner(n)
+  · pexact Derived.FOL.PRA.num_succ(n)
   · prw [eval_language_code, eval_language_succ_code]
 
 fol_theorem shift_num : PRA ⊢ ∀ n, shiftZeroCode (numCode n) = numCode n := by
@@ -1241,6 +1261,8 @@ theorem body_instantiates : ∀ t, Formula.instantiate language body t =
     Substitution.instantiate_eq_substWithDepth,
     Substitution.substWithDepth_equal, Substitution.subst_eval, Substitution.subst_var_self,
     Substitution.subst_const_zero, const_zero_language, functionFamilyMember_zero_language]
+
+derive_fol_pra functionFamilyMember_zero_language
 
 derive_fol_pra body_instantiates as body_instantiates_inner
 
@@ -2052,10 +2074,6 @@ derive_primrec advance
 
 derive_primrec proofAt
 
-derive_fol_pra pair_zero_succ_eq as pair_zero_succ_inner
-
-derive_fol_pra pair_succ_eq as pair_succ_inner
-
 theorem advance_at_zero (D E : Nat → Nat) : ∀ i p, unpairRight i = 0 →
     advance D E i p = D (pair (unpairLeft i) p) := by
   intro i p hb
@@ -2106,6 +2124,8 @@ theorem proofAt_accepted (base : Nat) (V F D E : Nat → Nat) : ∀ a b,
   have h := allIndices (pair a b)
   rw [unpairLeft_pair, unpairRight_pair] at h
   exact h
+
+derive_fol_pra Pair.advance_at_zero Pair.advance_at_succ Pair.advance_accepted
 
 derive_fol_pra (public := true) proofAt_accepted as proofAt_accepted_inner
 
@@ -2476,7 +2496,7 @@ theorem instantiation_membership (L : Nat) : ∀ A t B,
   rw [← hi]
   exact isLogicalAxiomOf_instantiation L A t
 
-derive_fol_pra instantiation_membership as instantiation_membership_inner
+derive_fol_pra (public := true) instantiation_membership as instantiation_membership_inner
 
 theorem language_value :
     (PRA ⊢ (eval (Primrec.Code.const language))(0) = ${num language}) :=
@@ -5484,6 +5504,8 @@ theorem provable_ex_of_conj_equal_app (L : Nat) (T : Nat → Nat → Nat) : ∀ 
   intro j t y B A instanceEq valid concluded
   exact provable_ex_of_instantiate L T A _ t instanceEq
     (Provable.conj' L T _ B valid concluded)
+
+derive_fol_pra ProvabilityTransitivity.provable_ex_of_instantiate
 
 derive_fol_pra (public := true) provable_ex_of_conj_equal_app as pr_ex_of_conj_equal_app
 

@@ -148,6 +148,8 @@ private inductive DraftLetSlot where
       (body : DraftLetExpression)
 
 private structure ObjectState where
+  declarationName : Name := .anonymous
+  auxiliaryCounts : NameMap Nat := {}
   collectingLets : Bool := false
   letSlots : Array DraftLetSlot := #[]
   origins : Array Origin := #[]
@@ -1448,6 +1450,12 @@ private partial def proofBy (seq : TSyntax ``praTacticSeq) (type : Predicate) :
       let target ← showPredicate names (← goalType first)
       throwErrorAt ref "unsolved PRA goals ({goals.length})\n⊢ {← formatSyntax `praExpr target}"
   let ctx : Tactic.Context := {
+    freshAuxName := fun stem => do
+      let state ← stateRef.get
+      let index := ((state.auxiliaryCounts.find? stem).getD 0) + 1
+      stateRef.modify fun s => { s with auxiliaryCounts := s.auxiliaryCounts.insert stem index }
+      let name := state.declarationName ++ stem
+      return if index == 1 then name else name.appendAfter (toString index)
     inspect := fun id => do
       run (← goalScope id) do
         let view ← projection
@@ -2151,7 +2159,7 @@ def elaborateDeclaration (stx : Syntax) (sourceSignature? : Option String := non
   if isBuiltinName name then
     throwErrorAt id "reserved PRA name `{name}`"
   let (environment, lets) ← runObject s do
-    modify fun state => { state with collectingLets := true }
+    modify fun state => { state with declarationName := name, collectingLets := true }
     let mut lets := none
     let declaration ← if isTheorem then
       let type ← predicate type (some ⟨0, .prop⟩)

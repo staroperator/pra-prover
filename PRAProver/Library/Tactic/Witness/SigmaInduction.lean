@@ -25,6 +25,12 @@ cases introduce, in order. A hypothesis that mentions an induction variable has 
 goal, so introduce it afterwards. The proof of a case may use introductions, existential
 eliminations, local `let` and `have`, equality transport, falsity elimination, and theorems whose
 witnesses can be compiled.
+
+For a theorem `t`, the tactic names the base and step cases `t.induction.base` and
+`t.induction.step`. With `using`, the cases are `t.induction.case0`, `t.induction.case1`, and
+so on. A case that needs a separate witness has declarations `.witness` and `.witness_correct`
+under its case name. Further inductions in the same proof use `t.induction2`, `t.induction3`,
+and so on.
 -/
 
 public meta section
@@ -120,7 +126,7 @@ private def builtinSigmaInduction (n k ih : Ident) (base step : TSyntax ``praTac
     context.pushLocal motive)
   unless signature == ⟨1, .qf⟩ do
     throwError "sigma_induction requires an existential goal with a quantifier-free body"
-  let root := (← getEnv).mainModule ++ `SigmaInduction ++ (← liftCoreM (mkFreshUserName `proof))
+  let root ← (← read).freshAuxName `induction
   let view := goal.projection
   let baseType := atIndex .zero
   let baseProof ← Tactic.prove (view.decodePredicate baseType) base do
@@ -261,7 +267,7 @@ private def sigmaInductionUsing (xs : Array (TSyntax `praExpr)) (rule : TSyntax 
   let (functions, arguments) ←
     parameterValues declaration shape.motiveIndex shape.witnessFunctions arguments
   let context ← compilerContext goal
-  let root := (← getEnv).mainModule ++ `SigmaInduction ++ (← liftCoreM (mkFreshUserName `proof))
+  let root ← (← read).freshAuxName `induction
   -- First pass: elaborate the quantified numbers, and compile the witness of each case.
   let instantiate (p : Core.Predicate) (fs : List Metavariable.Term) : Predicate :=
     reduce ((Predicate.ofCore p).instantiate fs [motive])

@@ -6,32 +6,24 @@ public meta import PRAProver.Library.Computability.Derive.Command
 /-!
 # Deriving proofs in first-order PRA
 
-`derive_fol_pra source as target` translates the formula and checked proof body of `source`.
-Numerical calls use programs registered by `derive_primrec` on tuples of their arguments.
-Derive a shared function once in a module imported by its callers. The command publishes
-`target` as a checked PRA theorem of first-order provability. Source induction is replayed
-using the first-order induction axiom and a proof that the translated body is quantifier-free.
-When a proof calls a theorem with function or predicate arguments, the translator first
-abstracts the numerical expressions those arguments use. Calls that differ only in these
-numerical expressions can reuse the same checked first-order proof. Under a numerical binder,
-replay specializes the proof at the current indices of the captured environments. Source pairing
-and its projections use the programs derived from their arithmetic definitions. The first-order
-pairing symbol packs program inputs.
+`derive_fol_pra source as target` translates a checked PRA theorem into a proof of provability
+in the first-order theory of PRA. Each theorem used in the proof must already have a registered
+translation. A list such as `derive_fol_pra a b c` translates the theorems in order under
+`FOL.PRA.Derived`, using their full source names. Numerical calls use programs registered by
+`derive_primrec`.
 
-Use `derive_fol_pra (public := true) source as target` to use public program indices for
-calls whose fixed inputs can be supplied as declaration arguments. Calls that need a
-runtime environment use the packed form. If specialization changes the statement, the
-command registers the packed proof as `target.internal` and uses it to prove `target`.
-Proof replay and registration use the packed form wherever a call needs declaration
-parameters.
+- A number becomes a universally quantified variable. A function becomes a program index with
+  a universally quantified input for the values captured by the function.
+- A predicate becomes a formula code. Its arguments replace the first free variables, starting
+  with the last argument at position zero. A predicate of sort `QFProp` requires a proof that
+  its code is quantifier-free.
+- A theorem application supplies the program and formula codes, then instantiates the quantified
+  variables with the translated arguments and captured values.
 
-`register_fol_pra_deriver source as target` checks and registers an existing first-order
-proof of the translation of a source theorem with no declaration parameters.
-
-Numerical declaration parameters keep their values. Each function parameter becomes a
-program index acting on the tuple of its arguments. For a parameterized function compiled by
-`derive_primrec`, the translator supplies the compiled program with its program arguments and
-captured values.
+`derive_fol_pra (public := true) source as target` also gives a specialization with numerical
+parameters and public program indices. The command registers the general form for later calls.
+`register_fol_pra_deriver source as target` checks an existing proof against the same translation
+and registers it.
 
 ## Translation goal
 
@@ -45,9 +37,8 @@ translation of the instantiated body. At a numerical binder this equation holds 
 argument. At a function parameter it compares evaluations at corresponding arguments, with each
 callback using its own captured values. The program indices and capture layouts may differ.
 
-The intended construction follows the recorded core step and the compiler's rules for variables,
-application, binders and recursion. A missing case should identify the step whose proof could
-not be constructed. This substitution law is a proof obligation of `derive_fol_pra`.
+Replay follows the recorded core step and the compiler's rules for variables, application,
+binders and recursion. The core checker checks the resulting proof before registration.
 -/
 
 meta section
@@ -59,8 +50,8 @@ open Lean.Elab.Command
 open PRAProver.Core PRAProver.Surface
 open PRAProver.Library.Tactic.Construction
 open PRAProver.Library.Computability.Derive.Command
-  (captureProgramFunction prepareProgramCall prepareProgramFunction prepareProgramRecursion
-    programHead)
+  (ProgramInput prepareProgramCall prepareProgramFunction
+    prepareProgramRecursion programHead)
 open PRAProver.Library.FOL.DSL
 open PRAProver.Library.FOL.PRA.Derive.Evaluation
   (evalTerm zeroTerm succTerm mkPair instanceEquality sourceApplication specializeTerm)
@@ -70,46 +61,44 @@ private structure Translation where
   target : Name
   parameters : List Parameter := []
   sourceFunctions : List Arity := []
-  contextual : Bool := false
+  sourcePredicates : List PredicateSignature := []
+  contextual : Bool := true
   -- Callback bodies can be replayed at translated arguments in a different object context.
   inputSlots : List Term := []
   objectLocals : Option Nat := none
 
-private def Translation.parameterTerms (translation : Translation) : List Term :=
-  (List.range translation.parameters.length).map Term.parameter
+private def Translation.sourceContext (tr : Translation) : Core.Context :=
+  { functions := tr.sourceFunctions, predicates := tr.sourcePredicates }
 
-private def Translation.sourceContext (translation : Translation) : Core.Context :=
-  { functions := translation.sourceFunctions }
+private def Translation.programIndex (tr : Translation) (i : Nat) : Nat :=
+  if tr.contextual then ((tr.sourceFunctions.take i).filter (· > 0)).length else i
+
+private def Translation.predicateCode (tr : Translation) (i : Nat) : Term :=
+  .parameter (tr.programIndex tr.sourceFunctions.length + i)
+
+private def Translation.guards (tr : Translation) : List Term :=
+  tr.sourcePredicates.zipIdx.filterMap fun (sig, i) =>
+    if sig.sort == .qf then some (tr.predicateCode i) else none
+
+private def language : Term := applyDefinition `FOL.PRA.language
+
+private def guardType (p : Term) : Predicate :=
+  .equal (applyDefinition `FOL.Formula.isQuantifierFree [language, p]) (numeral 1)
+
+private def configuration (source : TheoremDefinition) (target : Name) (depth : Nat)
+    (contextual := true) : Translation :=
+  let programs := source.parameters.filterMap fun
+    | .function n k => if k > 0 || !contextual then some (Parameter.function n 0) else none
+    | _ => none
+  let formulas := source.parameters.filterMap fun
+    | .predicate n _ => some (Parameter.function n 0)
+    | _ => none
+  { depth, target, contextual, sourceFunctions := source.functions,
+    sourcePredicates := source.predicates, parameters := programs ++ formulas }
 
 private abbrev DeriveM := ReaderT Translation CommandElabM
 
-private abbrev TheoremCall := Name × Name × List Term × List Predicate
-
 private initialize translatedTheorems :
-    SimplePersistentEnvExtension (TheoremCall × Name) (Std.HashMap TheoremCall Name) ←
-  registerSimplePersistentEnvExtension {
-    addEntryFn := fun names (source, target) => names.insert source target
-    addImportedFn := fun modules => Id.run do
-      let mut names := {}
-      for entries in modules do
-        for (source, target) in entries do
-          names := names.insert source target
-      return names
-  }
-
-private initialize contextualTheorems :
-    SimplePersistentEnvExtension (Name × Name) (Std.HashMap Name Name) ←
-  registerSimplePersistentEnvExtension {
-    addEntryFn := fun names (source, target) => names.insert source target
-    addImportedFn := fun modules => Id.run do
-      let mut names := {}
-      for entries in modules do
-        for (source, target) in entries do
-          names := names.insert source target
-      return names
-  }
-
-private initialize parameterizedTheorems :
     SimplePersistentEnvExtension (Name × Name) (Std.HashMap Name Name) ←
   registerSimplePersistentEnvExtension {
     addEntryFn := fun names (source, target) => names.insert source target
@@ -125,8 +114,6 @@ private def checked {α : Type} (result : CheckResult α) : DeriveM α :=
   match result with
   | .ok value => pure value
   | .error error => throwError "{error.message}"
-
-private def language : Term := applyDefinition `FOL.PRA.language
 
 private def axioms : Term := applyDefinition `FOL.PRA.isAxiomOf
 
@@ -161,29 +148,40 @@ private def whnf (a : Predicate) : DeriveM Predicate := do
 private def Translation.callback (translation : Translation) (i : Nat) : Option (Term × Term) := do
   guard ((translation.sourceFunctions[i]?.getD 0) > 0)
   if translation.contextual then
-    return (.parameter i, .parameter (translation.sourceFunctions.length + i))
+    let env := Term.parameter (translation.sourceFunctions.length + i)
+    return (.parameter (translation.programIndex i), env)
   let code := applyDefinition `Primrec.Code.comp [.parameter i, applyDefinition `Primrec.Code.right]
   return (code, .zero)
+
+-- Callback inputs occupy source positions. Only object binders shift free variables.
+private def Translation.objectDepth (tr : Translation) (locals : Nat) : Nat :=
+  match tr.objectLocals with
+  | none => locals
+  | some n => n + (locals - tr.inputSlots.length)
 
 private partial def encodeTerm (locals : Nat) (term : Term) : DeriveM Term := do
   let (head, args) := getAppFnArgs (programHead term)
   match head, args with
   | .bvar i, [] =>
     unless i < locals do throwError "unbound numerical variable {i}"
-    return ((← read).inputSlots[i]?).getD (var i)
+    let slots := (← read).inputSlots
+    let n := locals - slots.length
+    if i < n then return var i
+    Evaluation.underBinders n slots[i - n]!
   | .parameter i, _ =>
     let translation ← read
     if translation.contextual && translation.sourceFunctions.length ≤ i && args.isEmpty then
-      return var ((translation.objectLocals.getD locals) + i - translation.sourceFunctions.length)
+      return var (translation.objectDepth locals + i - translation.sourceFunctions.length)
     let some arity := translation.sourceFunctions[i]? |
       throwError "unknown function parameter {i}"
     unless args.length == arity do
       throwError "function parameter {i} needs all its arguments"
     if arity == 0 then
+      if translation.contextual then return var (translation.objectDepth locals + i)
       return evalTerm (applyDefinition `Primrec.Code.const [.parameter i]) zeroTerm
     let argument := pack (← args.mapM (encodeTerm locals))
-    return evalTerm (.parameter i) (if translation.contextual then
-      mkPair (var ((translation.objectLocals.getD locals) + i)) argument else argument)
+    return evalTerm (.parameter (translation.programIndex i)) (if translation.contextual then
+      mkPair (var (translation.objectDepth locals + i)) argument else argument)
   | .zero, [] => return zeroTerm
   | .succ, [a] => return succTerm (← encodeTerm locals a)
   | .primrec base step, [n] =>
@@ -201,6 +199,7 @@ private def openMotive (a : Predicate) : Predicate := .app a.shift (.bvar 0)
 private inductive FormulaSyntax where
   | falsum
   | verum
+  | atom (locals : Nat) (p : Term) (offset : Nat) (args codes : List Term)
   | equal (locals : Nat) (lhs rhs lhsCode rhsCode : Term)
   | conj (lhs rhs : FormulaSyntax)
   | disj (lhs rhs : FormulaSyntax)
@@ -208,9 +207,13 @@ private inductive FormulaSyntax where
   | all (body : FormulaSyntax)
   | ex (body : FormulaSyntax)
 
+private def atomCode (p : Term) (offset : Nat) (codes : List Term) : Term :=
+  applyDefinition `FOL.Formula.subst [language, p] [QuotedSubstitution.substitution codes offset]
+
 private def FormulaSyntax.code : FormulaSyntax → Term
   | .falsum => Command.falsum
   | .verum => applyDefinition `FOL.Formula.verum
+  | .atom _ p k _ xs => atomCode p k xs
   | .equal _ _ _ a b => Command.equal a b
   | .imp a b => Command.imp a.code b.code
   | .conj a b => Command.conj a.code b.code
@@ -229,7 +232,16 @@ private partial def quoteFormula (locals : Nat) (formula : Predicate) :
   | .or a b => return .disj (← quoteFormula locals a) (← quoteFormula locals b)
   | .all a => return .all (← quoteFormula (locals + 1) (openMotive a))
   | .ex a => return .ex (← quoteFormula (locals + 1) (openMotive a))
-  | a => throwError "unsupported formula {repr a}"
+  | a =>
+    let rec collect : Predicate → List Term → DeriveM FormulaSyntax
+      | .app f x, xs => collect f (x :: xs)
+      | .parameter i, xs => do
+        let tr ← read
+        let offset := tr.objectDepth locals + if tr.contextual then tr.sourceFunctions.length else 0
+        let args := xs.reverse
+        return .atom locals (tr.predicateCode i) offset args (← args.mapM (encodeTerm locals))
+      | _, _ => throwError "expected a predicate application, got {repr a}"
+    collect a []
 
 private def encodeFormula (locals : Nat) (formula : Predicate) : DeriveM Term :=
   return (← quoteFormula locals formula).code
@@ -372,11 +384,11 @@ private def functionBody : Nat → Term → Term → TermConversion → Term × 
 private def underInputs (locals depth : Nat) (inputs : List Term) (action : DeriveM α) :
     DeriveM α := do
   let config ← read
-  let outer ← (List.range locals).mapM fun i =>
-    Evaluation.underBinders depth (config.inputSlots[i]?.getD (var i))
+  let outer ← (List.range locals).mapM fun i => do
+    Evaluation.underBinders depth (← encodeTerm locals (.bvar i))
   action.run { config with
     inputSlots := inputs.reverse ++ outer
-    objectLocals := some (config.objectLocals.getD locals + depth) }
+    objectLocals := some (config.objectDepth locals + depth) }
 
 private partial def replayConversion (locals : Nat) (a b x y : Term) (path : TermConversion) :
     DeriveM Evaluation.Equation := do
@@ -419,7 +431,7 @@ private partial def replayConversion (locals : Nat) (a b x y : Term) (path : Ter
         let config ← read
         let (lf, lc) ← prepareProgramFunction arity f config.callback
         let (rf, rc) ← prepareProgramFunction arity g config.callback
-        let frame (input : PRAProver.Library.Computability.Derive.Command.ProgramInput) := do
+        let frame (input : ProgramInput) := do
           let term ← input.foldM (encodeTerm locals) (fun x y => pure (mkPair x y))
           Evaluation.captureFrame term
         let atInput := fun depth left right arg => do
@@ -470,6 +482,27 @@ private partial def formulaImplication (a b : FormulaSyntax)
   let B := b.code
   if A == B then return lemma `FOL.Provable.imp_refl [A]
   match a, b with
+  | .atom n p k xs us, .atom _ q l ys vs =>
+    unless p == q && k == l && us.length == vs.length do
+      throwError "source conversion gives different predicate parameters"
+    let mut current := us
+    let mut proof := lemma `FOL.Provable.imp_refl [A]
+    for i in List.range us.length do
+      let u := us[i]!
+      let v := vs[i]!
+      if u == v then continue
+      let eq ← termEquality n xs[i]! ys[i]! u v
+      let args ← current.zipIdx.mapM fun (x, j) =>
+        if i == j then pure (var 0) else Evaluation.underBinders 1 x
+      let body := atomCode p (k + 1) args
+      let before := atomCode p k current
+      current := current.set i v
+      let after := atomCode p k current
+      let step := applyTheorem `FOL.PRA.QuotedSubstitution.imp_of_equal [body, u, v, before, after]
+        [] [← instanceEquality body u before, ← instanceEquality body v after]
+      let step := rule `FOL.Provable.mp [equal u v, imp before after] [step, eq]
+      proof := lemma `FOL.Provable.imp_trans_of_provable [A, before, after] [proof, step]
+    return proof
   | .equal locals xa ya x y, .equal _ ua va u v =>
     let Γ := consList A emptyList
     let h := rule `FOL.Sequent.head [emptyList, A]
@@ -535,7 +568,7 @@ private partial def shiftAssumptions (Γ : Term) : DeriveM (Term × Proof) := do
 
 private def Scope.bind (s : Scope) : DeriveM Scope := do
   let (Γ, _) ← shiftAssumptions s.Γ
-  return ⟨s.locals + 1, Γ⟩
+  return { s with locals := s.locals + 1, Γ }
 
 private def Scope.assume (s : Scope) (a : Term) : Scope := { s with Γ := consList a s.Γ }
 
@@ -555,26 +588,12 @@ private def substituteAt (s : Scope) (motive : Predicate) (fromTerm toTerm : Ter
   let x ← encodeTerm s.locals fromTerm
   let y ← encodeTerm s.locals toTerm
   let a ← encodeFormula (s.locals + 1) (openMotive motive)
-  let atX := instantiateFormula a x
-  let atY := instantiateFormula a y
-  let forward := imp atX atY
-  let backward := imp atY atX
-  let e := equal x y
-  let Γ := consList e s.Γ
-  let equivalence := conj forward backward
-  let h := lemma `FOL.Equality.substitution_congruence [x, y, a]
-  let h := mp Γ e equivalence (lift Γ (imp e equivalence) h)
-    (rule `FOL.Sequent.head [s.Γ, e])
-  let h := rule `FOL.Sequent.conj_left [Γ, forward, backward] [h]
   let lhs ← s.encode (.app motive fromTerm)
   let rhs ← s.encode (.app motive toTerm)
-  let h₁ ← instanceEquality a x lhs
-  let h₂ ← instanceEquality a y rhs
-  let equality := applyTheorem `eq_congr₂ [atX, atY, lhs, rhs]
-    [.definition `FOL.Formula.imp []] [h₁, h₂]
-  let h := transportCode Γ forward (imp lhs rhs) equality h
-  let body := imp e (imp lhs rhs)
-  return (body, introduce s.Γ e (imp lhs rhs) h)
+  let body := imp (equal x y) (imp lhs rhs)
+  let h := applyTheorem `FOL.PRA.QuotedSubstitution.imp_of_equal [a, x, y, lhs, rhs]
+    [] [← instanceEquality a x lhs, ← instanceEquality a y rhs]
+  return (body, lift s.Γ body h)
 
 private def substituteEquality (s : Scope) (motive : Predicate) : DeriveM Proof := do
   let next ← s.bind
@@ -624,31 +643,24 @@ private partial def quantifierFree (body : Term) : DeriveM Proof := do
   | (.definition `FOL.Formula.imp [], [a, b]) => binary `FOL.Formula.isQuantifierFree_imp a b
   | (.definition `FOL.Formula.conj [], [a, b]) => binary `FOL.Formula.isQuantifierFree_conj a b
   | (.definition `FOL.Formula.disj [], [a, b]) => binary `FOL.Formula.isQuantifierFree_disj a b
+  | (.definition `FOL.Formula.subst [f], [_, p]) =>
+    let guards := (← read).guards.reverse
+    let some i := guards.idxOf? p | throwError "missing quantifier-free predicate premise"
+    let test := fun a => applyDefinition `FOL.Formula.isQuantifierFree [language, a]
+    let h := applyTheorem `FOL.Formula.isQuantifierFree_subst [language, p] [f]
+    return mkEqTrans (test body) (test p) (numeral 1) h (.hyp i)
   | _ => throwError "expected a quantifier-free formula in source induction"
 
 private def replayInduction (s : Scope) (motive type : Predicate) : DeriveM Proof := do
   let body ← encodeFormula (s.locals + 1) (openMotive motive)
   let guard ← quantifierFree body
-  let (base, hb) ← QuotedSubstitution.substituteQF body zeroTerm 0
-  let (successor, hs) ← QuotedSubstitution.substituteQF body (succTerm (var 0)) 1
+  let (base, hb) ← QuotedSubstitution.substitute body (QuotedSubstitution.substitution [zeroTerm] 0)
+  let (successor, hs) ← QuotedSubstitution.substitute body
+    (QuotedSubstitution.substitution [succTerm (var 0)] 1)
   let schema := imp base (imp (all (imp body successor)) (all body))
   let proof := applyTheorem `FOL.PRA.QuotedSubstitution.induction_instances [body, base, successor]
     [] [guard, hb, hs]
   convertCode s.Γ schema (← s.encode type) (lift s.Γ schema proof)
-
-private partial def proveUniversalEquation (s : Scope) (formula : Predicate)
-    (termEquality : TermEquality := sourceTermEquality) : DeriveM Proof := do
-  match ← whnf formula with
-  | .all motive =>
-    let inner ← s.bind
-    let body := openMotive motive
-    let p ← proveUniversalEquation inner body termEquality
-    generalize s (← inner.encode body) p
-  | .equal a b =>
-    let x ← encodeTerm s.locals a
-    let y ← encodeTerm s.locals b
-    return lift s.Γ (equal x y) (← termEquality s.locals a b x y)
-  | _ => throwError "a projection theorem must state a universally quantified equation"
 
 private structure Replay where
   formula : Predicate
@@ -663,60 +675,13 @@ private def Replay.convert (s : Scope) (r : Replay) (target : Predicate) : Deriv
   let h ← formulaImplication a b
   return mp s.Γ A B (lift s.Γ (imp A B) h) r.proof
 
--- A translation with declaration parameters can serve a call directly when
--- substituting those parameters produces the same packed first-order statement.
-private def reuseParameterized (s : Scope) (name : Name) (functions : List Term)
-    (formula : Predicate) : DeriveM (Option Proof) := do
-  let some target := (parameterizedTheorems.getState (← getEnv))[name]? | return none
-  let some (.theoremE packed) := (← environment).lookup target | return none
-  let some args := functions.mapM (fun
-    | .parameter i => some (Term.parameter i)
-    | _ => none) | return none
-  let code ← s.encode formula
-  unless packed.type.instantiate args [] == provable language axioms code do return none
-  return some (lift s.Γ code (applyTheorem target [] args))
-
-private def isReflexivityProof : Proof → Bool
-  | .ascribe _ p | .forallIntro _ _ p | .forallElim p _ => isReflexivityProof p
-  | .eqRefl => true
-  | _ => false
-
-private def appliedTheorem? : Proof → Option Name
-  | .forallElim p _ => appliedTheorem? p
-  | .theoremE name _ _ => some name
-  | _ => none
-
--- Use the same capture boundaries as the compiler, so callback code remains fixed
--- when the local numerical expressions are supplied to the first-order theorem.
-private def abstractArguments (locals : Nat) (arities : List Arity)
-    (functions : List Term) (predicates : List Predicate) :
-    DeriveM (List Term × List Predicate × List Term) := do
-  let mut captures := #[]
-  let mut actuals := #[]
-  for (arity, f) in arities.zip functions do
-    if f == f.shift then
-      actuals := actuals.push f
-    else
-      let (body, values) ← captureProgramFunction arity f
-      let mut slots := #[]
-      for value in values do
-        let i := captures.toList.idxOf value
-        if i == captures.size then captures := captures.push value
-        slots := slots.push i
-      actuals := actuals.push (body.rename fun i => slots[i]!)
-  let mut slots := #[]
-  for i in List.range locals do
-    if predicates.any (fun p => p.shift 1 i != p.shift 1 (i + 1)) then
-      let t := Term.bvar i
-      let slot := captures.toList.idxOf t
-      if slot == captures.size then captures := captures.push t
-      slots := slots.push (i, slot)
-  let rename := fun i => (slots.find? (·.1 == i)).map (·.2) |>.getD i
-  return (actuals.toList, predicates.map (·.rename rename), captures.toList)
-
 private partial def FormulaSyntax.withCode (a : FormulaSyntax) (code : Term) :
     Option FormulaSyntax := do
   match a, getAppFnArgs code with
+  | .atom n p k args _, (.definition `FOL.Formula.subst [g], [_, q]) =>
+    let (codes, offset) ← QuotedSubstitution.unpack g
+    guard (p == q && k == offset && codes.length == args.length)
+    return .atom n p k args codes
   | .falsum, (.definition `FOL.Formula.falsum [], []) => return .falsum
   | .verum, (.definition `FOL.Formula.verum [], []) => return .verum
   | .equal n lhs rhs _ _, (.definition `FOL.Formula.equal [], [_, x, y]) =>
@@ -731,29 +696,86 @@ private partial def FormulaSyntax.withCode (a : FormulaSyntax) (code : Term) :
   | .ex p, (.definition `FOL.Formula.ex [], [pCode]) => return .ex (← p.withCode pCode)
   | _, _ => none
 
--- A contextual theorem proved at depth zero has free variables for its callback environments.
--- Generalize them before moving its proof under the caller's numerical binders.
-private def liftDependency (s : Scope) (translation : Translation) (statement : Predicate)
-    (code : Term) (proof : Proof) : DeriveM Proof := do
-  if !translation.contextual || s.locals == 0 then return lift s.Γ code proof
-  let expected ← (encodeFormula s.locals statement).run translation
-  if code == expected then return lift s.Γ code proof
-  let mut result := code
+-- After supplying a predicate code, calculate its instances at each occurrence in the
+-- theorem. The formulas supplied by the caller may themselves have predicate parameters.
+private partial def instantiatePredicates (a : Term) : DeriveM (Term × Proof) := do
+  match getAppFnArgs a with
+  | (.definition `FOL.Formula.subst [f], [_, p]) => QuotedSubstitution.substitute p f
+  | (.definition name [], [x, y]) =>
+    let (u, h) ← instantiatePredicates x
+    let (v, k) ← instantiatePredicates y
+    return (applyDefinition name [u, v],
+      applyTheorem `eq_congr₂ [x, y, u, v] [.definition name []] [h, k])
+  | (.definition name [], [x]) =>
+    let (u, h) ← instantiatePredicates x
+    return (applyDefinition name [u], applyTheorem `eq_congr [x, u] [.definition name []] [h])
+  | _ => return (a, .forallElim .eqRefl a)
+
+-- Consecutive universal eliminations amount to one simultaneous substitution. Calculate
+-- the formula once, after all arguments have been supplied.
+private def instantiateAll (Γ code : Term) (proof : Proof) (args : List Term) :
+    DeriveM (Term × Proof) := do
+  if args.isEmpty then return (code, proof)
+  let mut a := code
   let mut h := proof
-  for _ in translation.sourceFunctions do
-    h := rule `FOL.Provable.gen [result] [h]
-    result := all result
-  h := lift s.Γ result h
-  for i in (List.range translation.sourceFunctions.length).reverse do
-    let (.definition `FOL.Formula.all [], [body]) := getAppFnArgs result |
-      throwError "expected a generalized callback environment"
-    let x := var (s.locals + i)
-    let (next, eq) ← QuotedSubstitution.instantiate body x
-    h := rule `FOL.Sequent.all_elim [s.Γ, body, x] [h]
-    h := transportCode s.Γ (instantiateFormula body x) next eq h
-    result := next
-  unless result == expected do throwError "callback environments differ after specialization"
-  return h
+  let mut values := []
+  for x in args do
+    let (.definition `FOL.Formula.all [], [body]) := getAppFnArgs a |
+      throwError "missing theorem input binder"
+    h := if values.isEmpty then
+        rule `FOL.Sequent.subst_consSubst_of_all [Γ, body, x] [h]
+      else
+        applyTheorem `FOL.Sequent.subst_consSubst_of_subst_all [Γ, body, x]
+          [language, axioms, QuotedSubstitution.substitution values 0] [h]
+    values := x :: values
+    a := body
+  let f := QuotedSubstitution.substitution values 0
+  let (next, eq) ← QuotedSubstitution.substitute a f
+  let before := applyDefinition `FOL.Formula.subst [language, a] [f]
+  return (next, transportCode Γ before next eq h)
+
+private def applyTranslation (s : Scope) (name : Name) (functions : List Term)
+    (predicates : List Predicate) : DeriveM Replay := do
+  let some (.theoremE source) := (← environment).lookup name |
+    throwError "missing checked source theorem `{name}`"
+  let some target := (translatedTheorems.getState (← getEnv))[name]? |
+    throwError "missing translation of `{name}`. Use `derive_fol_pra {name}` first"
+  let some (.theoremE theoremDecl) := (← environment).lookup target |
+    throwError "missing registered first-order proof `{target}`"
+  let tr ← read
+  let mut programs := #[]
+  let mut values := #[]
+  for (arity, f) in source.functions.zip functions do
+    if arity == 0 then
+      values := values.push (← encodeTerm s.locals f)
+    else
+      let (program, input) ← prepareProgramFunction arity f tr.callback
+      programs := programs.push program
+      values := values.push (← input.foldM (encodeTerm s.locals) (fun a b => pure (mkPair a b)))
+  let mut guards := #[]
+  let mut type := theoremDecl.type
+  for (sig, p) in source.predicates.zip predicates do
+    let body := Nat.repeat openMotive sig.arity p
+    let code ← encodeFormula (s.locals + sig.arity) body
+    programs := programs.push code
+    if sig.sort == .qf then
+      guards := guards.push (← quantifierFree code)
+      let .imp _ rest := type | throwError "expected a quantifier-free predicate premise"
+      type := rest
+  let .app _ template := type | throwError "expected first-order provability"
+  let template := template.instantiate programs.toList
+  let h := lift s.Γ template (applyTheorem target [] programs.toList guards.toList)
+  let (code, proof) ← instantiateAll s.Γ template h values.reverse.toList
+  let (code, proof) ← if predicates.isEmpty then pure (code, proof) else do
+    let (next, h) ← instantiatePredicates code
+    pure (next, transportCode s.Γ code next h proof)
+  let a := source.type.instantiate functions predicates
+  let expected ← quoteFormula s.locals a
+  if code == expected.code then return ⟨a, proof⟩
+  let some provided := expected.withCode code |
+    throwError "translation of `{name}` has different formula constructors"
+  let h ← formulaImplication provided expected
+  return ⟨a, mp s.Γ code expected.code (lift s.Γ (imp code expected.code) h) proof⟩
 
 private partial def replay (s : Scope) (context : Core.Context) (p : Proof)
     (expected : Option Predicate := none) : DeriveM Replay := do
@@ -812,32 +834,25 @@ private partial def replay (s : Scope) (context : Core.Context) (p : Proof)
     let child ← replay inner locals body (some a)
     let h ← child.convert inner a
     return ⟨.all motive, ← generalize s (← inner.encode a) h⟩
-  | .forallElim (.forallElim (.theoremE `eq_symm [] []) a) b =>
-    leaf `FOL.Provable.symmetry [← encodeTerm s.locals a, ← encodeTerm s.locals b]
-  | .forallElim (.forallElim (.forallElim (.theoremE `eq_trans [] []) a) b) c =>
-    leaf `FOL.Provable.transitivity
-      [← encodeTerm s.locals a, ← encodeTerm s.locals b, ← encodeTerm s.locals c]
   | .forallElim (.forallElim (.eqSubst motive) a) b =>
     let (_, h) ← substituteAt s motive a b
     return ⟨.imp (.equal a b) (.imp (.app motive a) (.app motive b)), h⟩
   | .forallElim .eqRefl t =>
     let x ← encodeTerm s.locals t
     return ⟨.equal t t, lift s.Γ (equal x x) (lemma `FOL.Provable.reflexivity [x])⟩
-  | .forallElim proof argument =>
-    -- A recursion equation can use a different program for each choice of base and step.
-    -- Prove its applied instance while the caller's numerical arguments are available.
-    if let some name := appliedTheorem? proof then
-      if let some (.theoremE d) := (← environment).lookup name then
-        if !d.parameters.isEmpty && isReflexivityProof d.body then
-          let a ← infer
-          return ⟨a, ← proveUniversalEquation s a⟩
-    let child ← replay s context proof
-    let .all motive ← whnf child.formula | throwError "expected a source universal"
-    let a := Predicate.app motive argument
-    let body ← encodeFormula (s.locals + 1) (openMotive motive)
-    let x ← encodeTerm s.locals argument
-    let h := rule `FOL.Sequent.all_elim [s.Γ, body, x] [child.proof]
-    return ⟨a, ← convertInstance s.Γ body x (← s.encode a) h⟩
+  | .forallElim .. =>
+    let rec collect : Proof → List Term → Proof × List Term
+      | .forallElim f x, xs => collect f (x :: xs)
+      | f, xs => (f, xs)
+    let (f, args) := collect p []
+    let child ← replay s context f
+    let mut a := child.formula
+    for x in args do
+      let .all motive ← whnf a | throwError "expected a source universal"
+      a := .app motive x
+    let values ← args.mapM (encodeTerm s.locals)
+    let (code, h) ← instantiateAll s.Γ (← s.encode child.formula) child.proof values
+    return ⟨a, ← convertCode s.Γ code (← s.encode a) h⟩
   | .existsIntro motive witness proof =>
     let child ← replay s context proof
     let h ← child.convert s (.app motive witness)
@@ -857,116 +872,7 @@ private partial def replay (s : Scope) (context : Core.Context) (p : Proof)
     let h := lift inner.Γ a (lemma `FOL.Provable.reflexivity [x])
     return ⟨reflexivityType, ← generalize s a h⟩
   | .eqSubst motive => return ⟨substitutionType motive, ← substituteEquality s motive⟩
-  | .theoremE `dne [] [a] => leaf `FOL.Provable.neg_neg_elim [← s.encode a]
-  | .theoremE name functions predicates =>
-    let some (.theoremE declaration) := (← environment).lookup name |
-      throwError "missing checked source theorem `{name}`"
-    let a := declaration.type.instantiate functions predicates
-    if predicates.isEmpty then
-      if let some proof ← reuseParameterized s name functions a then
-        return ⟨a, proof⟩
-    let translation ← read
-    if predicates.isEmpty && !declaration.functions.isEmpty &&
-        declaration.functions.all (· > 0) then
-      let arities := declaration.functions
-      let forms ← (arities.zip functions).mapM fun (arity, f) =>
-        prepareProgramFunction arity f translation.callback
-      let programs := forms.map (·.1)
-      let values ← forms.reverse.mapM fun (_, input) =>
-        input.foldM (encodeTerm s.locals) (fun a b => pure (mkPair a b))
-      let generic := translation.target ++ `contextual ++ name
-      let parameters := declaration.parameters.map fun
-        | .function n _ => Parameter.function n 0
-        | p => p
-      let configuration := { translation with
-        target := generic
-        parameters := parameters
-        sourceFunctions := arities
-        contextual := true }
-      let template ← (encodeFormula 0 declaration.type).run configuration
-      let generic := (contextualTheorems.getState (← getEnv))[name]?.getD generic
-      if ((contextualTheorems.getState (← getEnv))[name]?).isNone then
-        let proof ← (do
-          let child ← replay {} configuration.sourceContext declaration.body
-            (some declaration.type)
-          child.convert {} declaration.type : DeriveM Proof).run configuration
-        let mut proof := ofSequent language axioms emptyList template proof
-        let mut code := template
-        for _ in arities do
-          proof := rule `FOL.Provable.gen [code] [proof]
-          code := all code
-        publishChecked (.theoremE ⟨generic, parameters, provable language axioms code, proof⟩)
-          (← getRef)
-        modifyEnv (contextualTheorems.addEntry · (name, generic))
-      let mut code := (arities.foldl (fun f _ => all f) template).instantiate programs
-      let mut proof := lift s.Γ code (applyTheorem generic [] programs)
-      for value in values do
-        let (.definition `FOL.Formula.all [], [body]) := getAppFnArgs code |
-          throwError "missing contextual theorem input binder"
-        let (target, equality) ← QuotedSubstitution.instantiate body value
-        proof := rule `FOL.Sequent.all_elim [s.Γ, body, value] [proof]
-        proof := transportCode s.Γ (instantiateFormula body value) target equality proof
-        code := target
-      let expected ← quoteFormula s.locals a
-      if code == expected.code then return ⟨a, proof⟩
-      let some provided := expected.withCode code |
-        throwError "contextual theorem has different formula constructors"
-      let h ← formulaImplication provided expected
-      return ⟨a, mp s.Γ code expected.code (lift s.Γ (imp code expected.code) h) proof⟩
-
-    let dependency := if functions.isEmpty && predicates.isEmpty then
-        { translation with parameters := [], sourceFunctions := [], contextual := false }
-      else translation
-    let parameters := dependency.parameterTerms
-    let scope := if parameters.isEmpty then Name.anonymous else translation.target
-    let (fs, ps, captures) ← abstractArguments s.locals declaration.functions functions predicates
-    let pattern := declaration.type.instantiate fs ps
-    let abstract := fun body => captures.foldl (fun b _ => Predicate.all (.lam `env b)) body
-    let statement := abstract pattern
-    let code ← (encodeFormula 0 statement).run dependency
-    let key := (scope, name, fs, ps)
-    let translations := translatedTheorems.getState (← getEnv)
-    let global := translations[(Name.anonymous, name, fs, ps)]?
-    let (target, arguments) ← match global, translations[key]? with
-      | some target, _ => pure (target, [])
-      | none, some target => pure (target, parameters)
-      | none, none => do
-        let base := translation.target ++ `dependencies ++ name
-        let core ← environment
-        let mut target := base
-        let mut i := 0
-        while (core.lookup target).isSome do
-          target := base.appendIndexAfter i
-          i := i + 1
-        let action : DeriveM Proof := do
-          let body := mapProof (fun depth e => e.instantiate fs depth)
-            (fun depth p => p.instantiate fs ps depth) (fun _ _ i => .hyp i)
-            0 0 declaration.body
-          let (_, body) := captures.foldl (fun (type, p) _ =>
-            let motive := Predicate.lam `env type
-            (.all motive, Proof.forallIntro `env motive p)) (pattern, body)
-          try
-            let child ← replay {} dependency.sourceContext body (some statement)
-            child.convert {} statement
-          catch error =>
-            if error.isInterrupt then throw error
-            throwError "while replaying `{name}`\n{error.toMessageData}"
-        let h ← action.run dependency
-        let body := ofSequent language axioms emptyList code h
-        publishChecked (.theoremE ⟨target, dependency.parameters,
-          provable language axioms code, body⟩) (← getRef)
-        modifyEnv (translatedTheorems.addEntry · (key, target))
-        pure (target, parameters)
-    let mut h ← liftDependency s dependency statement code (applyTheorem target [] arguments)
-    let mut type := statement
-    for capture in captures.reverse do
-      let .all motive ← whnf type | throwError "missing abstracted argument"
-      let body ← encodeFormula (s.locals + 1) (openMotive motive)
-      let argument ← encodeTerm s.locals capture
-      h := rule `FOL.Sequent.all_elim [s.Γ, body, argument] [h]
-      type := .app motive capture
-      h ← convertInstance s.Γ body argument (← s.encode type) h
-    return ⟨a, ← convertCode s.Γ (← s.encode type) (← s.encode a) h⟩
+  | .theoremE name functions predicates => applyTranslation s name functions predicates
   | .succNeZero =>
     let a := neg (equal (succTerm (var 0)) zeroTerm)
     return ⟨successorNonzeroType, lift s.Γ (all a) (applyTheorem `FOL.PRA.succ_ne_zero)⟩
@@ -981,6 +887,7 @@ private partial def replay (s : Scope) (context : Core.Context) (p : Proof)
     return ⟨type, ← replayInduction s motive type⟩
 
 private def FormulaSyntax.specialize (env : Core.Environment) : FormulaSyntax → FormulaSyntax
+  | .atom n p k args xs => .atom n p k args (xs.map fun x => (specializeTerm env x).rhs)
   | .equal n a b x y => .equal n a b (specializeTerm env x).rhs (specializeTerm env y).rhs
   | .imp p q => .imp (p.specialize env) (q.specialize env)
   | .conj p q => .conj (p.specialize env) (q.specialize env)
@@ -1000,33 +907,44 @@ private def specializedTermEquality (env : Core.Environment) (_ : Nat) (_ _ x y 
     return applyTheorem `FOL.PRA.Evaluation.symm [y, x] [] [reverse.proof]
   throwError "cannot relate the packed and specialized program calls"
 
+private def Translation.statement (tr : Translation) (a : Term) : Predicate :=
+  tr.guards.foldr (fun p body => .imp (guardType p) body) (provable language axioms a)
+
+private def publish (ref : Syntax) (a : Term) (proof : Proof) : DeriveM Unit := do
+  let tr ← read
+  let body := tr.guards.foldr (fun p h => Proof.impIntro `qf (guardType p) h) proof
+  publishChecked (.theoremE ⟨tr.target, tr.parameters, tr.statement a, body⟩) ref
+
 private def transfer (source : TheoremDefinition) (target : Syntax) (publicCode : Bool) :
     DeriveM Unit := do
-  let translation ← read
-  let action : DeriveM Unit := do
-    let packed ← quoteFormula 0 source.type
-    let replayed ← replay {} translation.sourceContext source.body (some source.type)
-    let p ← replayed.convert {} source.type
-    let proof := ofSequent language axioms emptyList packed.code p
-    let env ← environment
-    let statement := if publicCode then packed.specialize env else packed
-    let specialized := statement.code != packed.code
-    let name := translation.target
-    let packedName := if specialized then name ++ `internal else name
-    let type := provable language axioms packed.code
-    publishChecked (.theoremE ⟨packedName, translation.parameters, type, proof⟩) target
-    if translation.parameters.isEmpty then
-      let key := (Name.anonymous, source.name, [], [])
-      modifyEnv (translatedTheorems.addEntry · (key, packedName))
-    else
-      modifyEnv (parameterizedTheorems.addEntry · (source.name, packedName))
-    if specialized then
-      let convert ← formulaImplication packed statement (specializedTermEquality env)
-      let packedProof := applyTheorem packedName [] translation.parameterTerms
-      let proof := rule `FOL.Provable.mp [packed.code, statement.code] [convert, packedProof]
-      let type := provable language axioms statement.code
-      publishChecked (.theoremE ⟨name, translation.parameters, type, proof⟩) target
-  action.run translation
+  let tr ← read
+  let packed ← quoteFormula 0 source.type
+  let specialize := publicCode && (!source.functions.isEmpty ||
+    (packed.specialize (← environment)).code != packed.code)
+  let name := if specialize then tr.target ++ `internal else tr.target
+  let replayed ← replay {} tr.sourceContext source.body (some source.type)
+  let p ← replayed.convert {} source.type
+  let mut proof := ofSequent language axioms emptyList packed.code p
+  let mut code := packed.code
+  for _ in source.functions do
+    proof := rule `FOL.Provable.gen [code] [proof]
+    code := all code
+  (publish target code proof).run { tr with target := name }
+  modifyEnv (translatedTheorems.addEntry · (source.name, name))
+  if specialize then
+    let action : DeriveM Unit := do
+      let fs := (List.range source.functions.length).map Term.parameter
+      let ps := (List.range source.predicates.length).map Predicate.parameter
+      let r ← applyTranslation {} source.name fs ps
+      let env ← environment
+      let a ← quoteFormula 0 source.type
+      let b := a.specialize env
+      let mut h := ofSequent language axioms emptyList a.code r.proof
+      if a.code != b.code then
+        let convert ← formulaImplication a b (specializedTermEquality env)
+        h := rule `FOL.Provable.mp [a.code, b.code] [convert, h]
+      publish target b.code h
+    action.run (configuration source tr.target tr.depth false)
 
 end PRAProver.Library.FOL.PRA.Derive.Command
 
@@ -1041,27 +959,23 @@ open PRAProver.Library.Tactic.Construction
 
 /-- Use an existing first-order proof when translating a call to a source theorem.
 Check the proof against the translation of the source statement before recording it. -/
-def registerFolPraDeriver (source target : Name) (functions : List PRAProver.Core.Term := [])
-    (predicates : List PRAProver.Core.Predicate := []) : CommandElabM Unit := do
+def registerFolPraDeriver (source target : Name) : CommandElabM Unit := do
   let core := CoreEnvironment.getState (← getEnv)
+  let some (.theoremE decl) := core.lookup source | throwError "expected a checked PRA theorem"
   let depth := pra.maxDepth.get (← getOptions)
-  let reference := PRAProver.Core.Proof.theoremE source functions predicates
-  let type ← match PRAProver.Core.inferProof depth core {} reference with
-    | .ok a => pure a
-    | .error e => throwError "cannot instantiate `{source}`: {e.message}"
-  let code ← (encodeFormula 0 type).run { depth, target }
-  let expected := DSL.provable language axioms code
-  let core := CoreEnvironment.getState (← getEnv)
-  match PRAProver.Core.checkProof depth core {} (applyTheorem target) expected with
+  let tr := configuration decl target depth
+  let a ← (encodeFormula 0 decl.type).run tr
+  let expected := tr.statement (decl.functions.foldl (fun b _ => all b) a)
+  let args := (List.range tr.parameters.length).map Core.Term.parameter
+  let context : Core.Context := { functions := Core.Parameter.functions tr.parameters }
+  match Core.checkProof depth core context (applyTheorem target [] args) expected with
   | .error e => throwError "cannot use `{target}` for `{source}`: {e.message}"
-  | .ok _ =>
-    let key := (Name.anonymous, source, functions, predicates)
-    modifyEnv (translatedTheorems.addEntry · (key, target))
+  | .ok _ => modifyEnv (translatedTheorems.addEntry · (source, target))
 
-declare_syntax_cat folPraPublicOption
-syntax "(" &"public" " := " &"true" ")" : folPraPublicOption
+declare_syntax_cat folPraOption
+syntax "(" &"public" " := " &"true" ")" : folPraOption
 syntax (name := deriveFolPra)
-  "derive_fol_pra " (folPraPublicOption)? ident " as " ident : praDecl
+  "derive_fol_pra " folPraOption* ident " as " ident : praDecl
 syntax (name := registerFolPraDeriverCmd)
   "register_fol_pra_deriver " ident " as " ident : praDecl
 
@@ -1073,38 +987,47 @@ def elaborateRegisterFolPraDeriver : CommandElab := fun stx => do
   let env := CoreEnvironment.getState (← getEnv)
   let some (.theoremE sourceDecl) ← resolveDeclaration? env source.getId |
     throwErrorAt source "expected a checked PRA source theorem"
-  unless sourceDecl.parameters.isEmpty do
-    throwErrorAt source "expected a source theorem with no declaration parameters"
   let some (.theoremE targetDecl) ← resolveDeclaration? env target.getId |
     throwErrorAt target "expected a checked first-order PRA theorem"
   withRef target <| registerFolPraDeriver sourceDecl.name targetDecl.name
 
-/-- Publish the first-order derivation of a checked PRA theorem. -/
-@[command_elab PRAProver.Surface.praEntry]
-def elaborateDeriveFolPra : CommandElab := fun stx => do
-  let `(praDecl| derive_fol_pra $[$option:folPraPublicOption]? $source:ident as $target:ident) :=
-    stx[0]
-    | throwUnsupportedSyntax
+private def resolveSource (source : Ident) : CommandElabM Core.TheoremDefinition := do
   let env := CoreEnvironment.getState (← getEnv)
   let some (.theoremE declaration) ← resolveDeclaration? env source.getId |
     throwErrorAt source "derive_fol_pra expects a checked PRA theorem"
+  return declaration
+
+private def derive (declaration : Core.TheoremDefinition) (ref : Syntax)
+    (target : Name := `FOL.PRA.Derived ++ declaration.name) (publicCode := false) :
+    CommandElabM Unit := do
+  let tr := configuration declaration target (pra.maxDepth.get (← getOptions))
+  let initial ← getEnv
+  try
+    (transfer declaration ref publicCode).run tr
+  catch e =>
+    setEnv initial
+    if e.isInterrupt then throw e
+    throwError "translating `{declaration.name}`: {e.toMessageData}"
+
+/-- Publish the first-order derivation of a checked PRA theorem. -/
+@[command_elab PRAProver.Surface.praEntry]
+def elaborateDeriveFolPra : CommandElab := fun stx => do
+  let `(praDecl| derive_fol_pra $opts:folPraOption* $source:ident as $target:ident) := stx[0]
+    | throwUnsupportedSyntax
+  if opts.size > 1 then throwErrorAt opts[1]! "duplicate public option"
   let ns ← getCurrNamespace
   let name := if target.getId.getRoot == `_root_ then
     target.getId.replacePrefix `_root_ .anonymous
     else ns ++ target.getId
-  let parameters : List Core.Parameter ← declaration.parameters.mapM fun
-    | .function n _ => pure (.function n 0)
-    | _ => throwErrorAt source "expected numerical or function parameters"
-  let translation : Translation := {
-    depth := pra.maxDepth.get (← getOptions), target := name,
-    parameters, sourceFunctions := declaration.functions }
-  let initial ← getEnv
-  withRef source do
-    try
-      (transfer declaration target option.isSome).run translation
-    catch error =>
-      setEnv initial
-      if error.isInterrupt then throw error
-      throwError "derive_fol_pra: {error.toMessageData}"
+  withRef source <| derive (← resolveSource source) target name (!opts.isEmpty)
+
+syntax (name := deriveFolPraList) "derive_fol_pra " ident+ : praDecl
+
+/-- Translate each theorem in order and keep its source name under `FOL.PRA.Derived`. -/
+@[command_elab PRAProver.Surface.praEntry]
+def elaborateDeriveFolPraList : CommandElab := fun stx => do
+  let `(praDecl| derive_fol_pra $sources:ident*) := stx[0] | throwUnsupportedSyntax
+  for source in sources do
+    withRef source <| derive (← resolveSource source) source
 
 end PRAProver.Library.FOL.PRA.Derive.Command

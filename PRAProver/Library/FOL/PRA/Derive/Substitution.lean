@@ -6,8 +6,12 @@ public meta import PRAProver.Library.Tactic.Construction
 /-!
 # Substitution in quoted first-order PRA formulas
 
-`QuotedSubstitution.instantiate` computes the instance of a formula built by proof translation.
-`QuotedSubstitution.shift` raises the free variables of the formula by one.
+- `QuotedSubstitution.substitute` replaces the first free variables by a list of terms.
+- `QuotedSubstitution.instantiate` instantiates the outermost variable.
+- `QuotedSubstitution.shift` raises the free variables of the formula by one.
+
+When the translated formula contains a predicate parameter, the deriver composes the
+substitution with the arguments of the predicate. This leaves its formula code arbitrary.
 The traversal uses the common substitution equations with PRA's symbol and arity proofs.
 The lemmas below combine equalities for already computed parts into an equality for the whole
 term or formula. An evaluation symbol keeps its program index when substitution acts on its
@@ -18,12 +22,16 @@ argument.
 
 pra
 
-namespace FOL.Term
+namespace FOL
 
-theorem instantiateAt_eq_of_shift_eq : ∀ L t d u, shift L d t = u →
-    instantiateAt L 0 t d d = u := by
-  intro L t d u h
-  rw [instantiateAt, ltb_eq_zero_of_ge d d (le_refl d), ite_zero, sub_self, eqb_self, ite_succ, h]
+theorem liftSubst_eq_of_shift_eq (f : Nat → Nat) : ∀ L d i j t u,
+    j + d = i → f j = t → Term.shift L d t = u → liftSubst f L d i = u := by
+  intro L d i j t u h ht hu
+  rw [← h, liftSubst_add f, ht, hu]
+
+end FOL
+
+namespace FOL.Term
 
 theorem subst_app_one_eq (f : Nat → Nat) : ∀ L j t u, Language.IsFunction L j →
     Language.functionSymbolArity L j = 1 → subst f L t = u →
@@ -82,19 +90,22 @@ theorem subst_eq_of_substWithDepth_eq (f : Nat → Nat) : ∀ L A B,
     substWithDepth (FOL.liftSubst f L) L A 0 = B → subst f L A = B :=
   fun L A B h => h
 
-theorem instantiate_eq_of_substWithDepth_eq : ∀ L A t B,
-    substWithDepth (Term.instantiateAt L 0 t) L A 0 = B → instantiate L A t = B :=
-  fun L A t B h => h
-
-theorem shift_eq_of_substWithDepth_eq : ∀ L A B,
-    substWithDepth (fun d i => Term.var L (ite (ltb i d) i (S i))) L A 0 = B →
-    shift L A = B := fun L A B h => h
-
 end FOL.Formula
 
 namespace FOL.PRA.QuotedSubstitution
 
 open FOL
+
+/-- Equal terms can replace one another in a formula. The equations identify the formulas
+obtained by substituting each term for the first free variable of `A`. -/
+theorem imp_of_equal : ∀ A x y B C,
+    Formula.instantiate language A x = B → Formula.instantiate language A y = C →
+    Provable language isAxiomOf (Formula.imp (Formula.equal language x y) (Formula.imp B C)) := by
+  intro A x y B C hx hy
+  have both := Equality.substitution_congruence language isAxiomOf x y A
+  rw [hx, hy] at both
+  exact Provable.imp_trans_of_provable language isAxiomOf both
+    (Provable.conj_left language isAxiomOf _ _)
 
 /-- Use the first-order induction axiom with given codes for its base and successor instances. -/
 theorem induction_instances : ∀ p base step, Formula.isQuantifierFree language p = 1 →
@@ -127,8 +138,39 @@ private def varTerm (i : Nat) := applyDefinition `FOL.Term.var [language, numera
 
 private abbrev Result := Term × Proof
 
-/-- Apply `f` to the variables of a quoted term. The caller supplies the checked action on each
-variable, which depends on the current quantifier depth. -/
+private def shiftSubst (n : Nat) := applyDefinition `FOL.shiftSubst [] [language, numeral n]
+
+private def cons (t f : Term) := applyDefinition `FOL.consSubst [] [t, f]
+
+/-- A simultaneous substitution replaces an initial segment of variables by terms. The
+remaining variables start at `offset` in the new context. -/
+def substitution (args : List Term) (offset : Nat) : Term := args.foldr cons (shiftSubst offset)
+
+/-- Recover the argument list and the first remaining variable from a finite substitution. -/
+def unpack : Term → Option (List Term × Nat)
+  | .definition `FOL.shiftSubst [_, n] => (numeralValue? n).map ([], ·)
+  | .definition `FOL.consSubst [x, f] => do
+    let (xs, k) ← unpack f
+    return (x :: xs, k)
+  | _ => none
+
+-- Beyond the listed arguments, the substitution acts by translation of variable indices.
+private def tailProof (f : Term) (n : Nat) : CommandElabM (Nat × Proof) := do
+  let some (xs, k) := unpack f | throwError "expected a finite substitution"
+  unless xs.length ≤ n do throwError "substitution reaches an outer variable"
+  let e := n - xs.length + k
+  let mut h := applyTheorem `FOL.shiftSubst_tail [language, numeral k, numeral (n - xs.length)]
+  let mut rest := shiftSubst k
+  let mut d := n - xs.length
+  for x in xs.reverse do
+    h := applyTheorem `FOL.consSubst_tail [language, numeral d, numeral e] [x, rest] [h]
+    rest := cons x rest
+    d := d + 1
+  return (e, h)
+
+private def shiftTerm (d : Nat) (x : Term) : Term :=
+  applyDefinition `FOL.Term.shift [language, numeral d, x]
+
 private partial def mapTerm (f : Term) (variableAt : Nat → CommandElabM Result) (t : Term) :
     CommandElabM Result := do
   match getAppFnArgs t with
@@ -165,6 +207,9 @@ private partial def mapTerm (f : Term) (variableAt : Nat → CommandElabM Result
 
 private def shiftedArgument (d : Nat) (x : Term) : CommandElabM Result := do
   if d == 0 then return (x, applyTheorem `FOL.Term.shift_zero [language, x])
+  if x matches .bvar .. then
+    let shifted := applyDefinition `FOL.Term.shift [language, numeral d, x]
+    return (shifted, .forallElim .eqRefl shifted)
   let shift := applyDefinition `FOL.shiftSubst [] [language, numeral d]
   let (u, h) ← mapTerm shift (fun j =>
     pure (varTerm (j + d), .forallElim .eqRefl (varTerm (j + d)))) x
@@ -183,38 +228,89 @@ private partial def usesVariable (i : Nat) (t : Term) : Bool :=
     else usesVariable i arg
   | _ => false
 
-private def instanceTerm (x : Term) (d : Nat) (t : Term) : CommandElabM Result := do
-  let substitution (x : Term) := applyDefinition `FOL.Term.instantiateAt [language, .zero, x]
-  let walk (x t : Term) (atBinder : CommandElabM Result) :=
-    mapTerm (.app (substitution x) (numeral d)) (fun i => do
-      if i < d then return (varTerm i, applyTheorem `FOL.Term.instantiateAt_below
-        [] [language, x, numeral d, numeral i] [.forallElim .eqRefl .zero])
-      if d < i then return (varTerm (i - 1), applyTheorem `FOL.Term.instantiateAt_above
-        [] [language, x, numeral d, numeral (i - 1)] [.forallElim .eqRefl .zero])
-      let (u, h) ← atBinder
-      return (u, applyTheorem `FOL.Term.instantiateAt_eq_of_shift_eq
-        [language, x, numeral d, u] [] [h])) t
-  -- For a compound argument and a compound term, prove the substitution with a bound
-  -- argument. Each application in the traversal can then refer to it by variable index.
+private def liftAt (f : Term) (d : Nat) :=
+  applyDefinition `FOL.liftSubst [language, numeral d] [f]
+
+private def lookupProof (args : List Term) (offset i : Nat) (t : Term) : Proof :=
+  match args, i with
+  | [], j =>
+    if offset == 0 then applyTheorem `FOL.shiftSubst_zero [language, numeral j]
+    else .forallElim .eqRefl t
+  | x :: xs, 0 => applyTheorem `FOL.consSubst_zero [] [x, substitution xs offset]
+  | x :: xs, j + 1 =>
+    let rest := substitution xs offset
+    let h := applyTheorem `FOL.consSubst_succ [numeral j] [x, rest]
+    mkEqTrans (.app (cons x rest) (numeral (j + 1))) (.app rest (numeral j)) t h
+      (lookupProof xs offset j t)
+
+private def substTerm (args : List Term) (offset d : Nat) (t : Term) : CommandElabM Result := do
+  let walk (xs : List Term) (t : Term) (atArg : Nat → CommandElabM Result) := do
+    let g := substitution xs offset
+    let f := liftAt g d
+    mapTerm f (fun i => do
+      if i < d then return (varTerm i, applyTheorem `FOL.liftSubst_of_lt
+        [language, numeral d, numeral i] [g] [.forallElim .eqRefl .zero])
+      let j := i - d
+      let (x, u, hu) ← if j < xs.length then do
+          let (u, hu) ← atArg j
+          pure (xs[j]!, u, hu)
+        else do
+          let n := j - xs.length + offset
+          pure (varTerm n, varTerm (n + d),
+            applyTheorem `FOL.Term.shift_var [language, numeral d, numeral n])
+      return (u, applyTheorem `FOL.liftSubst_eq_of_shift_eq
+        [language, numeral d, numeral i, numeral j, x, u] [g]
+        [.forallElim .eqRefl (numeral i), lookupProof xs offset j x, hu])) t
   let compound (a : Term) := (getAppFnArgs a).1 == .definition `FOL.Term.app []
-  unless compound x && compound t do return ← walk x t (shiftedArgument d x)
-  let lhs (x t : Term) :=
-    applyDefinition `FOL.Term.subst [language, t] [.app (substitution x) (numeral d)]
-  if d == 0 || !usesVariable d t then
-    let (u, h) ← walk (.bvar 0) t.shift (shiftedArgument d (.bvar 0))
-    let motive := Predicate.lam `x (.equal (lhs (.bvar 0) t.shift) u)
-    return (u.subst0 x, .forallElim (.forallIntro `x motive h) x)
-  -- Under a quantifier the variable is replaced by the shifted argument. Bind its value
-  -- and its defining equality once, so repeated occurrences share the shift proof too.
-  let (u, h) ← walk (.bvar 1) (t.shift 2) (pure (.bvar 0, .hyp 0))
-  let premise := Predicate.equal (applyDefinition `FOL.Term.shift
-    [language, numeral d, .bvar 1]) (.bvar 0)
-  let result := Predicate.equal (lhs (.bvar 1) (t.shift 2)) u
+  let n := args.length
+  unless args.any compound && (n > 1 || compound t) do
+    return ← walk args t (fun i => shiftedArgument d args[i]!)
+  let lhs (xs : List Term) (a : Term) :=
+    applyDefinition `FOL.Term.subst [language, a] [liftAt (substitution xs offset) d]
+  -- Bind the arguments once. Each lookup in the substitution then uses a variable.
+  if d == 0 || (n == 1 && !usesVariable d t) then
+    let xs := (List.range n).map Term.bvar
+    let a := t.shift n
+    let (u, h) ← walk xs a (fun i => shiftedArgument d xs[i]!)
+    let mut motive := Predicate.equal (lhs xs a) u
+    let mut proof := h
+    for _ in args do
+      let body := Predicate.lam `x motive
+      proof := .forallIntro `x body proof
+      motive := .all body
+    let result := u.subst (fun i => if i < n then args[i]! else .bvar (i - n))
+    return (result, args.reverse.foldl Proof.forallElim proof)
+  -- Under a binder, occurrences of a single argument can also share its shift proof.
+  let [x] := args | return ← walk args t (fun i => shiftedArgument d args[i]!)
+  let (u, h) ← walk [.bvar 1] (t.shift 2) (fun _ => pure (.bvar 0, .hyp 0))
+  let premise := Predicate.equal (shiftTerm d (.bvar 1)) (.bvar 0)
+  let result := Predicate.equal (lhs [.bvar 1] (t.shift 2)) u
   let body := Predicate.lam `y (.imp premise result)
   let proof := Proof.forallIntro `x (.lam `x (.all body))
     (.forallIntro `y body (.impIntro `shifted premise h))
   let (y, hy) ← shiftedArgument d x
   return ((u.subst0 y.shift).subst0 x, .impElim (.forallElim (.forallElim proof x) y) hy)
+
+-- A predicate parameter stands for an arbitrary formula. Substitute into its arguments
+-- and compose the two shifts on its remaining free variables.
+private def substPredicate (f g : Term) (d : Nat) (p : Term)
+    (termAt : Term → CommandElabM Result) : CommandElabM Result := do
+  let some (args, n) := unpack g | throwError "expected a predicate substitution"
+  let (e, tail) ← tailProof f (n - d)
+  let tail := applyTheorem `FOL.Term.subst_liftSubst_shiftSubst
+    [language, numeral (n - d), numeral e] [f] [tail]
+  let mut h := Proof.forallElim tail (numeral d)
+  let mut before := shiftSubst n
+  let mut after := shiftSubst (e + d)
+  for x in args.reverse do
+    let (u, hu) ← termAt x
+    h := applyTheorem `FOL.Term.subst_consSubst_congr [language, x, u]
+      [liftAt f d, before, after] [hu, h]
+    before := cons x before
+    after := cons u after
+  let eq := applyTheorem `FOL.Formula.substWithDepth_liftSubst_subst
+    [language, numeral d] [f, g, after] [h]
+  return (applyDefinition `FOL.Formula.subst [language, p] [after], .forallElim eq p)
 
 private partial def mapFormula (f : Term) (termAt : Nat → Term → CommandElabM Result)
     (d : Nat) (a : Term) : CommandElabM Result := do
@@ -252,47 +348,36 @@ private partial def mapFormula (f : Term) (termAt : Nat → Term → CommandElab
     let (u, h) ← mapFormula f termAt (d + 1) p
     return (applyDefinition `FOL.Formula.ex [u],
       applyTheorem `FOL.Formula.substWithDepth_ex_eq [language, p, depth, u] [f] [h])
+  | (.definition `FOL.Formula.subst [g], [_, p]) =>
+    let (.definition `FOL.liftSubst [outer], _) := getAppFnArgs f |
+      throwError "expected a lifted formula substitution"
+    substPredicate outer g d p (termAt d)
   | _ => throwError "expected a quoted first-order PRA formula"
 
-/-- Return the formula obtained by replacing the outer variable in `a` with `argument`, and a
-checked PRA equality from `Formula.instantiate language a argument` to that formula. -/
-def instantiate (a argument : Term) : CommandElabM (Term × Proof) := do
-  let f := applyDefinition `FOL.Term.instantiateAt [language, .zero, argument]
-  let (u, h) ← mapFormula f (instanceTerm argument) 0 a
-  return (u, applyTheorem `FOL.Formula.instantiate_eq_of_substWithDepth_eq
-    [language, a, argument, u] [] [h])
+/-- Apply a translated predicate to the given arguments, innermost variable first. -/
+def substitute (a f : Term) : CommandElabM (Term × Proof) := do
+  let some (args, offset) := unpack f | throwError "expected a finite substitution"
+  if args.isEmpty && offset == 0 then
+    return (a, applyTheorem `FOL.Formula.subst_shiftSubst_zero [language, a])
+  let lift := applyDefinition `FOL.liftSubst [language] [f]
+  let (u, h) ← mapFormula lift (substTerm args offset) 0 a
+  return (u, applyTheorem `FOL.Formula.subst_eq_of_substWithDepth_eq [language, a, u] [f] [h])
 
-/-- Replace position zero in a quantifier-free formula. Later positions start at `offset`.
-Induction uses offset zero in the base and offset one under the step quantifier. -/
-def substituteQF (a x : Term) (offset : Nat) : CommandElabM (Term × Proof) := do
-  let k := numeral offset
-  let shift := applyDefinition `FOL.shiftSubst [] [language, k]
-  let subst := applyDefinition `FOL.consSubst [] [x, shift]
-  let f := applyDefinition `FOL.liftSubst [language] [subst]
-  let termAt (d : Nat) (t : Term) := do
-    unless d == 0 do throwError "expected a quantifier-free induction formula"
-    mapTerm (.app f .zero) (fun
-      | 0 => pure (x, applyTheorem `FOL.liftSubst_consSubst_shiftSubst_zero [language, x, k])
-      | i + 1 => pure (varTerm (i + offset),
-          applyTheorem `FOL.liftSubst_consSubst_shiftSubst_succ [language, x, k, numeral i])) t
-  let (u, h) ← mapFormula f termAt 0 a
-  return (u, applyTheorem `FOL.Formula.subst_eq_of_substWithDepth_eq [language, a, u] [subst] [h])
+/-- Instantiate the outer variable and lower the remaining free variables by one. -/
+def instantiate (a argument : Term) : CommandElabM (Term × Proof) := do
+  let f := substitution [argument] 0
+  let (u, h) ← substitute a f
+  let source := applyDefinition `FOL.Formula.instantiate [language, a, argument]
+  let middle := applyDefinition `FOL.Formula.subst [language, a] [f]
+  return (u, mkEqTrans source middle u
+    (applyTheorem `FOL.Formula.instantiate_eq_subst [language, a, argument]) h)
 
 /-- Raise each free variable of a quoted formula by one and prove the defining shift equation. -/
 def shift (a : Term) : CommandElabM (Term × Proof) := do
-  let index := Term.bvar 0
-  let depth := Term.bvar 1
-  let adjusted := applyDefinition `ite
-    [applyDefinition `ltb [index, depth], index, .app .succ index]
-  let f := Term.lam `d (.lam `i (applyDefinition `FOL.Term.var [language, adjusted]))
-  let termAt d := mapTerm (.app f (numeral d)) fun i => do
-    let j := if i < d then i else i + 1
-    let before := applyDefinition `ite
-      [applyDefinition `ltb [numeral i, numeral d], numeral i, numeral (i + 1)]
-    let proof := applyTheorem `eq_congr [before, numeral j]
-      [applyDefinition `FOL.Term.var [language]] [.forallElim .eqRefl (numeral j)]
-    return (varTerm j, proof)
-  let (u, h) ← mapFormula f termAt 0 a
-  return (u, applyTheorem `FOL.Formula.shift_eq_of_substWithDepth_eq [language, a, u] [] [h])
+  let f := shiftSubst 1
+  let (u, h) ← substitute a f
+  let source := applyDefinition `FOL.Formula.shift [language, a]
+  let middle := applyDefinition `FOL.Formula.subst [language, a] [f]
+  return (u, mkEqTrans source middle u (applyTheorem `FOL.Formula.shift_eq_subst [language, a]) h)
 
 end PRAProver.Library.FOL.PRA.QuotedSubstitution

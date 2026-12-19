@@ -36,7 +36,8 @@ derive_primrec Term.const Term.var Term.app Term.head Term.arg Term.rec Term.sub
 
 derive_primrec Formula.falsum Formula.verum Formula.equal Formula.rel Formula.imp Formula.conj
   Formula.disj Formula.all Formula.ex Formula.neg Formula.head Formula.arg Formula.relationIndex
-  Formula.equalPremises Formula.recWithDepth Formula.rec Formula.isQuantifierFree
+  Formula.equalPremises Formula.recWithDepthStep
+  Formula.recWithDepth Formula.rec Formula.isQuantifierFree
   Formula.substWithDepth Formula.instantiateAt Formula.instantiate Formula.shift
   Formula.successorInstance
 

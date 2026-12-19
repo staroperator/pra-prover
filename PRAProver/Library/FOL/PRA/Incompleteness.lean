@@ -39,8 +39,6 @@ derive_fol_pra (public := true) _root_.eq_zero_of_anyBelow as eq_zero_of_anyBelo
 
 derive_fol_pra _root_.leb_total as leb_total
 
-derive_fol_pra _root_.eqb_self as eqb_self
-
 theorem eval_ne_num_of_forall_ne (f tr : Nat → Nat) (e : Nat) :
     Primrec.ComputedBy f e tr → ∀ a n, (∀ i, i ≤ n → ¬ f i = a) →
     (PRA ⊢ ∀ i, (eval leb.code)(pair(i, ${num n})) = 1 → (eval e)(i) ≠ ${num a}) := by
@@ -60,7 +58,7 @@ theorem eval_ne_num_of_forall_ne (f tr : Nat → Nat) (e : Nat) :
   pintro i le equal
   phave zero := (eq_zero_of_anyBelow k)(${num n})[value](i)[le]
   prw [PRA.eval_comp eqb.code (Primrec.Code.pair e c), PRA.eval_pair e c,
-    EquationCompleteness.constant_value a, equal, eqb_self] at zero
+    EquationCompleteness.constant_value a, equal, Derived.eqb_self] at zero
   pexact PRA.succ_ne_zero(0)[zero]
 
 theorem not_proofOf_of_unprovable (T : Nat → Nat → Nat) (e : Nat) (tr : Nat → Nat) :
