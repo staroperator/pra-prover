@@ -28,11 +28,10 @@ Then run the checker on the export directory, allowing input records up to 4 GiB
 cargo run --release --manifest-path checker/Cargo.toml -- .lake/build/pra --max-record-mib 4096
 ```
 
-The option applies to each specification and object record. It sets an input-size limit;
-the memory used by parsing and checking can be larger. The object parser shares identical
-subtrees within each record to reduce memory use. It also reuses decoded spans after comparing all
-of their bytes and checking their depth. Every proof is checked with the same typing and conversion
-rules at either setting.
+The option limits the input size of each specification and object record. Parsing and checking can
+use more memory. Each object record lists the children of a node before the node itself. Multiple
+references to one row share the same syntax in memory. The checker counts the full depth of each
+subtree wherever it occurs. It checks each proof in the context where it appears.
 
 During conversion, the checker opens the heavier definition first when both heads have
 different weights. A definition's weight is one more than the highest weight of a

@@ -132,19 +132,24 @@ only to declarations admitted earlier.
 
 ## Binary encoding (`.prao`)
 
-A `.prao` file begins with the 4-byte ASCII header `PRAO`, followed by one length-prefixed frame per
-declaration. Unsigned integers (frame lengths, list lengths, string byte lengths, and `N` nodes) use
-unsigned LEB128 encoding: each byte holds 7 bits from least significant to most significant, with
-bit 7 set on all bytes except the last. Encodings must be canonical (no trailing zero byte on a
-multi-byte integer) and fit in `u64`.
+A `.prao` file begins with the four ASCII bytes `PRAD`, followed by one length-prefixed frame
+per declaration. The length counts the bytes after the prefix. Regenerate older `PRAO` objects
+with the matching exporter before checking them.
 
-Inside a frame, each syntax node starts with a 1-byte tag:
+All integers use unsigned LEB128. Each byte carries seven bits, starting with the least
+significant group. Bit 7 is set on every byte except the last. Each encoding must fit in
+`u64` and use the shortest possible sequence of bytes.
 
-- `0`: `X::L`, followed by the element count (LEB128) and that many encoded child nodes.
-- `1`: `X::S`, followed by the byte length (LEB128) and valid UTF-8 bytes.
-- `2`: `X::N`, followed by a `u64` value (LEB128).
-- `16 + i`: `X::A(i)`, the atom at index `i` in `TAGS`.
+A frame is a nonempty sequence of rows. Each row encodes one list (`X::L`) and starts with
+its field count. A constructor's first field is its tag. Each field begins with an integer
+that determines how the reader decodes it.
 
-A constructor node `(tag field_1 ... field_k)` is encoded as an `X::L` list whose first element is
-the atom `tag` and whose remaining elements are `field_1` through `field_k`. Each frame encodes one
-complete declaration tree and must end at the exact byte length given by its frame header.
+- `0` introduces a natural number (`X::N`), followed by its value.
+- `1` introduces a string (`X::S`), followed by a byte count and that many UTF-8 bytes.
+- `2 + i` denotes atom `i` in `TAGS` (`X::A`). The remaining codes below 64 are invalid.
+- `64 + k` refers to the row `k + 1` positions before the current row. For example, `64`
+  refers to the preceding row. Both rows must belong to the same frame.
+
+The last row is the declaration. Every earlier row must occur as a child of some later row.
+A reference contributes the full height and size of its subtree at each use. The reader
+checks the depth limit and rejects arithmetic overflow while computing the expanded size.
