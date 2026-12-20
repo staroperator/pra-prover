@@ -18,7 +18,10 @@ written in Rust.
 ### Proof theory
 
 Gödel's first incompleteness theorem for Q and second incompleteness theorem for PRA, IΣ₁ and PA
-([doc2](https://staroperator.github.io/pra-prover/PRAProver.Library.FOL.PRA.Incompleteness.html#d-FOL.PRA.con_unprovable)):
+([doc1](https://staroperator.github.io/pra-prover/PRAProver.Library.FOL.Arithmetic.Incompleteness.Results.html#d-FOL.Q.incomplete),
+[doc2](https://staroperator.github.io/pra-prover/PRAProver.Library.FOL.PRA.Incompleteness.html#d-FOL.PRA.con_unprovable),
+[doc3](https://staroperator.github.io/pra-prover/PRAProver.Library.FOL.Arithmetic.Incompleteness.Results.html#d-FOL.ISigma%E2%82%81.con_unprovable),
+[doc4](https://staroperator.github.io/pra-prover/PRAProver.Library.FOL.Arithmetic.Incompleteness.Results.html#d-FOL.PA.con_unprovable)):
 
 ```lean
 theorem Q.incomplete : Consistent Arithmetic.language Q.isAxiomOf →
