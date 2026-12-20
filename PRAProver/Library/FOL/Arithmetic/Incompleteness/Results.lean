@@ -13,7 +13,8 @@ computation trees.
   `Q.diagonal_lemma` proves in Q that the fixed point is equivalent to `p` applied to the
   numeral for its own code.
 - `Q.incomplete_of_subtheory` proves that if `T` is consistent, `Arithmetic.rosser e` is an
-  independent sentence in `T`. `Q.incomplete` specializes the result to Q.
+  independent sentence in `T`. The instances are `Q.incomplete`, `ISigma₁.incomplete`, and
+  `PA.incomplete`.
 - `ISigma₁.goedel_iff_con` proves in IΣ₁ that `Arithmetic.goedel e` is equivalent to the
   consistency of `T`.
 - `ISigma₁.con_unprovable_of_subtheory` shows that if `T` extends IΣ₁ and is consistent, it
@@ -173,6 +174,28 @@ theorem incomplete : Consistent language isAxiomOf → Incomplete language isAxi
     isAxiomOf.computedBy (Subtheory.refl language isAxiomOf)
 
 end Q
+
+namespace ISigma₁
+
+open Arithmetic
+
+/-- **First incompleteness for IΣ₁.** If IΣ₁ is consistent, it has an independent sentence. -/
+theorem incomplete : Consistent language isAxiomOf → Incomplete language isAxiomOf :=
+  Q.incomplete_of_subtheory isAxiomOf isAxiomOf.code isAxiomOf.trace
+    isAxiomOf.computedBy Q.subtheory_ISigma₁
+
+end ISigma₁
+
+namespace PA
+
+open Arithmetic
+
+/-- **First incompleteness for PA.** If PA is consistent, it has an independent sentence. -/
+theorem incomplete : Consistent language isAxiomOf → Incomplete language isAxiomOf :=
+  Q.incomplete_of_subtheory isAxiomOf isAxiomOf.code isAxiomOf.trace
+    isAxiomOf.computedBy Q.subtheory_PA
+
+end PA
 
 /-! ## Second incompleteness
 
