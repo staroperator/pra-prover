@@ -67,12 +67,14 @@ def resolveSignature? (environment : Core.Environment) (name : Name) :
   | [name] => return lookupSignature environment name
   | names => throwError "ambiguous PRA name `{name}`; candidates: {names}"
 
-/-- Shortest suffix of `name` that resolves uniquely without colliding with local names. -/
-def relativeName (name : Name) (locals : List Name := []) : CommandElabM Name := do
+/-- Choose an unambiguous spelling of `name`. When the full name is requested, keep every
+component and add `_root_.` if the name would otherwise refer to another declaration or local. -/
+def relativeName (name : Name) (locals : List Name := []) (fullName : Bool := false) :
+    CommandElabM Name := do
   let environment := CoreEnvironment.getState (← getEnv)
   let ns ← getCurrNamespace
   let opens ← getOpenDecls
-  let fullNames := pp.fullNames.get (← getOptions)
+  let fullNames := fullName || pp.fullNames.get (← getOptions)
   let mut candidate := Name.anonymous
   for part in name.componentsRev do
     candidate := Name.appendCore part candidate

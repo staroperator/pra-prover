@@ -39,13 +39,18 @@ structure Names where
   unknownPredicates : List (Nat × Nat) := []
   termAliases : List (Name × Core.Term) := []
   predicateAliases : List (Name × Predicate) := []
+  /-- Locals at the hover site can shadow globals, but the signature has its own binders. -/
+  outer : List Name := []
   deriving Inhabited
 
-/-- All local, parameter, hypothesis, and alias names currently in scope. -/
-def Names.used (names : Names) : List Name :=
+private def Names.bound (names : Names) : List Name :=
   names.locals ++ names.functions ++ names.predicates ++ names.proofs ++
     names.termAliases.map (·.1) ++ names.predicateAliases.map (·.1) ++
     names.lets.references.map (·.2)
+
+/-- Names that can shadow a global reference in the displayed expression. -/
+def Names.used (names : Names) : List Name :=
+  names.outer ++ names.bound
 
 /-- Push a local variable name `n` and shift free variable indices in stored aliases. -/
 def Names.pushLocal (names : Names) (n : Name) : Names :=
@@ -68,8 +73,8 @@ private def fresh (stem : String) (names : List Name) : Name :=
 
 /-- Pick an unused binder name, starting from `hint` or `stem`. -/
 def Names.freshName (names : Names) (stem : String) (hint : Name := .anonymous) : Name :=
-  let suggestion := if hint.isAnonymous then fresh stem names.used else hint.eraseMacroScopes
-  let used := names.used ++ builtinNames
+  let suggestion := if hint.isAnonymous then fresh stem names.bound else hint.eraseMacroScopes
+  let used := names.bound ++ builtinNames
   let context := (used.zipIdx).foldl (fun (ctx : LocalContext) (name, i) =>
     ctx.mkLocalDecl ⟨.num `_praDisplay i⟩ name (mkConst ``Nat)) {}
   context.getUnusedName suggestion
@@ -576,7 +581,8 @@ private def parameters (signature : List Core.Parameter) :
       names := { names with predicates := names.predicates ++ [n] }
   return (names, binders)
 
-/-- Delaborate `d` to a `praDecl`. -/
+/-- Print the declaration's full name and resolve references in its type and body in the
+scope of `#print`. -/
 def delabDeclaration (d : Core.Declaration) (lets : Option LetAnnotations := none)
     (authored : Bool := false) : CommandElabM (TSyntax `praDecl) := do
   let name := d.name
@@ -605,7 +611,7 @@ def delabDeclaration (d : Core.Declaration) (lets : Option LetAnnotations := non
       $(← delabPredicate statementNames type) :=
       $(← delabProof names d.body { functions := d.functions, predicates := d.predicates } true))
 
-private def signatureParts (d : DeclarationSignature) :
+private def signatureParts (d : DeclarationSignature) (locals : List Name := []) :
     CommandElabM (Array (TSyntax `praParam) × TSyntax `praExpr) := do
   match d with
   | .function d =>
@@ -618,7 +624,8 @@ private def signatureParts (d : DeclarationSignature) :
   | .theoremE d =>
     let (names, ps) ← parameters d.parameters
     let depth := pra.maxDepth.get (← getOptions)
-    return (ps, ← delabPredicate names (Core.betaReducePredicate depth d.type))
+    let type := Core.betaReducePredicate depth d.type
+    return (ps, ← delabPredicate { names with outer := locals } type)
 
 /-- Format a declaration's parameter and result types separated by `→`, without its name. -/
 def delabSignatureType (d : DeclarationSignature) : CommandElabM MessageData := do
@@ -628,11 +635,12 @@ def delabSignatureType (d : DeclarationSignature) : CommandElabM MessageData := 
     text := text ++ (← formatSyntax `praParam p).pretty ++ " → "
   return m!"{text}{← formatSyntax `praExpr type}"
 
-/-- Format `d`'s name, parameters, and result type. Use its full name when requested. -/
-def delabSignature (d : DeclarationSignature) (fullName : Bool := false) :
-    CommandElabM MessageData := do
-  let (ps, type) ← signatureParts d
-  let name ← if fullName then pure d.name else relativeName d.name
+/-- Format the signature in the current scope. Hover requests the full name only for the
+declaration itself. References in its type can use shorter names when they resolve uniquely. -/
+def delabSignature (d : DeclarationSignature) (fullName : Bool := false)
+    (locals : List Name := []) : CommandElabM MessageData := do
+  let (ps, type) ← signatureParts d locals
+  let name ← relativeName d.name locals fullName
   let mut text := name.toString
   for p in ps do
     text := text ++ " " ++ (← formatSyntax `praParam p).pretty

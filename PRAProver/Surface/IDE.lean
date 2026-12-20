@@ -341,14 +341,14 @@ def addUnresolvedInfo (stx : Syntax) : CommandElabM Unit :=
 
 /-- Attach the hover signature, documentation, and go-to-definition target for `d` to `stx`. -/
 def addDeclarationInfo (stx : Syntax) (d : DeclarationSignature) (isBinder := false)
-    (sourceSignature? : Option String := none) : CommandElabM Unit := do
+    (sourceSignature? : Option String := none) (locals : List Name := []) : CommandElabM Unit := do
   unless (← getInfoState).enabled && (stx.getRange? (canonicalOnly := true)).isSome do return
   let metadata := ((declarationMetadata.getState (← getEnv)).find? d.name).getD {}
   let hover := do
     unless ← editorInfoEnabled do return
     let text ← captureDisplay do
       if let some text := sourceSignature? then return text
-      return ← (← delabSignature d (fullName := true)).toString
+      return ← (← delabSignature d (fullName := true) (locals := locals)).toString
     addInfo stx text metadata.location? (metadata.doc?.getD "")
   if let some target := metadata.location? then
     withDeclarationReference stx d.name target isBinder hover

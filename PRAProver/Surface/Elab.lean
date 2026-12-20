@@ -689,10 +689,11 @@ private def recordLocalApplication (stx id : Syntax) (args : List Syntax)
 
 private def lookup (stx : Syntax) : ObjectElabM DeclarationSignature := do
   let n := objectName stx
-  addNameCompletion stx (← read).names.used
+  let locals := (← read).bindings.map (·.name)
+  addNameCompletion stx locals
   match ← resolveSignature? (← currentScope).environment n with
   | some d =>
-    addDeclarationInfo stx d
+    addDeclarationInfo stx d (locals := locals)
     return d
   | none =>
     addUnresolvedInfo stx
