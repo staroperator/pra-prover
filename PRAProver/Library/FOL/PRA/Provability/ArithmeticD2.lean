@@ -1,6 +1,6 @@
 module
 
-public import PRAProver.Library.FOL.Arithmetic.Incompleteness.Provability
+public import PRAProver.Library.FOL.Arithmetic.Incompleteness.Defs
 public import PRAProver.Library.FOL.Common.Subtheory
 public import PRAProver.Library.FOL.PRA.Provability.D2
 meta import PRAProver.Library.Tactic.Witness.Scoped

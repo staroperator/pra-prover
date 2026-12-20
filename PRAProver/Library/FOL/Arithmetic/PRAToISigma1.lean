@@ -1,7 +1,7 @@
 module
 
 public import PRAProver.Library.FOL.Arithmetic.Representation.Theorems
-public import PRAProver.Library.FOL.PRA.Defs
+public import PRAProver.Library.FOL.PRA.Numeral
 
 /-!
 # Translating first-order PRA into IΣ₁
@@ -154,17 +154,26 @@ fol_theorem graphEquiv_refl (G : formula) (p : formula of 1) : ISigma₁ ⊢
 
 extract_witness graphEquiv_refl evalValue_congr pairValue_congr sameValue_congr
 
+fol_theorem graphEquiv_succ_of_graphEquiv (p : formula of 1) (t : term) : ISigma₁ ⊢
+    graphEquiv p ${eqTerm t} →
+    graphEquiv ${evalValue Primrec.Code.succ p}
+      ${eqTerm (fol_term[Arithmetic | succ(${t})])} := by
+  rw [evalValue, rep_succ]
+  pintro h y
+  pconstructor
+  · pintro ⟨a, ha, hy⟩
+    prw [and_left[h(a), ha]] at hy
+    pexact hy
+  · pintro hy
+    pexact ⟨t, and_right[h(t), rfl], hy⟩
+
 fol_theorem graphEquiv_succ_eqTerm (x : term) : ISigma₁ ⊢
     graphEquiv ${evalValue Primrec.Code.succ (eqTerm x)}
       ${eqTerm (fol_term[Arithmetic | succ(${x})])} := by
-  rw [evalValue, rep_succ]
+  papply graphEquiv_succ_of_graphEquiv (eqTerm x) x
   pintro y
   pconstructor
-  · pintro ⟨a, hx, hy⟩
-    prw [hx] at hy
-    pexact hy
-  · pintro hy
-    pexact ⟨x, rfl, hy⟩
+  all_goals (pintro h; pexact h)
 
 /-! ### Equality of values -/
 
@@ -313,6 +322,26 @@ theorem graphEquiv_termGraph_zero : ISigma₁ ⊢
   pintro y
   pconstructor
   all_goals (pintro h; pexact h)
+
+theorem graphEquiv_termGraph_num (n : Nat) :
+    ISigma₁ ⊢ graphEquiv ${termGraph (num n)} ${eqTerm (Arithmetic.num n)} := by
+  sigma_induction n with k ih
+  · rw [num_zero, Arithmetic.num_zero]
+    exact graphEquiv_termGraph_zero
+  · rw [num_succ, Arithmetic.num_succ, termGraph_succ]
+    pexact (ISigma₁.graphEquiv_succ_of_graphEquiv
+      ${termGraph (num k)} ${Arithmetic.num k})[ih]
+
+theorem sameValue_evalValue_num_iff (e n x : Nat) : ISigma₁ ⊢
+    sameValue ${evalValue e (eqTerm x)} ${termGraph (num n)} ↔
+    (Arithmetic.rep e)(${x}, ${Arithmetic.num n}) := by
+  phave h := graphEquiv_termGraph_num n
+  pconstructor
+  · pintro ⟨y, ⟨a, ha, hy⟩, hp⟩
+    prw [ha, and_left[h(y), hp]] at hy
+    pexact hy
+  · pintro hy
+    pexact ⟨${Arithmetic.num n}, ⟨${x}, rfl, hy⟩, and_right[h(${Arithmetic.num n}), rfl]⟩
 
 /-! ## Translating formulas -/
 

@@ -20,6 +20,7 @@ public import PRAProver.Library.FOL.Arithmetic.Defs
 public import PRAProver.Library.FOL.Arithmetic.Division
 public import PRAProver.Library.FOL.Arithmetic.Hierarchy
 public import PRAProver.Library.FOL.Arithmetic.ISigma1
+public import PRAProver.Library.FOL.Arithmetic.Incompleteness.Defs
 public import PRAProver.Library.FOL.Arithmetic.Incompleteness.Provability
 public import PRAProver.Library.FOL.Arithmetic.Incompleteness.Results
 public import PRAProver.Library.FOL.Arithmetic.Numeral

@@ -1,59 +1,30 @@
 module
 
-public import PRAProver.Library.FOL.Arithmetic.Computability
-public import PRAProver.Library.FOL.Arithmetic.Representation.Theorems
+public import PRAProver.Library.FOL.Arithmetic.PRAToISigma1
+public import PRAProver.Library.FOL.PRA.Provability.ArithmeticD2
 
 /-!
-# Verifying proofs in Robinson arithmetic
+# The Hilbert–Bernays–Löb provability conditions in arithmetic
 
-Robinson arithmetic (Q) can verify individual proofs in a first-order theory `T` with language
-code `L`. The primitive-recursive program with code `e` computes `T A w` on the Cantor pair
-`(A, w)`. A theory axiom in a proof carries both its formula code `A` and a witness `w` for
-which `T A w = 1`.
+The program with code `e` checks axiom witnesses for a theory `T` in the language with code `L`.
+The formula `Arithmetic.pr L e a` says that `T` proves the formula with code `a`.
 
-- `Arithmetic.proofOf L e a p` says that `p` encodes a proof of the formula with code `a` in `T`.
-- `Arithmetic.pr L e a` asserts that such a proof exists. `Arithmetic.con L e` asserts that
-  `T` has no proof of falsity.
-- `Q.pr_of_provable` proves the first Hilbert–Bernays–Löb provability condition.
+- `Q.pr_of_provable` shows that Robinson arithmetic (Q) can verify each proof in `T`.
+- `Arithmetic.pr_of_provable` gives `T ⊢ pr_T(⌜A⌝)` whenever `T` extends Q and proves `A`.
+- `ISigma₁.pr_pr_num_of_Q_subtheory` applies to any extension `U` of Q with a primitive-recursive
+  axiom-witness checker. IΣ₁ proves that if `T` proves a formula, `U` proves that `T` proves it.
+- `ISigma₁.pr_mp_num` proves in IΣ₁ that provability in `T` is closed under modus ponens.
 -/
 
 namespace FOL
 
 pra
 
-namespace Arithmetic
-
-/-- `proofOf L e a p` states that `p` encodes a valid proof with conclusion `a` in language `L`
-from the axioms accepted by the binary axiom-witness checker with program code `e`. -/
-fol_def proofOf over Arithmetic (L e : Nat) : term → term → formula := fun a p =>
-  (rep (FOL.isProof.code L e))(p, 1) ∧ (rep FOL.Proof.conclusion.code)(p, a)
-
-/-- `pr L e a` states that the formula encoded by `a` has a proof in language `L` from the axioms
-accepted by the binary axiom-witness checker with program code `e`. -/
-fol_def pr over Arithmetic (L e : Nat) : term → formula := fun a => ∃ p, proofOf L e a p
-
-/-- `con L e` states that no proof in language `L` from the axioms accepted by witness-checker
-code `e` concludes `Formula.falsum`. -/
-fol_def con over Arithmetic (L e : Nat) : formula := ¬ pr L e ${num Formula.falsum}
-
-end Arithmetic
+/-! ## The first provability condition -/
 
 namespace Q
 
 open Arithmetic
-
-fol_theorem pr_of_proofOf (L e : Nat) : Q ⊢ ∀ a p, proofOf L e a p → pr L e a := by
-  pintro a p h
-  pexact ⟨p, h⟩
-
-theorem proofOf_num_of_evaluates (L e : Nat) : ∀ A p,
-    Primrec.Evaluates (isProof.code L e) p 1 → Primrec.Evaluates Proof.conclusion.code p A →
-    (Q ⊢ proofOf L e ${num A} ${num p}) := by
-  intro A p hp ha
-  have check := rep_num_iff (isProof.code L e) p 1 hp
-  have result := rep_num_iff Proof.conclusion.code p A ha
-  rw [num_succ 0, num_zero] at check
-  pexact ⟨and_right[check(1), rfl], and_right[result(${num A}), rfl]⟩
 
 theorem proofOf_num (L : Nat) (T : Nat → Nat → Nat) (e : Nat) (tr : Nat → Nat) :
     Primrec.ComputedBy₂ T e tr → ∀ A p, IsProofOf L T A p →
@@ -72,6 +43,23 @@ theorem pr_of_provable (L : Nat) (T : Nat → Nat → Nat) (e : Nat) (tr : Nat �
     Primrec.ComputedBy₂ T e tr → ∀ A, Provable L T A → (Q ⊢ pr L e ${num A}) := by
   rintro computes A ⟨p, h⟩
   pexact ⟨${num p}, proofOf_num L T e tr computes A p h⟩
+
+end Q
+
+namespace Arithmetic
+
+/-- **The first Hilbert–Bernays–Löb provability condition for extensions of Q.** If `T` extends
+Q and `e` computes its axiom-witness checker, then `T ⊢ A` implies `T ⊢ pr_T(⌜A⌝)`. -/
+theorem pr_of_provable (T : Nat → Nat → Nat) (e : Nat) (tr : Nat → Nat) :
+    Primrec.ComputedBy₂ T e tr → Subtheory language Q.isAxiomOf T →
+    ∀ A, Provable language T A → Provable language T (pr language e (num A)) :=
+  fun computes inclusion A h => inclusion _ (Q.pr_of_provable language T e tr computes A h)
+
+end Arithmetic
+
+namespace Q
+
+open Arithmetic
 
 /-! ## Checking a finite interval of proof codes
 
@@ -127,6 +115,77 @@ theorem not_proofOf_of_unprovable (L : Nat) (T : Nat → Nat → Nat) (e : Nat) 
   pexact all
 
 end Q
+
+/-! ## Translating provability
+
+The translation of a PRA proof check compares the output of each program with a numeral.
+The graph of a numeral is equivalent to equality with the corresponding arithmetic numeral.
+This gives the two instances of `Arithmetic.rep` in `Arithmetic.proofOf`.
+-/
+
+namespace PRA
+
+open Arithmetic
+
+/-- In IΣ₁ the translation of the PRA provability predicate at a numeral is equivalent to the
+arithmetic provability predicate for the same language, axiom checker and formula code. -/
+theorem toArithmetic_pr_num_iff (L e n : Nat) : ISigma₁ ⊢
+    ${toArithmetic (pr L e (num n))} ↔ Arithmetic.pr L e ${Arithmetic.num n} := by
+  rw [pr, proofOf, Term.shift_eq_subst_shiftSubst, subst_num _, toArithmetic_ex,
+    toArithmetic_conj, toArithmetic_equal, toArithmetic_equal, termGraph_eval,
+    termGraph_eval, termGraph_var]
+  let x := Term.var Arithmetic.language 0
+  have check := sameValue_evalValue_num_iff (isProof.code L e) 1 x
+  have result := sameValue_evalValue_num_iff Proof.conclusion.code n x
+  rw [num_succ, num_zero, Arithmetic.num_succ, Arithmetic.num_zero] at check
+  phave hc := Provable.gen Arithmetic.language ISigma₁.isAxiomOf _ check
+  phave hr := Provable.gen Arithmetic.language ISigma₁.isAxiomOf _ result
+  pconstructor
+  · pintro ⟨q, hq, h⟩
+    pexact ⟨q, and_left[hc(q), hq], and_left[hr(q), h]⟩
+  · pintro ⟨q, hq, h⟩
+    pexact ⟨q, and_right[hc(q), hq], and_right[hr(q), h]⟩
+
+end PRA
+
+namespace ISigma₁
+
+open Arithmetic
+
+/-! ## The second and third provability conditions in IΣ₁ -/
+
+/-- **The second Hilbert–Bernays–Löb provability condition.** If `U` extends Q and `u` computes
+its axiom-witness checker, IΣ₁ proves that provability of `A` in the theory with language code
+`L` and checker code `T` implies provability in `U` of that arithmetic provability statement. -/
+theorem pr_pr_num_of_Q_subtheory (U : Nat → Nat → Nat) (u : Nat) (tr : Nat → Nat)
+    (L T A : Nat) : Primrec.ComputedBy₂ U u tr →
+    Subtheory language Q.isAxiomOf U →
+    (ISigma₁ ⊢ pr L T ${num A} → pr language u ${num (pr L T (num A))}) := by
+  intro computes inclusion
+  have h := PRA.provable_toArithmetic _
+    (PRA.pr_pr_num_of_Q_subtheory U u tr L T A computes inclusion)
+  rw [PRA.toArithmetic_imp] at h
+  prw [← (PRA.toArithmetic_pr_num_iff L T A),
+    ← (PRA.toArithmetic_pr_num_iff language u (pr L T (num A)))]
+  pexact h
+
+theorem pr_pr_num (L T A : Nat) :
+    (ISigma₁ ⊢ pr L T ${num A} → pr language isAxiomOf.code ${num (pr L T (num A))}) :=
+  pr_pr_num_of_Q_subtheory isAxiomOf isAxiomOf.code isAxiomOf.trace L T A
+    isAxiomOf.computedBy Q.subtheory_ISigma₁
+
+/-- **The third Hilbert–Bernays–Löb provability condition.** IΣ₁ proves that provability in the
+theory with language code `L` and checker code `T` is closed under modus ponens. -/
+theorem pr_mp_num (L T : Nat) : ∀ a b,
+    (ISigma₁ ⊢ pr L T ${num (Formula.imp a b)} → pr L T ${num a} → pr L T ${num b}) := by
+  intro a b
+  have h := PRA.provable_toArithmetic _ (PRA.pr_mp_num L T a b)
+  rw [PRA.toArithmetic_imp, PRA.toArithmetic_imp] at h
+  prw [← (PRA.toArithmetic_pr_num_iff L T (Formula.imp a b)),
+    ← (PRA.toArithmetic_pr_num_iff L T a), ← (PRA.toArithmetic_pr_num_iff L T b)]
+  pexact h
+
+end ISigma₁
 
 end
 

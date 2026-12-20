@@ -17,11 +17,21 @@ written in Rust.
 
 ### Proof theory
 
-Gödel's second incompleteness theorem for PRA ([doc](https://staroperator.github.io/pra-prover/PRAProver.Library.FOL.PRA.Incompleteness.html#d-FOL.PRA.con_unprovable)):
+Gödel's first incompleteness theorem for Q and second incompleteness theorem for PRA, IΣ₁ and PA
+([doc2](https://staroperator.github.io/pra-prover/PRAProver.Library.FOL.PRA.Incompleteness.html#d-FOL.PRA.con_unprovable)):
 
 ```lean
+theorem Q.incomplete : Consistent Arithmetic.language Q.isAxiomOf →
+    Incomplete Arithmetic.language Q.isAxiomOf
+
 theorem PRA.con_unprovable : Consistent PRA.language PRA.isAxiomOf →
-    ¬ (PRA ⊢ con PRA.language PRA.isAxiomOf.code)
+    ¬ (PRA ⊢ PRA.con PRA.language PRA.isAxiomOf.code)
+
+theorem ISigma₁.con_unprovable : Consistent Arithmetic.language ISigma₁.isAxiomOf →
+    ¬ (ISigma₁ ⊢ Arithmetic.con Arithmetic.language ISigma₁.isAxiomOf.code)
+
+theorem PA.con_unprovable : Consistent Arithmetic.language PA.isAxiomOf →
+    ¬ (PA ⊢ Arithmetic.con Arithmetic.language PA.isAxiomOf.code)
 ```
 
 ### Set theory

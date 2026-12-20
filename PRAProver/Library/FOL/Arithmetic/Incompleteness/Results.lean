@@ -3,7 +3,7 @@ module
 public import PRAProver.Library.FOL.Arithmetic.Incompleteness.Provability
 
 /-!
-# The diagonal lemma and Rosser's first incompleteness theorem for extensions of Q
+# Gödel's incompleteness theorems in arithmetic
 
 The theory `T` extends Robinson arithmetic (Q) in the language of arithmetic. A primitive-recursive
 program with code `e` computes the binary axiom-witness checker `T A w`, and `tr` supplies its
@@ -14,6 +14,11 @@ computation trees.
   numeral for its own code.
 - `Q.incomplete_of_subtheory` proves that if `T` is consistent, `Arithmetic.rosser e` is an
   independent sentence in `T`. `Q.incomplete` specializes the result to Q.
+- `ISigma₁.goedel_iff_con` proves in IΣ₁ that `Arithmetic.goedel e` is equivalent to the
+  consistency of `T`.
+- `ISigma₁.con_unprovable_of_subtheory` shows that if `T` extends IΣ₁ and is consistent, it
+  cannot prove its own consistency. `ISigma₁.con_unprovable` and `PA.con_unprovable` specialize
+  the result to IΣ₁ and Peano arithmetic (PA).
 -/
 
 namespace FOL
@@ -168,6 +173,104 @@ theorem incomplete : Consistent language isAxiomOf → Incomplete language isAxi
     isAxiomOf.computedBy (Subtheory.refl language isAxiomOf)
 
 end Q
+
+/-! ## Second incompleteness
+
+Q proves that Gödel's sentence for `T` asserts its own unprovability. If `T` extends Q and has a
+primitive-recursive axiom-witness checker, IΣ₁ proves that this sentence is equivalent to the
+consistency of `T`. When `T` extends IΣ₁, a proof of consistency in `T` would therefore yield
+a proof of Gödel's sentence in `T`.
+-/
+
+namespace Arithmetic
+
+/-- Gödel's sentence for the theory with axiom-witness checker code `e` asserts its own
+unprovability in that theory. -/
+fol_def goedel over Arithmetic (e : Nat) : formula :=
+  diagonal (fun x => ¬ (pr language e x))
+
+end Arithmetic
+
+namespace Q
+
+open Arithmetic
+
+theorem goedel_iff (e : Nat) :
+    Q ⊢ goedel e ↔ ¬ pr language e ${num (goedel e)} := by
+  pexact diagonal_lemma (fun x => ¬ (pr language e x))
+
+theorem goedel_imp (e : Nat) :
+    Q ⊢ goedel e → ¬ pr language e ${num (goedel e)} := by
+  pexact and_left[goedel_iff e]
+
+theorem goedel_unprovable (T : Nat → Nat → Nat) (e : Nat) (tr : Nat → Nat) :
+    Primrec.ComputedBy₂ T e tr → Subtheory language isAxiomOf T →
+    Consistent language T → ¬ Provable language T (goedel e) := by
+  intro computes inclusion consistent h
+  exact Consistent.not_both language T consistent _
+    (Arithmetic.pr_of_provable T e tr computes inclusion (goedel e) h)
+    (Provable.mp language T _ _ (inclusion _ (goedel_imp e)) h)
+
+end Q
+
+namespace ISigma₁
+
+open Arithmetic
+
+/-- If `T` extends Q and `e` computes its axiom-witness checker, IΣ₁ proves that Gödel's
+sentence for `T` is equivalent to the consistency of `T`. -/
+theorem goedel_iff_con (T : Nat → Nat → Nat) (e : Nat) (tr : Nat → Nat) :
+    Primrec.ComputedBy₂ T e tr → Subtheory language Q.isAxiomOf T →
+    (ISigma₁ ⊢ goedel e ↔ con language e) := by
+  intro computes inclusion
+  let G := goedel e
+  let P := pr language e (num G)
+  have necessitate := Q.pr_of_provable language T e tr computes
+  have explosion := necessitate _ (Provable.falsum_imp language T G)
+  have negative := necessitate _ (inclusion _ (Q.goedel_imp e))
+  have twice := pr_pr_num_of_Q_subtheory T e tr language e G computes inclusion
+  pconstructor
+  · pintro g h
+    pexact (Q.goedel_imp e)[g, (pr_mp_num language e Formula.falsum G)[explosion, h]]
+  · pintro h
+    papply and_right[Q.goedel_iff e]
+    pintro p
+    papply h
+    pexact (pr_mp_num language e P Formula.falsum)[
+      (pr_mp_num language e G (Formula.neg P))[negative, p], twice[p]]
+
+/-- **Gödel's second incompleteness theorem.** If `T` is a consistent extension of IΣ₁ in the
+language of arithmetic and `e` computes its axiom-witness checker, `T` cannot prove its own
+consistency as expressed by `con language e`. -/
+theorem con_unprovable_of_subtheory (T : Nat → Nat → Nat) (e : Nat) (tr : Nat → Nat) :
+    Primrec.ComputedBy₂ T e tr → Subtheory language isAxiomOf T →
+    Consistent language T → ¬ Provable language T (con language e) := by
+  intro computes inclusion consistent h
+  have extendsQ := Subtheory.trans language Q.isAxiomOf isAxiomOf T Q.subtheory_ISigma₁ inclusion
+  apply Q.goedel_unprovable T e tr computes extendsQ consistent
+  refine Provable.mp language T (con language e) (goedel e) (inclusion _ ?_) h
+  pexact and_right[goedel_iff_con T e tr computes extendsQ]
+
+/-- **Gödel's second incompleteness theorem for IΣ₁.** If IΣ₁ is consistent, it cannot prove
+its own consistency. -/
+theorem con_unprovable :
+    Consistent language isAxiomOf → ¬ (ISigma₁ ⊢ con language isAxiomOf.code) :=
+  con_unprovable_of_subtheory isAxiomOf isAxiomOf.code isAxiomOf.trace
+    isAxiomOf.computedBy (Subtheory.refl language isAxiomOf)
+
+end ISigma₁
+
+namespace PA
+
+open Arithmetic
+
+/-- **Gödel's second incompleteness theorem for PA.** If PA is consistent, it cannot prove
+its own consistency. -/
+theorem con_unprovable : Consistent language isAxiomOf → ¬ (PA ⊢ con language isAxiomOf.code) :=
+  ISigma₁.con_unprovable_of_subtheory isAxiomOf isAxiomOf.code isAxiomOf.trace
+    isAxiomOf.computedBy ISigma₁.subtheory_PA
+
+end PA
 
 end
 
