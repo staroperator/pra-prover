@@ -12,11 +12,12 @@ public import PRAProver.Library.FOL.Common.Syntax
   Its constructor equations and composition law allow the replacements to depend on that depth.
   `Formula.subst` uses `FOL.liftSubst` to replace free variables without capturing them.
 - `FOL.consSubst` adds a replacement for index zero. `FOL.shiftSubst` raises variable indices
-  by a fixed amount.
+  by a fixed amount. `FOL.replaceAt` replaces one variable at a given binder depth while shifting
+  higher variables.
 - `Formula.instantiateAt` substitutes a term for a chosen surrounding variable.
   `Formula.instantiate` specializes this operation to position zero, as needed to open a quantifier.
-- `Formula.shift_neg` and `Formula.instantiate_neg` show that shifting and instantiation commute
-  with negation.
+- `Formula.shift_neg`, `Formula.instantiate_neg`, and `Formula.shift_instantiate` relate shifting,
+  instantiation, and negation.
 -/
 
 @[expose] public section
@@ -308,6 +309,32 @@ theorem liftSubst_tail (f : Nat → Nat) : ∀ L d e, (∀ i, f (i + d) = Term.v
   intro L d e h k i
   rw [← add_assoc i d k, liftSubst_add f L k (i + d), h i, Term.shift_var L k (i + e),
     add_assoc i e k]
+
+/-- `replaceAt L t k d i` gives the replacement term code for variable index `i` at binder depth
+`d` in language `L`. Indices below `d` stay fixed. Index `d` becomes `Term.shift L d t`, and index
+`d + 1 + j` becomes variable `d + k + j`. Taking `k = 0` removes the replaced position as in
+instantiation, while `k = 1` leaves higher indices unchanged. -/
+def replaceAt : Nat → Nat → Nat → Nat → Nat → Nat :=
+  fun L t k => liftSubst (consSubst t (shiftSubst L k)) L
+
+theorem replaceAt_self : ∀ L t k d, replaceAt L t k d d = Term.shift L d t := by
+  intro L t k d
+  rw [replaceAt, liftSubst_of_le _ L d d (le_refl d), sub_self]
+  rfl
+
+theorem replaceAt_of_ne : ∀ L t k d i, ¬ i = d →
+    replaceAt L t k d i = Term.var L (ite (ltb i d) i (pred (i - d) + k + d)) := by
+  intro L t k d i h
+  by_cases hi : i < d
+  · rw [replaceAt, liftSubst_of_lt _ L d i hi, and_right (ltb_eq_one i d) hi, ite_succ]
+  · have hd := le_of_not_lt d i hi
+    have hn : ¬ i - d = 0 := by
+      intro z
+      have e := sub_add_cancel_of_le i d hd
+      rw [z, zero_add] at e
+      exact h (eq_symm e)
+    rw [replaceAt, liftSubst_of_le _ L d i hd, ltb_eq_zero_of_ge i d hd, ite_zero, consSubst,
+      ite_of_ne_zero _ _ _ hn, shiftSubst, Term.shift_var]
 
 namespace Term
 
@@ -759,6 +786,16 @@ theorem instantiate_eq_subst : ∀ L A t,
   exact substWithDepth_congr (FOL.Term.instantiateAt L 0 t)
     (FOL.liftSubst (FOL.consSubst t (FOL.shiftSubst L 0)) L) L
     (FOL.Term.instantiateAt_eq_liftSubst L t) A 0
+
+theorem shift_instantiate : ∀ L A t, shift L (instantiate L A t) =
+    subst (consSubst (Term.shift L 1 t) (shiftSubst L 1)) L A := by
+  intro L A t
+  rw [shift_eq_subst, instantiate_eq_subst,
+    subst_comp (shiftSubst L 1) (consSubst t (shiftSubst L 0))]
+  apply subst_congr _ _ L
+  intro i
+  rw [Term.subst_consSubst (shiftSubst L 1) (shiftSubst L 0)]
+  exact consSubst_congr _ _ (Term.subst_shiftSubst_shiftSubst L 1 0) _ i
 
 theorem substWithDepth_offset (f : Nat → Nat → Nat) : ∀ L e A d,
     substWithDepth f L A (d + e) = substWithDepth (fun k i => f (k + e) i) L A d := by

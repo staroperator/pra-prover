@@ -541,4 +541,33 @@ run_cmd do
   let some info ← findDefinition `FOL.Arithmetic.rep | throwError "missing rep"
   modifyEnv (definitions.addEntry · { info with substitution := some `FOL.Arithmetic.rep.subst })
 
+pra
+
+namespace ISigma₁
+
+open Arithmetic
+
+/-! ## Primitive recursion on a paired input -/
+
+/-- In IΣ₁, evaluating `Primrec.Code.rec f g` at a code `z` that pairs `x` and `n` is equivalent
+to `betaRecGraph (rep f) (recStepFormula (rep g))` at step `n` and parameter `x`. -/
+theorem rep_rec_iff_of_pair (f g : Nat) : ISigma₁ ⊢ ∀ x n z y, Arithmetic.pair z x n →
+    ((rep (Primrec.Code.rec f g))(z, y) ↔
+      betaRecGraph ${rep f} ${recStepFormula (rep g)} y n x) := by
+  rw [rep_rec]
+  have h := recGraph_iff_betaRecGraph (rep f) (rep g)
+  pintro x n z y hz
+  pconstructor
+  · pintro hy
+    pcases and_left[h(z, y), hy] with ⟨a, b, hp, r⟩
+    pcases pair_injective(z, a, b, x, n)[hp, hz] with ⟨ha, hb⟩
+    prw [ha, hb] at r
+    pexact r
+  · pintro hy
+    pexact and_right[h(z, y), ⟨x, n, hz, hy⟩]
+
+end ISigma₁
+
+end
+
 end FOL

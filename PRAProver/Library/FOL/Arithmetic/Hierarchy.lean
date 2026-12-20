@@ -3,7 +3,7 @@ module
 public import PRAProver.Library.FOL.Arithmetic.Defs
 
 /-!
-# Checking arithmetic hierarchy levels
+# The arithmetical hierarchy
 
 - `Arithmetic.hasHierarchy_imp`, `Arithmetic.hasHierarchy_all`, and `Arithmetic.hasHierarchy_ex`
   describe how to check implications and quantified formulas.
@@ -496,7 +496,139 @@ theorem isSigma₁_all_imp : ∀ A B,
   rw [hasHierarchy_imp, hb]
   exact hg
 
+/-! ## Δ₁ formulas in IΣ₁
+
+A Δ₁ formula admits induction in IΣ₁ through its Σ₁ equivalent. In `ISigma₁.Delta₁By A w`,
+the witness `w` encodes a Σ₁ formula, a Π₁ formula, and an IΣ₁ proof that both are equivalent
+to `A`. The two forms give closure under the propositional connectives.
+
+- `ISigma₁.delta₁By_imp` uses the Π₁ form of the premise for the Σ₁ implication and the Σ₁
+  form of the premise for the Π₁ implication.
+- `ISigma₁.delta₁By_conj` and `ISigma₁.delta₁By_disj` combine equivalents of the same class.
+- `ISigma₁.induction_of_iff` transfers induction from a formula `P` to an equivalent formula `A`,
+  rewriting the base and successor instances along proved equivalences.
+-/
+
+fol_def iffBoth over Arithmetic (A B C : formula) : formula := (A ↔ B) ∧ (A ↔ C)
+
 end Arithmetic
+
+namespace ISigma₁
+
+open Arithmetic Formula
+
+fol_theorem iffBoth_refl (A : formula) : ISigma₁ ⊢ iffBoth A A A := by
+  pconstructor
+  all_goals (pconstructor; all_goals (pintro h; pexact h))
+
+fol_theorem iffBoth_imp (A B P Q R S : formula) : ISigma₁ ⊢
+    iffBoth A P R → iffBoth B Q S → iffBoth (A → B) (R → Q) (P → S) := by
+  pintro ⟨hp, hr⟩ ⟨hq, hs⟩
+  pconstructor
+  · prw [← hr, ← hq]
+    pconstructor
+    all_goals (pintro h; pexact h)
+  · prw [← hp, ← hs]
+    pconstructor
+    all_goals (pintro h; pexact h)
+
+fol_theorem iffBoth_conj (A B P Q R S : formula) : ISigma₁ ⊢
+    iffBoth A P R → iffBoth B Q S → iffBoth (A ∧ B) (P ∧ Q) (R ∧ S) := by
+  pintro ⟨hp, hr⟩ ⟨hq, hs⟩
+  pconstructor
+  · prw [← hp, ← hq]
+    pconstructor
+    all_goals (pintro h; pexact h)
+  · prw [← hr, ← hs]
+    pconstructor
+    all_goals (pintro h; pexact h)
+
+fol_theorem iffBoth_disj (A B P Q R S : formula) : ISigma₁ ⊢
+    iffBoth A P R → iffBoth B Q S → iffBoth (A ∨ B) (P ∨ Q) (R ∨ S) := by
+  pintro ⟨hp, hr⟩ ⟨hq, hs⟩
+  pconstructor
+  · prw [← hp, ← hq]
+    pconstructor
+    all_goals (pintro h; pexact h)
+  · prw [← hr, ← hs]
+    pconstructor
+    all_goals (pintro h; pexact h)
+
+/-- `Delta₁By A w` states that `w = pair p (pair q r)` where `p` is Σ₁, `q` is Π₁, and `r` is an
+IΣ₁ proof of `(A ↔ p) ∧ (A ↔ q)`. -/
+def Delta₁By (A w : Nat) : QFProp :=
+  let p := unpairLeft w;
+  let q := unpairLeft (unpairRight w);
+  isSigma₁ p = 1 ∧ hasHierarchy q 2 = 1 ∧
+    IsProofOf language isAxiomOf (iffBoth A p q) (unpairRight (unpairRight w))
+
+theorem exists_delta₁By (A p q : Nat) : isSigma₁ p = 1 → hasHierarchy q 2 = 1 →
+    (ISigma₁ ⊢ iffBoth ${A} ${p} ${q}) → ∃ w, Delta₁By A w := by
+  rintro hp hq ⟨r, hr⟩
+  exists pair p (pair q r)
+  rw [Delta₁By, unpairLeft_pair, unpairRight_pair, unpairLeft_pair, unpairRight_pair]
+  exact ⟨hp, hq, hr⟩
+
+theorem iffBoth_of_delta₁By (A w : Nat) : Delta₁By A w →
+    (ISigma₁ ⊢ iffBoth ${A} ${unpairLeft w} ${unpairLeft (unpairRight w)}) :=
+  fun h => ⟨unpairRight (unpairRight w), and_right (and_right h)⟩
+
+theorem delta₁By_imp (A B a b : Nat) :
+    Delta₁By A a → Delta₁By B b → ∃ w, Delta₁By (imp A B) w := by
+  intro ha hb
+  apply exists_delta₁By _ (imp (unpairLeft (unpairRight a)) (unpairLeft b))
+    (imp (unpairLeft a) (unpairLeft (unpairRight b)))
+  · rw [isSigma₁, hasHierarchy_imp]
+    exact band_eq_one_of_eq_one _ _ (and_left (and_right ha)) (and_left hb)
+  · rw [hasHierarchy_imp]
+    exact band_eq_one_of_eq_one _ _ (and_left ha) (and_left (and_right hb))
+  · have f := iffBoth_of_delta₁By A a ha
+    have g := iffBoth_of_delta₁By B b hb
+    pexact (iffBoth_imp ${A} ${B} ${unpairLeft a} ${unpairLeft b}
+      ${unpairLeft (unpairRight a)} ${unpairLeft (unpairRight b)})[f, g]
+
+theorem delta₁By_conj (A B a b : Nat) :
+    Delta₁By A a → Delta₁By B b → ∃ w, Delta₁By (conj A B) w := by
+  intro ha hb
+  apply exists_delta₁By _ (conj (unpairLeft a) (unpairLeft b))
+    (conj (unpairLeft (unpairRight a)) (unpairLeft (unpairRight b)))
+  · rw [isSigma₁, hasHierarchy_conj]
+    exact band_eq_one_of_eq_one _ _ (and_left ha) (and_left hb)
+  · rw [hasHierarchy_conj]
+    exact band_eq_one_of_eq_one _ _ (and_left (and_right ha)) (and_left (and_right hb))
+  · have f := iffBoth_of_delta₁By A a ha
+    have g := iffBoth_of_delta₁By B b hb
+    pexact (iffBoth_conj ${A} ${B} ${unpairLeft a} ${unpairLeft b}
+      ${unpairLeft (unpairRight a)} ${unpairLeft (unpairRight b)})[f, g]
+
+theorem delta₁By_disj (A B a b : Nat) :
+    Delta₁By A a → Delta₁By B b → ∃ w, Delta₁By (disj A B) w := by
+  intro ha hb
+  apply exists_delta₁By _ (disj (unpairLeft a) (unpairLeft b))
+    (disj (unpairLeft (unpairRight a)) (unpairLeft (unpairRight b)))
+  · rw [isSigma₁, hasHierarchy_disj]
+    exact band_eq_one_of_eq_one _ _ (and_left ha) (and_left hb)
+  · rw [hasHierarchy_disj]
+    exact band_eq_one_of_eq_one _ _ (and_left (and_right ha)) (and_left (and_right hb))
+  · have f := iffBoth_of_delta₁By A a ha
+    have g := iffBoth_of_delta₁By B b hb
+    pexact (iffBoth_disj ${A} ${B} ${unpairLeft a} ${unpairLeft b}
+      ${unpairLeft (unpairRight a)} ${unpairLeft (unpairRight b)})[f, g]
+
+extract_witness delta₁By_imp delta₁By_conj delta₁By_disj
+
+fol_theorem induction_of_iff (A P : formula of 1) (B : formula) (C : formula of 1) :
+    ISigma₁ ⊢ (P(0) → (∀ x, P(x) → P(succ(x))) → ∀ x, P(x)) →
+    (∀ x, A(x) ↔ P(x)) → (B ↔ A(0)) → (∀ x, C(x) ↔ A(succ(x))) →
+    B → (∀ x, A(x) → C(x)) → ∀ x, A(x) := by
+  pintro hi he hz hs hb h x
+  papply and_right[he(x)]
+  phave step : ∀ y, P(y) → P(succ(y))
+  · pintro y hy
+    pexact and_left[he(succ(y)), and_left[hs(y), h(y)[and_right[he(y), hy]]]]
+  pexact hi[and_left[he(0), and_left[hz, hb]], step](x)
+
+end ISigma₁
 
 end
 

@@ -24,6 +24,7 @@ public import PRAProver.Library.FOL.Arithmetic.Incompleteness.Provability
 public import PRAProver.Library.FOL.Arithmetic.Incompleteness.Results
 public import PRAProver.Library.FOL.Arithmetic.Numeral
 public import PRAProver.Library.FOL.Arithmetic.PA
+public import PRAProver.Library.FOL.Arithmetic.PRAToISigma1
 public import PRAProver.Library.FOL.Arithmetic.Q
 public import PRAProver.Library.FOL.Arithmetic.Representation.Basic
 public import PRAProver.Library.FOL.Arithmetic.Representation.Beta
