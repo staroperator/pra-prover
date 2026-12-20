@@ -46,15 +46,24 @@ fol_theorem pr_of_proofOf (L e : Nat) : Q ⊢ ∀ a p, proofOf L e a p → pr L 
   pintro a p h
   pexact ⟨p, h⟩
 
+theorem proofOf_num_of_evaluates (L e : Nat) : ∀ A p,
+    Primrec.Evaluates (isProof.code L e) p 1 → Primrec.Evaluates Proof.conclusion.code p A →
+    (Q ⊢ proofOf L e ${num A} ${num p}) := by
+  intro A p hp ha
+  have check := rep_num_iff (isProof.code L e) p 1 hp
+  have result := rep_num_iff Proof.conclusion.code p A ha
+  rw [num_succ 0, num_zero] at check
+  pexact ⟨and_right[check(1), rfl], and_right[result(${num A}), rfl]⟩
+
 theorem proofOf_num (L : Nat) (T : Nat → Nat → Nat) (e : Nat) (tr : Nat → Nat) :
     Primrec.ComputedBy₂ T e tr → ∀ A p, IsProofOf L T A p →
     (Q ⊢ proofOf L e ${num A} ${num p}) := by
   intro computes A p h
-  have check := rep_num_iff (isProof.code L e) p _ ⟨_, isProof.computedBy L e T tr computes p⟩
-  have result := rep_num_iff Proof.conclusion.code p _ ⟨_, Proof.conclusion.computedBy p⟩
-  rw [and_left h, num_succ 0, num_zero] at check
+  have check := isProof.computedBy L e T tr computes p
+  have result := Proof.conclusion.computedBy p
+  rw [and_left h] at check
   rw [and_right h] at result
-  pexact ⟨and_right[check(1), rfl], and_right[result(${num A}), rfl]⟩
+  exact proofOf_num_of_evaluates L e A p ⟨_, check⟩ ⟨_, result⟩
 
 /-- **The first Hilbert–Bernays–Löb provability condition.** If `T ⊢ A`, then `Q ⊢ pr_T(⌜A⌝)`.
 Here `T` is a first-order theory in language `L` whose binary axiom-witness checker `T A w` is

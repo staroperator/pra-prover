@@ -81,6 +81,7 @@ public import PRAProver.Library.FOL.PRA.Derive.Nat
 public import PRAProver.Library.FOL.PRA.Derive.Substitution
 public import PRAProver.Library.FOL.PRA.Incompleteness
 public import PRAProver.Library.FOL.PRA.Numeral
+public import PRAProver.Library.FOL.PRA.Provability.ArithmeticD2
 public import PRAProver.Library.FOL.PRA.Provability.Computability
 public import PRAProver.Library.FOL.PRA.Provability.D1
 public import PRAProver.Library.FOL.PRA.Provability.D2
